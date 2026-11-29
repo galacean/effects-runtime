@@ -1404,6 +1404,176 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     });
   }
 
+  describe('curve element exclusions', () => {
+    it('hides every path handle and blocks input without changing selection, visibility or authored data', () => {
+      const { item, clip, gizmo } = path();
+      const original = structuredClone(clip.transformAnimationData);
+      const points = findMotionPaths(item)[0].path;
+      const baseline = recordDrawing();
+
+      gizmo.draw(baseline.control);
+      expect(baseline.calls.length).greaterThan(0);
+      const ids = new Set([item.getInstanceId()]);
+
+      gizmo.setExcludedItemIds(ids);
+      ids.clear(); // The API owns a snapshot, not the caller's mutable collection.
+      const hidden = recordDrawing();
+
+      gizmo.draw(hidden.control);
+      expect(hidden.calls).length(0);
+      for (const value of [...points[1], ...points[2]]) {
+        const position = localToView(item, new Vector3(...value), item.transform.getParentMatrix());
+        const hover = drag(position);
+        const press = down(position);
+
+        gizmo.onMouseMove(hover);
+        gizmo.onMouseDown(press);
+        gizmo.onMouseDrag(drag(position.clone().add(new Vector2(30, 20))));
+        gizmo.onMouseUp(down(position));
+        expect(hover.isAccepted()).equals(false);
+        expect(press.isAccepted()).equals(false);
+      }
+      expect(actions).length(0);
+      expect(item.isVisible).equals(true);
+      expect(handler.getSelection().getSelectedPlayerItems()).deep.equals([item]);
+      expect(clip.transformAnimationData).deep.equals(original);
+      gizmo.setExcludedItemIds([]);
+      const restored = recordDrawing();
+
+      gizmo.draw(restored.control);
+      expect(restored.calls).deep.equals(baseline.calls);
+      gizmo.dispose();
+    });
+
+    it('filters by ID even after renaming and keeps other selected curves editable', () => {
+      const { item, clip, component, gizmo } = path();
+      const second = sprite();
+      const track = new TransformTrack(player.engine);
+      const secondClip = track.createClip(TransformPlayableAsset);
+      const secondPath = structuredClone(findMotionPaths(item)[0].path);
+
+      for (const values of [secondPath[1], secondPath[2]]) {
+        values.forEach(point => { point[1] += 4; });
+      }
+      secondClip.setData({ ...structuredClone(clip.transformAnimationData), id: secondClip.getInstanceId(),
+        positionOverLifetime: { path: [spec.ValueType.BEZIER_CURVE_PATH, secondPath] } });
+      component.timelineAsset!.tracks.push(track);
+      component.timelineAsset!.markAsChanged();
+      component.setBinding(track, second);
+      component.sampleTime(component.getTime());
+      item.name = second.name = 'Same name';
+      const baseline = recordDrawing();
+
+      gizmo.draw(baseline.control); // Only the second item is selected by sprite().
+      expect(baseline.calls.length).greaterThan(0);
+      select(item, second);
+      gizmo.setExcludedItemIds([item.getInstanceId(), item.getInstanceId(), 'unknown-id']);
+      const filtered = recordDrawing();
+
+      gizmo.draw(filtered.control);
+      expect(filtered.calls).deep.equals(baseline.calls);
+      item.name = 'Renamed while excluded';
+      const renamed = recordDrawing();
+
+      gizmo.draw(renamed.control);
+      expect(renamed.calls).deep.equals(baseline.calls);
+      const original = structuredClone(clip.transformAnimationData);
+      const start = localToView(second, new Vector3(...secondPath[1][0]), second.transform.getParentMatrix());
+      const end = start.clone().add(new Vector2(20, 15));
+
+      gizmo.onMouseDown(down(start));
+      gizmo.onMouseDrag(drag(end));
+      gizmo.setExcludedItemIds([item.getInstanceId()]);
+      gizmo.onMouseUp(down(end));
+      expect(findMotionPaths(second)[0].path).not.deep.equals(secondPath);
+      expect(clip.transformAnimationData).deep.equals(original);
+      expect(actions.filter(action => action.canceled)).length(0);
+      expect(actions.filter(action => action.phase === 'actioncommit')).length(1);
+      expect(handler.getSelection().getSelectedPlayerItems()).deep.equals([item, second]);
+      gizmo.dispose();
+    });
+
+    for (const controlPoint of [false, true]) {
+      it(`immediately rolls back an excluded ${controlPoint ? 'control handle' : 'anchor'} drag and ignores its trailing events`, () => {
+        const { item, clip, gizmo } = path();
+        const original = structuredClone(clip.transformAnimationData);
+        const originalPath = findMotionPaths(item)[0].path;
+        const start = localToView(item, new Vector3(...originalPath[controlPoint ? 2 : 1][1]), item.transform.getParentMatrix());
+        const end = start.clone().add(new Vector2(25, -15));
+
+        gizmo.onMouseDown(down(start));
+        gizmo.onMouseDrag(drag(end));
+        expect(clip.transformAnimationData).not.deep.equals(original);
+        gizmo.setExcludedItemIds([item.getInstanceId()]);
+        expect(clip.transformAnimationData).deep.equals(original);
+        expect(actions.filter(action => action.canceled)).length(1);
+        gizmo.setExcludedItemIds([item.getInstanceId()]);
+        gizmo.setExcludedItemIds([]);
+        gizmo.onMouseDrag(drag(end.clone().add(new Vector2(15, 15))));
+        gizmo.onMouseUp(down(end));
+        expect(clip.transformAnimationData).deep.equals(original);
+        expect(actions.filter(action => action.canceled)).length(1);
+        expect(actions.filter(action => action.phase === 'actioncommit')).length(0);
+        gizmo.onMouseDown(down(start));
+        gizmo.onMouseDrag(drag(end));
+        gizmo.onMouseUp(down(end));
+        expect(clip.transformAnimationData).not.deep.equals(original);
+        expect(actions.filter(action => action.phase === 'actioncommit')).length(1);
+        gizmo.dispose();
+      });
+    }
+
+    it('clears the hover cursor and selected point when excluded, without reviving them on restore', () => {
+      const { item, gizmo } = path();
+      const point = findMotionPaths(item)[0].path[1][1];
+      const start = localToView(item, new Vector3(...point), item.transform.getParentMatrix());
+      const baseline = recordDrawing();
+      let cursor: GestureCursorType | undefined;
+
+      handler.setCursor = result => { cursor = result.type; };
+      gizmo.draw(baseline.control);
+      gizmo.onMouseMove(drag(start));
+      expect(cursor).equals(GestureCursorType.HAND);
+      gizmo.onMouseDown(down(start));
+      gizmo.onMouseUp(down(start));
+      const selected = recordDrawing();
+
+      gizmo.draw(selected.control);
+      expect(selected.calls).not.deep.equals(baseline.calls);
+      gizmo.setExcludedItemIds([item.getInstanceId()]);
+      expect(cursor).equals(GestureCursorType.NORMAL);
+      gizmo.setExcludedItemIds([]);
+      const restored = recordDrawing();
+
+      gizmo.draw(restored.control);
+      expect(restored.calls).deep.equals(baseline.calls);
+      gizmo.dispose();
+    });
+
+    for (const phase of ['actionstart', 'actionupdate'] as const) {
+      it(`safely cancels when an ${phase} listener excludes the active item`, () => {
+        const { item, clip, gizmo } = path();
+        const original = structuredClone(clip.transformAnimationData);
+        const point = findMotionPaths(item)[0].path[1][1];
+        const start = localToView(item, new Vector3(...point), item.transform.getParentMatrix());
+
+        handler.on(phase, event => {
+          if (event.source === gizmo && !event.canceled) {
+            gizmo.setExcludedItemIds([item.getInstanceId()]);
+          }
+        });
+        gizmo.onMouseDown(down(start));
+        gizmo.onMouseDrag(drag(start.clone().add(new Vector2(20, 10))));
+        gizmo.onMouseDrag(drag(start.clone().add(new Vector2(40, 20))));
+        gizmo.onMouseUp(down(start));
+        expect(clip.transformAnimationData).deep.equals(original);
+        expect(actions.filter(action => action.canceled)).length(1);
+        expect(actions.filter(action => action.phase === 'actioncommit')).length(0);
+        gizmo.dispose();
+      });
+    }
+  });
+
   it('resamples edited paths through the asset API while preserving clip metadata and other channels', () => {
     const { item, clip, component } = path();
 

@@ -4,7 +4,7 @@ import type { ShapeDrawingActionEvent } from './gizmos/shape/geometry';
 import type { FrameCreateData, ItemCreateType, TextCreateData } from './gizmos/item-create-gizmo';
 import type { AutoLayoutChangeInfo } from './frame/frame-assisted-layout';
 import type { TransformType } from './gizmos/resize-selection-gizmo/transform-types';
-import type { RulerActionEvent } from './gizmos/ruler-gizmo';
+import type { RulerActionEvent, RulerSelection } from './gizmos/ruler-gizmo';
 import type { CurveActionEvent } from './gizmos/curve-gizmo';
 import type { GradientActionEvent, GradientSelectionEvent } from './gizmos/gradient-gizmo';
 import type { CrystalLatticeActionEvent } from './gizmos/crystal-lattice-gizmo';
@@ -233,6 +233,8 @@ export type GizmoOwnerEvents = {
   actioncommit: [GizmoActionLifecycleEvent],
   /** 渐变色标选中索引或位置百分比变化。 */
   gradientselectionchange: [GradientSelectionEvent],
+  /** 双击已有参考线，供宿主打开精确输入。 */
+  rulerdoubleclick: [GizmoActionEvent & RulerSelection],
   /** 元素层级位置变更事件。 */
   placementchange: [GizmoPlacementChangeEvent],
   /** 画板子元素刷新事件。 */

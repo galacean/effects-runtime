@@ -43,6 +43,7 @@ export class CurveGizmo extends Gizmo {
   private hover?: CurveHit;
   private selected?: CurveHit;
   private session?: CurveSession;
+  private excludedItemIds = new Set<string>();
 
   private get config (): Readonly<CurveConfig> {
     return this._owner.getConfigManager().get(curveConfig);
@@ -52,11 +53,27 @@ export class CurveGizmo extends Gizmo {
     return false;
   }
 
+  /**
+   * 替换不参与曲线绘制和交互的元素 ID 集合；传入空集合恢复默认行为。
+   * 使用 VFXItem.getInstanceId()，不使用元素名称。复制集合，后续修改需再次调用。
+   * 被排除元素的活动拖拽立即取消并回滚；锁定、播放等业务判断由宿主负责。
+   */
+  setExcludedItemIds (itemIds: Iterable<string>): void {
+    this.excludedItemIds = new Set(itemIds);
+    this.refreshInteraction();
+  }
+
   private targets (): MotionPathTarget[] {
-    return this._owner.getSelection().getSelectedPlayerItems().filter(item => item.isVisible).flatMap(findMotionPaths);
+    return this._owner.getSelection().getSelectedPlayerItems()
+      .filter(item => item.isVisible && !this.excludedItemIds.has(item.getInstanceId()))
+      .flatMap(findMotionPaths);
   }
 
   override onUpdate (): void {
+    this.refreshInteraction();
+  }
+
+  private refreshInteraction (): void {
     const targets = this.targets();
     const contains = (hit: CurveHit): boolean =>
       targets.some(target =>
@@ -68,6 +85,7 @@ export class CurveGizmo extends Gizmo {
     }
     if (this.hover && !contains(this.hover)) {
       this.hover = undefined;
+      this._owner.setCursor({ type: GestureCursorType.NORMAL, angle: 0 });
     }
     if (this.selected && !contains(this.selected)) {
       this.selected = undefined;
