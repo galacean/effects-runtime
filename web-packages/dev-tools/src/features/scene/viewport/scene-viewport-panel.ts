@@ -243,6 +243,7 @@ export class SceneViewportPanel extends EditorWindow {
       document.observeEditor('Select objects', () => {
         let changes: GizmoDataChange[] | undefined;
         let canceled = false;
+        let canceledChanges: readonly GizmoDataChange[] | undefined;
 
         document.observeChanges('Transform selection', capture => {
           const mode = handler.getActiveEditMode().id;
@@ -253,6 +254,7 @@ export class SceneViewportPanel extends EditorWindow {
           const collect = (event: { changes?: readonly GizmoDataChange[], canceled?: boolean }) => {
             if (event.changes !== undefined) { changes ??= []; changes.push(...event.changes); }
             canceled ||= !!event.canceled;
+            if (event.canceled) { canceledChanges = event.changes; }
           };
           const onStart = handler.on('actionstart', event => {
             if (event.changes !== undefined) { this.editingAction = true; }
@@ -268,7 +270,7 @@ export class SceneViewportPanel extends EditorWindow {
 
           try { action(); } finally { releases.forEach(release => release()); }
         }, () => changes);
-        if (canceled) { this.editingAction = false; document.cancel(); }
+        if (canceled) { this.editingAction = false; document.cancel(canceledChanges); }
       });
     } catch (error) { sceneWorkspace.report(error); } finally { this.updatingInput = updatingInput; }
   }

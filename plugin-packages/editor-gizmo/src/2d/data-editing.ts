@@ -399,7 +399,8 @@ export function updateDataEdit (state: DataEditState | undefined, canceled = fal
           propertyPath: property.path, before: copy(property.before), after: copy(value) });
       }
     }
-    const compositions = new Map<CompositionComponent, number>();
+    // Setters can replace a bound object even without changing its values (for example gradient stops).
+    const compositions = new Map<CompositionComponent, number>(state.clips.map(source => [source.composition, source.time]));
 
     for (const [source, { data: next, paths }] of edits) {
       source.clip.setData(next);

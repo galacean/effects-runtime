@@ -353,7 +353,8 @@ export class SceneDocument {
       const original: ObjectState = { object: clip, data: { ...current.data, ...this.serializer.normalize(change.before) }, extras: {} };
       const result: ObjectState = { object: clip, data: { ...current.data, ...this.serializer.normalize(change.after) }, extras: {} };
 
-      before.set(clip, this.runtimeEdits.get(clip)?.after ?? original); after.set(clip, result);
+      if (!before.has(clip)) { before.set(clip, this.runtimeEdits.get(clip)?.after ?? original); }
+      after.set(clip, result);
       this.gizmoCompositions.add(change.compositionId);
     }
     // Clip edits already preserve their sampled properties. Auto Key handles the remaining fields.
@@ -520,10 +521,24 @@ export class SceneDocument {
     this.commit(true); this.history.redo();
   }
 
-  cancel (): void {
+  cancel (changes: readonly GizmoDataChange[] = []): void {
     const transaction = this.transaction;
 
     if (!transaction || this.restoring) { return; }
+    // A canceled gizmo has already restored its values, including independent layout movement.
+    // Carry those static fields into both rollback representations before restoring the document.
+    for (const change of changes) {
+      if (change.kind !== 'value') { continue; }
+      const target = this.serializer.object(change.targetId);
+      const edit = target && this.runtimeEdits.get(target);
+
+      if (!target || !edit) { continue; }
+      const previous = { ...edit.before, data: jsonData(edit.before.data), extras: jsonData(edit.before.extras) };
+
+      this.serializer.preserveProperty(new Map([[target, this.serializer.read(target)]]), new Map([[target, edit.before]]),
+        { target, path: change.propertyPath });
+      if (transaction.before) { this.serializer.patch(transaction.before.scene, transaction.before.editor, previous, edit.before); }
+    }
     this.transaction = undefined; this.scopes.clear(); this.runtimeEdits.clear(); this.sequenceStates.clear();
     this.restore(transaction.before, Array.from(transaction.mutations.values()), false, transaction.states);
     this.version = transaction.version;

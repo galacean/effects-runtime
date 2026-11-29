@@ -328,7 +328,7 @@ export class GradientGizmo extends Gizmo {
     if (hit.type === 'add' && !existing && paint.gradientStops.stops.length >= 8) {
       return;
     }
-    if (!this.beginDataEdit(hit.type === 'add')) { return; }
+    if (!this.beginDataEdit(hit.type === 'add' && !existing)) { return; }
     const original = getGradientPaint(this.component, this.paintKind, this.paintIndex)!;
     const selected = this.selected;
 
@@ -427,6 +427,10 @@ export class GradientGizmo extends Gizmo {
       if (this.hasAnimatedStops()) {
         const stops = paint.gradientStops.stops, index = stops.indexOf(hit.stop);
 
+        // Other animated positions can cross this stop at a later sample. Keep their order stable.
+        if (this.dataEdit?.properties.some(property => property.path.includes('.gradientStops.')
+          && property.path.endsWith('.time') && !property.path.endsWith(`.stops.${index}.time`)
+          && (property.binding || property.blocked))) { return; }
         if (index > 0 && ratio <= stops[index - 1].time || index + 1 < stops.length && ratio >= stops[index + 1].time) { return; }
       }
       hit.stop.time = ratio;

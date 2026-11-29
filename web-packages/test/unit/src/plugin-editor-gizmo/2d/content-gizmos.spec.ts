@@ -1717,7 +1717,8 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     const { item, component: shape, gizmo } = gradient();
     const paint = getGradientPaint(shape, 'fill', 0)!;
 
-    paint.gradientStops.stops.splice(1, 0, { time: 0.5, color: new math.Color(0, 1, 0, 1) });
+    paint.gradientStops.stops.splice(1, 0, { time: 0.5, color: new math.Color(0, 1, 0, 1) },
+      { time: 0.8, color: new math.Color(1, 1, 0, 1) });
     setGradientPaint(shape, 'fill', 0, paint);
     const component = composition.sceneRoot.getComponent(CompositionComponent);
     const timeline = new TimelineAsset(player.engine);
@@ -1737,8 +1738,23 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
 
     gizmo.onMouseDown(down(add)); gizmo.onMouseUp(down(add));
     expect(component.state).equals(PlayState.Playing);
-    expect(getGradientPaint(shape, 'fill', 0)!.gradientStops.stops).length(3);
+    expect(getGradientPaint(shape, 'fill', 0)!.gradientStops.stops).length(4);
     expect(actions).length(0);
+    // Selecting an existing stop from the insertion lane must not be treated as adding one.
+    const existing = localToView(item, new Vector3()).add(new Vector2(0, 21));
+
+    gizmo.selectStop(0);
+    gizmo.onMouseDown(down(existing)); gizmo.onMouseUp(down(existing));
+    expect(gizmo.selectedStopIndex).equals(1);
+    expect(getGradientPaint(shape, 'fill', 0)!.gradientStops.stops).length(4);
+    // A neighbor animates from .5 to .6; moving .8 to .54 would cross it later.
+    const neighbor = localToView(item, new Vector3(0.72, 0, 0)).add(new Vector2(0, 12));
+    const crossing = localToView(item, new Vector3(0.096, 0, 0)).add(new Vector2(0, 12));
+
+    gizmo.onMouseDown(down(neighbor)); gizmo.onMouseDrag(drag(crossing)); gizmo.onMouseUp(down(crossing));
+    component.sampleTime(2);
+    expect(getGradientPaint(shape, 'fill', 0)!.gradientStops.stops.map(stop => stop.time)).deep.equals([0, 0.55, 0.8, 1]);
+    component.sampleTime(0); component.play();
     const serializer = new SceneSerializer(composition);
 
     for (const object of [item, ...item.components, component]) { object.definition = serializer.read(object).data; }
@@ -2057,6 +2073,50 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     gizmo.dispose();
   });
 
+  it('saves animated scale and position from one group gesture and restores the whole clip through history', () => {
+    const { item, component, clip } = path();
+
+    clip.setData({ ...clip.transformAnimationData, sizeOverLifetime: { size: [spec.ValueType.LINE, [[0, 1], [1, 2]]] } });
+    component.timelineAsset!.markAsChanged(); component.sampleTime(4);
+    const second = sprite();
+
+    second.setPosition(2, -1, 0); select(item, second);
+    const serializer = new SceneSerializer(composition);
+    const original = serializer.read(clip).data;
+
+    for (const object of [item, second, component]) { object.definition = serializer.read(object).data; }
+    const document = new SceneDocument(composition, { compositionId: 'scene', items: [], components: [], miscs: [],
+      compositions: [{ id: 'scene', children: [], components: [], duration: 6, endBehavior: spec.EndBehavior.freeze }] } as unknown as spec.JSONScene);
+    const resize = new ResizeSelectionGizmo(handler), gizmo = new TransformHandlesGizmo(handler, resize);
+    let changes: readonly GizmoDataChange[] | undefined;
+
+    for (const phase of ['actionstart', 'actionupdate', 'actioncommit'] as const) { handler.on(phase, event => { changes = event.changes; }); }
+    const observe = (action: () => void) => document.observeChanges('Scale group', capture => {
+      capture([item, second]); changes = undefined; action();
+    }, () => changes);
+
+    resize.refreshWireframeBySelectedItems();
+    const start = getTransformedBoxCorners(resize.wireframe.transform!)[0];
+    const center = resize.wireframe.anchor.clone();
+    const end = center.clone().add(start.clone().subtract(center).multiply(1.5));
+
+    observe(() => gizmo.onMouseDown(down(start, { altPressed: true })));
+    observe(() => gizmo.onMouseDrag(drag(end, false, true)));
+    observe(() => gizmo.onMouseUp(down(end)));
+    document.commit(true);
+    const edited = serializer.read(clip).data;
+
+    expect(edited.positionOverLifetime).not.deep.equals(original.positionOverLifetime);
+    expect(edited.sizeOverLifetime).not.deep.equals(original.sizeOverLifetime);
+    expect((document.scene.miscs.find(data => data.id === clip.getInstanceId()) as spec.TransformPlayableAssetData).sizeOverLifetime).deep.equals(edited.sizeOverLifetime);
+    document.undo();
+    expect(serializer.read(clip).data).deep.equals(original);
+    expect(document.canUndo).equals(false);
+    document.redo();
+    expect(serializer.read(clip).data).deep.equals(edited);
+    gizmo.dispose(); resize.dispose(); document.dispose();
+  });
+
   for (const axis of ['free', 'x', 'y']) {
     it(`restores the translated path and element after canceling a ${axis} drag`, () => {
       const { item, component } = path();
@@ -2129,6 +2189,12 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     const { item, component, clip } = path();
     const parent = DefaultVFXItems.createEmpty(composition);
     const track = component.timelineAsset!.flattenedTracks.find(track => track.getClips().includes(clip))!;
+    const sharedTrack = new TransformTrack(player.engine);
+
+    sharedTrack.addClip(clip);
+    component.timelineAsset!.tracks.push(sharedTrack);
+    component.timelineAsset!.markAsChanged();
+    component.setBinding(sharedTrack, item);
     const extraPaths: spec.FixedVec3Expression[] = [
       [spec.ValueType.LINEAR_PATH, [[[0, 0, 0, 1], [1, 1, 1, 0]], [[1, 2, 0], [3, 4, 0]]]],
       [spec.ValueType.CONSTANT_VEC3, [4, 5, 0]],
@@ -2153,6 +2219,23 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     for (const object of [item, parent, ...item.components, component]) { object.definition = serializer.read(object).data; }
     const document = new SceneDocument(composition, { compositionId: 'scene', items: [], components: [], miscs: [],
       compositions: [{ id: 'scene', children: [], components: [], duration: 6, endBehavior: spec.EndBehavior.freeze }] } as unknown as spec.JSONScene);
+
+    const originalScene = structuredClone(document.scene);
+    const originalClip = serializer.read(clip).data;
+    const invalidParent = DefaultVFXItems.createEmpty(composition);
+    const other = DefaultVFXItems.createEmpty(composition);
+
+    invalidParent.transform.setScale(0, 1, 1);
+    expect(editSceneStructure(document, 'Failed multi-item drop', () => {
+      attachPreservingWorld(item, parent);
+      attachPreservingWorld(other, invalidParent);
+    }, true)).equals(false);
+    expect(item.parent).equals(originalParent);
+    expect(serializer.read(clip).data).deep.equals(originalClip);
+    extraClips.forEach((extra, i) => expect(extra.transformAnimationData.positionOverLifetime!.path).deep.equals(extraPaths[i]));
+    expect(document.scene).deep.equals(originalScene);
+    expect(document.canUndo).equals(false);
+    other.dispose(); invalidParent.dispose();
 
     expect(editSceneStructure(document, 'Move into frame', () => attachPreservingWorld(item, parent), true)).equals(true);
     document.commit(true);
@@ -2181,7 +2264,7 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
 
       expect(saved.positionOverLifetime!.path).deep.equals(path);
     });
-    const editedExtras = extraClips.map(extra => structuredClone(extra.transformAnimationData));
+    const editedExtras = extraClips.map(extra => serializer.read(extra).data);
 
     component.sampleTime(2);
     expect(item.transform.getWorldPosition().distance(new Vector3(...original.paths[0].path[1][0]).applyMatrix(original.parentMatrix))).lessThan(1e-5);
@@ -2194,7 +2277,7 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     document.redo();
     expect(item.parent?.getInstanceId()).equals(parent.getInstanceId());
     expect(findMotionPaths(item)[0].path).deep.equals(moved);
-    extraClips.forEach((extra, i) => expect(extra.transformAnimationData).deep.equals(editedExtras[i]));
+    extraClips.forEach((extra, i) => expect(serializer.read(extra).data).deep.equals(editedExtras[i]));
     document.dispose();
   });
 
@@ -3312,9 +3395,19 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
       const rotation = item.transform.rotation.clone();
       const press = down(start);
 
-      gizmo.onMouseDown(press);
+      item.definition = new SceneSerializer(composition).read(item).data;
+      const document = new SceneDocument(composition, { compositionId: 'scene', items: [], components: [], miscs: [],
+        compositions: [{ id: 'scene', children: [], components: [], duration: 6, endBehavior: spec.EndBehavior.freeze }] } as unknown as spec.JSONScene);
+      let changes: readonly GizmoDataChange[] | undefined;
+
+      for (const phase of ['actionstart', 'actionupdate', 'actioncommit'] as const) { handler.on(phase, event => { changes = event.changes; }); }
+      const observe = (action: () => void) => document.observeChanges('Resize or rotate', capture => {
+        capture([item]); changes = undefined; action();
+      }, () => changes);
+
+      observe(() => gizmo.onMouseDown(press));
       expect(press.isAccepted()).equals(true);
-      gizmo.onMouseDrag(drag(end));
+      observe(() => gizmo.onMouseDrag(drag(end)));
       expect([...item.transform.getWorldMatrix().elements]).not.deep.equals(matrix);
       if (operation === 'resize') {
         const position = item.transform.position;
@@ -3322,13 +3415,19 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
         item.transform.setPosition(position.x + 0.75, position.y - 0.5, position.z);
         matrix[12] += 0.75; matrix[13] -= 0.5;
       }
-      gizmo.onKeyDown(key());
+      observe(() => gizmo.onKeyDown(key()));
+      document.cancel(changes);
       gizmo.onMouseDrag(drag(end));
       gizmo.onMouseUp(down(end));
       item.transform.getWorldMatrix().elements.forEach((value, index) => expect(value).closeTo(matrix[index], 1e-5));
       expect(item.transform.rotation.toArray()).deep.equals(rotation.toArray());
       expect(actions.filter(action => action.phase === 'actioncommit')).length(0);
       expect(actions.at(-1)?.canceled).equals(true);
+      const saved = document.scene.items.find(data => data.id === document.serializer.id(item))!;
+
+      expect(saved.transform!.position).deep.equals({ x: matrix[12], y: matrix[13], z: matrix[14] });
+      expect(document.canUndo).equals(false);
+      document.dispose();
       gizmo.dispose();
       resize.dispose();
     });

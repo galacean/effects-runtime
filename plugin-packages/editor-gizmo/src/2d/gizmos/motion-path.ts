@@ -78,8 +78,14 @@ export function findMotionPaths (item: VFXItem): MotionPathTarget[] {
 /** 换父级前转换全部片段的位置坐标，包括非当前片段、单点和旧版路径。 */
 export function rebaseMotionPaths (item: VFXItem, matrix: Matrix4): void {
   const point = new Vector3();
+  const rebased = new Set<TransformPlayableAsset>();
 
   for (const { clip, composition } of findTransformClips(item)) {
+    if (rebased.has(clip)) {
+      composition.timelineAsset?.markAsChanged();
+
+      continue;
+    }
     const data = cloneConfigValue(clip.transformAnimationData);
     const path = data.positionOverLifetime?.path;
 
@@ -91,7 +97,7 @@ export function rebaseMotionPaths (item: VFXItem, matrix: Matrix4): void {
       point.set(value[0], value[1], value[2]).applyMatrix(matrix);
       value[0] = point.x; value[1] = point.y; value[2] = point.z;
     }
-    clip.setData(data); composition.timelineAsset?.markAsChanged();
+    clip.setData(data); rebased.add(clip); composition.timelineAsset?.markAsChanged();
   }
 }
 

@@ -1,4 +1,4 @@
-import type { EffectsObject } from '@galacean/effects';
+import type { EffectsObject, spec } from '@galacean/effects';
 import { Component, CompositionComponent, PostProcessVolume, TransformPlayableAsset, VFXItem, math } from '@galacean/effects';
 import { rebaseMotionPaths } from '@galacean/effects-plugin-editor-gizmo';
 import type { SceneDocument } from '../document/scene-document';
@@ -37,7 +37,8 @@ function restorePlacements (target: Graph, other: Graph): void {
     item.transform.fromData(entry.transform);
     if (entry.parent) { item.orderInParent = entry.index; }
   }
-  for (const object of target.states.keys()) {
+  for (const [object, state] of target.states) {
+    if (object instanceof TransformPlayableAsset) { object.setData(state.data as spec.TransformPlayableAssetData); }
     if (object instanceof CompositionComponent) { object.timelineAsset?.markAsChanged(); }
   }
 }
