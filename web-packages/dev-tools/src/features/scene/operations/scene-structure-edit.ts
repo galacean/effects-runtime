@@ -13,10 +13,14 @@ function capture (document: SceneDocument): Graph {
   const placements = new Map<VFXItem, Placement>();
 
   for (const object of document.serializer.sceneObjects()) {
-    if (object instanceof TransformPlayableAsset) { states.set(object, document.serializer.read(object)); }
+    if (object instanceof TransformPlayableAsset) {
+      states.set(object, document.serializer.read(object));
+    }
   }
   for (const [object, state] of states) {
-    if (object instanceof VFXItem) { placements.set(object, { parent: object.parent, index: object.parent?.children.indexOf(object) ?? 0, transform: state.data.transform }); }
+    if (object instanceof VFXItem) {
+      placements.set(object, { parent: object.parent, index: object.parent?.children.indexOf(object) ?? 0, transform: state.data.transform });
+    }
   }
 
   return { states, placements };
@@ -33,13 +37,21 @@ function restorePlacements (target: Graph, other: Graph): void {
   for (const item of changed) {
     const entry = target.placements.get(item);
 
-    if (!entry) { continue; }
+    if (!entry) {
+      continue;
+    }
     item.transform.fromData(entry.transform);
-    if (entry.parent) { item.orderInParent = entry.index; }
+    if (entry.parent) {
+      item.orderInParent = entry.index;
+    }
   }
   for (const [object, state] of target.states) {
-    if (object instanceof TransformPlayableAsset) { object.setData(state.data as spec.TransformPlayableAssetData); }
-    if (object instanceof CompositionComponent) { object.timelineAsset?.markAsChanged(); }
+    if (object instanceof TransformPlayableAsset) {
+      object.setData(state.data as spec.TransformPlayableAssetData);
+    }
+    if (object instanceof CompositionComponent) {
+      object.timelineAsset?.markAsChanged();
+    }
   }
 }
 
@@ -48,11 +60,15 @@ export function rootItems (items: VFXItem[]): VFXItem[] {
 }
 
 export function attachPreservingWorld (item: VFXItem, parent: VFXItem): void {
-  if (item.parent === parent) { return; }
+  if (item.parent === parent) {
+    return;
+  }
   const world = item.transform.getWorldMatrix().clone();
   const matrix = parent.transform.getWorldMatrix().clone();
 
-  if (Math.abs(matrix.determinant()) < 1e-10) { throw new Error('Cannot attach to an item with zero scale.'); }
+  if (Math.abs(matrix.determinant()) < 1e-10) {
+    throw new Error('Cannot attach to an item with zero scale.');
+  }
   // Reparenting changes coordinates, not the other keys' world positions.
   matrix.invert();
   rebaseMotionPaths(item, matrix.clone().multiply(item.transform.getParentMatrix() ?? new math.Matrix4()));
@@ -63,26 +79,39 @@ export function attachPreservingWorld (item: VFXItem, parent: VFXItem): void {
 
 export function editSceneStructure (document: SceneDocument, label: string, action: () => void, continueTransaction = false): boolean {
 
-  if (sceneWorkspace.busy || document.restoring) { return false; }
-  if (!continueTransaction) { sceneWorkspace.flushEdits(); document.commit(true); }
+  if (sceneWorkspace.busy || document.restoring) {
+    return false;
+  }
+  if (!continueTransaction) {
+    sceneWorkspace.flushEdits();
+    document.commit(true);
+  }
   const before = capture(document);
   let after: Graph | undefined;
   let success = false;
 
   document.observeEditor(label, () => {
     document.begin(label);
-    document.recordMutation({}, { undo: () => restorePlacements(before, after ?? capture(document)), redo: () => { if (after) { restorePlacements(after, before); } },
-      valid: () => [...Array.from(before.placements.keys()), ...Array.from(after?.placements.keys() ?? [])].every(item => item.isRegistered), bytes: before.placements.size * 256 });
+    document.recordMutation({}, { undo: () => restorePlacements(before, after ?? capture(document)), redo: () => {
+      if (after) {
+        restorePlacements(after, before);
+      }
+    },
+    valid: () => [...Array.from(before.placements.keys()), ...Array.from(after?.placements.keys() ?? [])].every(item => item.isRegistered), bytes: before.placements.size * 256 });
     try {
       action(); document.serializer.stabilizeRenderOrder(document.scene); after = capture(document);
-      if (Array.from(after.states.keys()).some(object => object instanceof PostProcessVolume && !before.states.has(object))) { document.setPostProcessingEnabled(true); }
+      if (Array.from(after.states.keys()).some(object => object instanceof PostProcessVolume && !before.states.has(object))) {
+        document.setPostProcessingEnabled(true);
+      }
       document.refreshRenderSettings();
       const removed = new Set(Array.from(before.states).filter(([object]) => !after!.states.has(object) && (object instanceof VFXItem || object instanceof Component)).map(([, state]) => state.data.id));
 
       for (const [object, state] of after.states) {
         const previous = before.states.get(object);
 
-        if (previous) { document.recordObject(label, previous, state); } else if (object.definition.id && (object instanceof VFXItem || object instanceof Component)) {
+        if (previous) {
+          document.recordObject(label, previous, state);
+        } else if (object.definition.id && (object instanceof VFXItem || object instanceof Component)) {
           document.serializer.put(document.scene, state.data, object);
           document.editor.objects[state.data.id] = state.extras;
           document.serializer.patch(document.scene, document.editor, state, state);
@@ -96,7 +125,9 @@ export function editSceneStructure (document: SceneDocument, label: string, acti
         composition.components = composition.components?.filter(component => !removed.has(component.id));
         const owner = document.composition.items.find(item => document.serializer.id(item) + ':composition' === composition.id);
 
-        if (owner) { composition.children = owner.children.filter(item => item.definition.id).map(item => document.serializer.reference(item)); }
+        if (owner) {
+          composition.children = owner.children.filter(item => item.definition.id).map(item => document.serializer.reference(item));
+        }
       }
       const root = document.scene.compositions.find(entry => entry.id === document.scene.compositionId)!;
 
@@ -106,7 +137,9 @@ export function editSceneStructure (document: SceneDocument, label: string, acti
       document.cancel(); sceneWorkspace.report(error);
     }
   });
-  if (success) { sceneWorkspace.onRestored(); }
+  if (success) {
+    sceneWorkspace.onRestored();
+  }
 
   return success;
 }

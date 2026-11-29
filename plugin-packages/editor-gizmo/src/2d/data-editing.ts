@@ -49,7 +49,9 @@ function field (object: unknown, path: string): { parent: Record<string, unknown
   let parent: unknown = object;
 
   for (const key of parts.slice(0, -1)) {
-    if (!parent || typeof parent !== 'object') { return; }
+    if (!parent || typeof parent !== 'object') {
+      return;
+    }
     parent = (parent as Record<string, unknown>)[key];
   }
 
@@ -63,9 +65,15 @@ function read (object: unknown, path: string): unknown {
 }
 
 function valueOf (value: unknown): Value {
-  if (typeof value === 'number') { return value; }
-  if (Array.isArray(value) && value.every(axis => typeof axis === 'number')) { return [...value]; }
-  if (!value || typeof value !== 'object') { return []; }
+  if (typeof value === 'number') {
+    return value;
+  }
+  if (Array.isArray(value) && value.every(axis => typeof axis === 'number')) {
+    return [...value];
+  }
+  if (!value || typeof value !== 'object') {
+    return [];
+  }
   const fields = value as Record<string, unknown>;
   const keys = 'r' in value ? ['r', 'g', 'b', 'a'] : ['x', 'y', 'z', 'w'];
 
@@ -103,7 +111,9 @@ function definitionPath (property: PropertyEdit): string {
 function boundObject (composition: CompositionComponent, track: TrackAsset): object | undefined {
   const own = composition.getBinding(track);
 
-  if (own) { return own; }
+  if (own) {
+    return own;
+  }
   const parent = track.parent && boundObject(composition, track.parent);
 
   return parent && track.resolveBoundObject(parent);
@@ -113,20 +123,28 @@ function animationPath (target: EffectsObject, path: string, track: TrackAsset, 
   if (clip instanceof TransformPlayableAsset && track instanceof TransformTrack && target instanceof VFXItem) {
     const data = clip.transformAnimationData;
 
-    if (path === 'transform.position' && data.positionOverLifetime?.path !== undefined) { return 'positionOverLifetime.path'; }
+    if (path === 'transform.position' && data.positionOverLifetime?.path !== undefined) {
+      return 'positionOverLifetime.path';
+    }
     if (path.startsWith('transform.rotation.')) {
       const axis = path.slice(-1);
 
-      if ((axis === 'z' || data.rotationOverLifetime?.separateAxes) && read(data, 'rotationOverLifetime.' + axis) !== undefined) { return 'rotationOverLifetime.' + axis; }
+      if ((axis === 'z' || data.rotationOverLifetime?.separateAxes) && read(data, 'rotationOverLifetime.' + axis) !== undefined) {
+        return 'rotationOverLifetime.' + axis;
+      }
     }
     if (path.startsWith('transform.scale.')) {
       const axis = path.slice(-1);
       const source = data.sizeOverLifetime?.separateAxes ? axis : 'size';
 
-      if (read(data, 'sizeOverLifetime.' + source) !== undefined) { return 'sizeOverLifetime.' + source; }
+      if (read(data, 'sizeOverLifetime.' + source) !== undefined) {
+        return 'sizeOverLifetime.' + source;
+      }
     }
   }
-  if (track instanceof PropertyTrack && track.definition.path === path && clip.definition.curveData !== undefined) { return 'curveData'; }
+  if (track instanceof PropertyTrack && track.definition.path === path && clip.definition.curveData !== undefined) {
+    return 'curveData';
+  }
 }
 
 /** Only the fields the current tool can change are captured; no scene-wide snapshots. */
@@ -156,7 +174,9 @@ export function beginDataEdit (targets: DataEditTarget[], pause = true): DataEdi
     for (const path of paths) {
       const initial = read(target, path);
 
-      if (initial === undefined) { continue; }
+      if (initial === undefined) {
+        continue;
+      }
       const value = valueOf(initial);
       const property: PropertyEdit = { item, target, path, before: value, previous: value, base: undefined, touched: false, blocked: false };
 
@@ -174,7 +194,9 @@ export function beginDataEdit (targets: DataEditTarget[], pause = true): DataEdi
         if (sourcePath === undefined) {
           const boundPath: unknown = source.track instanceof PropertyTrack ? source.track.definition.path : undefined;
 
-          if (typeof boundPath === 'string' && (boundPath.startsWith(path + '.') || path.startsWith(boundPath + '.'))) { overlapping = true; }
+          if (typeof boundPath === 'string' && (boundPath.startsWith(path + '.') || path.startsWith(boundPath + '.'))) {
+            overlapping = true;
+          }
 
           return [];
         }
@@ -195,7 +217,11 @@ export function beginDataEdit (targets: DataEditTarget[], pause = true): DataEdi
           let local = time - match.clip.start;
 
           if (local > match.clip.duration) {
-            if (match.clip.endBehavior === spec.EndBehavior.restart) { local %= match.clip.duration; } else { local = match.clip.duration; }
+            if (match.clip.endBehavior === spec.EndBehavior.restart) {
+              local %= match.clip.duration;
+            } else {
+              local = match.clip.duration;
+            }
           }
           source = { ...match, item, target, before: copy(match.clip instanceof TransformPlayableAsset ? match.clip.transformAnimationData : match.clip.definition as ClipData),
             time, normalizedTime: local / match.clip.duration };
@@ -216,7 +242,9 @@ export function beginDataEdit (targets: DataEditTarget[], pause = true): DataEdi
     }
   }
 
-  if (pause) { pauseDataEdit(state); }
+  if (pause) {
+    pauseDataEdit(state);
+  }
 
   return state;
 }
@@ -227,19 +255,31 @@ export function pauseDataEdit (state: DataEditState): void {
 }
 
 function keyTimes (expression: unknown): number[] {
-  if (!Array.isArray(expression)) { return []; }
+  if (!Array.isArray(expression)) {
+    return [];
+  }
   const [type, data] = expression as [unknown, unknown];
 
-  if (!Array.isArray(data)) { return []; }
-  if (type === spec.ValueType.LINE) { return data.flatMap((point: unknown) => Array.isArray(point) && typeof point[0] === 'number' ? [point[0]] : []); }
-  if (type === spec.ValueType.BEZIER_CURVE) { return new BezierCurve(data as spec.BezierValue[1]).getKeyFrames().map(key => key.time); }
-  if (type === spec.ValueType.VECTOR2_CURVE || type === spec.ValueType.VECTOR3_CURVE) { return data.flatMap(keyTimes); }
+  if (!Array.isArray(data)) {
+    return [];
+  }
+  if (type === spec.ValueType.LINE) {
+    return data.flatMap((point: unknown) => Array.isArray(point) && typeof point[0] === 'number' ? [point[0]] : []);
+  }
+  if (type === spec.ValueType.BEZIER_CURVE) {
+    return new BezierCurve(data as spec.BezierValue[1]).getKeyFrames().map(key => key.time);
+  }
+  if (type === spec.ValueType.VECTOR2_CURVE || type === spec.ValueType.VECTOR3_CURVE) {
+    return data.flatMap(keyTimes);
+  }
 
   return [];
 }
 
 function hasKeyframe (expression: unknown, time: number): boolean {
-  if (!Array.isArray(expression)) { return false; }
+  if (!Array.isArray(expression)) {
+    return false;
+  }
   if (expression[0] === spec.ValueType.VECTOR2_CURVE || expression[0] === spec.ValueType.VECTOR3_CURVE) {
     return Array.isArray(expression[1]) && expression[1].every((channel: unknown) => hasKeyframe(channel, time));
   }
@@ -279,7 +319,9 @@ export function transformEditTargets (items: VFXItem[], geometry = false): DataE
       const paths: string[] = [];
 
       for (const [key, value] of Object.entries(shape.shape)) {
-        if (typeof value === 'number') { paths.push('shape.' + key); } else if (['points', 'easingIns', 'easingOuts'].includes(key) && Array.isArray(value)) {
+        if (typeof value === 'number') {
+          paths.push('shape.' + key);
+        } else if (['points', 'easingIns', 'easingOuts'].includes(key) && Array.isArray(value)) {
           paths.push(...value.map((_, i) => `shape.${key}.${i}`));
         }
       }
@@ -316,10 +358,14 @@ function restoreValue (property: PropertyEdit): void {
   }
   const slot = field(target, path);
 
-  if (!slot) { return; }
+  if (!slot) {
+    return;
+  }
   const current = slot.parent[slot.key];
 
-  if (typeof before === 'number') { slot.parent[slot.key] = before; } else if (current && typeof current === 'object') {
+  if (typeof before === 'number') {
+    slot.parent[slot.key] = before;
+  } else if (current && typeof current === 'object') {
     const fields = current as Record<string, unknown>;
     const keys = 'r' in current ? ['r', 'g', 'b', 'a'] : ['x', 'y', 'z', 'w'];
 
@@ -329,7 +375,9 @@ function restoreValue (property: PropertyEdit): void {
 
 /** Writes all affected clips before evaluating; returned data never shares mutable asset storage. */
 export function updateDataEdit (state: DataEditState | undefined, canceled = false, restoreValues = true): GizmoDataChange[] {
-  if (!state) { return []; }
+  if (!state) {
+    return [];
+  }
   const values = new Map(state.properties.map(property => [property, canceled ? property.before : readValue(property)]));
   const edits = new Map<ClipEdit, { data: ClipData, paths: string[] }>();
   const changes: GizmoDataChange[] = [];
@@ -344,26 +392,44 @@ export function updateDataEdit (state: DataEditState | undefined, canceled = fal
       }
       for (const property of properties) {
         if (active) {
-          if (!property.binding) { createVertexTrack(state, property, reference); }
+          if (!property.binding) {
+            createVertexTrack(state, property, reference);
+          }
           keyed.add(property);
         }
         const created = property.binding?.source.created;
 
-        if (created) { created.active = active; }
+        if (created) {
+          created.active = active;
+        }
       }
     }
     for (const property of state.properties) {
       const value = values.get(property)!, different = !equal(value, property.before);
 
-      if (canceled && restoreValues && !equal(readValue({ ...property, previous: property.before }), property.before)) { restoreValue(property); }
+      if (canceled && restoreValues && !equal(readValue({ ...property, previous: property.before }), property.before)) {
+        restoreValue(property);
+      }
       // FFD and resize setters write every base, including unchanged animated vertices.
       const base = (property.binding || property.blocked) && field(property.target.definition, definitionPath(property));
       const baseChanged = !!base && !equal(valueOf(base.parent[base.key]), valueOf(property.base), 0);
 
-      if (base && baseChanged) { if (property.base === undefined) { delete base.parent[base.key]; } else { base.parent[base.key] = copy(property.base); } }
-      if (!different && !property.touched && !keyed.has(property) && !property.binding?.source.created && !(property.binding && baseChanged)) { continue; }
-      if (property.blocked && different) { throw new Error(`Cannot uniquely edit the animation driving ${property.path}.`); }
-      if (!(typeof value === 'number' ? [value] : value).every(Number.isFinite)) { throw new Error('Invalid edited value.'); }
+      if (base && baseChanged) {
+        if (property.base === undefined) {
+          delete base.parent[base.key];
+        } else {
+          base.parent[base.key] = copy(property.base);
+        }
+      }
+      if (!different && !property.touched && !keyed.has(property) && !property.binding?.source.created && !(property.binding && baseChanged)) {
+        continue;
+      }
+      if (property.blocked && different) {
+        throw new Error(`Cannot uniquely edit the animation driving ${property.path}.`);
+      }
+      if (!(typeof value === 'number' ? [value] : value).every(Number.isFinite)) {
+        throw new Error('Invalid edited value.');
+      }
       property.touched = true;
       property.previous = value;
       const binding = property.binding;
@@ -410,11 +476,18 @@ export function updateDataEdit (state: DataEditState | undefined, canceled = fal
         const index = timeline.tracks.indexOf(track);
 
         if (source.created.active && index < 0) {
-          track.registerObject(); clip.registerObject(); timeline.tracks.push(track);
-          timeline.markAsChanged(); composition.setBinding(track, source.target);
+          track.registerObject();
+          clip.registerObject();
+          timeline.tracks.push(track);
+          timeline.markAsChanged();
+          composition.setBinding(track, source.target);
         } else if (!source.created.active) {
-          if (index >= 0) { timeline.tracks.splice(index, 1); }
-          composition.clearBinding(track); track.dispose(); clip.dispose();
+          if (index >= 0) {
+            timeline.tracks.splice(index, 1);
+          }
+          composition.clearBinding(track);
+          track.dispose();
+          clip.dispose();
         }
       }
       compositions.set(source.composition, source.time);
@@ -426,10 +499,14 @@ export function updateDataEdit (state: DataEditState | undefined, canceled = fal
     }
     for (const [composition, time] of compositions) { composition.timelineAsset?.markAsChanged(); composition.sampleTime(time); }
     for (const target of new Set(state.properties.map(property => property.target))) {
-      if (target instanceof Component) { target.onApplyAnimationProperties(); }
+      if (target instanceof Component) {
+        target.onApplyAnimationProperties();
+      }
     }
   } catch (error) {
-    if (!canceled) { updateDataEdit(state, true); }
+    if (!canceled) {
+      updateDataEdit(state, true);
+    }
     throw error;
   }
 
@@ -472,9 +549,15 @@ function encode (keys: Keyframe[]): spec.BezierValue {
         ? [spec.BezierKeyframeType.HOLD, [...left, ...point], spec.BezierKeyframeType.EASE_IN]
         : [spec.BezierKeyframeType.HOLD, point, spec.BezierKeyframeType.LINE];
     }
-    if (incoming && outgoing) { return [spec.BezierKeyframeType.EASE, [...left, ...point, ...right]]; }
-    if (incoming) { return [spec.BezierKeyframeType.EASE_IN, [...left, ...point]]; }
-    if (outgoing) { return [spec.BezierKeyframeType.EASE_OUT, [...point, ...right]]; }
+    if (incoming && outgoing) {
+      return [spec.BezierKeyframeType.EASE, [...left, ...point, ...right]];
+    }
+    if (incoming) {
+      return [spec.BezierKeyframeType.EASE_IN, [...left, ...point]];
+    }
+    if (outgoing) {
+      return [spec.BezierKeyframeType.EASE_OUT, [...point, ...right]];
+    }
 
     return [spec.BezierKeyframeType.LINE, point];
   });
@@ -486,11 +569,15 @@ function encode (keys: Keyframe[]): spec.BezierValue {
 function insert (keys: Keyframe[], time: number, sample: number): number {
   const existing = keys.findIndex(key => Math.abs(key.time - time) <= epsilon);
 
-  if (existing >= 0) { return existing; }
+  if (existing >= 0) {
+    return existing;
+  }
   let index = keys.findIndex(key => key.time > time);
   const key = makeKey(time, sample);
 
-  if (index < 0) { index = keys.length; }
+  if (index < 0) {
+    index = keys.length;
+  }
   const left = keys[index - 1], right = keys[index];
 
   if (left && right) {
@@ -502,7 +589,11 @@ function insert (keys: Keyframe[], time: number, sample: number): number {
       for (let i = 0; i < 35; i++) {
         const middle = (low + high) / 2;
 
-        if (split(points, middle)[2][0] < time) { low = middle; } else { high = middle; }
+        if (split(points, middle)[2][0] < time) {
+          low = middle;
+        } else {
+          high = middle;
+        }
       }
       const parts = split(points, (low + high) / 2);
       const set = (target: Keyframe, incoming: boolean, point: number[], interval: number) => {
@@ -520,7 +611,9 @@ function insert (keys: Keyframe[], time: number, sample: number): number {
     }
   } else {
     key.interpolationMode = InterpolationMode.Constant;
-    if (left) { left.interpolationMode = InterpolationMode.Constant; }
+    if (left) {
+      left.interpolationMode = InterpolationMode.Constant;
+    }
   }
   keys.splice(index, 0, key);
 
@@ -533,23 +626,34 @@ function editNumber (expression: spec.FixedNumberExpression | number, time: numb
 
     expression = [spec.ValueType.LINE, [[0, original], [1, original]]];
   }
-  if (typeof expression === 'number') { return value; }
-  if (expression[0] === spec.ValueType.CONSTANT) { return [spec.ValueType.CONSTANT, value]; }
+  if (typeof expression === 'number') {
+    return value;
+  }
+  if (expression[0] === spec.ValueType.CONSTANT) {
+    return [spec.ValueType.CONSTANT, value];
+  }
   if (expression[0] === spec.ValueType.LINE) {
     const points = copy(expression[1]);
     const existing = points.find(point => Math.abs(point[0] - time) <= epsilon);
 
-    if (existing) { existing[1] = value; } else {
-      points.push([time, value]); points.sort((a, b) => a[0] - b[0]);
+    if (existing) {
+      existing[1] = value;
+    } else {
+      points.push([time, value]);
+      points.sort((a, b) => a[0] - b[0]);
     }
 
     return [spec.ValueType.LINE, points];
   }
-  if (expression[0] !== spec.ValueType.BEZIER_CURVE) { throw new Error('Unsupported numeric animation expression.'); }
+  if (expression[0] !== spec.ValueType.BEZIER_CURVE) {
+    throw new Error('Unsupported numeric animation expression.');
+  }
   const curve = createValueGetter(expression) as BezierCurve;
   const keys = curve.getKeyFrames();
 
-  if (!keys.length) { throw new Error('Cannot edit an empty animation curve.'); }
+  if (!keys.length) {
+    throw new Error('Cannot edit an empty animation curve.');
+  }
   const index = insert(keys, time, curve.getValue(time));
 
   keys[index].value = value;
@@ -562,11 +666,13 @@ function editPath (expression: spec.FixedVec3Expression, time: number, value: nu
 
   if (expression[0] === spec.ValueType.BEZIER_CURVE_PATH) {
     keys = (createValueGetter([spec.ValueType.BEZIER_CURVE, expression[1][0]]) as BezierCurve).getKeyFrames();
-    points = copy(expression[1][1]); controls = copy(expression[1][2]);
+    points = copy(expression[1][1]);
+    controls = copy(expression[1][2]);
   } else if (expression[0] === spec.ValueType.LINEAR_PATH) {
     const source = expression[1][0];
 
-    points = copy(expression[1][1]); controls = [];
+    points = copy(expression[1][1]);
+    controls = [];
     keys = source.map((key, i) => {
       const result = makeKey(key[0], i), left = source[i - 1], right = source[i + 1];
 
@@ -577,7 +683,9 @@ function editPath (expression: spec.FixedVec3Expression, time: number, value: nu
       return result;
     });
     for (let i = 0; i + 1 < points.length; i++) { controls.push(lerp(points[i], points[i + 1], 1 / 3), lerp(points[i], points[i + 1], 2 / 3)); }
-  } else { throw new Error('Unsupported spatial animation expression.'); }
+  } else {
+    throw new Error('Unsupported spatial animation expression.');
+  }
   if (!keys.length || keys.length !== points.length || controls.length !== (points.length - 1) * 2) {
     throw new Error('Invalid spatial animation curve.');
   }
@@ -590,7 +698,9 @@ function editPath (expression: spec.FixedVec3Expression, time: number, value: nu
     const sample = timing.getValue(time);
 
     index = keys.findIndex(key => key.time > time);
-    if (index < 0) { index = keys.length; }
+    if (index < 0) {
+      index = keys.length;
+    }
     if (index > 0 && index < keys.length) {
       const segment = [points[index - 1], controls[index * 2 - 2], controls[index * 2 - 1], points[index]];
       const progress = (sample - keys[index - 1].value) / (keys[index].value - keys[index - 1].value || 1);
@@ -614,17 +724,27 @@ function editPath (expression: spec.FixedVec3Expression, time: number, value: nu
       const point = [...points[index === 0 ? 0 : points.length - 1]];
 
       points.splice(index, 0, point);
-      if (index === 0) { controls.unshift([...point], [...point]); } else { controls.push([...point], [...point]); }
+      if (index === 0) {
+        controls.unshift([...point], [...point]);
+      } else {
+        controls.push([...point], [...point]);
+      }
     }
     insert(keys, time, sample);
-    if (index === 0) { keys[index].value = keys[1].value - 1; }
-    if (index === keys.length - 1) { keys[index].value = keys[index - 1].value + 1; }
+    if (index === 0) {
+      keys[index].value = keys[1].value - 1;
+    }
+    if (index === keys.length - 1) {
+      keys[index].value = keys[index - 1].value + 1;
+    }
   }
   const delta = value.map((v, axis) => v - points[index][axis]);
 
   points[index] = [...value];
   for (const i of [index * 2 - 1, index * 2]) {
-    if (controls[i]) { controls[i] = controls[i].map((v, axis) => v + delta[axis]); }
+    if (controls[i]) {
+      controls[i] = controls[i].map((v, axis) => v + delta[axis]);
+    }
   }
 
   return [spec.ValueType.BEZIER_CURVE_PATH, [encode(keys)[1], points, controls]] as spec.FixedVec3Expression;
@@ -632,8 +752,12 @@ function editPath (expression: spec.FixedVec3Expression, time: number, value: nu
 
 /** Keep constants and unchanged channels unless a complete vertex frame is requested. */
 function editKeyframeValue (expression: unknown, time: number, value: number | number[], previous: number | number[], forceKey = false): unknown {
-  if (typeof value === 'number') { return editNumber(expression as spec.FixedNumberExpression, time, value, forceKey); }
-  if (!Array.isArray(expression)) { throw new Error('Invalid vector animation expression.'); }
+  if (typeof value === 'number') {
+    return editNumber(expression as spec.FixedNumberExpression, time, value, forceKey);
+  }
+  if (!Array.isArray(expression)) {
+    throw new Error('Invalid vector animation expression.');
+  }
   const [type, data] = expression;
 
   if ([spec.ValueType.CONSTANT_VEC2, spec.ValueType.CONSTANT_VEC3, spec.ValueType.CONSTANT_VEC4, spec.ValueType.RGBA_COLOR].includes(type)) {

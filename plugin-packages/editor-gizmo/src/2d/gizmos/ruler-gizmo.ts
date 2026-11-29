@@ -127,7 +127,9 @@ export class RulerGizmo extends Gizmo {
   changeReference (value: number): boolean {
     const selected = this.selectedGuide;
 
-    if (!selected || !Number.isFinite(value)) { return false; }
+    if (!selected || !Number.isFinite(value)) {
+      return false;
+    }
     const guides = this.guides;
 
     guides[selected.direction][selected.index] = value;
@@ -139,10 +141,17 @@ export class RulerGizmo extends Gizmo {
   clearReferences (direction?: RulerDirection): boolean {
     const guides = this.guides;
 
-    if (direction) { guides[direction] = []; } else { guides.horizontal = []; guides.vertical = []; }
+    if (direction) {
+      guides[direction] = [];
+    } else {
+      guides.horizontal = [];
+      guides.vertical = [];
+    }
     const changed = this.commit(guides, true);
 
-    if (changed) { this.clearInteraction(); }
+    if (changed) {
+      this.clearInteraction();
+    }
 
     return changed;
   }
@@ -187,11 +196,15 @@ export class RulerGizmo extends Gizmo {
     const selected = this.selectedGuide;
     const guides = this.guides;
 
-    if (!selected || index === undefined || !Number.isInteger(index) || index < 0 || index >= guides[selected.direction].length) { return false; }
+    if (!selected || index === undefined || !Number.isInteger(index) || index < 0 || index >= guides[selected.direction].length) {
+      return false;
+    }
     guides[selected.direction].splice(index, 1);
     const changed = this.commit(guides, true);
 
-    if (changed) { this.clearInteraction(); }
+    if (changed) {
+      this.clearInteraction();
+    }
 
     return changed;
   }
@@ -271,7 +284,9 @@ export class RulerGizmo extends Gizmo {
 
       return;
     }
-    if (selected.index < 0) { this._owner.getConfigManager().set(rulerConfig, { linesVisible: true }); }
+    if (selected.index < 0) {
+      this._owner.getConfigManager().set(rulerConfig, { linesVisible: true });
+    }
 
     this.preview = guides;
     const coordinate = this.coordinate(event.position, selected.direction);
@@ -427,7 +442,9 @@ export class RulerGizmo extends Gizmo {
     control.fillRect(outer.x, outer.y, outer.width, layout.rulerSize, rulerBackground);
     control.fillRect(outer.x, outer.y, layout.rulerSize, outer.height, rulerBackground);
     this.drawSelection(control, layout, content);
-    if (config.linesVisible) { this.drawGuides(control, outer, content, guides); }
+    if (config.linesVisible) {
+      this.drawGuides(control, outer, content, guides);
+    }
     const guidePosition = this.getGuidePositionLayout(control, layout, content, guides);
 
     const gridColor = toColor(config.rulerGridColor);
@@ -512,7 +529,9 @@ export class RulerGizmo extends Gizmo {
       if (!this.cancelInteraction()) {
         this.clearInteraction();
       }
-      if (coordinatesChanged) { this._owner.getSnapManager().clearSnappingVisualizations(); }
+      if (coordinatesChanged) {
+        this._owner.getSnapManager().clearSnappingVisualizations();
+      }
     }
   }
 
@@ -1020,7 +1039,9 @@ export class RulerGizmo extends Gizmo {
     } else {
       snapManager.clearSnappingVisualizations();
     }
-    if (Number.isFinite(value)) { this.preview[direction][this.drag.index] = value; }
+    if (Number.isFinite(value)) {
+      this.preview[direction][this.drag.index] = value;
+    }
   }
 
   /**
@@ -1193,15 +1214,23 @@ export class RulerGizmo extends Gizmo {
    * @returns 是否产生了参考线变更
    */
   private commit (guides: RulerGuides, startAction = false): boolean {
-    if (startAction && (!this.config.enabled || this.drag)) { return false; }
+    if (startAction && (!this.config.enabled || this.drag)) {
+      return false;
+    }
     const current = this.guides;
     const changed = (['horizontal', 'vertical'] as const).some(direction =>
       guides[direction].length !== current[direction].length || guides[direction].some((value, index) => value !== current[direction][index]));
 
-    if (!changed) { return false; }
-    if (startAction) { this._owner.emit('actionstart', { source: this }); }
+    if (!changed) {
+      return false;
+    }
+    if (startAction) {
+      this._owner.emit('actionstart', { source: this });
+    }
     this.rulerManager.setGuides(guides);
-    if (startAction) { this.emitActionCommit(guides); }
+    if (startAction) {
+      this.emitActionCommit(guides);
+    }
 
     return true;
   }

@@ -1113,7 +1113,9 @@ export class ResizeSelectionGizmo extends Gizmo {
         && property.path === 'transform.position' && !property.binding && !property.blocked);
 
       // External layout movement is independent of the canceled resize.
-      if (positionEdit) { positionEdit.before = position.toArray(); }
+      if (positionEdit) {
+        positionEdit.before = position.toArray();
+      }
       session.item.transform.setPosition(...position.toArray());
       session.item.transform.setScale(...session.initialScale.toArray());
     }

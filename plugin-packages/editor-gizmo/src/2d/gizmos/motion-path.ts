@@ -54,7 +54,9 @@ function findTransformClips (item: VFXItem): Pick<MotionPathTarget, 'composition
         continue;
       }
       for (const clip of track.getClips()) {
-        if (clip instanceof TransformPlayableAsset) { results.push({ composition, clip }); }
+        if (clip instanceof TransformPlayableAsset) {
+          results.push({ composition, clip });
+        }
       }
     }
   }
@@ -67,7 +69,9 @@ export function findMotionPaths (item: VFXItem): MotionPathTarget[] {
   return findTransformClips(item).flatMap(target => {
     const path = target.clip.transformAnimationData.positionOverLifetime?.path;
 
-    if (path?.[0] !== spec.ValueType.BEZIER_CURVE_PATH) { return []; }
+    if (path?.[0] !== spec.ValueType.BEZIER_CURVE_PATH) {
+      return [];
+    }
     const data = path[1];
 
     return data[1].length > 1 && data[2].length === (data[1].length - 1) * 2 && data[0].length === data[1].length
@@ -89,7 +93,9 @@ export function rebaseMotionPaths (item: VFXItem, matrix: Matrix4): void {
     const data = cloneConfigValue(clip.transformAnimationData);
     const path = data.positionOverLifetime?.path;
 
-    if (!path) { continue; }
+    if (!path) {
+      continue;
+    }
     const points = path[0] === spec.ValueType.CONSTANT_VEC3 ? [path[1]]
       : path[0] === spec.ValueType.LINEAR_PATH ? path[1][1] : [...path[1][1], ...path[1][2]];
 

@@ -1908,7 +1908,9 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
           controlPoints: lattice.points, boundMin: lattice.min, boundMax: lattice.max };
       }
       for (const object of [item, ...item.components, component]) { object.definition = serializer.read(object).data; }
-      if (target instanceof FFDComponent) { target.fromData(target.definition as spec.FFDComponentData); }
+      if (target instanceof FFDComponent) {
+        target.fromData(target.definition as spec.FFDComponentData);
+      }
       component.sampleTime(3);
       const original = structuredClone(clip.definition);
       const initial = vertices();
@@ -1919,7 +1921,11 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
       let changes: readonly GizmoDataChange[] | undefined;
 
       for (const phase of ['actionstart', 'actionupdate', 'actioncommit'] as const) {
-        handler.on(phase, event => { if (event.source === gizmo) { changes = event.changes; } });
+        handler.on(phase, event => {
+          if (event.source === gizmo) {
+            changes = event.changes;
+          }
+        });
       }
       const observe = (action: () => void) => document.observeChanges('Edit vertices', capture => {
         capture([item]); changes = undefined; action();
@@ -2031,7 +2037,11 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     let changes: readonly GizmoDataChange[] | undefined;
 
     for (const phase of ['actionstart', 'actionupdate', 'actioncommit'] as const) {
-      handler.on(phase, event => { if (event.source === gizmo) { changes = event.changes; } });
+      handler.on(phase, event => {
+        if (event.source === gizmo) {
+          changes = event.changes;
+        }
+      });
     }
     const observe = (action: () => void) => document.observeChanges('Move', capture => {
       capture([item]); changes = undefined; action();
@@ -3413,7 +3423,8 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
         const position = item.transform.position;
 
         item.transform.setPosition(position.x + 0.75, position.y - 0.5, position.z);
-        matrix[12] += 0.75; matrix[13] -= 0.5;
+        matrix[12] += 0.75;
+        matrix[13] -= 0.5;
       }
       observe(() => gizmo.onKeyDown(key()));
       document.cancel(changes);
@@ -3860,7 +3871,11 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
         const origin = new Vector3().applyMatrix(item.transform.getWorldMatrix());
 
         expect(anchor.length()).greaterThan(0);
-        if (operation === 'rotate') { item.transform.setRotation(0, 0, 65); } else { item.transform.setScale(3, 2.5, 1); }
+        if (operation === 'rotate') {
+          item.transform.setRotation(0, 0, 65);
+        } else {
+          item.transform.setScale(3, 2.5, 1);
+        }
         const edited = Array.from(item.transform.getWorldMatrix().elements);
 
         expect(new Vector3().applyMatrix(item.transform.getWorldMatrix()).distance(origin)).greaterThan(0.01);
@@ -3967,7 +3982,8 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
               gizmo.onMouseDrag(drag(start.clone().add(new Vector2(15, 10))));
               gizmo.onMouseUp(down(start));
               component.sampleTime(component.getTime());
-              gizmo.dispose(); resize.dispose();
+              gizmo.dispose();
+              resize.dispose();
             }
             const second = sprite();
 
@@ -3989,9 +4005,15 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
             const editedPosition = item.transform.position.clone();
 
             expect(findMotionPaths(item)[0].path).not.deep.equals(original);
-            if (cancel) { gizmo.onKeyDown(key()); }
+            if (cancel) {
+              gizmo.onKeyDown(key());
+            }
             gizmo.onMouseUp(down(end)); component.sampleTime(component.getTime());
-            if (cancel) { expect(findMotionPaths(item)[0].path).deep.equals(original); } else { expect(item.transform.position.distance(editedPosition)).lessThan(1e-5); }
+            if (cancel) {
+              expect(findMotionPaths(item)[0].path).deep.equals(original);
+            } else {
+              expect(item.transform.position.distance(editedPosition)).lessThan(1e-5);
+            }
             gizmo.dispose(); resize.dispose();
           });
         }
@@ -4035,13 +4057,18 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
             gizmo.onMouseDrag(drag(start.clone().add(new Vector2(15, 10))));
             const displacement = item.transform.position.clone().subtract(beforePosition);
 
-            if (cancel) { gizmo.onKeyDown(key()); displacement.set(0, 0, 0); }
+            if (cancel) {
+              gizmo.onKeyDown(key());
+              displacement.set(0, 0, 0);
+            }
             gizmo.onMouseUp(down(start));
             const anchor = item.transform.anchor.clone();
 
             component.sampleTime(component.getTime());
             item.transform.getWorldMatrix().elements.forEach((value, axis) => expect(value).closeTo(beforeMatrix[axis], 1e-5));
-            if (cancel) { expect(clip.transformAnimationData).deep.equals(beforeData); }
+            if (cancel) {
+              expect(clip.transformAnimationData).deep.equals(beforeData);
+            }
             // Only the gesture's displacement is added to the path; later rotation/scale uses the current anchor.
             const endPosition = new Vector3(...beforePath[1][2]).add(displacement);
 
@@ -4064,14 +4091,20 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
         const resize = new ResizeSelectionGizmo(handler), gizmo = new TransformHandlesGizmo(handler, resize);
         let committed: { transformType?: TransformType, transformTypes?: TransformType[] } = {};
 
-        handler.on('actioncommit', event => { if ('transformType' in event) { committed = event; } });
+        handler.on('actioncommit', event => {
+          if ('transformType' in event) {
+            committed = event;
+          }
+        });
         resize.refreshWireframeBySelectedItems();
         const start = resize.wireframe.anchor.clone().add(new Vector2(40, 0));
         const moved = start.clone().add(new Vector2(20, 0));
 
         gizmo.onMouseDown(down(start)); gizmo.onMouseDrag(drag(moved));
         gizmo.onMouseDrag(drag(moved, false, true));
-        if (rotate) { gizmo.onMouseDrag(drag(moved.clone().add(new Vector2(0, 20)), false, true)); }
+        if (rotate) {
+          gizmo.onMouseDrag(drag(moved.clone().add(new Vector2(0, 20)), false, true));
+        }
         gizmo.onMouseUp(down(moved, { altPressed: true }));
         expect(committed.transformType).equals(rotate ? TransformType.MIXED : TransformType.TRANSLATION);
         expect(committed.transformTypes).deep.equals(rotate ? [TransformType.TRANSLATION, TransformType.ROTATION] : [TransformType.TRANSLATION]);
@@ -4192,7 +4225,9 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
 
           item.setParent(frame.item);
           handler.setActiveEditMode(new EffectsEditMode(handler, frame.item.getInstanceId()));
-        } else { handler.setActiveEditMode(new DefaultSelectionMode(handler)); }
+        } else {
+          handler.setActiveEditMode(new DefaultSelectionMode(handler));
+        }
         select(item); handler.setActiveTool(new MoveGizmoTool(handler));
         const editor = new DemoEditor(player, scene, handler, container);
 

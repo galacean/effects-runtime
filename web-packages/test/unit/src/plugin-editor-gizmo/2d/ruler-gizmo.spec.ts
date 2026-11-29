@@ -63,10 +63,18 @@ describe('plugin-editor-gizmo/ruler-gizmo', () => {
     const rulerManager = new RulerManager();
     const owner = {
       emit: (event: string, data: RulerActionEvent) => {
-        if (event === 'actionstart') { actions.start.push(data); }
-        if (event === 'actionupdate') { actions.update.push(data); }
-        if (event === 'actioncommit') { actions.commit.push(data); }
-        if (event === 'rulerdoubleclick') { actions.doubleClick.push(data); }
+        if (event === 'actionstart') {
+          actions.start.push(data);
+        }
+        if (event === 'actionupdate') {
+          actions.update.push(data);
+        }
+        if (event === 'actioncommit') {
+          actions.commit.push(data);
+        }
+        if (event === 'rulerdoubleclick') {
+          actions.doubleClick.push(data);
+        }
       },
       getConfigManager: () => config,
       getSnapManager: () => snapManager,
@@ -79,7 +87,9 @@ describe('plugin-editor-gizmo/ruler-gizmo', () => {
     } as unknown as GizmoOwner;
     const snapManager = new SnapManager(owner);
 
-    if (withScene) { viewport.elements[0] = viewport.elements[5] = 0.75; }
+    if (withScene) {
+      viewport.elements[0] = viewport.elements[5] = 0.75;
+    }
 
     return { gizmo: new RulerGizmo(owner), snapManager, actions, config, viewport, data, container, composition, owner, rulerManager };
   }

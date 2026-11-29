@@ -328,7 +328,9 @@ export class GradientGizmo extends Gizmo {
     if (hit.type === 'add' && !existing && paint.gradientStops.stops.length >= 8) {
       return;
     }
-    if (!this.beginDataEdit(hit.type === 'add' && !existing)) { return; }
+    if (!this.beginDataEdit(hit.type === 'add' && !existing)) {
+      return;
+    }
     const original = getGradientPaint(this.component, this.paintKind, this.paintIndex)!;
     const selected = this.selected;
 
@@ -430,8 +432,12 @@ export class GradientGizmo extends Gizmo {
         // Other animated positions can cross this stop at a later sample. Keep their order stable.
         if (this.dataEdit?.properties.some(property => property.path.includes('.gradientStops.')
           && property.path.endsWith('.time') && !property.path.endsWith(`.stops.${index}.time`)
-          && (property.binding || property.blocked))) { return; }
-        if (index > 0 && ratio <= stops[index - 1].time || index + 1 < stops.length && ratio >= stops[index + 1].time) { return; }
+          && (property.binding || property.blocked))) {
+          return;
+        }
+        if (index > 0 && ratio <= stops[index - 1].time || index + 1 < stops.length && ratio >= stops[index + 1].time) {
+          return;
+        }
       }
       hit.stop.time = ratio;
       paint.gradientStops.stops.sort((a, b) => a.time - b.time);
@@ -476,7 +482,9 @@ export class GradientGizmo extends Gizmo {
     }
     const previous = this.selectionInfo;
 
-    if (!this.beginDataEdit(true)) { return; }
+    if (!this.beginDataEdit(true)) {
+      return;
+    }
     this.emit('actionstart');
     paint.gradientStops.stops.splice(this.selected, 1);
     this.selected = -1;
@@ -567,7 +575,10 @@ export class GradientGizmo extends Gizmo {
         propertyPath: `${this.paintKind === 'fill' ? 'fills' : 'strokes'}.${this.paintIndex}.gradientStops`,
         before: [spec.ValueType.GRADIENT_COLOR, cloneConfigValue(this.originalStops)], after: [spec.ValueType.GRADIENT_COLOR, stops] });
     }
-    if (canceled || phase === 'actioncommit') { this.dataEdit = undefined; this.originalStops = undefined; }
+    if (canceled || phase === 'actioncommit') {
+      this.dataEdit = undefined;
+      this.originalStops = undefined;
+    }
     const event: GradientActionEvent = {
       changes,
       source: this,

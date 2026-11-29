@@ -176,11 +176,15 @@ export class LoadingGizmo extends Gizmo {
     const top = tip.position ? Math.min(Math.max(itemBox.min.y + offset(tip.position.y), loadingBox.min.y), loadingBox.max.y) : loadingBox.min.y;
     const availableWidth = loadingBox.max.x - left, availableHeight = loadingBox.max.y - top;
 
-    if (![availableWidth, availableHeight].every(value => Number.isFinite(value) && value > 0)) { return; }
+    if (![availableWidth, availableHeight].every(value => Number.isFinite(value) && value > 0)) {
+      return;
+    }
     if (tip.type === LoadingTextTipType.TEXTURE) {
       const { texture } = tip;
 
-      if (![texture.width, texture.height].every(value => Number.isFinite(value) && value > 0)) { return; }
+      if (![texture.width, texture.height].every(value => Number.isFinite(value) && value > 0)) {
+        return;
+      }
       const scale = Math.min(availableWidth / texture.width, availableHeight / texture.height);
       const drawWidth = texture.width * scale, drawHeight = texture.height * scale;
 
@@ -192,7 +196,9 @@ export class LoadingGizmo extends Gizmo {
 
       return;
     }
-    if (!tip.text) { return; }
+    if (!tip.text) {
+      return;
+    }
     const measure = (size: number) => control.measureText(tip.text, size, LOADING_TIP_FONT_FAMILY, 'bold');
     let fontSize = LOADING_TIP_FONT_SIZE;
     let metrics = measure(fontSize);
@@ -201,7 +207,9 @@ export class LoadingGizmo extends Gizmo {
     for (let i = 0; i < 2; i++) {
       const scale = Math.min(1, availableWidth / metrics.width, availableHeight / metrics.inkHeight);
 
-      if (scale >= 1) { break; }
+      if (scale >= 1) {
+        break;
+      }
       fontSize *= scale; metrics = measure(fontSize);
     }
     control.drawText(

@@ -188,7 +188,11 @@ describe('dev-tools/scene resources', () => {
       expect(assigned).to.equal(document.serializer.object(materialId));
     } finally {
       Object.assign(assetReferenceClipboard, { id: undefined, asset: undefined, project: undefined }, previousReference);
-      if (clipboard) { Object.defineProperty(navigator, 'clipboard', clipboard); } else { Reflect.deleteProperty(navigator, 'clipboard'); }
+      if (clipboard) {
+        Object.defineProperty(navigator, 'clipboard', clipboard);
+      } else {
+        Reflect.deleteProperty(navigator, 'clipboard');
+      }
     }
   });
 });

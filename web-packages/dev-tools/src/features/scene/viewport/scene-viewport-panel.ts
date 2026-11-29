@@ -47,7 +47,11 @@ export class SceneViewportPanel extends EditorWindow {
 
   get is2DMode (): boolean { return this._is2DMode; }
   set is2DMode (value: boolean) {
-    if (this._is2DMode !== value) { this.input?.reset(); this._is2DMode = value; this.gizmo?.set2DMode(value); }
+    if (this._is2DMode !== value) {
+      this.input?.reset();
+      this._is2DMode = value;
+      this.gizmo?.set2DMode(value);
+    }
   }
   @menuItem('Window/Scene')
   static showWindow (): void { EditorWindow.getWindow(SceneViewportPanel).open(); }
@@ -74,33 +78,46 @@ export class SceneViewportPanel extends EditorWindow {
   }
   override update (dt: number): void {
     this.title = 'Scene' + (sceneWorkspace.current?.dirty ? ' *' : '');
-    if (dt > 0 && Number.isFinite(dt)) { this.frameTimeMS = this.frameTimeMS ? this.frameTimeMS * .9 + dt * 100 : dt * 1000; }
+    if (dt > 0 && Number.isFinite(dt)) {
+      this.frameTimeMS = this.frameTimeMS ? this.frameTimeMS * .9 + dt * 100 : dt * 1000;
+    }
     const composition = EditorRuntimeSession.player.getCompositions()[0];
 
     if (composition !== this.gizmo?.composition) {
       this.viewport?.cancelPointerInteraction();
       this.releaseCanceledAction?.();
-      this.input?.dispose(); this.gizmo?.dispose(); this.input = undefined; this.gizmo = undefined;
+      this.input?.dispose();
+      this.gizmo?.dispose();
+      this.input = undefined;
+      this.gizmo = undefined;
       if (composition) {
-        this.gizmo = new SceneGizmo(composition, this.brushSettings); this.gizmo.set2DMode(this.is2DMode);
+        this.gizmo = new SceneGizmo(composition, this.brushSettings);
+        this.gizmo.set2DMode(this.is2DMode);
         this.releaseCanceledAction = this.gizmo.handler.on('actionupdate', event => {
           const document = sceneWorkspace.current;
 
           // Per-frame validation can cancel after an automatic viewport resize, outside input dispatch.
           if (event.canceled && !this.updatingInput && document?.composition === composition) {
-            this.editingAction = false; document.cancel(); document.setScopeActive(this, false);
+            this.editingAction = false;
+            document.cancel();
+            document.setScopeActive(this, false);
           }
         });
         this.input = new SceneViewportInput(composition.engine, event => this.handleShortcut(event), cursor => {
-          if (this.viewport) { this.viewport.defaultCursorShape = cursor; }
+          if (this.viewport) {
+            this.viewport.defaultCursorShape = cursor;
+          }
         });
         this.input.focus(this.viewport?.hasFocus() ?? false);
-        this.cameraController = new OrbitController(); this.pendingFit = true;
+        this.cameraController = new OrbitController();
+        this.pendingFit = true;
       }
     }
     this.gizmo?.setVisible(!!this.viewport?.visibleInHierarchy);
     this.gizmo?.update();
-    if (this.brushSettingsBar) { this.brushSettingsBar.visible = this.is2DMode && this.gizmo?.tool === 'brush'; }
+    if (this.brushSettingsBar) {
+      this.brushSettingsBar.visible = this.is2DMode && this.gizmo?.tool === 'brush';
+    }
     this.toolSettingsBar?.refresh();
   }
   protected override onDisable (): void {
@@ -113,9 +130,13 @@ export class SceneViewportPanel extends EditorWindow {
   override flushEdits (): void {
     const { input, gizmo } = this;
 
-    if (this.updatingInput || !input || !gizmo) { return; }
+    if (this.updatingInput || !input || !gizmo) {
+      return;
+    }
     if (gizmo.tool === 'brush') {
-      input.reset(); gizmo.brush.cancel(); sceneWorkspace.current?.setScopeActive(this, false);
+      input.reset();
+      gizmo.brush.cancel();
+      sceneWorkspace.current?.setScopeActive(this, false);
 
       return;
     }
@@ -130,7 +151,9 @@ export class SceneViewportPanel extends EditorWindow {
     sceneWorkspace.current?.setScopeActive(this, false);
   }
   override onUndoRedo (): void {
-    if (!this.updatingInput) { this.input?.reset(); }
+    if (!this.updatingInput) {
+      this.input?.reset();
+    }
     this.gizmo?.refreshSelection();
   }
   frameAll (): void { this.pendingFit = true; }
@@ -140,7 +163,9 @@ export class SceneViewportPanel extends EditorWindow {
 
     this.brushSettingsBar?.layoutForViewport(viewport.width);
     this.toolSettingsBar?.layoutForViewport(viewport.width);
-    if (!container || !viewport.visibleInHierarchy || viewport.width < 1 || viewport.height < 1) { return; }
+    if (!container || !viewport.visibleInHierarchy || viewport.width < 1 || viewport.height < 1) {
+      return;
+    }
     const origin = screenPosition(viewport), width = Math.floor(viewport.width), height = Math.floor(viewport.height);
 
     container.style.left = Math.floor(origin.x) + 'px'; container.style.top = Math.floor(origin.y) + 'px';
@@ -148,16 +173,29 @@ export class SceneViewportPanel extends EditorWindow {
     const resized = container.style.width !== width + 'px' || container.style.height !== height + 'px' || player.engine.displayServer.pixelRatio !== pixelRatio;
 
     player.engine.displayServer.pixelRatio = pixelRatio;
-    if (resized) { container.style.width = width + 'px'; container.style.height = height + 'px'; player.resize(); }
+    if (resized) {
+      container.style.width = width + 'px';
+      container.style.height = height + 'px';
+      player.resize();
+    }
     this.stableViewportFrames = resized ? 0 : this.stableViewportFrames + 1;
     if (this.gizmo && this.is2DMode && this.stableViewportFrames >= 2) {
-      if (this.pendingSelectionFit) { this.gizmo.frameSelection(); this.pendingSelectionFit = this.pendingFit = false; } else if (this.pendingFit) { this.pendingFit = !this.gizmo.frameAll(); }
+      if (this.pendingSelectionFit) {
+        this.gizmo.frameSelection();
+        this.pendingSelectionFit = this.pendingFit = false;
+      } else if (this.pendingFit) {
+        this.pendingFit = !this.gizmo.frameAll();
+      }
     }
-    if (this.gizmo && !this.is2DMode) { this.cameraController.update(this.gizmo.composition.camera, width, height); }
+    if (this.gizmo && !this.is2DMode) {
+      this.cameraController.update(this.gizmo.composition.camera, width, height);
+    }
     container.style.setProperty('--scene-text-edit-visibility', viewport.hasFocus() ? 'visible' : 'hidden');
   }
   mouse (event: InputEventMouseButton | InputEventMouseMotion, click = false): void {
-    if (!this.gizmo) { return; }
+    if (!this.gizmo) {
+      return;
+    }
     if (this.is2DMode) {
       this.updatingInput = true;
       if (this.gizmo.tool === 'brush') {
@@ -182,16 +220,24 @@ export class SceneViewportPanel extends EditorWindow {
           }
         }
         this.observePointer(() => this.input?.mouse(event));
-        if (event instanceof InputEventMouseButton && event.canceled) { this.gizmo.geometry.discardPlacements(); }
+        if (event instanceof InputEventMouseButton && event.canceled) {
+          this.gizmo.geometry.discardPlacements();
+        }
         this.gizmo.geometry.flush();
       } finally {
         this.finishInput();
         this.updatingInput = false;
       }
     } else if (event instanceof InputEventMouseMotion) {
-      if (!this.viewport?.pointerActive) { return; }
-      if (event.buttonMask & MouseButtonMask.Left) { this.cameraController.handleRotate(event.relative.x, event.relative.y); }
-      if (event.buttonMask & MouseButtonMask.Middle) { this.cameraController.handlePan(event.relative.x, event.relative.y); }
+      if (!this.viewport?.pointerActive) {
+        return;
+      }
+      if (event.buttonMask & MouseButtonMask.Left) {
+        this.cameraController.handleRotate(event.relative.x, event.relative.y);
+      }
+      if (event.buttonMask & MouseButtonMask.Middle) {
+        this.cameraController.handlePan(event.relative.x, event.relative.y);
+      }
     } else if (event.buttonIndex === MouseButton.WheelUp || event.buttonIndex === MouseButton.WheelDown) {
       this.cameraController.handleZoom(event.factor * (event.buttonIndex === MouseButton.WheelUp ? 1 : -1));
     } else if (click && this.viewport) {
@@ -203,7 +249,9 @@ export class SceneViewportPanel extends EditorWindow {
   }
   key (event: InputEventKey): void {
     if (event.pressed && event.keycode === 'Escape' && this.viewport?.pointerActive && !this.gizmo?.editingPath) {
-      this.viewport.cancelPointerInteraction(); this.viewport.root?.cancelPointerInput(); event.accept();
+      this.viewport.cancelPointerInteraction();
+      this.viewport.root?.cancelPointerInput();
+      event.accept();
 
       return;
     }
@@ -252,12 +300,19 @@ export class SceneViewportPanel extends EditorWindow {
             capture(this.transformTargets ?? gizmo.selectedItems);
           }
           const collect = (event: { changes?: readonly GizmoDataChange[], canceled?: boolean }) => {
-            if (event.changes !== undefined) { changes ??= []; changes.push(...event.changes); }
+            if (event.changes !== undefined) {
+              changes ??= [];
+              changes.push(...event.changes);
+            }
             canceled ||= !!event.canceled;
-            if (event.canceled) { canceledChanges = event.changes; }
+            if (event.canceled) {
+              canceledChanges = event.changes;
+            }
           };
           const onStart = handler.on('actionstart', event => {
-            if (event.changes !== undefined) { this.editingAction = true; }
+            if (event.changes !== undefined) {
+              this.editingAction = true;
+            }
             if ('transformType' in event && !this.transformTargets) {
               this.transformTargets = gizmo.selectedItems;
               capture(this.transformTargets);
@@ -270,7 +325,10 @@ export class SceneViewportPanel extends EditorWindow {
 
           try { action(); } finally { releases.forEach(release => release()); }
         }, () => changes);
-        if (canceled) { this.editingAction = false; document.cancel(canceledChanges); }
+        if (canceled) {
+          this.editingAction = false;
+          document.cancel(canceledChanges);
+        }
       });
     } catch (error) { sceneWorkspace.report(error); } finally { this.updatingInput = updatingInput; }
   }
@@ -286,18 +344,24 @@ export class SceneViewportPanel extends EditorWindow {
   }
 
   private finishInput (): void {
-    if (!this.input?.hasActivePointer) { this.transformTargets = undefined; }
+    if (!this.input?.hasActivePointer) {
+      this.transformTargets = undefined;
+    }
     sceneWorkspace.current?.setScopeActive(this, this.editingAction || !!this.viewport?.pointerActive || this.gizmo?.handler.getActiveEditMode().id === 'text-edit');
   }
 
   showContext (event: InputEventMouseButton): void {
     const viewport = this.viewport, composition = this.gizmo?.composition;
 
-    if (!viewport || !composition || !this.context) { return; }
+    if (!viewport || !composition || !this.context) {
+      return;
+    }
     const hits = composition.hitTest(event.position.x / viewport.width * 2 - 1, 1 - event.position.y / viewport.height * 2, true);
     const item = hits.filter(hit => hit.item.definition.id).at(-1)?.item;
 
-    if (item && !EditorSelection.getSelectedObjects().includes(item)) { EditorSelection.select(item); }
+    if (item && !EditorSelection.getSelectedObjects().includes(item)) {
+      EditorSelection.select(item);
+    }
     const editActions = sceneEditCommands.actions();
 
     if (this.is2DMode && this.gizmo?.ruler.hasSelectedGuide()) {
@@ -313,7 +377,12 @@ export class SceneViewportPanel extends EditorWindow {
   }
   enter (position: math.Vector2): void { this.forwardPointerInput(() => this.input?.enter(position)); }
   leave (position: math.Vector2): void { this.forwardPointerInput(() => this.input?.leave(position)); }
-  focus (focused: boolean): void { this.forwardPointerInput(() => this.input?.focus(focused)); if (!focused) { this.gizmo?.geometry.discardPlacements(); } }
+  focus (focused: boolean): void {
+    this.forwardPointerInput(() => this.input?.focus(focused));
+    if (!focused) {
+      this.gizmo?.geometry.discardPlacements();
+    }
+  }
   override dispose (): void { super.dispose(); this.context?.dispose(); this.input?.dispose(); this.gizmo?.dispose(); this.releaseCanceledAction?.(); this.input = undefined; this.gizmo = undefined; }
   drawBackground (control: Control): void {
     control.fillRect(0, 0, control.width, control.height, new math.Color(22 / 255, 24 / 255, 27 / 255, 1));
@@ -324,7 +393,9 @@ export class SceneViewportPanel extends EditorWindow {
 
       return;
     }
-    if (!this.showGrid || !this.is2DMode) { return; }
+    if (!this.showGrid || !this.is2DMode) {
+      return;
+    }
     const translation = GizmoViewportUtils.getViewportTranslation(this.gizmo.composition.engine), scale = this.gizmo.scale;
     const spacing = 32 * scale * Math.pow(2, -Math.floor(Math.log2(scale)));
     const cx = control.width * (.5 + translation.x / 2), cy = control.height * (.5 - translation.y / 2);
@@ -339,7 +410,9 @@ export class SceneViewportPanel extends EditorWindow {
     if (this.is2DMode && this.gizmo?.tool === 'brush') {
       control.drawText(12, control.height - 26, 'Drag to draw · Space to pan · Esc to cancel · V to select', EDITOR_FONT_SIZE, editorColors.muted, EDITOR_FONT);
     }
-    if (!this.showFPS) { return; }
+    if (!this.showFPS) {
+      return;
+    }
     const ms = this.frameTimeMS, tint = ms > 50 ? new math.Color(.91, .43, .39, 1) : ms > 33.9 ? new math.Color(.96, .73, .44, 1) : new math.Color(.5, .79, .62, 1);
 
     [(ms > 0 ? 1000 / ms : 0).toFixed(2) + ' FPS', ms.toFixed(2) + ' ms'].forEach((text, index) => {
@@ -349,7 +422,9 @@ export class SceneViewportPanel extends EditorWindow {
   private handleShortcut (event: InputEventKey): void {
     const gizmo = this.gizmo;
 
-    if (!gizmo || event.echo || event.altPressed) { return; }
+    if (!gizmo || event.echo || event.altPressed) {
+      return;
+    }
     if (this.is2DMode && !gizmo.handler.isMouseButtonPressed()
       && gizmo.handler.getActiveEditMode().id !== 'text-edit'
       && this.deleteSelectedRulerShortcut(gizmo, event)) {
@@ -362,17 +437,51 @@ export class SceneViewportPanel extends EditorWindow {
 
       return;
     }
-    if (!gizmo.handler.isMouseButtonPressed() && !gizmo.editingPath && gizmo.handler.getActiveEditMode().id !== 'text-edit' && sceneEditCommands.shortcut(event)) { return; }
-    if (event.ctrlPressed || event.metaPressed) { return; }
-    if (gizmo.handler.getActiveEditMode().id === 'text-edit' && event.physicalKeycode !== 'Escape') { return; }
-    if (!this.is2DMode) { return; }
-    if (gizmo.editingPath && ['Escape', 'Enter', 'Delete', 'Backspace'].includes(event.physicalKeycode || event.keycode)) { return; }
+    if (!gizmo.handler.isMouseButtonPressed() && !gizmo.editingPath && gizmo.handler.getActiveEditMode().id !== 'text-edit' && sceneEditCommands.shortcut(event)) {
+      return;
+    }
+    if (event.ctrlPressed || event.metaPressed) {
+      return;
+    }
+    if (gizmo.handler.getActiveEditMode().id === 'text-edit' && event.physicalKeycode !== 'Escape') {
+      return;
+    }
+    if (!this.is2DMode) {
+      return;
+    }
+    if (gizmo.editingPath && ['Escape', 'Enter', 'Delete', 'Backspace'].includes(event.physicalKeycode || event.keycode)) {
+      return;
+    }
     if (event.physicalKeycode === 'Escape') {
-      if (gizmo.tool !== 'transform') { gizmo.setTool('transform'); } else if (gizmo.handler.getActiveEditMode().id !== 'default-selection') { gizmo.handler.resetEditMode(); } else { EditorSelection.clear(); }
-    } else if (gizmo.handler.isMouseButtonPressed()) { return; } else if (event.physicalKeycode === 'KeyV' || event.physicalKeycode === 'KeyW') { gizmo.setTool('transform'); } else if (event.physicalKeycode === 'KeyH') { gizmo.setTool('hand'); } else if (event.physicalKeycode === 'KeyB') { gizmo.setTool('brush'); } else if (event.physicalKeycode === 'KeyF') { gizmo.frameSelection(); } else if (event.physicalKeycode === 'Home') { gizmo.frameAll(); } else if (event.physicalKeycode === 'Enter' && gizmo.canEditText) { gizmo.editText(); } else if (event.physicalKeycode === 'Enter' && gizmo.canEditPath) { gizmo.editPath(); } else {
+      if (gizmo.tool !== 'transform') {
+        gizmo.setTool('transform');
+      } else if (gizmo.handler.getActiveEditMode().id !== 'default-selection') {
+        gizmo.handler.resetEditMode();
+      } else {
+        EditorSelection.clear();
+      }
+    } else if (gizmo.handler.isMouseButtonPressed()) {
+      return;
+    } else if (event.physicalKeycode === 'KeyV' || event.physicalKeycode === 'KeyW') {
+      gizmo.setTool('transform');
+    } else if (event.physicalKeycode === 'KeyH') {
+      gizmo.setTool('hand');
+    } else if (event.physicalKeycode === 'KeyB') {
+      gizmo.setTool('brush');
+    } else if (event.physicalKeycode === 'KeyF') {
+      gizmo.frameSelection();
+    } else if (event.physicalKeycode === 'Home') {
+      gizmo.frameAll();
+    } else if (event.physicalKeycode === 'Enter' && gizmo.canEditText) {
+      gizmo.editText();
+    } else if (event.physicalKeycode === 'Enter' && gizmo.canEditPath) {
+      gizmo.editPath();
+    } else {
       const drawing = SCENE_DRAWING_TOOLS.find(entry => entry.shortcut && event.physicalKeycode === 'Key' + entry.shortcut);
 
-      if (!drawing) { return; }
+      if (!drawing) {
+        return;
+      }
       gizmo.setTool(drawing.tool);
     }
     event.accept();
@@ -413,7 +522,9 @@ class SceneViewport extends Control {
   }
   override update (dt: number): void {
     this.panel.resizeViewport(this);
-    if (this.visibleInHierarchy) { this.presentation.update(imageTexturePreview({ texture: () => EditorRuntimeSession.device.sceneTexture, flipY: true }), undefined, Math.max(this.width, this.height) * window.devicePixelRatio); }
+    if (this.visibleInHierarchy) {
+      this.presentation.update(imageTexturePreview({ texture: () => EditorRuntimeSession.device.sceneTexture, flipY: true }), undefined, Math.max(this.width, this.height) * window.devicePixelRatio);
+    }
     super.update(dt);
   }
   override draw (): void {
@@ -432,7 +543,9 @@ class SceneViewport extends Control {
 
       return;
     }
-    if (this.pressedAt) { this.dragDistance = Math.max(this.dragDistance, event.position.clone().subtract(this.pressedAt).length()); }
+    if (this.pressedAt) {
+      this.dragDistance = Math.max(this.dragDistance, event.position.clone().subtract(this.pressedAt).length());
+    }
     this.panel.mouse(event);
   }
   override onMouseUp (event: InputEventMouseButton): void {
@@ -444,7 +557,9 @@ class SceneViewport extends Control {
       return;
     }
     this.panel.mouse(event, !!this.pressedAt && this.dragDistance < 5 && button === MouseButton.Left && !event.canceled);
-    if (this.pressedAt && this.dragDistance < 5 && button === MouseButton.Right && !event.canceled) { this.panel.showContext(event); }
+    if (this.pressedAt && this.dragDistance < 5 && button === MouseButton.Right && !event.canceled) {
+      this.panel.showContext(event);
+    }
     this.pressedAt = undefined;
   }
   override onMouseWheel (event: InputEventMouseButton): void { this.panel.mouse(event); }

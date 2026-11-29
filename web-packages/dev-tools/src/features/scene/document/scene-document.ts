@@ -82,11 +82,15 @@ export class SceneDocument {
   }
 
   private notifyChanged (): void {
-    if (this.notificationQueued) { return; }
+    if (this.notificationQueued) {
+      return;
+    }
     this.notificationQueued = true;
     queueMicrotask(() => {
       this.notificationQueued = false;
-      if (!this.disposed) { this.changeListeners.forEach(listener => listener()); }
+      if (!this.disposed) {
+        this.changeListeners.forEach(listener => listener());
+      }
     });
   }
 
@@ -144,16 +148,25 @@ export class SceneDocument {
         const owner = selectionScope?.();
 
         this.begin(label, false);
-        if (owner) { this.scopes.add(owner); }
+        if (owner) {
+          this.scopes.add(owner);
+        }
       }
     } catch (error) {
       if (this.replay === replay) {
-        if (this.transaction) { this.cancel(); } else { this.restore(undefined, [], false, before); }
+        if (this.transaction) {
+          this.cancel();
+        } else {
+          this.restore(undefined, [], false, before);
+        }
       }
       throw error;
     } finally {
       this.editorObservation = undefined;
-      if (this.commitDeferred) { this.commitDeferred = false; this.commit(); }
+      if (this.commitDeferred) {
+        this.commitDeferred = false;
+        this.commit();
+      }
     }
   }
 
@@ -165,7 +178,8 @@ export class SceneDocument {
     }
     // A pending text/property edit belongs to the old selection.
     if (!this.editorObservation) {
-      this.beforeSelectionChange(); this.commit(true);
+      this.beforeSelectionChange();
+      this.commit(true);
     }
     if (this.editorObservation) {
       apply();
@@ -177,9 +191,13 @@ export class SceneDocument {
   }
 
   setScopeActive (owner: object, active: boolean): void {
-    if (active && this.transaction) { this.scopes.add(owner); } else {
+    if (active && this.transaction) {
+      this.scopes.add(owner);
+    } else {
       this.scopes.delete(owner);
-      if (!this.scopes.size) { this.commit(); }
+      if (!this.scopes.size) {
+        this.commit();
+      }
     }
   }
 
@@ -195,7 +213,9 @@ export class SceneDocument {
   snapshot (): Snapshot { return { scene: jsonData(this.scene), editor: jsonData(this.editor) }; }
 
   setPostProcessingEnabled (enabled: boolean): void {
-    if (!!this.scene.renderSettings?.postProcessingEnabled === enabled) { return; }
+    if (!!this.scene.renderSettings?.postProcessingEnabled === enabled) {
+      return;
+    }
     this.begin('Set post processing');
     // @ts-expect-error 沿用旧版场景设置中的 supportsHDR 默认值。
     this.scene.renderSettings = { supportsHDR: false, ...this.scene.renderSettings, postProcessingEnabled: enabled };
@@ -209,9 +229,13 @@ export class SceneDocument {
       const data = this.scene.components.find(component => component.id === id) as spec.PostProcessVolumeData | undefined;
       const fields = this.editor.objects[id]?.fields;
 
-      if (!data || !fields) { continue; }
+      if (!data || !fields) {
+        continue;
+      }
       for (const key of ['bloom', 'vignette', 'tonemapping', 'colorAdjustments'] as const) {
-        if (fields[key]) { Object.assign(data, { [key]: { ...data[key], ...jsonData(fields[key]) } }); }
+        if (fields[key]) {
+          Object.assign(data, { [key]: { ...data[key], ...jsonData(fields[key]) } });
+        }
       }
     }
     this.syncPostProcessing();
@@ -230,7 +254,9 @@ export class SceneDocument {
 
       return;
     }
-    if (composition.globalVolume && this.isActiveVolume(composition.globalVolume)) { return; }
+    if (composition.globalVolume && this.isActiveVolume(composition.globalVolume)) {
+      return;
+    }
     composition.globalVolume = undefined;
     for (let index = this.postProcessVolumes.length - 1; index >= 0; index--) {
       const volume = this.postProcessVolumes[index];
@@ -244,7 +270,9 @@ export class SceneDocument {
   };
 
   markSaved (revision?: number): void {
-    if (revision === undefined) { this.commit(true); }
+    if (revision === undefined) {
+      this.commit(true);
+    }
     this.savedVersion = revision ?? this.version;
   }
 
@@ -258,7 +286,9 @@ export class SceneDocument {
       // A click followed by a drag is one operation, including its initial selection.
       this.transaction.editorLabel ??= this.transaction.label;
       this.transaction.before = this.snapshot();
-      if (!this.transaction.contentChanged) { this.transaction.label = label; }
+      if (!this.transaction.contentChanged) {
+        this.transaction.label = label;
+      }
     } else if (!this.restoring && !affectsContent && this.transaction) {
       this.transaction.editorLabel = label;
     }
@@ -286,7 +316,9 @@ export class SceneDocument {
       transaction?: Transaction,
     } | undefined;
     const capture = (targets?: unknown[]): void => {
-      if (observation) { return; }
+      if (observation) {
+        return;
+      }
       const before = this.serializer.capture(targets);
       const items = Array.from(before.keys()).filter((object): object is VFXItem => object instanceof VFXItem);
 
@@ -301,7 +333,9 @@ export class SceneDocument {
       }
       throw error;
     }
-    if (!observation) { return false; }
+    if (!observation) {
+      return false;
+    }
     const { targets, before, transforms, states, transaction } = observation;
     const keyed: TransformEdit[] = [];
     const after = this.serializer.capture(targets);
@@ -315,7 +349,9 @@ export class SceneDocument {
       for (const id of new Set(created.map(change => change.compositionId))) {
         const component = this.serializer.object(id);
 
-        if (!(component instanceof CompositionComponent) || !component.timelineAsset) { continue; }
+        if (!(component instanceof CompositionComponent) || !component.timelineAsset) {
+          continue;
+        }
         for (const object of [component, component.timelineAsset]) {
           const current = this.serializer.read(object);
           const original: ObjectState = { object, data: jsonData(current.data), extras: jsonData(current.extras) };
@@ -324,7 +360,9 @@ export class SceneDocument {
             original.data.sceneBindings = original.data.sceneBindings.filter((binding: { key: { id: string } }) => !trackIds.has(binding.key.id));
           } else {
             original.data.tracks = original.data.tracks.filter((track: { id: string }) => !trackIds.has(track.id));
-            if (original.extras.fields?.tracks) { original.extras.fields.tracks = original.data.tracks; }
+            if (original.extras.fields?.tracks) {
+              original.extras.fields.tracks = original.data.tracks;
+            }
           }
           before.set(object, this.runtimeEdits.get(object)?.after ?? original); after.set(object, current);
         }
@@ -341,19 +379,27 @@ export class SceneDocument {
     }
 
     for (const change of changes ?? []) {
-      if (change.kind !== 'clip') { continue; }
+      if (change.kind !== 'clip') {
+        continue;
+      }
       const clip = this.serializer.object(change.clipId), target = this.serializer.object(change.targetId);
 
       if (target) {
         for (const path of change.propertyPaths) { this.serializer.preserveProperty(before, after, { target, path }); }
       }
-      if (change.createdTrack) { continue; }
-      if (!(clip instanceof TimelineClip)) { continue; }
+      if (change.createdTrack) {
+        continue;
+      }
+      if (!(clip instanceof TimelineClip)) {
+        continue;
+      }
       const current = this.serializer.read(clip);
       const original: ObjectState = { object: clip, data: { ...current.data, ...this.serializer.normalize(change.before) }, extras: {} };
       const result: ObjectState = { object: clip, data: { ...current.data, ...this.serializer.normalize(change.after) }, extras: {} };
 
-      if (!before.has(clip)) { before.set(clip, this.runtimeEdits.get(clip)?.after ?? original); }
+      if (!before.has(clip)) {
+        before.set(clip, this.runtimeEdits.get(clip)?.after ?? original);
+      }
       after.set(clip, result);
       this.gizmoCompositions.add(change.compositionId);
     }
@@ -364,31 +410,46 @@ export class SceneDocument {
     for (const [object, state] of after) {
       const old = before.get(object);
 
-      if (!old) { continue; }
+      if (!old) {
+        continue;
+      }
       if (object instanceof VFXItem && this.autoKeyTarget(object)) {
         const previous = transforms.get(object)!;
         const current = ['position', 'eulerHint', 'scale'].flatMap(key => ['x', 'y', 'z'].map(axis => state.data.transform[key][axis]));
 
-        if (current.some((value, index) => Math.abs(value - previous[index]) > 1e-6)) { keyed.push({ item: object, before: previous, after: current }); }
+        if (current.some((value, index) => Math.abs(value - previous[index]) > 1e-6)) {
+          keyed.push({ item: object, before: previous, after: current });
+        }
         for (const key of ['position', 'eulerHint', 'scale']) { state.data.transform[key] = old.data.transform[key]; }
       }
       changed = this.recordObject(label, old, state) || changed;
     }
-    if (keyed.length) { changed = this.autoKeyTransforms?.(keyed) || changed; }
-    if (keyProperties) { changed = keyProperties() || changed; }
-    if (this.transaction && this.transaction !== transaction) { this.transaction.states = states; }
+    if (keyed.length) {
+      changed = this.autoKeyTransforms?.(keyed) || changed;
+    }
+    if (keyProperties) {
+      changed = keyProperties() || changed;
+    }
+    if (this.transaction && this.transaction !== transaction) {
+      this.transaction.states = states;
+    }
 
     return changed;
   }
 
   recordObject (label: string, before: ObjectState, after: ObjectState): boolean {
-    if (this.restoring || sameData(before.data, after.data) && sameData(before.extras, after.extras)) { return false; }
+    if (this.restoring || sameData(before.data, after.data) && sameData(before.extras, after.extras)) {
+      return false;
+    }
     this.begin(label);
     this.serializer.patch(this.scene, this.editor, before, after);
     let edit = this.runtimeEdits.get(after.object);
 
-    if (edit) { edit.after = after; } else {
-      edit = { before, after }; this.runtimeEdits.set(after.object, edit);
+    if (edit) {
+      edit.after = after;
+    } else {
+      edit = { before, after };
+      this.runtimeEdits.set(after.object, edit);
       this.transaction!.mutations.set(after.object, {
         undo: () => this.serializer.applyResolved(edit!.before, edit!.after),
         redo: () => this.serializer.applyResolved(edit!.after, edit!.before),
@@ -397,19 +458,24 @@ export class SceneDocument {
     }
     this.transaction!.mutations.get(after.object)!.bytes = historyBytes([edit.before.data, edit.before.extras, edit.after.data, edit.after.extras]);
     if (sameData(edit.before.data, edit.after.data) && sameData(edit.before.extras, edit.after.extras)) {
-      this.runtimeEdits.delete(after.object); this.transaction!.mutations.delete(after.object);
+      this.runtimeEdits.delete(after.object);
+      this.transaction!.mutations.delete(after.object);
     }
 
     return true;
   }
 
   recordMutation (key: object, mutation: Mutation): void {
-    if (!this.restoring && this.transaction) { this.transaction.mutations.set(key, mutation); }
+    if (!this.restoring && this.transaction) {
+      this.transaction.mutations.set(key, mutation);
+    }
   }
 
   /** Record an edit whose undo and redo update both the saved data and the live objects. */
   applyContentMutation (label: string, mutation: Mutation, apply = mutation.redo): void {
-    if (this.restoring) { return; }
+    if (this.restoring) {
+      return;
+    }
     if (!this.transaction?.before && !this.transaction?.contentChanged) {
       this.begin(label, false);
       this.transaction!.label = label;
@@ -422,7 +488,9 @@ export class SceneDocument {
   }
 
   beginSequence (document: SequenceEditor, label: string, before: any, affectsContent = true): void {
-    if (this.restoring) { return; }
+    if (this.restoring) {
+      return;
+    }
     this.begin(label, affectsContent); this.scopes.add(document);
     if (!this.sequenceStates.has(document)) {
       this.sequenceStates.set(document, before);
@@ -438,8 +506,12 @@ export class SceneDocument {
   }
 
   changedSequence (document: SequenceEditor, affectsContent = true): void {
-    if (this.restoring) { return; }
-    if (affectsContent) { this.writeSequence(document); }
+    if (this.restoring) {
+      return;
+    }
+    if (affectsContent) {
+      this.writeSequence(document);
+    }
     const before = this.sequenceStates.get(document);
 
     if (before && this.transaction) {
@@ -455,23 +527,31 @@ export class SceneDocument {
     const componentId = this.serializer.id(document.component);
     const component = this.scene.components.find(entry => entry.id === componentId) as any;
 
-    if (!component) { throw new Error('The edited timeline has no owning scene component.'); }
+    if (!component) {
+      throw new Error('The edited timeline has no owning scene component.');
+    }
     const oldIds = new Set<string>();
     const collect = (id: string): void => {
-      if (oldIds.has(id)) { return; }
+      if (oldIds.has(id)) {
+        return;
+      }
       oldIds.add(id);
       const asset = this.scene.miscs.find(entry => entry.id === id) as any;
 
       for (const ref of [...asset?.tracks ?? [], ...asset?.children ?? [], ...asset?.clips ?? []]) { collect(ref.id); }
     };
 
-    if (component.timelineAsset) { collect(component.timelineAsset.id); }
+    if (component.timelineAsset) {
+      collect(component.timelineAsset.id);
+    }
     const newIds = new Set(data.miscs.map((entry: any) => entry.id));
 
     this.scene.miscs = this.scene.miscs.filter(entry => !oldIds.has(entry.id) || newIds.has(entry.id));
     for (const asset of data.miscs) {
       this.serializer.put(this.scene, asset);
-      if (asset.dataType === 'ObjectReferencePropertyPlayableAsset') { this.serializer.includeDependencies(this.scene, asset.curveData); }
+      if (asset.dataType === 'ObjectReferencePropertyPlayableAsset') {
+        this.serializer.includeDependencies(this.scene, asset.curveData);
+      }
     }
     component.timelineAsset = data.timelineAsset; component.sceneBindings = data.sceneBindings;
     this.editor.sequences ??= {};
@@ -488,15 +568,21 @@ export class SceneDocument {
 
       return;
     }
-    if (!transaction || this.restoring || !force && this.scopes.size) { return; }
+    if (!transaction || this.restoring || !force && this.scopes.size) {
+      return;
+    }
     const after = transaction.before ? this.snapshot() : undefined;
     const states = this.readEditorStates();
     const contentChanged = transaction.contentChanged || !!transaction.before && !sameData(transaction.before, after);
     const editorChanged = this.statesChanged(transaction.states, states);
 
     this.transaction = undefined; this.scopes.clear(); this.runtimeEdits.clear(); this.sequenceStates.clear();
-    if (!contentChanged && !editorChanged) { return; }
-    if (contentChanged) { this.version = this.nextVersion++; }
+    if (!contentChanged && !editorChanged) {
+      return;
+    }
+    if (contentChanged) {
+      this.version = this.nextVersion++;
+    }
     const version = this.version;
     const mutations = contentChanged ? Array.from(transaction.mutations.values()) : [];
     const beforeSnapshot = contentChanged ? transaction.before : undefined;
@@ -524,20 +610,28 @@ export class SceneDocument {
   cancel (changes: readonly GizmoDataChange[] = []): void {
     const transaction = this.transaction;
 
-    if (!transaction || this.restoring) { return; }
+    if (!transaction || this.restoring) {
+      return;
+    }
     // A canceled gizmo has already restored its values, including independent layout movement.
     // Carry those static fields into both rollback representations before restoring the document.
     for (const change of changes) {
-      if (change.kind !== 'value') { continue; }
+      if (change.kind !== 'value') {
+        continue;
+      }
       const target = this.serializer.object(change.targetId);
       const edit = target && this.runtimeEdits.get(target);
 
-      if (!target || !edit) { continue; }
+      if (!target || !edit) {
+        continue;
+      }
       const previous = { ...edit.before, data: jsonData(edit.before.data), extras: jsonData(edit.before.extras) };
 
       this.serializer.preserveProperty(new Map([[target, this.serializer.read(target)]]), new Map([[target, edit.before]]),
         { target, path: change.propertyPath });
-      if (transaction.before) { this.serializer.patch(transaction.before.scene, transaction.before.editor, previous, edit.before); }
+      if (transaction.before) {
+        this.serializer.patch(transaction.before.scene, transaction.before.editor, previous, edit.before);
+      }
     }
     this.transaction = undefined; this.scopes.clear(); this.runtimeEdits.clear(); this.sequenceStates.clear();
     this.restore(transaction.before, Array.from(transaction.mutations.values()), false, transaction.states);
@@ -545,7 +639,9 @@ export class SceneDocument {
   }
 
   cancelSequence (document: SequenceEditor): void {
-    if (this.sequenceStates.has(document)) { this.cancel(); }
+    if (this.sequenceStates.has(document)) {
+      this.cancel();
+    }
   }
 
   validate (): void {
@@ -554,20 +650,28 @@ export class SceneDocument {
 
     for (const entry of [...data.compositions, ...data.items, ...data.components, ...data.miscs,
       ...data.materials ?? [], ...data.geometries ?? [], ...data.shaders ?? [], ...data.animations ?? [], ...data.textures ?? []]) {
-      if (!entry.id || ids.has(entry.id)) { throw new Error('The scene contains a missing or duplicate object ID: ' + entry.id); }
+      if (!entry.id || ids.has(entry.id)) {
+        throw new Error('The scene contains a missing or duplicate object ID: ' + entry.id);
+      }
       ids.add(entry.id);
     }
     for (const entry of [...data.compositions, ...data.items, ...data.components, ...data.miscs] as any[]) {
       for (const key of ['children', 'components', 'items', 'tracks', 'clips']) {
         for (const reference of entry[key] ?? []) {
-          if (reference && typeof reference.id === 'string' && !ids.has(reference.id)) { throw new Error('Missing scene reference ' + reference.id + ' in ' + key + ' of ' + entry.id); }
+          if (reference && typeof reference.id === 'string' && !ids.has(reference.id)) {
+            throw new Error('Missing scene reference ' + reference.id + ' in ' + key + ' of ' + entry.id);
+          }
         }
       }
     }
     for (const component of data.components as any[]) {
-      if (component.dataType !== spec.DataType.CompositionComponent) { continue; }
+      if (component.dataType !== spec.DataType.CompositionComponent) {
+        continue;
+      }
       for (const binding of component.sceneBindings ?? []) {
-        if (!ids.has(binding.key.id) || !ids.has(binding.value.id)) { throw new Error('A timeline binding refers to an object outside this scene.'); }
+        if (!ids.has(binding.key.id) || !ids.has(binding.value.id)) {
+          throw new Error('A timeline binding refers to an object outside this scene.');
+        }
       }
     }
   }
@@ -591,15 +695,20 @@ export class SceneDocument {
 
     if (!key) {
       key = object === this.composition ? 'composition' : object instanceof EffectsObject ? 'object:' + this.serializer.id(object) : 'editor:' + ++this.selectionSerial;
-      this.selectionKeys.set(object, key); this.selectionObjects.set(key, new WeakRef(object));
+      this.selectionKeys.set(object, key);
+      this.selectionObjects.set(key, new WeakRef(object));
     }
 
     return key;
   }
 
   private selectionObject (key: string): object | undefined {
-    if (key === 'composition') { return this.composition.isDestroyed ? undefined : this.composition; }
-    if (key.startsWith('object:')) { return this.serializer.object(key.slice(7)); }
+    if (key === 'composition') {
+      return this.composition.isDestroyed ? undefined : this.composition;
+    }
+    if (key.startsWith('object:')) {
+      return this.serializer.object(key.slice(7));
+    }
 
     return this.selectionObjects.get(key)?.deref();
   }
@@ -612,33 +721,58 @@ export class SceneDocument {
 
     try {
       EditorSelection.batch(() => {
-        if (snapshot) { this.scene = jsonData(snapshot.scene); this.editor = jsonData(snapshot.editor); }
+        if (snapshot) {
+          this.scene = jsonData(snapshot.scene);
+          this.editor = jsonData(snapshot.editor);
+        }
         for (const mutation of redo ? mutations : [...mutations].reverse()) {
           applied.push(mutation);
-          if (redo) { mutation.redo(); } else { mutation.undo(); }
+          if (redo) {
+            mutation.redo();
+          } else {
+            mutation.undo();
+          }
         }
         this.serializer.restoreEditor(this.editor);
         this.refreshRenderSettings();
         for (const [state, initial] of this.editorStates) {
-          if (!state.valid || state.valid()) { state.restore(states.has(state) ? states.get(state) : initial); }
+          if (!state.valid || state.valid()) {
+            state.restore(states.has(state) ? states.get(state) : initial);
+          }
         }
       }, 'history');
       this.serializer.stabilizeRenderOrder(this.scene);
       for (const id of this.gizmoCompositions) {
         const component = this.serializer.object(id);
 
-        if (component instanceof CompositionComponent) { component.timelineAsset?.markAsChanged(); component.sampleTime(component.getTime()); }
+        if (component instanceof CompositionComponent) {
+          component.timelineAsset?.markAsChanged();
+          component.sampleTime(component.getTime());
+        }
       }
       this.onRestored();
       this.notifyChanged();
     } catch (error) {
       EditorSelection.batch(() => {
         for (const mutation of applied.reverse()) {
-          try { if (redo) { mutation.undo(); } else { mutation.redo(); } } catch (restoreError) { console.error('Failed to restore an edited object.', restoreError); }
+          try {
+            if (redo) {
+              mutation.undo();
+            } else {
+              mutation.redo();
+            }
+          } catch (restoreError) { console.error('Failed to restore an edited object.', restoreError); }
         }
-        if (current) { this.scene = current.scene; this.editor = current.editor; }
+        if (current) {
+          this.scene = current.scene;
+          this.editor = current.editor;
+        }
         this.refreshRenderSettings();
-        for (const [state, value] of previousStates) { if (!state.valid || state.valid()) { state.restore(value); } }
+        for (const [state, value] of previousStates) {
+          if (!state.valid || state.valid()) {
+            state.restore(value);
+          }
+        }
       }, 'history');
       throw error;
     } finally { this.restoring = false; }

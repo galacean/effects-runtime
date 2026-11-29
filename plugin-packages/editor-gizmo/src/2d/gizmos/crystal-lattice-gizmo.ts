@@ -673,7 +673,9 @@ export class CrystalLatticeGizmo extends Gizmo {
     }
     const changes = phase === 'actionstart' ? [] : updateDataEdit(this.dataEdit, canceled, restoreValues);
 
-    if (canceled || phase === 'actioncommit') { this.dataEdit = undefined; }
+    if (canceled || phase === 'actioncommit') {
+      this.dataEdit = undefined;
+    }
     const event: CrystalLatticeActionEvent = {
       changes,
       source: this,

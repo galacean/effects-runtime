@@ -53,11 +53,6 @@ export class CurveGizmo extends Gizmo {
     return false;
   }
 
-  /**
-   * 替换不参与曲线绘制和交互的元素 ID 集合；传入空集合恢复默认行为。
-   * 使用 VFXItem.getInstanceId()，不使用元素名称。复制集合，后续修改需再次调用。
-   * 被排除元素的活动拖拽立即取消并回滚；锁定、播放等业务判断由宿主负责。
-   */
   setExcludedItemIds (itemIds: Iterable<string>): void {
     this.excludedItemIds = new Set(itemIds);
     this.refreshInteraction();

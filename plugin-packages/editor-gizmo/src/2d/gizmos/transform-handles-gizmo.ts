@@ -517,7 +517,10 @@ export class TransformHandlesGizmo extends Gizmo {
         for (const path of snapshot.paths) { changes.push(motionPathChange({ ...path, item: snapshot.item }, path.path)); }
       }
     }
-    if (canceled || phase === 'actioncommit') { this.dataEdit = undefined; this.motionPaths = []; }
+    if (canceled || phase === 'actioncommit') {
+      this.dataEdit = undefined;
+      this.motionPaths = [];
+    }
     this._owner.emit(phase, { source: this, canceled, changes, itemIds: snapshots.map(({ item }) => item.getInstanceId()),
       transformType, transformTypes: Array.from(applied) });
   }
