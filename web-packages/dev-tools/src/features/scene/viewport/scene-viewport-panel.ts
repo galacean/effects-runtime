@@ -36,6 +36,8 @@ export class SceneViewportPanel extends EditorWindow {
   private pendingFit = false;
   private pendingSelectionFit = false;
   private updatingInput = false;
+  private editingAction = false;
+  private releaseCanceledAction?: () => void;
   private transformTargets?: VFXItem[];
   private stableViewportFrames = 0;
   private context?: EditorMenu;
@@ -77,9 +79,18 @@ export class SceneViewportPanel extends EditorWindow {
 
     if (composition !== this.gizmo?.composition) {
       this.viewport?.cancelPointerInteraction();
+      this.releaseCanceledAction?.();
       this.input?.dispose(); this.gizmo?.dispose(); this.input = undefined; this.gizmo = undefined;
       if (composition) {
         this.gizmo = new SceneGizmo(composition, this.brushSettings); this.gizmo.set2DMode(this.is2DMode);
+        this.releaseCanceledAction = this.gizmo.handler.on('actionupdate', event => {
+          const document = sceneWorkspace.current;
+
+          // Per-frame validation can cancel after an automatic viewport resize, outside input dispatch.
+          if (event.canceled && !this.updatingInput && document?.composition === composition) {
+            this.editingAction = false; document.cancel(); document.setScopeActive(this, false);
+          }
+        });
         this.input = new SceneViewportInput(composition.engine, event => this.handleShortcut(event), cursor => {
           if (this.viewport) { this.viewport.defaultCursorShape = cursor; }
         });
@@ -173,11 +184,8 @@ export class SceneViewportPanel extends EditorWindow {
         this.observePointer(() => this.input?.mouse(event));
         if (event instanceof InputEventMouseButton && event.canceled) { this.gizmo.geometry.discardPlacements(); }
         this.gizmo.geometry.flush();
-        const editing = this.gizmo.handler.getActiveEditMode().id === 'text-edit';
-
-        sceneWorkspace.current?.setScopeActive(this, !!this.viewport?.pointerActive || editing);
       } finally {
-        if (!this.input?.hasActivePointer) { this.transformTargets = undefined; }
+        this.finishInput();
         this.updatingInput = false;
       }
     } else if (event instanceof InputEventMouseMotion) {
@@ -214,6 +222,7 @@ export class SceneViewportPanel extends EditorWindow {
     this.observePointer(() => this.input?.reset());
     this.gizmo?.geometry.discardPlacements();
     this.transformTargets = undefined;
+    this.editingAction = false;
     sceneWorkspace.current?.setScopeActive(this, false);
   }
 
@@ -227,7 +236,9 @@ export class SceneViewportPanel extends EditorWindow {
       return;
     }
     const handler = gizmo.handler;
+    const updatingInput = this.updatingInput;
 
+    this.updatingInput = true;
     try {
       document.observeEditor('Select objects', () => {
         let changes: GizmoDataChange[] | undefined;
@@ -244,33 +255,37 @@ export class SceneViewportPanel extends EditorWindow {
             canceled ||= !!event.canceled;
           };
           const onStart = handler.on('actionstart', event => {
+            if (event.changes !== undefined) { this.editingAction = true; }
             if ('transformType' in event && !this.transformTargets) {
               this.transformTargets = gizmo.selectedItems;
               capture(this.transformTargets);
             }
             collect(event);
           });
-          const releases = [onStart, handler.on('actionupdate', collect), handler.on('actioncommit', collect)];
+          const releases = [onStart, handler.on('actionupdate', collect), handler.on('actioncommit', event => {
+            this.editingAction = false; collect(event);
+          })];
 
           try { action(); } finally { releases.forEach(release => release()); }
         }, () => changes);
-        if (canceled) { document.cancel(); }
+        if (canceled) { this.editingAction = false; document.cancel(); }
       });
-    } catch (error) { sceneWorkspace.report(error); }
+    } catch (error) { sceneWorkspace.report(error); } finally { this.updatingInput = updatingInput; }
   }
 
-  // Modifier and viewport boundary events can also replay the active drag.
+  // Keyboard edits and modifier/boundary events use the same data and history observation.
   private forwardPointerInput (action: () => void): void {
-    if (this.updatingInput || !this.is2DMode || this.gizmo?.tool === 'brush' || !this.input?.hasActivePointer) {
+    if (this.updatingInput || !this.is2DMode || this.gizmo?.tool === 'brush') {
       action();
 
       return;
     }
-    this.updatingInput = true;
-    try { this.observePointer(action); } finally {
-      if (!this.input?.hasActivePointer) { this.transformTargets = undefined; }
-      this.updatingInput = false;
-    }
+    try { this.observePointer(action); } finally { this.finishInput(); }
+  }
+
+  private finishInput (): void {
+    if (!this.input?.hasActivePointer) { this.transformTargets = undefined; }
+    sceneWorkspace.current?.setScopeActive(this, this.editingAction || !!this.viewport?.pointerActive || this.gizmo?.handler.getActiveEditMode().id === 'text-edit');
   }
 
   showContext (event: InputEventMouseButton): void {
@@ -297,7 +312,7 @@ export class SceneViewportPanel extends EditorWindow {
   enter (position: math.Vector2): void { this.forwardPointerInput(() => this.input?.enter(position)); }
   leave (position: math.Vector2): void { this.forwardPointerInput(() => this.input?.leave(position)); }
   focus (focused: boolean): void { this.forwardPointerInput(() => this.input?.focus(focused)); if (!focused) { this.gizmo?.geometry.discardPlacements(); } }
-  override dispose (): void { super.dispose(); this.context?.dispose(); this.input?.dispose(); this.gizmo?.dispose(); this.input = undefined; this.gizmo = undefined; }
+  override dispose (): void { super.dispose(); this.context?.dispose(); this.input?.dispose(); this.gizmo?.dispose(); this.releaseCanceledAction?.(); this.input = undefined; this.gizmo = undefined; }
   drawBackground (control: Control): void {
     control.fillRect(0, 0, control.width, control.height, new math.Color(22 / 255, 24 / 255, 27 / 255, 1));
     if (!this.gizmo) {

@@ -32,9 +32,8 @@ export function setMotionPath (
   composition.timelineAsset?.markAsChanged();
 }
 
-/** 按现有轨道绑定查找路径，不使用当前播放姿态推算动画基准。 */
-export function findMotionPaths (item: VFXItem): MotionPathTarget[] {
-  const results: MotionPathTarget[] = [];
+function findTransformClips (item: VFXItem): Pick<MotionPathTarget, 'composition' | 'clip'>[] {
+  const results: Pick<MotionPathTarget, 'composition' | 'clip'>[] = [];
 
   for (let ancestor: VFXItem | undefined = item; ancestor; ancestor = ancestor.parent) {
     const composition = ancestor.getComponent(CompositionComponent);
@@ -55,24 +54,45 @@ export function findMotionPaths (item: VFXItem): MotionPathTarget[] {
         continue;
       }
       for (const clip of track.getClips()) {
-        if (!(clip instanceof TransformPlayableAsset)) {
-          continue;
-        }
-        const path = clip.transformAnimationData.positionOverLifetime?.path;
-
-        if (path?.[0] !== spec.ValueType.BEZIER_CURVE_PATH) {
-          continue;
-        }
-        const data = path[1];
-
-        if (data[1].length > 1 && data[2].length === (data[1].length - 1) * 2 && data[0].length === data[1].length) {
-          results.push({ item, composition, clip, path: data });
-        }
+        if (clip instanceof TransformPlayableAsset) { results.push({ composition, clip }); }
       }
     }
   }
 
   return results;
+}
+
+/** 按现有轨道绑定查找路径，不使用当前播放姿态推算动画基准。 */
+export function findMotionPaths (item: VFXItem): MotionPathTarget[] {
+  return findTransformClips(item).flatMap(target => {
+    const path = target.clip.transformAnimationData.positionOverLifetime?.path;
+
+    if (path?.[0] !== spec.ValueType.BEZIER_CURVE_PATH) { return []; }
+    const data = path[1];
+
+    return data[1].length > 1 && data[2].length === (data[1].length - 1) * 2 && data[0].length === data[1].length
+      ? [{ ...target, item, path: data }] : [];
+  });
+}
+
+/** 换父级前转换全部片段的位置坐标，包括非当前片段、单点和旧版路径。 */
+export function rebaseMotionPaths (item: VFXItem, matrix: Matrix4): void {
+  const point = new Vector3();
+
+  for (const { clip, composition } of findTransformClips(item)) {
+    const data = cloneConfigValue(clip.transformAnimationData);
+    const path = data.positionOverLifetime?.path;
+
+    if (!path) { continue; }
+    const points = path[0] === spec.ValueType.CONSTANT_VEC3 ? [path[1]]
+      : path[0] === spec.ValueType.LINEAR_PATH ? path[1][1] : [...path[1][1], ...path[1][2]];
+
+    for (const value of points) {
+      point.set(value[0], value[1], value[2]).applyMatrix(matrix);
+      value[0] = point.x; value[1] = point.y; value[2] = point.z;
+    }
+    clip.setData(data); composition.timelineAsset?.markAsChanged();
+  }
 }
 
 export type MotionPathSnapshot = {

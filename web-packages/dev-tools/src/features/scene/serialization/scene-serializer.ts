@@ -43,7 +43,7 @@ const TRANSIENT = new Set(['engine', 'item', 'guid', 'definition', 'id', 'name',
   'frameClipMasks', 'control', 'controlNode', 'linkedItemTransform', 'linkedControl', 'syncingLocation', 'timelineDirty', 'cacheFlattenedTracks']);
 
 function isRuntimeField (object: EffectsObject, key: string): boolean {
-  return key.startsWith('_') || TRANSIENT.has(key) || object instanceof ParticleSystem ||
+  return key.startsWith('_') || TRANSIENT.has(key) || object instanceof ParticleSystem || object instanceof TimelineClip ||
     object instanceof ParticleSystemRenderer || object instanceof ShapeComponent || object instanceof InteractComponent ||
     object instanceof VFXItem && key === 'props';
 }
@@ -60,7 +60,7 @@ function editableValue (value: any, scene?: Scene, depth = 0, visited = new Set<
   if (!vector && !Array.isArray(value) && Object.getPrototypeOf(value) !== Object.prototype) { return undefined; }
   visited.add(value);
   const result = Array.isArray(value) ? value.map(entry => editableValue(entry, scene, depth + 1, visited)) : Object.fromEntries(keys
-    .filter(key => !key.startsWith('_') && !TRANSIENT.has(key)).map(key => [key, editableValue(value[key], scene, depth + 1, visited)])
+    .filter(key => !key.startsWith('_')).map(key => [key, editableValue(value[key], scene, depth + 1, visited)])
     .filter(([, entry]) => entry !== undefined));
 
   visited.delete(value);
@@ -69,15 +69,27 @@ function editableValue (value: any, scene?: Scene, depth = 0, visited = new Set<
 }
 
 /** Keep vector instances and animation bindings when restoring editable arrays. */
-function restoreEditableValue (current: any, next: any): any {
+function restoreEditableValue (current: unknown, next: unknown): unknown {
   if (Array.isArray(current) && Array.isArray(next)) {
     next.forEach((value, index) => { current[index] = restoreEditableValue(current[index], value); });
     current.length = next.length;
 
     return current;
   }
-  if (current && next && typeof current === 'object' && typeof next === 'object' && !(current instanceof EffectsObject) && !(next instanceof EffectsObject)) {
-    for (const [key, value] of Object.entries(next)) { current[key] = restoreEditableValue(current[key], value); }
+  if (current && next && typeof current === 'object' && typeof next === 'object'
+    && !Array.isArray(current) && !Array.isArray(next) && !(current instanceof EffectsObject) && !(next instanceof EffectsObject)) {
+    const fields = current as Record<string, unknown>;
+    const plain = Object.getPrototypeOf(current) === Object.prototype || Object.getPrototypeOf(current) === null;
+
+    if (plain) {
+      for (const key of Object.keys(fields)) { if (!Object.prototype.hasOwnProperty.call(next, key)) { delete fields[key]; } }
+    }
+    for (const [key, value] of Object.entries(next)) {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') { continue; }
+      const own = Object.prototype.hasOwnProperty.call(fields, key);
+
+      if (plain || own) { fields[key] = restoreEditableValue(own ? fields[key] : undefined, value); }
+    }
 
     return current;
   }
@@ -403,13 +415,13 @@ export class SceneSerializer {
   }
 
   readProperty (states: ReadonlyMap<EffectsObject, ObjectState>, property: ObjectProperty): unknown {
-    const stop = property.target instanceof ShapeComponent && /^(fills|strokes)\.(\d+)\.gradientStops\.stops\.(\d+)\.color$/.exec(property.path);
+    const stop = property.target instanceof ShapeComponent && /^(fills|strokes)\.(\d+)\.gradientStops\.stops\.(\d+)\.(color|time)$/.exec(property.path);
 
     if (stop) {
       const data = states.get(property.target)?.data;
       const value = data?.[stop[1]]?.[Number(stop[2])]?.gradientStops?.[1]?.[Number(stop[3])];
 
-      return value && { r: value[1], g: value[2], b: value[3], a: value[4] };
+      return value && (stop[4] === 'time' ? value[0] : { r: value[1], g: value[2], b: value[3], a: value[4] });
     }
     for (const { data, path } of this.propertySources(states, property)) {
       const field = propertyField(data, path);
@@ -444,11 +456,11 @@ export class SceneSerializer {
     if (state) {
       const storedPath = object instanceof ShapeComponent ? path.replace(/^shape\./, '')
         : object instanceof VFXItem ? path.replace(/^transform\.rotation\./, 'transform.eulerHint.') : path;
-      const stop = object instanceof ShapeComponent && /^(fills|strokes)\.(\d+)\.gradientStops\.stops\.(\d+)\.color$/.exec(path);
+      const stop = object instanceof ShapeComponent && /^(fills|strokes)\.(\d+)\.gradientStops\.stops\.(\d+)\.(color|time)$/.exec(path);
 
       sources.push({ data: state.extras, path: 'fields.' + path });
       if (stop) {
-        for (let axis = 1; axis <= 4; axis++) { sources.push({ data: state.data, path: `${stop[1]}.${stop[2]}.gradientStops.1.${stop[3]}.${axis}` }); }
+        for (const axis of stop[4] === 'time' ? [0] : [1, 2, 3, 4]) { sources.push({ data: state.data, path: `${stop[1]}.${stop[2]}.gradientStops.1.${stop[3]}.${axis}` }); }
       } else { sources.push({ data: state.data, path: storedPath }); }
       if (object instanceof Material) { sources.push({ data: state.extras, path: 'material.' + path }); }
     }

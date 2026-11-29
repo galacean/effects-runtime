@@ -15,6 +15,7 @@ export interface DataEditTarget {
   keyAllVertices?: boolean,
 }
 type Value = number | number[];
+type ClipData = spec.TransformPlayableAssetData | (spec.TimelineClipData & { curveData: unknown });
 interface PropertyEdit {
   item: VFXItem,
   target: EffectsObject,
@@ -32,7 +33,7 @@ interface ClipEdit {
   composition: CompositionComponent,
   track: TrackAsset,
   clip: TimelineClip,
-  before: Record<string, any>,
+  before: ClipData,
   time: number,
   normalizedTime: number,
   created?: { active: boolean },
@@ -43,33 +44,38 @@ export interface DataEditState {
   groups: { properties: PropertyEdit[], reference: ClipEdit }[],
 }
 
-function field (object: object, path: string): { parent: Record<string, any>, key: string } | undefined {
+function field (object: unknown, path: string): { parent: Record<string, unknown>, key: string } | undefined {
   const parts = path.split('.');
-  let parent: any = object;
+  let parent: unknown = object;
 
-  for (const key of parts.slice(0, -1)) { parent = parent?.[key]; }
+  for (const key of parts.slice(0, -1)) {
+    if (!parent || typeof parent !== 'object') { return; }
+    parent = (parent as Record<string, unknown>)[key];
+  }
 
-  return parent && { parent, key: parts[parts.length - 1] };
+  return parent && typeof parent === 'object' ? { parent: parent as Record<string, unknown>, key: parts[parts.length - 1] } : undefined;
 }
 
-function read (object: object, path: string): any {
+function read (object: unknown, path: string): unknown {
   const value = field(object, path);
 
   return value?.parent[value.key];
 }
 
-function valueOf (value: any): Value {
+function valueOf (value: unknown): Value {
   if (typeof value === 'number') { return value; }
-  if (Array.isArray(value)) { return [...value]; }
-  const keys = value && 'r' in value ? ['r', 'g', 'b', 'a'] : ['x', 'y', 'z', 'w'].filter(key => typeof value?.[key] === 'number');
+  if (Array.isArray(value) && value.every(axis => typeof axis === 'number')) { return [...value]; }
+  if (!value || typeof value !== 'object') { return []; }
+  const fields = value as Record<string, unknown>;
+  const keys = 'r' in value ? ['r', 'g', 'b', 'a'] : ['x', 'y', 'z', 'w'];
 
-  return keys.map(key => value[key]);
+  return keys.map(key => fields[key]).filter((axis): axis is number => typeof axis === 'number');
 }
 
-function equal (a: Value, b: Value): boolean {
+function equal (a: Value, b: Value, tolerance = 1e-7): boolean {
   const left = typeof a === 'number' ? [a] : a, right = typeof b === 'number' ? [b] : b;
 
-  return left.length === right.length && left.every((v, i) => Math.abs(v - right[i]) < 1e-7);
+  return left.length === right.length && left.every((v, i) => v === right[i] || Math.abs(v - right[i]) < tolerance);
 }
 
 function readValue (property: Pick<PropertyEdit, 'target' | 'path' | 'previous'>): Value {
@@ -124,7 +130,7 @@ function animationPath (target: EffectsObject, path: string, track: TrackAsset, 
 }
 
 /** Only the fields the current tool can change are captured; no scene-wide snapshots. */
-export function beginDataEdit (targets: DataEditTarget[]): DataEditState {
+export function beginDataEdit (targets: DataEditTarget[], pause = true): DataEditState {
   const state: DataEditState = { properties: [], clips: [], groups: [] };
 
   for (const { item, target, paths, keyAllVertices } of targets) {
@@ -161,10 +167,17 @@ export function beginDataEdit (targets: DataEditTarget[]): DataEditState {
         target instanceof VFXItem && /^transform\.(position|rotation|scale)(\.|$)/.test(path) && skeleton.animatedTransforms.includes(target.transform)
         || [...skeleton.floatAnimatedObjects, ...skeleton.colorAnimatedObjects].some(object => object.target === target
           && (object.directTarget === slot.parent && object.propertyName === slot.key || object.directTarget === slot.parent[slot.key])));
+      let overlapping = false;
       const matches = sources.flatMap(source => {
         const sourcePath = animationPath(target, path, source.track, source.clip);
 
-        if (sourcePath === undefined) { return []; }
+        if (sourcePath === undefined) {
+          const boundPath: unknown = source.track instanceof PropertyTrack ? source.track.definition.path : undefined;
+
+          if (typeof boundPath === 'string' && (boundPath.startsWith(path + '.') || path.startsWith(boundPath + '.'))) { overlapping = true; }
+
+          return [];
+        }
         property.blocked = true; // A non-active animation is not a static property.
         const time = source.composition.getTime() - source.clip.start;
 
@@ -172,8 +185,8 @@ export function beginDataEdit (targets: DataEditTarget[]): DataEditState {
           ? [{ ...source, path: sourcePath }] : [];
       });
 
-      property.blocked ||= drivenByAnimator;
-      if (matches.length === 1 && !drivenByAnimator) {
+      property.blocked ||= drivenByAnimator || overlapping;
+      if (matches.length === 1 && !drivenByAnimator && !overlapping) {
         const match = matches[0];
         let source = state.clips.find(source => source.clip === match.clip);
 
@@ -184,7 +197,7 @@ export function beginDataEdit (targets: DataEditTarget[]): DataEditState {
           if (local > match.clip.duration) {
             if (match.clip.endBehavior === spec.EndBehavior.restart) { local %= match.clip.duration; } else { local = match.clip.duration; }
           }
-          source = { ...match, item, target, before: copy(match.clip instanceof TransformPlayableAsset ? match.clip.transformAnimationData : match.clip.definition),
+          source = { ...match, item, target, before: copy(match.clip instanceof TransformPlayableAsset ? match.clip.transformAnimationData : match.clip.definition as ClipData),
             time, normalizedTime: local / match.clip.duration };
           state.clips.push(source);
         }
@@ -203,26 +216,32 @@ export function beginDataEdit (targets: DataEditTarget[]): DataEditState {
     }
   }
 
-  for (const source of state.clips) { source.item.composition?.pause(); source.composition.pause(); }
+  if (pause) { pauseDataEdit(state); }
 
   return state;
 }
 
-function keyTimes (expression: any): number[] {
-  if (!Array.isArray(expression)) { return []; }
-  const [type, data] = expression;
+/** Pause only once the tool has accepted the edit. */
+export function pauseDataEdit (state: DataEditState): void {
+  for (const source of state.clips) { source.item.composition?.pause(); source.composition.pause(); }
+}
 
-  if (type === spec.ValueType.LINE) { return data.map((point: number[]) => point[0]); }
-  if (type === spec.ValueType.BEZIER_CURVE) { return new BezierCurve(data).getKeyFrames().map(key => key.time); }
+function keyTimes (expression: unknown): number[] {
+  if (!Array.isArray(expression)) { return []; }
+  const [type, data] = expression as [unknown, unknown];
+
+  if (!Array.isArray(data)) { return []; }
+  if (type === spec.ValueType.LINE) { return data.flatMap((point: unknown) => Array.isArray(point) && typeof point[0] === 'number' ? [point[0]] : []); }
+  if (type === spec.ValueType.BEZIER_CURVE) { return new BezierCurve(data as spec.BezierValue[1]).getKeyFrames().map(key => key.time); }
   if (type === spec.ValueType.VECTOR2_CURVE || type === spec.ValueType.VECTOR3_CURVE) { return data.flatMap(keyTimes); }
 
   return [];
 }
 
-function hasKeyframe (expression: any, time: number): boolean {
+function hasKeyframe (expression: unknown, time: number): boolean {
   if (!Array.isArray(expression)) { return false; }
   if (expression[0] === spec.ValueType.VECTOR2_CURVE || expression[0] === spec.ValueType.VECTOR3_CURVE) {
-    return expression[1].every((channel: unknown) => hasKeyframe(channel, time));
+    return Array.isArray(expression[1]) && expression[1].every((channel: unknown) => hasKeyframe(channel, time));
   }
 
   return keyTimes(expression).some(key => Math.abs(key - time) <= epsilon);
@@ -234,7 +253,7 @@ function createVertexTrack (state: DataEditState, property: PropertyEdit, refere
   const vector2 = (property.before as number[]).length === 2;
   const track = vector2 ? new Vector2PropertyTrack(target.engine) : new Vector3PropertyTrack(target.engine);
   const clip = vector2 ? track.createClip(Vector2PropertyPlayableAsset) : track.createClip(Vector3ropertyPlayableAsset);
-  const times = Array.from(new Set([0, ...keyTimes(reference.before.curveData)])).sort((a, b) => a - b);
+  const times = Array.from(new Set([0, ...keyTimes(read(reference.before, 'curveData'))])).sort((a, b) => a - b);
 
   track.setData({ id: track.getInstanceId(), dataType: vector2 ? spec.DataType.Vector2PropertyTrack : spec.DataType.Vector3PropertyTrack,
     name: path, path, children: [], clips: [{ id: clip.getInstanceId() }] });
@@ -243,7 +262,7 @@ function createVertexTrack (state: DataEditState, property: PropertyEdit, refere
     curveData: [vector2 ? spec.ValueType.VECTOR2_CURVE : spec.ValueType.VECTOR3_CURVE,
       (property.before as number[]).map(value => [spec.ValueType.LINE, times.map(time => [time, value])])] });
   const source: ClipEdit = { item, target, track, clip, composition: reference.composition,
-    time: reference.time, normalizedTime: reference.normalizedTime, before: copy(clip.definition), created: { active: false } };
+    time: reference.time, normalizedTime: reference.normalizedTime, before: copy(clip.definition as ClipData), created: { active: false } };
 
   state.clips.push(source);
   property.binding = { source, path: 'curveData' };
@@ -300,10 +319,11 @@ function restoreValue (property: PropertyEdit): void {
   if (!slot) { return; }
   const current = slot.parent[slot.key];
 
-  if (typeof before === 'number') { slot.parent[slot.key] = before; } else {
-    const keys = current && typeof current === 'object' && 'r' in current ? ['r', 'g', 'b', 'a'] : ['x', 'y', 'z', 'w'];
+  if (typeof before === 'number') { slot.parent[slot.key] = before; } else if (current && typeof current === 'object') {
+    const fields = current as Record<string, unknown>;
+    const keys = 'r' in current ? ['r', 'g', 'b', 'a'] : ['x', 'y', 'z', 'w'];
 
-    before.forEach((v, i) => { current[keys[i]] = v; });
+    before.forEach((v, i) => { fields[Array.isArray(current) ? i : keys[i]] = v; });
   }
 }
 
@@ -311,7 +331,7 @@ function restoreValue (property: PropertyEdit): void {
 export function updateDataEdit (state: DataEditState | undefined, canceled = false, restoreValues = true): GizmoDataChange[] {
   if (!state) { return []; }
   const values = new Map(state.properties.map(property => [property, canceled ? property.before : readValue(property)]));
-  const edits = new Map<ClipEdit, { data: Record<string, any>, paths: string[] }>();
+  const edits = new Map<ClipEdit, { data: ClipData, paths: string[] }>();
   const changes: GizmoDataChange[] = [];
   const keyed = new Set<PropertyEdit>();
 
@@ -336,7 +356,12 @@ export function updateDataEdit (state: DataEditState | undefined, canceled = fal
       const value = values.get(property)!, different = !equal(value, property.before);
 
       if (canceled && restoreValues && !equal(readValue({ ...property, previous: property.before }), property.before)) { restoreValue(property); }
-      if (!different && !property.touched && !keyed.has(property) && !property.binding?.source.created) { continue; }
+      // FFD and resize setters write every base, including unchanged animated vertices.
+      const base = (property.binding || property.blocked) && field(property.target.definition, definitionPath(property));
+      const baseChanged = !!base && !equal(valueOf(base.parent[base.key]), valueOf(property.base), 0);
+
+      if (base && baseChanged) { if (property.base === undefined) { delete base.parent[base.key]; } else { base.parent[base.key] = copy(property.base); } }
+      if (!different && !property.touched && !keyed.has(property) && !property.binding?.source.created && !(property.binding && baseChanged)) { continue; }
       if (property.blocked && different) { throw new Error(`Cannot uniquely edit the animation driving ${property.path}.`); }
       if (!(typeof value === 'number' ? [value] : value).every(Number.isFinite)) { throw new Error('Invalid edited value.'); }
       property.touched = true;
@@ -357,10 +382,11 @@ export function updateDataEdit (state: DataEditState | undefined, canceled = fal
         edit.paths.push(property.path);
         if (different || keyed.has(property)) {
           if (path === 'sizeOverLifetime.size') {
-            const size = source.before.sizeOverLifetime.size;
+            const size = (source.before as spec.TransformPlayableAssetData).sizeOverLifetime!.size;
+            const transform = next as spec.TransformPlayableAssetData;
 
-            if (!next.sizeOverLifetime.separateAxes) {
-              next.sizeOverLifetime = { ...next.sizeOverLifetime, separateAxes: true, x: copy(size), y: copy(size), z: copy(size) };
+            if (!transform.sizeOverLifetime!.separateAxes) {
+              transform.sizeOverLifetime = { ...transform.sizeOverLifetime, separateAxes: true, x: copy(size), y: copy(size), z: copy(size) };
             }
             path = 'sizeOverLifetime.' + property.path.slice(-1);
           }
@@ -368,10 +394,6 @@ export function updateDataEdit (state: DataEditState | undefined, canceled = fal
 
           slot.parent[slot.key] = editKeyframeValue(read(source.before, binding.path), source.normalizedTime, value, property.before, keyed.has(property));
         }
-        // Resize and FFD setters also write their static definition. Keep animated bases authored.
-        const base = field(property.target.definition, definitionPath(property));
-
-        if (base) { if (property.base === undefined) { delete base.parent[base.key]; } else { base.parent[base.key] = copy(property.base); } }
       } else {
         changes.push({ kind: 'value', itemId: property.item.getInstanceId(), targetId: property.target.getInstanceId(),
           propertyPath: property.path, before: copy(property.before), after: copy(value) });
@@ -380,7 +402,7 @@ export function updateDataEdit (state: DataEditState | undefined, canceled = fal
     const compositions = new Map<CompositionComponent, number>();
 
     for (const [source, { data: next, paths }] of edits) {
-      source.clip.setData(next as spec.EffectsObjectData);
+      source.clip.setData(next);
       if (source.created) {
         const { composition, track, clip } = source;
         const timeline = composition.timelineAsset!;
@@ -399,7 +421,7 @@ export function updateDataEdit (state: DataEditState | undefined, canceled = fal
         propertyPaths: paths, compositionId: source.composition.getInstanceId(), trackId: source.track.getInstanceId(),
         clipId: source.clip.getInstanceId(), time: source.time, normalizedTime: source.normalizedTime,
         ...(source.created ? { createdTrack: { active: source.created.active, data: copy(source.track.definition) } } : {}),
-        before: copy(source.before) as Record<string, GizmoDataValue>, after: copy(next) as Record<string, GizmoDataValue> });
+        before: copy(source.before) as unknown as Record<string, GizmoDataValue>, after: copy(next) as unknown as Record<string, GizmoDataValue> });
     }
     for (const [composition, time] of compositions) { composition.timelineAsset?.markAsChanged(); composition.sampleTime(time); }
     for (const target of new Set(state.properties.map(property => property.target))) {

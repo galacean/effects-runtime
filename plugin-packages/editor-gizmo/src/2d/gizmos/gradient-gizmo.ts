@@ -1,4 +1,4 @@
-import { beginDataEdit, updateDataEdit, type DataEditState } from '../data-editing';
+import { beginDataEdit, pauseDataEdit, updateDataEdit, type DataEditState } from '../data-editing';
 import { cloneConfigValue } from '../configs/config-definition';
 import {
   MouseButton,
@@ -322,23 +322,18 @@ export class GradientGizmo extends Gizmo {
 
       return;
     }
+    const ratio = hit.type === 'add' ? hit.ratio : undefined;
+    const existing = ratio === undefined ? undefined : paint.gradientStops.stops.find(stop => Math.abs(stop.time - ratio) < 1e-6);
+
+    if (hit.type === 'add' && !existing && paint.gradientStops.stops.length >= 8) {
+      return;
+    }
+    if (!this.beginDataEdit(hit.type === 'add')) { return; }
     const original = getGradientPaint(this.component, this.paintKind, this.paintIndex)!;
     const selected = this.selected;
 
-    this.beginDataEdit();
-    if (hit.type === 'add' && this.hasAnimatedStops()) {
-      this.dataEdit = undefined;
-
-      return;
-    }
     if (hit.type === 'add') {
-      const ratio = hit.ratio;
-      const existing = paint.gradientStops.stops.find(stop => Math.abs(stop.time - ratio) < 1e-6);
-
-      if (!existing && paint.gradientStops.stops.length >= 8) {
-        return;
-      }
-      const stop = existing ?? { time: ratio, color: sampleGradient(paint, ratio) };
+      const stop = existing ?? { time: hit.ratio, color: sampleGradient(paint, hit.ratio) };
 
       if (!existing) {
         paint.gradientStops.stops.push(stop);
@@ -477,12 +472,7 @@ export class GradientGizmo extends Gizmo {
     }
     const previous = this.selectionInfo;
 
-    this.beginDataEdit();
-    if (this.hasAnimatedStops()) {
-      this.dataEdit = undefined;
-
-      return;
-    }
+    if (!this.beginDataEdit(true)) { return; }
     this.emit('actionstart');
     paint.gradientStops.stops.splice(this.selected, 1);
     this.selected = -1;
@@ -541,14 +531,22 @@ export class GradientGizmo extends Gizmo {
     });
   }
 
-  private beginDataEdit (): void {
+  private beginDataEdit (changeStops = false): boolean {
     const prefix = `${this.paintKind === 'fill' ? 'fills' : 'strokes'}.${this.paintIndex}`;
     const stops = this.component[this.paintKind === 'fill' ? 'fills' : 'strokes'][this.paintIndex] as GradientPaint;
 
-    this.originalStops = stops.gradientStops.stops.map(stop => [stop.time, ...stop.color.toArray()]);
     this.dataEdit = beginDataEdit([{ item: this.item, target: this.component,
       paths: [prefix + '.startPoint', prefix + '.endPoint',
-        ...stops.gradientStops.stops.map((_, i) => `${prefix}.gradientStops.stops.${i}.color`)] }]);
+        ...stops.gradientStops.stops.flatMap((_, i) => ['color', 'time'].map(key => `${prefix}.gradientStops.stops.${i}.${key}`))] }], false);
+    if (changeStops && this.hasAnimatedStops()) {
+      this.dataEdit = undefined;
+
+      return false;
+    }
+    this.originalStops = stops.gradientStops.stops.map(stop => [stop.time, ...stop.color.toArray()]);
+    pauseDataEdit(this.dataEdit);
+
+    return true;
   }
 
   private hasAnimatedStops (): boolean {
