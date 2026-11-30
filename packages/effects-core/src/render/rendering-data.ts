@@ -2,29 +2,22 @@ import type { Matrix4 } from '@galacean/effects-math/es/core/matrix4';
 import { Vector2 } from '@galacean/effects-math/es/core/vector2';
 import type { Vector3 } from '@galacean/effects-math/es/core/vector3';
 import type { Vector4 } from '@galacean/effects-math/es/core/vector4';
-import type { Camera } from '../camera';
 import type { PostProcessVolume } from '../components';
 import type { Texture } from '../texture';
-import type { GPUFramebuffer } from './gpu-framebuffer';
+import type { CameraData } from './camera-data';
 import { RenderList } from './scene-rendering';
 import { ContextContainer } from './context-container';
 import { ResourceData } from './resource-data';
-
-/** Inputs for one scene render. The caller retains ownership of the target. */
-export interface RenderOptions {
-  camera: Camera,
-  target?: GPUFramebuffer | null,
-  postProcessingEnabled?: boolean,
-  globalVolume?: PostProcessVolume,
-}
 
 /** Data scoped to one render invocation, never stored on a shared pass. */
 export class RenderingData {
   readonly renderList = new RenderList();
   readonly globalUniforms = new GlobalUniforms();
   readonly frameData = new ContextContainer();
+  /** Scene-selected post-processing volume for this render invocation. */
+  globalVolume?: PostProcessVolume;
 
-  constructor (readonly options?: RenderOptions) {
+  constructor (readonly cameraData?: CameraData) {
     this.frameData.create(ResourceData);
   }
 }

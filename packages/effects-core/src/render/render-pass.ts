@@ -136,14 +136,14 @@ export class RenderPass implements Disposable {
   }
 
   /**
-   * 准备当前阶段的目标和参数并绘制，每次场景渲染调用一次
+   * 准备当前阶段的目标和参数并绘制，每次相机渲染调用一次
    */
   execute (renderer: Renderer, data: RenderingData) {
     // OVERRIDE
   }
 
   /**
-   * 本次场景的所有阶段结束后调用，用于清理借用的资源引用。
+   * 本次相机的所有阶段结束后调用，用于清理借用的资源引用。
    */
   onCameraCleanup (renderer: Renderer, data: RenderingData) {
     // OVERRIDE

@@ -1,4 +1,5 @@
 import type { RendererComponent } from '../components/renderer-component';
+import type { PostProcessVolume } from '../components/post-process-volume';
 import type { RenderingData } from './rendering-data';
 import { addItem, removeItem } from '../utils';
 
@@ -10,6 +11,8 @@ export class RenderList {
 
 /** Scene-owned registrations. Clearing registrations never disposes components. */
 export class SceneRendering {
+  /** Selected scene volume. The scene retains ownership of the component. */
+  globalVolume?: PostProcessVolume;
   private readonly renderers: RendererComponent[] = [];
   private readonly groups = new Map<string, RendererComponent[]>();
 
@@ -39,6 +42,7 @@ export class SceneRendering {
   }
 
   collect (data: RenderingData): void {
+    data.globalVolume = this.globalVolume;
     data.renderList.objects.push(...this.renderers);
     data.renderList.objects.sort((a, b) => a.priority - b.priority);
     for (const [name, renderers] of this.groups) {
@@ -47,6 +51,7 @@ export class SceneRendering {
   }
 
   clear (): void {
+    this.globalVolume = undefined;
     this.renderers.length = 0;
     this.groups.clear();
   }

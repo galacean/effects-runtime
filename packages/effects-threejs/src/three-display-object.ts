@@ -209,7 +209,7 @@ export class ThreeDisplayObject extends THREE.Group {
     for (const composition of compositions) {
       composition.camera.updateMatrix();
       composition.sceneTicking.preRender.tick(0);
-      (this.engine.displayServer.renderingDevice as RenderingDeviceThree).renderComposition(composition);
+      (this.engine.displayServer.renderingDevice as RenderingDeviceThree).drawComposition(composition);
     }
   }
 }

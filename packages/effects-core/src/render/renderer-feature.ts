@@ -9,7 +9,7 @@ export abstract class RendererFeature implements Disposable {
   /** Called once when attached to the renderer. Create reusable passes here. */
   abstract create (renderer: Renderer): void;
 
-  /** Called for each scene render. Enqueue only the passes needed by this render. */
+  /** Called for each camera view. Use data.cameraData.isLastCamera for passes that run once per frame. */
   abstract addRenderPasses (renderer: Renderer, data: RenderingData): void;
 
   /** Override to release passes and resources owned by this feature. */

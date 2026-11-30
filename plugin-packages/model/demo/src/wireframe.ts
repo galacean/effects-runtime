@@ -20,7 +20,7 @@ export class ModelWireframeRenderer extends RendererFeature {
   }
 
   override addRenderPasses (renderer: Renderer, data: RenderingData): void {
-    if (this.composition && !this.composition.isDestroyed && data.options?.camera === this.composition.camera) {
+    if (this.composition && !this.composition.isDestroyed && data.cameraData?.camera === this.composition.camera) {
       renderer.enqueuePass(this.pass);
     }
   }

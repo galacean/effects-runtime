@@ -1,7 +1,9 @@
 import {
   Asset, Component, Texture, Geometry, Engine, RenderingDevice, EffectsObjectServer, AssetServer, Composition,
   AssetManager, EngineServer, Player, Renderer, Scene, SceneServer, VFXItem, effectsClass, effectsClassStore, spec,
+  RenderPass, RenderPassEvent, RendererFeature, TextureLoadAction,
 } from '@galacean/effects';
+import type { RenderingData } from '@galacean/effects';
 import { RenderingDeviceThree } from '../../../../../packages/effects-threejs/src/rendering-device-three';
 
 const { expect } = chai;
@@ -23,6 +25,26 @@ describe('core/engine/servers', () => {
     players.push(player);
 
     return player;
+  }
+
+  function finalOutputFeature (render: () => void) {
+    return new class extends RendererFeature {
+      pass: RenderPass;
+
+      override create (renderer: Renderer) {
+        this.pass = new RenderPass(renderer);
+        this.pass.renderPassEvent = RenderPassEvent.AfterRendering + 200;
+        this.pass.execute = render;
+      }
+
+      override addRenderPasses (renderer: Renderer, data: RenderingData) {
+        if (data.cameraData!.isLastCamera) {
+          renderer.enqueuePass(this.pass);
+        }
+      }
+
+      override dispose () { this.pass.dispose(); }
+    }();
   }
 
   afterEach(() => {
@@ -67,7 +89,7 @@ describe('core/engine/servers', () => {
     composition.sceneTicking.update.tick = () => calls.push('composition:update');
     composition.sceneTicking.lateUpdate.tick = () => calls.push('composition:lateUpdate');
     composition.sceneTicking.preRender.tick = () => calls.push('composition:preRender');
-    composition.renderer.renderComposition = () => calls.push('composition:render');
+    composition.renderer.execute = () => calls.push('composition:render');
     engine.speed = 2;
     engine.mainLoop(50);
     player.dispose();
@@ -520,13 +542,13 @@ describe('core/engine/servers', () => {
     composition.sceneTicking.lateUpdate.tick = () => calls.push('lateUpdate');
     composition.camera.updateMatrix = () => calls.push('camera');
     composition.sceneTicking.preRender.tick = dt => calls.push(`preRender:${dt}`);
-    composition.renderer.renderComposition = () => calls.push('render');
+    composition.renderer.execute = () => calls.push('render');
     engine.renderingServer.renderTargetPool.flush = () => calls.push('flush');
     engine.onDraw();
     expect(calls).to.deep.equal(['server:draw', 'camera', 'preRender:0', 'render', 'flush']);
   });
 
-  it('renders every composition before overlays and frame cleanup', () => {
+  it('renders every composition before final-output passes and frame cleanup', () => {
     const engine = createPlayer().engine;
     const first = new Composition(engine);
     const second = new Composition(engine);
@@ -538,48 +560,23 @@ describe('core/engine/servers', () => {
       composition.camera.updateMatrix = () => calls.push(`camera:${index}`);
       composition.sceneTicking.preRender.tick = () => calls.push(`prepare:${index}`);
     }
-    engine.renderer.renderComposition = composition => calls.push(`scene:${[first, second].indexOf(composition)}`);
-    engine.renderer.setFramebuffer = () => calls.push('framebuffer');
-    engine.renderer.clear = () => calls.push('clear');
-    const overlay = { render: () => calls.push('overlay') };
+    engine.renderer.drawRenderers = () => calls.push(`scene:${[first.camera, second.camera].indexOf(engine.renderer.renderingData.cameraData!.camera)}`);
+    engine.renderer.clear = action => {
+      if (action.colorAction === TextureLoadAction.clear) {
+        calls.push('clear');
+      }
+    };
+    const feature = finalOutputFeature(() => calls.push('output'));
 
-    engine.renderer.addOverlayRenderer(overlay);
+    engine.renderer.addRendererFeature(feature);
 
     engine.renderingServer.renderTargetPool.flush = () => calls.push('flush');
     engine.onDraw();
-    expect(calls).to.deep.equal([
-      'camera:1', 'prepare:1', 'camera:0', 'prepare:0',
-      'framebuffer', 'clear', 'scene:1', 'scene:0', 'overlay', 'flush',
+    expect(calls.slice(0, 5)).to.deep.equal(['camera:1', 'prepare:1', 'camera:0', 'prepare:0', 'clear']);
+    expect(calls.filter(call => !call.startsWith('camera:'))).to.deep.equal([
+      'prepare:1', 'prepare:0', 'clear', 'scene:1', 'scene:0', 'output', 'flush',
     ]);
-    engine.renderer.removeOverlayRenderer(overlay);
-  });
-
-  it('isolates overlay registrations and releases them without owning the overlay', () => {
-    const engine = createPlayer().engine;
-    // A plain renderer works without any GUI registration.
-    const first = new Renderer(engine);
-    const second = new Renderer(engine);
-    const calls: string[] = [];
-    const overlay = { render: () => calls.push('overlay') };
-
-    first.addOverlayRenderer(overlay);
-    first.addOverlayRenderer(overlay);
-    second.renderOverlays();
-    expect(calls).to.deep.equal([]);
-    first.renderOverlays();
-    expect(calls).to.deep.equal(['overlay']);
-    first.removeOverlayRenderer(overlay);
-    first.removeOverlayRenderer(overlay);
-    first.renderOverlays();
-    expect(calls).to.deep.equal(['overlay']);
-    first.addOverlayRenderer(overlay);
-    first.dispose();
-    first.renderOverlays();
-    first.addOverlayRenderer(overlay);
-    first.renderOverlays();
-    expect(calls).to.deep.equal(['overlay']);
-    first.removeOverlayRenderer(overlay);
-    second.dispose();
+    feature.active = false;
   });
 
   it('reports pending render errors before advancing any server or composition', () => {

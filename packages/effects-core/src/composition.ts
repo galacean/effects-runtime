@@ -177,10 +177,6 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
    */
   readonly camera: Camera;
   /**
-   * 后处理渲染配置
-   */
-  globalVolume?: PostProcessVolume;
-  /**
    * 是否开启后处理
    */
   postProcessingEnabled = false;
@@ -326,6 +322,15 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
 
   get renderer () {
     return this.engine.renderer;
+  }
+
+  /** 后处理渲染配置。 */
+  get globalVolume (): PostProcessVolume | undefined {
+    return this.sceneRendering.globalVolume;
+  }
+
+  set globalVolume (volume: PostProcessVolume | undefined) {
+    this.sceneRendering.globalVolume = volume;
   }
 
   /**

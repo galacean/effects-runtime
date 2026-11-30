@@ -668,7 +668,7 @@ describe('plugin-gui/input', () => {
 
     chai.spy.on(guiWindow.windowRoot, 'render');
     guiWindow.onDispose();
-    player.engine.renderer.renderOverlays();
+    player.engine.renderingServer.render([composition]);
     expect(guiWindow.windowRoot.render).to.not.have.been.called();
     expect(guiWindow.windowRoot.cancelPointerInput).to.have.been.called.once;
   });
