@@ -615,6 +615,7 @@ export class Material extends Asset implements Disposable {
     clonedMaterial.colors = this.colors;
     clonedMaterial.quaternions = this.quaternions;
     clonedMaterial.matrices = this.matrices;
+    clonedMaterial.matrice3s = this.matrice3s;
     clonedMaterial.textures = this.textures;
     clonedMaterial.floatArrays = this.floatArrays;
     clonedMaterial.vector4Arrays = this.vector4Arrays;
@@ -658,6 +659,9 @@ export class Material extends Asset implements Disposable {
     }
     for (name in sourceMaterial.matrices) {
       this.setMatrix(name, sourceMaterial.matrices[name]);
+    }
+    for (name in sourceMaterial.matrice3s) {
+      this.setMatrix3(name, sourceMaterial.matrice3s[name]);
     }
     for (name in sourceMaterial.vector4Arrays) {
       const vec4Array: Vector4[] = [];
