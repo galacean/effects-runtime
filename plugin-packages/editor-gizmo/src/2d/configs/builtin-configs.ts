@@ -33,6 +33,10 @@ export const effectsEditModeConfig = defineConfig<'mode.effects-edit', EffectsEd
 export const rulerConfig = defineConfig<'ruler', RulerConfig>({
   id: 'ruler',
   defaults: {
+    origin: { x: 0, y: 0 },
+    linesVisible: true,
+    snapMode: 'shift',
+    snapTargets: 'scene',
     enabled: true,
     rulerSize: 20,
     rulerValueScale: 1,

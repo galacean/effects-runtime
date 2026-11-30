@@ -1,3 +1,4 @@
+import type { ShapeComponent } from '@galacean/effects';
 import { Line2 } from '@galacean/effects-math/es/extension/index';
 import type { GizmoActionEvent } from '../../gizmo-action';
 import { lerp, Vector2, type Vector2Like } from '../../../math';
@@ -36,6 +37,8 @@ export interface PenEditOperation {
   index?: number,
 }
 export interface GeometryPathTarget {
+  /** Present only when path coordinates directly address this runtime custom shape. */
+  component?: ShapeComponent,
   itemId: string,
   path: PenPathData,
   kind?: GeometryEditKind,
@@ -139,15 +142,21 @@ export function appendPenHandle (path: PenPathData, field: 'easingIn' | 'easingO
 }
 
 export function splitPenSegment (path: PenPathData, shapeIndex: number, segment: number, t: number): number | undefined {
-  if (!Number.isFinite(t) || t <= 0 || t >= 1) { return; }
+  if (!Number.isFinite(t) || t <= 0 || t >= 1) {
+    return;
+  }
   const shape = path.shapes[shapeIndex];
   const a = shape?.indexes[segment];
   const b = shape?.indexes[segment + 1] ?? (shape?.close ? shape.indexes[0] : undefined);
 
-  if (!a || !b) { return; }
+  if (!a || !b) {
+    return;
+  }
   const from = path.points[a.point]; const to = path.points[b.point];
 
-  if (!from || !to) { return; }
+  if (!from || !to) {
+    return;
+  }
   const p0 = new Vector2().copyFrom(from); const p3 = new Vector2().copyFrom(to);
   const p1 = new Vector2().copyFrom(path.easingOuts[a.easingOut] ?? Vector2.ZERO).add(p0);
   const p2 = new Vector2().copyFrom(path.easingIns[b.easingIn] ?? Vector2.ZERO).add(p3);
@@ -178,10 +187,14 @@ export function penEditOperations (before: PenPathData, after: PenPathData): Pen
     after[field].forEach((point, index) => {
       const previous = before[field][index];
 
-      if (!previous || previous.x !== point.x || previous.y !== point.y) { operations.push({ kind, index }); }
+      if (!previous || previous.x !== point.x || previous.y !== point.y) {
+        operations.push({ kind, index });
+      }
     });
   }
-  if (JSON.stringify(before.shapes) !== JSON.stringify(after.shapes)) { operations.push({ kind: 'topology' }); }
+  if (JSON.stringify(before.shapes) !== JSON.stringify(after.shapes)) {
+    operations.push({ kind: 'topology' });
+  }
 
   return operations;
 }
@@ -190,15 +203,21 @@ export function deletePenPoint (path: PenPathData, shapeIndex: number, index: nu
   const shape = path.shapes[shapeIndex];
   const anchor = shape?.indexes[index]?.point;
 
-  if (anchor === undefined) { return; }
+  if (anchor === undefined) {
+    return;
+  }
   if (behavior === 'reconnect') {
     shape.indexes.splice(index, 1);
-    if (shape.indexes.length < 2) { path.shapes.splice(shapeIndex, 1); }
+    if (shape.indexes.length < 2) {
+      path.shapes.splice(shapeIndex, 1);
+    }
 
     return;
   }
   path.shapes = path.shapes.flatMap(current => {
-    if (!current.indexes.some(value => value.point === anchor)) { return [current]; }
+    if (!current.indexes.some(value => value.point === anchor)) {
+      return [current];
+    }
     const nodes = [...current.indexes];
 
     if (current.close) {
@@ -211,11 +230,17 @@ export function deletePenPoint (path: PenPathData, shapeIndex: number, index: nu
 
     for (const node of nodes) {
       if (node.point === anchor) {
-        if (indexes.length) { segments.push({ ...current, close: false, indexes }); }
+        if (indexes.length) {
+          segments.push({ ...current, close: false, indexes });
+        }
         indexes = [];
-      } else { indexes.push(node); }
+      } else {
+        indexes.push(node);
+      }
     }
-    if (indexes.length) { segments.push({ ...current, close: false, indexes }); }
+    if (indexes.length) {
+      segments.push({ ...current, close: false, indexes });
+    }
 
     return segments;
   });

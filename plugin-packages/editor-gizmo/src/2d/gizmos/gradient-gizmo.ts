@@ -1,3 +1,5 @@
+import { beginDataEdit, pauseDataEdit, updateDataEdit, type DataEditState } from '../data-editing';
+import { cloneConfigValue } from '../configs/config-definition';
 import {
   MouseButton,
   ShapeComponent,
@@ -63,6 +65,8 @@ export function sampleGradient (paint: GradientPaint, ratio: number): math.Color
 
 /** 编辑指定填充/描边的渐变，不接管对象选择和输入分发。 */
 export class GradientGizmo extends Gizmo {
+  private dataEdit?: DataEditState;
+  private originalStops?: number[][];
   readonly type = GizmoType.GRADIENT;
   private selected = -1;
   private preview?: number;
@@ -318,17 +322,20 @@ export class GradientGizmo extends Gizmo {
 
       return;
     }
+    const ratio = hit.type === 'add' ? hit.ratio : undefined;
+    const existing = ratio === undefined ? undefined : paint.gradientStops.stops.find(stop => Math.abs(stop.time - ratio) < 1e-6);
+
+    if (hit.type === 'add' && !existing && paint.gradientStops.stops.length >= 8) {
+      return;
+    }
+    if (!this.beginDataEdit(hit.type === 'add' && !existing)) {
+      return;
+    }
     const original = getGradientPaint(this.component, this.paintKind, this.paintIndex)!;
     const selected = this.selected;
 
     if (hit.type === 'add') {
-      const ratio = hit.ratio;
-      const existing = paint.gradientStops.stops.find(stop => Math.abs(stop.time - ratio) < 1e-6);
-
-      if (!existing && paint.gradientStops.stops.length >= 8) {
-        return;
-      }
-      const stop = existing ?? { time: ratio, color: sampleGradient(paint, ratio) };
+      const stop = existing ?? { time: hit.ratio, color: sampleGradient(paint, hit.ratio) };
 
       if (!existing) {
         paint.gradientStops.stops.push(stop);
@@ -419,6 +426,19 @@ export class GradientGizmo extends Gizmo {
           && Math.abs(stop.time - ratio) < 1e-6)) {
         return;
       }
+      if (this.hasAnimatedStops()) {
+        const stops = paint.gradientStops.stops, index = stops.indexOf(hit.stop);
+
+        // Other animated positions can cross this stop at a later sample. Keep their order stable.
+        if (this.dataEdit?.properties.some(property => property.path.includes('.gradientStops.')
+          && property.path.endsWith('.time') && !property.path.endsWith(`.stops.${index}.time`)
+          && (property.binding || property.blocked))) {
+          return;
+        }
+        if (index > 0 && ratio <= stops[index - 1].time || index + 1 < stops.length && ratio >= stops[index + 1].time) {
+          return;
+        }
+      }
       hit.stop.time = ratio;
       paint.gradientStops.stops.sort((a, b) => a.time - b.time);
       this.selected = paint.gradientStops.stops.indexOf(hit.stop);
@@ -462,6 +482,9 @@ export class GradientGizmo extends Gizmo {
     }
     const previous = this.selectionInfo;
 
+    if (!this.beginDataEdit(true)) {
+      return;
+    }
     this.emit('actionstart');
     paint.gradientStops.stops.splice(this.selected, 1);
     this.selected = -1;
@@ -520,8 +543,44 @@ export class GradientGizmo extends Gizmo {
     });
   }
 
+  private beginDataEdit (changeStops = false): boolean {
+    const prefix = `${this.paintKind === 'fill' ? 'fills' : 'strokes'}.${this.paintIndex}`;
+    const stops = this.component[this.paintKind === 'fill' ? 'fills' : 'strokes'][this.paintIndex] as GradientPaint;
+
+    this.dataEdit = beginDataEdit([{ item: this.item, target: this.component,
+      paths: [prefix + '.startPoint', prefix + '.endPoint',
+        ...stops.gradientStops.stops.flatMap((_, i) => ['color', 'time'].map(key => `${prefix}.gradientStops.stops.${i}.${key}`))] }], false);
+    if (changeStops && this.hasAnimatedStops()) {
+      this.dataEdit = undefined;
+
+      return false;
+    }
+    this.originalStops = stops.gradientStops.stops.map(stop => [stop.time, ...stop.color.toArray()]);
+    pauseDataEdit(this.dataEdit);
+
+    return true;
+  }
+
+  private hasAnimatedStops (): boolean {
+    return !!this.dataEdit?.properties.some(property => property.path.includes('.gradientStops.') && (property.binding || property.blocked));
+  }
+
   private emit (phase: GizmoActionPhase, canceled = false): void {
+    const changes = phase === 'actionstart' ? [] : updateDataEdit(this.dataEdit, canceled);
+    const paint = getGradientPaint(this.component, this.paintKind, this.paintIndex);
+    const stops = paint?.gradientStops.stops.map(stop => [stop.time, ...stop.color.toArray()]);
+
+    if (phase !== 'actionstart' && stops && this.originalStops) {
+      changes.push({ kind: 'value', itemId: this.item.getInstanceId(), targetId: this.component.getInstanceId(),
+        propertyPath: `${this.paintKind === 'fill' ? 'fills' : 'strokes'}.${this.paintIndex}.gradientStops`,
+        before: [spec.ValueType.GRADIENT_COLOR, cloneConfigValue(this.originalStops)], after: [spec.ValueType.GRADIENT_COLOR, stops] });
+    }
+    if (canceled || phase === 'actioncommit') {
+      this.dataEdit = undefined;
+      this.originalStops = undefined;
+    }
     const event: GradientActionEvent = {
+      changes,
       source: this,
       editType: 'gradient',
       itemId: this.item.getInstanceId(),
