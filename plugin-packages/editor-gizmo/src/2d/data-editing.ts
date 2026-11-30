@@ -157,10 +157,10 @@ export function beginDataEdit (targets: DataEditTarget[], pause = true): DataEdi
     const ancestors: VFXItem[] = [];
 
     for (let ancestor: VFXItem | null | undefined = item; ancestor instanceof VFXItem; ancestor = ancestor.parent) { ancestors.push(ancestor); }
-    const skeletons = ancestors.flatMap(ancestor => {
-      const skeleton = ancestor.getComponent(Animator)?.graphInstance?.skeleton;
+    const animators = ancestors.flatMap(ancestor => {
+      const animator = ancestor.getComponent(Animator);
 
-      return skeleton ? [skeleton] : [];
+      return animator ? [animator] : [];
     });
     // Resolve each binding once per target, rather than once for every vertex.
     const sources = ancestors.flatMap(ancestor => {
@@ -182,11 +182,7 @@ export function beginDataEdit (targets: DataEditTarget[], pause = true): DataEdi
 
       property.before = property.previous = readValue(property);
       property.base = copy(read(target.definition, definitionPath(property)));
-      const slot = field(target, path)!;
-      const drivenByAnimator = skeletons.some(skeleton =>
-        target instanceof VFXItem && /^transform\.(position|rotation|scale)(\.|$)/.test(path) && skeleton.animatedTransforms.includes(target.transform)
-        || [...skeleton.floatAnimatedObjects, ...skeleton.colorAnimatedObjects].some(object => object.target === target
-          && (object.directTarget === slot.parent && object.propertyName === slot.key || object.directTarget === slot.parent[slot.key])));
+      const drivenByAnimator = animators.some(animator => animator.isPropertyAnimated(target, path));
       let overlapping = false;
       const matches = sources.flatMap(source => {
         const sourcePath = animationPath(target, path, source.track, source.clip);
@@ -476,8 +472,6 @@ export function updateDataEdit (state: DataEditState | undefined, canceled = fal
         const index = timeline.tracks.indexOf(track);
 
         if (source.created.active && index < 0) {
-          track.registerObject();
-          clip.registerObject();
           timeline.tracks.push(track);
           timeline.markAsChanged();
           composition.setBinding(track, source.target);
@@ -488,6 +482,13 @@ export function updateDataEdit (state: DataEditState | undefined, canceled = fal
           composition.clearBinding(track);
           track.dispose();
           clip.dispose();
+          // The next drag creates fresh tracks, which register themselves during construction.
+          state.clips.splice(state.clips.indexOf(source), 1);
+          for (const property of state.properties) {
+            if (property.binding?.source === source) {
+              delete property.binding;
+            }
+          }
         }
       }
       compositions.set(source.composition, source.time);

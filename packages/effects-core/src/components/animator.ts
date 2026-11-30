@@ -3,6 +3,8 @@ import type { AnimationGraphAsset, StateMachineNode } from '../plugins/animation
 import { GraphInstance } from '../plugins/animation-graph';
 import { Component } from './component.js';
 import { effectsClass } from '../decorators';
+import type { EffectsObject } from '../effects-object';
+import { VFXItem } from '../vfx-item';
 
 /**
  * @since 2.6.0
@@ -75,6 +77,28 @@ export class Animator extends Component {
     }
 
     return result;
+  }
+
+  /** Whether this property is driven by the initialized animation graph. */
+  isPropertyAnimated (target: EffectsObject, path: string): boolean {
+    const skeleton = this.graphInstance?.skeleton;
+
+    if (!skeleton) {
+      return false;
+    }
+    if (target instanceof VFXItem && /^transform\.(position|rotation|scale)(\.|$)/.test(path)
+      && skeleton.animatedTransforms.includes(target.transform)) {
+      return true;
+    }
+    const keys = path.split('.');
+    const key = keys.pop()!;
+    const parent = keys.reduce<unknown>((value, key) => value && typeof value === 'object'
+      ? (value as Record<string, unknown>)[key] : undefined, target);
+
+    return !!parent && typeof parent === 'object'
+      && [...skeleton.floatAnimatedObjects, ...skeleton.colorAnimatedObjects].some(object => object.target === target
+        && (object.directTarget === parent && object.propertyName === key
+          || object.directTarget === (parent as Record<string, unknown>)[key]));
   }
 
   override onStart (): void {
