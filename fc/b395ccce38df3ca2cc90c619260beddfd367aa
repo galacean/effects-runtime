@@ -1,0 +1,27 @@
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline.ts
+  s_59a62657d34435::t_16c306f9774bbc 141,148,178-180,188-189
+plugin-packages/model/src/runtime/shader-libs/standard/metallic-roughness.frag.glsl
+  s_59a62657d34435::t_16c306f9774bbc 104,433
+plugin-packages/editor-gizmo/src/3d/rendering/sprite-selection.frag.glsl
+  s_59a62657d34435::t_16c306f9774bbc 8,27
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline-material.ts
+  s_59a62657d34435::t_16c306f9774bbc 75
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline.frag.glsl
+  s_59a62657d34435::t_16c306f9774bbc 6-9,29-30,43-46,62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fcb395ccce38df3ca2cc90c619260beddfd367aa",
+  "prompts": {},
+  "sessions": {
+    "s_59a62657d34435": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22b0e-b3cb-7a93-9df1-d9ca536ef5d8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
