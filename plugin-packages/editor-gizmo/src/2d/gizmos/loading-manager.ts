@@ -1,7 +1,7 @@
 import { EventEmitter } from '@galacean/effects';
 import type { Texture } from '@galacean/effects';
 import { type Box2 } from '@galacean/effects-math/es/extension/index';
-import type { Vector2 } from '../math';
+import type { Vector2 } from '../../math';
 
 /** 文本与纹理提示共用的布局和加载配置。 */
 type LoadingItemCommonOptions = {

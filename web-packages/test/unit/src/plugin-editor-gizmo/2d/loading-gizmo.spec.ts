@@ -6,7 +6,7 @@ import { LoadingGizmo } from '../../../../../../plugin-packages/editor-gizmo/src
 import type { LoadingItemOptions } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/loading-manager';
 import { LoadingTextTipType } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/loading-manager';
 import { Box2 } from '@galacean/effects-math/es/extension/index';
-import { Vector2 } from '../../../../../../plugin-packages/editor-gizmo/src/2d/math';
+import { Vector2 } from '../../../../../../plugin-packages/editor-gizmo/src/math';
 
 const { expect } = chai;
 

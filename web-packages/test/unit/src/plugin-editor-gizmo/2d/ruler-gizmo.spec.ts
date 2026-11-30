@@ -3,7 +3,7 @@ import type { Control } from '@galacean/effects-plugin-gui';
 import { Box2 } from '@galacean/effects-math/es/extension/index';
 import { RulerGizmo, type RulerActionEvent } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/ruler-gizmo';
 import { RulerManager } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/ruler-manager';
-import { Matrix4, Vector2, getBoxTransformFromBox } from '../../../../../../plugin-packages/editor-gizmo/src/2d/math';
+import { Matrix4, Vector2, getBoxTransformFromBox } from '../../../../../../plugin-packages/editor-gizmo/src/math';
 import type { GizmoOwner } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmo-owner';
 import { ConfigManager, rulerConfig, selectionSnapConfig } from '../../../../../../plugin-packages/editor-gizmo/src/2d/configs';
 import { SnapManager } from '../../../../../../plugin-packages/editor-gizmo/src/2d/selection/snap-manager';
