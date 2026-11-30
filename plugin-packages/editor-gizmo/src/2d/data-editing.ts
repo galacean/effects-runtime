@@ -157,10 +157,10 @@ export function beginDataEdit (targets: DataEditTarget[], pause = true): DataEdi
     const ancestors: VFXItem[] = [];
 
     for (let ancestor: VFXItem | null | undefined = item; ancestor instanceof VFXItem; ancestor = ancestor.parent) { ancestors.push(ancestor); }
-    const animators = ancestors.flatMap(ancestor => {
-      const animator = ancestor.getComponent(Animator);
+    const skeletons = ancestors.flatMap(ancestor => {
+      const skeleton = ancestor.getComponent(Animator)?.getGraphInstance()?.skeleton;
 
-      return animator ? [animator] : [];
+      return skeleton ? [skeleton] : [];
     });
     // Resolve each binding once per target, rather than once for every vertex.
     const sources = ancestors.flatMap(ancestor => {
@@ -182,7 +182,17 @@ export function beginDataEdit (targets: DataEditTarget[], pause = true): DataEdi
 
       property.before = property.previous = readValue(property);
       property.base = copy(read(target.definition, definitionPath(property)));
-      const drivenByAnimator = animators.some(animator => animator.isPropertyAnimated(target, path));
+      const slot = field(target, path)!;
+      const drivenByAnimator = skeletons.some(skeleton => {
+        if (target instanceof VFXItem && /^transform\.(position|rotation|scale)(\.|$)/.test(path)
+          && skeleton.animatedTransforms.includes(target.transform)) {
+          return true;
+        }
+
+        return [...skeleton.floatAnimatedObjects, ...skeleton.colorAnimatedObjects].some(object => object.target === target
+          && (object.directTarget === slot.parent && object.propertyName === slot.key
+            || object.directTarget === slot.parent[slot.key]));
+      });
       let overlapping = false;
       const matches = sources.flatMap(source => {
         const sourcePath = animationPath(target, path, source.track, source.clip);
