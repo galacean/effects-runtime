@@ -10,6 +10,7 @@ import { sub3, mul3, cross3, unit3, dot3 } from '../../math/vector3';
 import { Gizmo3D } from './gizmo-3d';
 import { color, color as palette, gizmoOpacity, renderMode, transformGizmoStyle } from './gizmo-settings';
 import { hitTestGizmo, type GizmoHit } from './gizmo-picking';
+import { getItemWorldBoundsCorners } from '../viewport/item-bounds';
 
 export type TransformMode = 'translate' | 'rotate' | 'scale';
 export type TransformSpace = 'local' | 'world';
@@ -146,7 +147,7 @@ export class TransformGizmo extends Gizmo3D {
   private getPose (items: readonly VFXItem[]) {
     const space = this.mode === 'scale' && items.length === 1 ? 'local' : this.space;
 
-    return getTransformGizmoPose(items, space, this.pivotType);
+    return getTransformGizmoPose(items, space, this.pivotType, this.activeItem);
   }
 
   updateDrawing (): void {
@@ -302,21 +303,30 @@ export class TransformGizmo extends Gizmo3D {
     const { pivot, rotation } = this.getPose(selected);
     const frame = { pivot, rotation, axes: axes.map(axis => vector(axis).applyQuaternion(rotation)) };
     const viewNormal = this.owner.composition!.camera.getInverseViewMatrix().transformNormal(new Vector3(0, 0, 1));
+    const axisTranslation = typeof handle === 'number' && this.mode === 'translate';
     let planeNormal: Point3 = viewNormal;
 
-    if (typeof handle === 'number' && this.mode === 'translate') {
+    if (axisTranslation) {
       const axis = frame.axes[handle];
+      const toCamera = sub3(this.owner.composition!.camera.worldPosition, pivot);
 
-      planeNormal = unit3(cross3(axis, cross3(axis, viewNormal)));
+      planeNormal = unit3(cross3(axis, cross3(axis, toCamera)));
     } else if (typeof handle === 'string' && handle !== 'view' && handle !== 'all') {
       const [a, b] = this.planeAxes(handle);
 
       planeNormal = cross3(frame.axes[a], frame.axes[b]);
     }
-    let startPoint = rayPlanePoint(ray, frame.pivot, planeNormal) ?? (this.mode !== 'translate' ? pivot : undefined);
+    let startPoint = (!axisTranslation || Math.abs(dot3(ray.direction, planeNormal)) > 0.05
+      ? rayPlanePoint(ray, frame.pivot, planeNormal) : undefined)
+      ?? (axisTranslation || this.mode !== 'translate' ? pivot : undefined);
 
     if (!startPoint) { return; }
-    const handleSize = this.owner.getHandleSize(pivot);
+    if (axisTranslation) {
+      const axis = frame.axes[handle];
+
+      startPoint = vector(pivot).add(vector(axis).multiply(dot3(sub3(startPoint, pivot), axis)));
+    }
+    const handleSize = this.owner.getHandleSize(this.mode === 'translate' ? startPoint : pivot);
 
     if (handleSize <= 0) { return; }
     if (this.mode === 'rotate' && hit?.position && this.drawing) {
@@ -369,19 +379,45 @@ export class TransformGizmo extends Gizmo3D {
     const { frame, handle, start, startPoint } = drag;
     const point = this.mode === 'translate' ? rayPlanePoint(ray, frame.pivot, drag.planeNormal) : undefined;
 
-    if (this.mode === 'translate' && !point) { return; }
-    const motion = point ? sub3(point, startPoint) : new Vector3();
+    if (this.mode === 'translate' && typeof handle !== 'number' && !point) { return; }
     const snapping = event.ctrlPressed || event.metaPressed;
-    let operation = new Matrix4();
+    const operation = new Matrix4();
 
     if (this.mode === 'translate') {
-      let delta = motion;
+      let delta: Point3;
 
       if (typeof handle === 'number') {
-        let distance = this.owner.getLineTranslation(start, event.position, frame.pivot, frame.axes[handle]);
+        const axis = frame.axes[handle];
+        let distance: number;
+
+        if (point && Math.abs(dot3(ray.direction, drag.planeNormal)) > 0.05) {
+          const axisPoint = vector(frame.pivot).add(vector(axis).multiply(dot3(sub3(point, frame.pivot), axis)));
+          const sizeRatio = this.owner.getHandleSize(axisPoint) / drag.handleSize;
+          // Keep the grabbed position attached as perspective changes the handle's world size.
+          const position = axisPoint.add(vector(sub3(frame.pivot, startPoint)).multiply(sizeRatio));
+
+          distance = dot3(sub3(position, frame.pivot), axis);
+        } else {
+          const previous = vector(frame.pivot).add(vector(drag.translation));
+
+          distance = dot3(drag.translation, axis) + this.owner.getLineTranslation(drag.lastMouse, event.position, previous, axis);
+        }
 
         if (snapping) { distance = Math.round(distance * 10) / 10; }
-        delta = mul3(frame.axes[handle], distance);
+        delta = mul3(axis, distance);
+      } else {
+        const planePoint = point!;
+        const sizeRatio = this.owner.getHandleSize(planePoint) / drag.handleSize;
+        const position = vector(planePoint).add(vector(sub3(frame.pivot, startPoint)).multiply(sizeRatio));
+
+        delta = sub3(position, frame.pivot);
+        if (snapping && handle !== 'view' && handle !== 'all') {
+          const [a, b] = this.planeAxes(handle);
+          const distanceA = Math.round(dot3(delta, frame.axes[a]) * 10) / 10;
+          const distanceB = Math.round(dot3(delta, frame.axes[b]) * 10) / 10;
+
+          delta = vector(frame.axes[a]).multiply(distanceA).add(vector(frame.axes[b]).multiply(distanceB));
+        }
       }
       operation.setPosition(vector(delta));
       drag.translation = delta;
@@ -396,20 +432,20 @@ export class TransformGizmo extends Gizmo3D {
         const radius = drag.handleSize * (handle === 'view' ? transformGizmoStyle.screenRingRadius : 1);
         let angle = this.owner.getLineTranslation(start, event.position, startPoint, tangent) / radius * Math.PI / 6;
 
-        if (snapping && handle !== 'view') { angle = Math.round(angle / (Math.PI / 12)) * Math.PI / 12; }
+        if (snapping && handle !== 'view') { angle = snapIncrement(angle, Math.PI / 12); }
         drag.rotationAngle = angle;
         drag.rotationDelta.setFromAxisAngle(drag.rotationAxis, angle);
       }
-      operation = createPivotTransform(frame.pivot, new Matrix4().setFromQuaternion(drag.rotationDelta));
     } else if (this.mode === 'scale') {
       const scale = new Vector3(1, 1, 1);
       const affected = typeof handle === 'number' ? [handle] : handle === 'all' ? [0, 1, 2] : this.planeAxes(handle);
 
       for (const index of affected) {
         const direction = handle === 'all' ? drag.scaleDirection : frame.axes[index];
-        let factor = 1 + this.owner.getLineTranslation(start, event.position, frame.pivot, direction) / drag.handleSize;
+        const distance = this.owner.getLineTranslation(start, event.position, frame.pivot, direction) / drag.handleSize;
+        let factor = 1 + distance;
 
-        if (snapping) { factor = Math.round(factor * 10) / 10; }
+        if (snapping) { factor = handle === 'all' ? 1 + snapIncrement(distance, 0.1) : snapIncrement(factor, 0.1); }
         scale.setElement(index, factor);
       }
       drag.scale.copyFrom(scale);
@@ -423,19 +459,12 @@ export class TransformGizmo extends Gizmo3D {
 
         continue;
       }
-      let itemOperation = operation;
+      if (this.mode === 'rotate') {
+        after.push(this.rotateItem(initial, drag));
 
-      if (this.mode === 'rotate' && this.pivotType === 'object-center') {
-        let rotation = drag.rotationDelta;
-
-        if (this.space === 'local') {
-          const local = frame.rotation.clone().conjugate().multiply(rotation).multiply(frame.rotation);
-
-          rotation = initial.rotation.clone().multiply(local).multiply(initial.rotation.clone().conjugate());
-        }
-        itemOperation = createPivotTransform(initial.world.getTranslation(new Vector3()), new Matrix4().setFromQuaternion(rotation));
+        continue;
       }
-      const local = initial.inverseParent.clone().multiply(itemOperation).multiply(initial.world);
+      const local = initial.inverseParent.clone().multiply(operation).multiply(initial.world);
       const p = new Vector3(), q = new Quaternion(), s = new Vector3();
 
       local.decompose(p, q, s);
@@ -448,9 +477,8 @@ export class TransformGizmo extends Gizmo3D {
       }
       const anchorShift = new Vector3(initial.anchor.x * s.x, initial.anchor.y * s.y, initial.anchor.z * s.z).applyQuaternion(q);
 
-      p.add(anchorShift);
-      after.push({ position: p, quat: this.mode === 'translate' ? initial.before.quat : q,
-        scale: initial.before.scale });
+      p.add(anchorShift).subtract(initial.anchor);
+      after.push({ position: p, quat: initial.before.quat, scale: initial.before.scale });
     }
     // Validate the whole selection before publishing any preview.
     for (const [index, entry] of drag.items.entries()) {
@@ -469,26 +497,41 @@ export class TransformGizmo extends Gizmo3D {
     if (this.drag === drag) { this.owner.emit('actionupdate', drag.action); }
   }
 
+  private rotateItem (initial: DragItem, drag: TransformDrag): LocalTransform {
+    let rotation = drag.rotationDelta;
+
+    if (this.pivotType === 'object-center' && this.space === 'local') {
+      const local = drag.frame.rotation.clone().conjugate().multiply(rotation).multiply(drag.frame.rotation);
+
+      rotation = initial.rotation.clone().multiply(local).multiply(initial.rotation.clone().conjugate());
+    }
+    // Convert through the parent quaternion independently of its scale.
+    const quat = initial.before.quat.clone().multiply(initial.rotation.clone().conjugate()).multiply(rotation).multiply(initial.rotation);
+    const position = initial.world.getTranslation(new Vector3());
+
+    if (this.pivotType !== 'object-center') {
+      position.subtract(vector(drag.frame.pivot)).applyQuaternion(rotation).add(vector(drag.frame.pivot));
+    }
+    position.applyMatrix(initial.inverseParent).subtract(initial.anchor)
+      .add(initial.anchor.clone().multiply(initial.before.scale).applyQuaternion(quat));
+
+    return { position, quat, scale: initial.before.scale };
+  }
+
   private scaleItem (initial: DragItem, drag: TransformDrag): LocalTransform {
     const individual = drag.items.length === 1 || this.pivotType === 'object-center' && this.space === 'local';
     const scale = individual ? drag.scale : alignScale(drag.scale, drag.frame.rotation, initial.rotation);
     const s = initial.before.scale.clone().multiply(scale);
     const q = initial.before.quat;
-    const origin = initial.world.getTranslation(new Vector3()).applyMatrix(initial.inverseParent);
-    let position = origin.clone();
+    const position = initial.world.getTranslation(new Vector3());
 
     if (this.pivotType !== 'object-center') {
-      const pivot = vector(drag.frame.pivot).applyMatrix(initial.inverseParent);
+      const rotation = individual ? initial.rotation : drag.frame.rotation;
 
-      if (individual) {
-        position.subtract(pivot).applyQuaternion(q.clone().conjugate()).multiply(drag.scale).applyQuaternion(q).add(pivot);
-      } else {
-        position = initial.world.getTranslation(new Vector3()).subtract(vector(drag.frame.pivot))
-          .applyQuaternion(drag.frame.rotation.clone().conjugate()).multiply(drag.scale)
-          .applyQuaternion(drag.frame.rotation).add(vector(drag.frame.pivot)).applyMatrix(initial.inverseParent);
-      }
+      position.subtract(vector(drag.frame.pivot)).applyQuaternion(rotation.clone().conjugate()).multiply(drag.scale)
+        .applyQuaternion(rotation).add(vector(drag.frame.pivot));
     }
-    position.add(initial.anchor.clone().multiply(s).applyQuaternion(q));
+    position.applyMatrix(initial.inverseParent).subtract(initial.anchor).add(initial.anchor.clone().multiply(s).applyQuaternion(q));
 
     return { position, quat: q, scale: s };
   }
@@ -1003,7 +1046,7 @@ function getWorldRotation (item: VFXItem): Quaternion {
 
 /** The visible handle and the drag operation share the same world-space pivot and orientation. */
 function getTransformGizmoPose (
-  items: readonly VFXItem[], space: TransformSpace, mode: PivotType = 'selection-center', active = items[0],
+  items: readonly VFXItem[], space: TransformSpace, mode: PivotType = 'selection-center', active = items[items.length - 1],
 ) {
   const pivot = new Vector3();
   const rotation = new Quaternion();
@@ -1011,8 +1054,7 @@ function getTransformGizmoPose (
   if (mode === 'object-center') {
     pivot.copyFrom(active.transform.getWorldPosition());
   } else if (mode === 'selection-center') {
-    for (const item of items) { pivot.add(item.transform.getWorldPosition()); }
-    pivot.multiply(1 / items.length);
+    new math.Box3().setFromPoints(getItemWorldBoundsCorners(items)).getCenter(pivot);
   }
   if (space === 'local') { rotation.copyFrom(getWorldRotation(active)); }
 
@@ -1023,7 +1065,7 @@ function getTransformGizmoPose (
 function alignScale (scale: Vector3, rotation: Quaternion, itemRotation: Quaternion): Vector3 {
   const frameAxes = axes.map(axis => vector(axis).applyQuaternion(rotation));
   const itemAxes = axes.map(axis => vector(axis).applyQuaternion(itemRotation));
-  const permutations = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
+  const permutations = [[2, 1, 0], [2, 0, 1], [0, 2, 1], [1, 2, 0], [1, 0, 2], [0, 1, 2]];
   let best = permutations[0], score = -1;
 
   for (const permutation of permutations) {
@@ -1035,6 +1077,10 @@ function alignScale (scale: Vector3, rotation: Quaternion, itemRotation: Quatern
   return new Vector3(...best.map(index => scale.getElement(index)) as [number, number, number]);
 }
 
-function createPivotTransform (pivot: Point3, matrix: Matrix4): Matrix4 {
-  return new Matrix4().setPosition(vector(pivot)).multiply(matrix).multiply(new Matrix4().setPosition(vector(mul3(pivot, -1))));
+function snapIncrement (value: number, increment: number): number {
+  const steps = Math.fround(value / increment);
+  const lower = Math.floor(steps);
+  const rounded = steps - lower === 0.5 ? lower + Math.abs(lower % 2) : Math.round(steps);
+
+  return rounded * increment;
 }
