@@ -100,10 +100,6 @@ uniform vec4 _FogColor;
 uniform vec4 uPreviewColor;
 #endif
 
-#ifdef EDITOR_SELECTION
-uniform vec3 _SelectionId;
-#endif
-
 
 uniform vec3 _Camera;
 
@@ -426,12 +422,6 @@ void main()
 
 #ifdef ALPHAMODE_OPAQUE
     baseColor.a = 1.0;
-#endif
-
-#ifdef EDITOR_SELECTION
-    if (baseColor.a < 0.01) { discard; }
-    gl_FragColor = vec4(_SelectionId, 1.0);
-    return;
 #endif
 
 #ifdef MATERIAL_UNLIT

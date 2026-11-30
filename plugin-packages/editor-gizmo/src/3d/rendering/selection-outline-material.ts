@@ -1,24 +1,29 @@
-import { COPY_VERTEX_SHADER, GLSLVersion, Material, glContext, math, type Engine, type Shader } from '@galacean/effects';
+import { COPY_VERTEX_SHADER, GLSLVersion, Material, glContext, itemFrag, math, spec, type Engine, type Shader } from '@galacean/effects';
 import outlineFragment from './selection-outline.frag.glsl';
+import selectionFragment from './selection-depth.frag.glsl';
+import modelFragment from './model-selection.frag.glsl';
 import spriteFragment from './sprite-selection.frag.glsl';
 
-type SelectionGeometryType = 'model' | 'sprite';
+interface SelectionVariant {
+  shader: Shader,
+  material: Material,
+}
 
-/** Reuse vertex deformation and coverage without changing the scene's materials. */
+/** Reuse source vertex shaders without changing scene materials. */
 export class SelectionMaterials {
-  private readonly variants = new Map<Material, { shader: Shader, material: Material }>();
+  private readonly variants = new Map<Material, SelectionVariant>();
 
   constructor (private readonly engine: Engine) {}
 
-  get (source: Material, type: SelectionGeometryType): Material {
+  get (source: Material): Material {
     let entry = this.variants.get(source);
 
     if (entry?.shader !== source.shader) {
       entry?.material.dispose();
-      const { vertex, fragment } = source.shader.shaderData;
+      const { vertex } = source.shader.shaderData;
       const material = Material.create(this.engine, {
         shader: {
-          name: 'EditorSelection', vertex, fragment: type === 'model' ? fragment : spriteFragment,
+          name: 'EditorSelection', vertex, fragment: this.getBuiltinFragment(source.shader),
           macros: source.props?.shader.macros,
           glslVersion: this.engine.displayServer.renderingDevice.gpuCapability.level === 2 ? GLSLVersion.GLSL3 : GLSLVersion.GLSL1,
           shared: true,
@@ -32,10 +37,9 @@ export class SelectionMaterials {
 
     material.cloneUniforms(source);
     for (const name of Object.keys(material.enabledMacros)) {
-      if (name !== 'EDITOR_SELECTION' && !(name in source.enabledMacros)) { material.disableMacro(name); }
+      if (!(name in source.enabledMacros)) { material.disableMacro(name); }
     }
     for (const name of Object.keys(source.enabledMacros)) { material.enableMacro(name, source.enabledMacros[name]); }
-    material.enableMacro('EDITOR_SELECTION');
     material.blending = false;
     material.depthTest = true;
     material.depthMask = true;
@@ -64,6 +68,15 @@ export class SelectionMaterials {
   dispose (): void {
     this.variants.forEach(entry => entry.material.dispose());
     this.variants.clear();
+  }
+
+  private getBuiltinFragment (shader: Shader): string {
+    const { id, fragment } = shader.shaderData;
+
+    if (id === spec.BuiltinObjectGUID.PBRShader || id === spec.BuiltinObjectGUID.UnlitShader) { return modelFragment; }
+    if (fragment === itemFrag) { return spriteFragment; }
+
+    return selectionFragment;
   }
 }
 

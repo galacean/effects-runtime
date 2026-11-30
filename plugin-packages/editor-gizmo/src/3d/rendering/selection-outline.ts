@@ -136,14 +136,14 @@ class SelectionDepthPass extends RenderPass {
         for (const [index, subMesh] of component.content.subMeshes.entries()) {
           const source = subMesh.getEffectsMaterial();
 
-          const material = this.materials.get(source, 'model');
+          const material = this.materials.get(source);
 
           material.setVector3('_SelectionId', id);
           renderer.drawGeometry(subMesh.getEffectsGeometry(), component.content.matrix, material, index);
         }
       } else {
         for (const [index, source] of component.materials.entries()) {
-          const material = this.materials.get(source, 'sprite');
+          const material = this.materials.get(source);
 
           material.setVector3('_SelectionId', id);
           renderer.drawGeometry(component.geometry, component.transform.getWorldMatrix(), material, index);
