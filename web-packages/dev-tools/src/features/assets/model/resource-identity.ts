@@ -25,8 +25,12 @@ export function resourceIdentity (engine: Engine, resource: string | Resource, s
   const id = typeof resource === 'string' ? resource : resource.definition.id || (resource instanceof Texture && resource.source?.id) || resource.getInstanceId();
   const entry = assetLibrary.entry(id);
 
-  if (entry) { return entry.kind !== 'folder' && entry.kind !== 'scene' && isContentResource(id, entry.kind) ? { id, kind: entry.kind, name: entry.name } : undefined; }
-  if (BUILTIN_TEXTURES[id]) { return { id, kind: 'texture', name: BUILTIN_TEXTURES[id] }; }
+  if (entry) {
+    return entry.kind !== 'folder' && entry.kind !== 'scene' && isContentResource(id, entry.kind) ? { id, kind: entry.kind, name: entry.name } : undefined;
+  }
+  if (BUILTIN_TEXTURES[id]) {
+    return { id, kind: 'texture', name: BUILTIN_TEXTURES[id] };
+  }
   const { assetServer } = engine;
   const data = scene ? assetServer.withSceneData(scene.objectsDataCache, () => assetServer.findEffectsObjectData(id)) : assetServer.findEffectsObjectData(id);
   const kind = data && DATA_KINDS[data.dataType];
@@ -39,7 +43,9 @@ export function isResource (value: unknown): value is Resource {
 }
 
 export function isPersistentResource (value: unknown, engine: Engine, kind?: ResourceKind, scene?: Scene): value is Resource {
-  if (!isResource(value) || value.engine !== engine || !value.isRegistered || value instanceof Texture && value.isDestroyed) { return false; }
+  if (!isResource(value) || value.engine !== engine || !value.isRegistered || value instanceof Texture && value.isDestroyed) {
+    return false;
+  }
   const actual = value instanceof Material ? 'material' : value instanceof Shader ? 'shader' : value instanceof Sprite ? 'sprite' : 'texture';
 
   return (!kind || kind === actual) && resourceIdentity(engine, value, scene)?.kind === actual;
@@ -48,7 +54,7 @@ export function isPersistentResource (value: unknown, engine: Engine, kind?: Res
 export function resourceCandidates (engine: Engine, kind: ResourceKind, scene?: Scene): ResourceIdentity[] {
   const database: Partial<EditorAssetDatabase> | undefined = engine.assetServer.database;
   const ids = new Set([...assetLibrary.entries.map(entry => entry.id), ...database?.getEffectsObjectDataIds?.() ?? [],
-    ...scene?.objectsDataCache?.keys() ?? [], ...Object.keys(BUILTIN_TEXTURES)]);
+    ...Array.from(scene?.objectsDataCache?.keys() ?? []), ...Object.keys(BUILTIN_TEXTURES)]);
 
-  return [...ids].map(id => resourceIdentity(engine, id, scene)).filter((entry): entry is ResourceIdentity => entry?.kind === kind);
+  return Array.from(ids).map(id => resourceIdentity(engine, id, scene)).filter((entry): entry is ResourceIdentity => entry?.kind === kind);
 }

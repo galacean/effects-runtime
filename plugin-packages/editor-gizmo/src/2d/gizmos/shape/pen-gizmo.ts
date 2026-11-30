@@ -1,4 +1,5 @@
-import { MouseButton, type InputEventKey, type InputEventMouseButton, type InputEventMouseMotion } from '@galacean/effects';
+import { beginDataEdit, updateDataEdit, type DataEditState } from '../../data-editing';
+import { MouseButton, type InputEventKey, type InputEventMouseButton, type InputEventMouseMotion, type ShapeComponent } from '@galacean/effects';
 import type { Control } from '@galacean/effects-plugin-gui';
 import { Gizmo } from '../../gizmo';
 import type { GizmoOwner } from '../../gizmo-owner';
@@ -14,6 +15,7 @@ import { createPenEditContext, type PenEditContext, type PenHit } from './pen-ed
 
 /** Shared pen interaction. Hosts own coordinates, document writes and history. */
 export class PenGizmo extends Gizmo {
+  private dataEdit?: DataEditState;
   readonly type = 'pen';
   private readonly editContext: PenEditContext;
   private hover?: PenHit;
@@ -103,13 +105,18 @@ export class PenGizmo extends Gizmo {
       return;
     }
     if (event.buttonIndex === MouseButton.Right) {
-      event.accept(); this.finish(false);
+      event.accept();
+      this.finish(false);
 
       return;
     }
-    if (event.buttonIndex !== MouseButton.Left) { return; }
+    if (event.buttonIndex !== MouseButton.Left) {
+      return;
+    }
     this.refreshTarget();
-    if (!this.host.canEdit(this.editContext.target)) { return; }
+    if (!this.host.canEdit(this.editContext.target)) {
+      return;
+    }
     this.updateCursor(event.position);
     event.accept();
     const starting = !this.editContext.drawing;
@@ -144,7 +151,9 @@ export class PenGizmo extends Gizmo {
 
         return;
       }
-      if (indexes.length >= 2 && atCurrent) { return; }
+      if (indexes.length >= 2 && atCurrent) {
+        return;
+      }
     }
     let hit = this.editContext.drawing ? undefined : this.hitTest(event.position);
 
@@ -240,19 +249,26 @@ export class PenGizmo extends Gizmo {
           this.editContext.activeShape = this.editContext.path.shapes.length;
           this.editContext.path.shapes.push({ close: false, indexes: [] });
         } else {
-          this.editContext.path = this.emptyPath(); this.editContext.target = undefined; this.editContext.activeShape = 0;
+          this.editContext.path = this.emptyPath();
+          this.editContext.target = undefined;
+          this.editContext.activeShape = 0;
         }
         this.editContext.prependDrawing = false;
-        this.editContext.drawing = true; this.editContext.undoDraft = []; this.editContext.redoDraft = [];
+        this.editContext.drawing = true;
+        this.editContext.undoDraft = [];
+        this.editContext.redoDraft = [];
         this.editContext.interactionState = 'drawing';
         this.beginSession();
       }
       const point = this.toLocal(this.snapPoint(event.position));
 
-      if (!point) { return; }
+      if (!point) {
+        return;
+      }
       this.editContext.beforeDrag = cloneGeometry(this.editContext.path);
       this.editContext.dragPath = this.editContext.beforeDrag;
-      this.editContext.undoDraft.push(this.editContext.beforeDrag); this.editContext.redoDraft = [];
+      this.editContext.undoDraft.push(this.editContext.beforeDrag);
+      this.editContext.redoDraft = [];
       const index = this.editContext.path.points.push({ x: point.x, y: point.y }) - 1;
       const easingIn = appendPenHandle(this.editContext.path, 'easingIn', Vector2.ZERO);
       const easingOut = appendPenHandle(this.editContext.path, 'easingOut', Vector2.ZERO);
@@ -286,7 +302,9 @@ export class PenGizmo extends Gizmo {
     this.hoverPosition = this.interactionMode === 'create' && (this.editContext.drawing || !this.editContext.target)
       ? this.snapPoint(event.position) : undefined;
     this.hover = this.hitTest(event.position);
-    if (!this.editContext.drawing && this.editContext.target) { this._owner.getSnapManager().clearSnappingVisualizations(); }
+    if (!this.editContext.drawing && this.editContext.target) {
+      this._owner.getSnapManager().clearSnappingVisualizations();
+    }
     this.updateCursor();
   }
 
@@ -305,14 +323,18 @@ export class PenGizmo extends Gizmo {
     }
     const hit = this.editContext.dragging;
 
-    if (!hit || this.editContext.interactionState === 'idle') { return; }
+    if (!hit || this.editContext.interactionState === 'idle') {
+      return;
+    }
     this.editContext.independentHandleEdit = (hit.part === 'in' || hit.part === 'out')
       && (event.altPressed || this.editContext.mirrorMode === 'none' || this.editContext.mirrorMode === 'independent');
     this._owner.getSnapManager().clearSnappingVisualizations();
     const point = this.toLocal(hit.part !== 'point' && event.shiftPressed ? event.position : this.snapPoint(event.position, hit));
     const index = this.editContext.path.shapes[hit.shape]?.indexes[hit.index];
 
-    if (!point || !index) { return; }
+    if (!point || !index) {
+      return;
+    }
     if (hit.part === 'point') {
       const before = this.editContext.dragPath ?? this.editContext.beforeDrag ?? this.editContext.path;
       const source = before.shapes[hit.shape]?.indexes[hit.index];
@@ -320,7 +342,9 @@ export class PenGizmo extends Gizmo {
       const delta = sourcePoint ? point.clone().subtract(new Vector2(sourcePoint.x, sourcePoint.y)) : new Vector2();
       const nodes = this.selectedPointsInfo;
 
-      if (!nodes.length) { nodes.push({ shape: hit.shape, point: hit.index }); }
+      if (!nodes.length) {
+        nodes.push({ shape: hit.shape, point: hit.index });
+      }
 
       for (const node of nodes) {
         const currentIndex = this.editContext.path.shapes[node.shape]?.indexes[node.point];
@@ -342,7 +366,9 @@ export class PenGizmo extends Gizmo {
 
       if (segment) {
         for (const endpoint of [segment.from, segment.to]) {
-          if (movedPoints.has(endpoint.point)) { continue; }
+          if (movedPoints.has(endpoint.point)) {
+            continue;
+          }
           const original = before.points[endpoint.point];
 
           if (original) {
@@ -364,7 +390,9 @@ export class PenGizmo extends Gizmo {
         delta.set(Math.cos(angle) * length, Math.sin(angle) * length);
       }
       this.detachHandle(hit, hit.part === 'in' ? 'easingIn' : 'easingOut');
-      if (!this.editContext.independentHandleEdit) { this.detachHandle(hit, hit.part === 'in' ? 'easingOut' : 'easingIn'); }
+      if (!this.editContext.independentHandleEdit) {
+        this.detachHandle(hit, hit.part === 'in' ? 'easingOut' : 'easingIn');
+      }
       const field = hit.part === 'in' ? 'easingIns' : 'easingOuts';
       const opposite = hit.part === 'in' ? 'easingOuts' : 'easingIns';
 
@@ -389,7 +417,8 @@ export class PenGizmo extends Gizmo {
   override onMouseUp (event: InputEventMouseButton): void {
     this._owner.getSnapManager().reset();
     if (!this.valid() || event.isCanceled()) {
-      this.onCancel('pointer'); event.accept();
+      this.onCancel('pointer');
+      event.accept();
 
       return;
     }
@@ -402,7 +431,9 @@ export class PenGizmo extends Gizmo {
 
       return;
     }
-    if (!this.editContext.dragging) { return; }
+    if (!this.editContext.dragging) {
+      return;
+    }
     this.editContext.interactionState = this.editContext.drawing ? 'drawing' : 'editing';
     this.editContext.dragging = undefined; this.editContext.independentHandleEdit = false; event.accept();
     if (!this.editContext.drawing) {
@@ -416,7 +447,9 @@ export class PenGizmo extends Gizmo {
   }
 
   private updateCursor (position?: Vector2): void {
-    if (position) { this.hover = this.hitTest(position); }
+    if (position) {
+      this.hover = this.hitTest(position);
+    }
     const lasso = !this.editContext.drawing && this.editContext.lassoMode && this.editContext.target;
     const type = lasso ? GestureCursorType.BOX_SELECT
       : this.editContext.drawing ? GestureCursorType.PEN
@@ -430,24 +463,36 @@ export class PenGizmo extends Gizmo {
     const key = event.keycode.toLowerCase();
 
     if (key === 'escape' && this.editContext.lassoing) {
-      this.setLassoMode(false); event.accept();
+      this.setLassoMode(false);
+      event.accept();
     } else if (key === 'escape') {
       event.accept();
       const state = this.interactionMode;
 
       this.finish(false, this.interactionMode === 'create' ? false : true);
       this.onEscape?.(state);
-    } else if (key === 'enter') { event.accept(); this.finish(false); } else if (key === 'q') {
-      this.setLassoMode(!this.editContext.lassoMode); event.accept();
-    } else if (key === 'backspace' || key === 'delete') { event.accept(); this.deleteSelectedPoint(); } else if (key === 'z' && (event.ctrlPressed || event.metaPressed) && this.editContext.drawing) {
+    } else if (key === 'enter') {
+      event.accept();
+      this.finish(false);
+    } else if (key === 'q') {
+      this.setLassoMode(!this.editContext.lassoMode);
+      event.accept();
+    } else if (key === 'backspace' || key === 'delete') {
+      event.accept();
+      this.deleteSelectedPoint();
+    } else if (key === 'z' && (event.ctrlPressed || event.metaPressed) && this.editContext.drawing) {
       event.accept();
       const from = event.shiftPressed ? this.editContext.redoDraft : this.editContext.undoDraft;
       const to = event.shiftPressed ? this.editContext.undoDraft : this.editContext.redoDraft;
       const previous = from.pop();
 
       if (previous) {
-        to.push(cloneGeometry(this.editContext.path)); this.editContext.path = previous; this.editContext.dragging = undefined; this.editContext.selected = undefined;
-        this._owner.getSnapManager().reset(); this.emit('update');
+        to.push(cloneGeometry(this.editContext.path));
+        this.editContext.path = previous;
+        this.editContext.dragging = undefined;
+        this.editContext.selected = undefined;
+        this._owner.getSnapManager().reset();
+        this.emit('update');
       }
     }
   }
@@ -455,11 +500,15 @@ export class PenGizmo extends Gizmo {
   override onMouseLeave (): void {
     this.hover = undefined;
     this.hoverPosition = undefined;
-    if (this.editContext.lassoing) { this.appendLassoPoint(this._owner.getMousePosition()); }
+    if (this.editContext.lassoing) {
+      this.appendLassoPoint(this._owner.getMousePosition());
+    }
     this._owner.getSnapManager().reset();
   }
   onCancel (_reason: string): void {
-    if (this.editContext.lassoing) { this.setLassoMode(false); }
+    if (this.editContext.lassoing) {
+      this.setLassoMode(false);
+    }
     this.cancel(false);
   }
 
@@ -531,7 +580,9 @@ export class PenGizmo extends Gizmo {
       const index = this.editContext.path.shapes[node.shape]?.indexes[node.point];
       const anchor = index && this.editContext.path.points[index.point];
 
-      if (!index || !anchor) { continue; }
+      if (!index || !anchor) {
+        continue;
+      }
       const from = this.toView(anchor);
       const dragging = this.editContext.dragging;
       const editingHandles = dragging?.shape === node.shape && dragging.index === node.point
@@ -563,7 +614,9 @@ export class PenGizmo extends Gizmo {
     this.editContext.path.shapes.forEach((shape, shapeIndex) => shape.indexes.forEach((index, i) => {
       const point = this.editContext.path.points[index.point];
 
-      if (!point) { return; }
+      if (!point) {
+        return;
+      }
       const position = this.toView(point);
       const selectedAnchor = this.editContext.selectedNodes.has(this.nodeKey(shapeIndex, i));
       const hoveredAnchor = this.hover?.part === 'point' && this.hover.shape === shapeIndex && this.hover.index === i;
@@ -591,27 +644,36 @@ export class PenGizmo extends Gizmo {
   }
 
   private refreshTarget (): void {
-    if (this.editContext.drawing || this.editContext.dragging) { return; }
+    if (this.editContext.drawing || this.editContext.dragging) {
+      return;
+    }
     if (this.interactionMode === 'create' && !this.preserveTarget && !this.combineCreateAndEdit) {
-      if (this.editContext.target) { this.resetState(); }
+      if (this.editContext.target) {
+        this.resetState();
+      }
 
       return;
     }
     const target = this.host.readPath();
 
     if (!target) {
-      if (this.editContext.target) { this.resetState(); }
+      if (this.editContext.target) {
+        this.resetState();
+      }
 
       return;
     }
     // 新投影在空闲时重新读取宿主，兼容未提供 revision 的目标。
-    if (!this.targetLoaded || target.itemId !== this.editContext.target || target.revision !== this.editContext.targetRevision) {
+    if (!this.targetLoaded || target.revision === undefined || target.itemId !== this.editContext.target || target.revision !== this.editContext.targetRevision) {
       const sameTarget = target.itemId === this.editContext.target;
       const previousSelected = sameTarget && this.editContext.selected ? { ...this.editContext.selected } : undefined;
       const previousNodes = sameTarget ? this.selectedPointsInfo : [];
 
       this.targetLoaded = true;
-      this.editContext.target = target.itemId; this.editContext.targetKind = target.kind; this.editContext.targetRevision = target.revision; this.editContext.path = cloneGeometry(target.path);
+      this.editContext.target = target.itemId;
+      this.editContext.targetKind = target.kind;
+      this.editContext.targetRevision = target.revision;
+      this.editContext.path = cloneGeometry(target.path);
       this.updateSelectedPoints(previousNodes, previousSelected);
     }
   }
@@ -643,7 +705,9 @@ export class PenGizmo extends Gizmo {
     for (const node of selectedNodes) {
       const selectedIndex = this.editContext.path.shapes[node.shape]?.indexes[node.point];
 
-      if (!selectedIndex) { continue; }
+      if (!selectedIndex) {
+        continue;
+      }
       for (const part of ['in', 'out'] as const) {
         const position = this.handlePosition(selectedIndex, part);
 
@@ -657,7 +721,9 @@ export class PenGizmo extends Gizmo {
         }
       }
     }
-    if (hit) { return hit; }
+    if (hit) {
+      return hit;
+    }
 
     if (this.interactionMode === 'edit' || this.combineCreateAndEdit) {
       const segment = this.hitSegment(point);
@@ -677,11 +743,15 @@ export class PenGizmo extends Gizmo {
     this.editContext.path.shapes.forEach((shape, shapeIndex) => shape.indexes.forEach((_, index) => {
       const indexes = this.segmentIndexes(this.editContext.path, shapeIndex, index);
 
-      if (!indexes) { return; }
+      if (!indexes) {
+        return;
+      }
       const from = this.editContext.path.points[indexes.from.point];
       const to = this.editContext.path.points[indexes.to.point];
 
-      if (!from || !to) { return; }
+      if (!from || !to) {
+        return;
+      }
       const outgoing = this.editContext.path.easingOuts[indexes.from.easingOut] ?? { x: 0, y: 0 };
       const incoming = this.editContext.path.easingIns[indexes.to.easingIn] ?? { x: 0, y: 0 };
       const closest = hitPenCurve(point, [
@@ -691,7 +761,10 @@ export class PenGizmo extends Gizmo {
         this.toView(to),
       ], nearest);
 
-      if (closest) { nearest = closest.distance; hit = { shape: shapeIndex, index, t: closest.t }; }
+      if (closest) {
+        nearest = closest.distance;
+        hit = { shape: shapeIndex, index, t: closest.t };
+      }
     }));
 
     return hit;
@@ -719,11 +792,15 @@ export class PenGizmo extends Gizmo {
   private segmentPoint (path: PenPathData, shapeIndex: number, segment: number, t: number): Vector2 | undefined {
     const indexes = this.segmentIndexes(path, shapeIndex, segment);
 
-    if (!indexes) { return undefined; }
+    if (!indexes) {
+      return undefined;
+    }
     const from = path.points[indexes.from.point];
     const to = path.points[indexes.to.point];
 
-    if (!from || !to) { return undefined; }
+    if (!from || !to) {
+      return undefined;
+    }
     const p0 = new Vector2().copyFrom(from);
     const p3 = new Vector2().copyFrom(to);
     const p1 = new Vector2().copyFrom(path.easingOuts[indexes.from.easingOut] ?? Vector2.ZERO).add(p0);
@@ -755,7 +832,9 @@ export class PenGizmo extends Gizmo {
     const selected = this.editContext.selected;
 
     if (this.editContext.selectedNodes.size !== 1 || selected?.part !== 'point'
-      || !this.editContext.selectedNodes.has(this.nodeKey(selected.shape, selected.index))) { return; }
+      || !this.editContext.selectedNodes.has(this.nodeKey(selected.shape, selected.index))) {
+      return;
+    }
     const index = this.editContext.path.shapes[selected.shape]?.indexes[selected.index];
 
     return index && this.editContext.path.points[index.point] ? selected : undefined;
@@ -881,39 +960,54 @@ export class PenGizmo extends Gizmo {
     const snap = this._owner.getSnapManager();
 
     snap.clearSnappingVisualizations();
-    if (!snap.enabled) { return point.clone(); }
+    if (!snap.enabled) {
+      return point.clone();
+    }
     const targets: Vector2[] = [];
     const movingPoints = new Set<number>();
 
     if (dragging?.part === 'point') {
       const nodes = this.selectedPointsInfo;
 
-      if (!nodes.length) { nodes.push({ shape: dragging.shape, point: dragging.index }); }
+      if (!nodes.length) {
+        nodes.push({ shape: dragging.shape, point: dragging.index });
+      }
 
       for (const node of nodes) {
         const index = this.editContext.path.shapes[node.shape]?.indexes[node.point];
 
-        if (index) { movingPoints.add(index.point); }
+        if (index) {
+          movingPoints.add(index.point);
+        }
       }
     } else if (dragging?.part === 'segment') {
       const segment = this.segmentIndexes(this.editContext.path, dragging.shape, dragging.index);
 
-      if (segment) { movingPoints.add(segment.from.point); movingPoints.add(segment.to.point); }
+      if (segment) {
+        movingPoints.add(segment.from.point);
+        movingPoints.add(segment.to.point);
+      }
     }
     // 仅吸附当前元素内静止的位置点和控制点，排除随选区一起移动的候选。
     for (const [shapeIndex, shape] of this.editContext.path.shapes.entries()) {
       for (const [nodeIndex, index] of shape.indexes.entries()) {
         const anchor = this.editContext.path.points[index.point];
 
-        if (!anchor || movingPoints.has(index.point)) { continue; }
+        if (!anchor || movingPoints.has(index.point)) {
+          continue;
+        }
         targets.push(this.toView(anchor));
         for (const part of ['in', 'out'] as const) {
           if (dragging && shapeIndex === dragging.shape && nodeIndex === dragging.index
             && (dragging.part === 'in' || dragging.part === 'out')
-            && (part === dragging.part || !this.editContext.independentHandleEdit)) { continue; }
+            && (part === dragging.part || !this.editContext.independentHandleEdit)) {
+            continue;
+          }
           const position = this.handlePosition(index, part);
 
-          if (position) { targets.push(position); }
+          if (position) {
+            targets.push(position);
+          }
         }
       }
     }
@@ -976,8 +1070,43 @@ export class PenGizmo extends Gizmo {
         kind: this.editContext.targetKind,
         selection: this.selectedPointsInfo,
       };
+      // A selection change can cancel the session after the host already points at another shape.
+      const component = phase === 'start' ? this.host.readPath()?.component : this.dataEdit?.properties[0]?.target as ShapeComponent | undefined;
+
+      if (component) {
+        if (!this.dataEdit || phase === 'start') {
+          this.dataEdit = beginDataEdit([{ item: component.item, target: component, keyAllVertices: true,
+            paths: ['points', 'easingIns', 'easingOuts'].flatMap(key =>
+              before[key as 'points'].map((_, index) => `shape.${key}.${index}`)) }]);
+        }
+        const topology = action.edit.operations.some(operation => operation.kind === 'topology');
+
+        if (topology && this.dataEdit.properties.some(property => property.binding || property.blocked)) {
+          // Indexed animated points require a full topology migration, not a sampled-array replacement.
+          this.editContext.path = cloneGeometry(before);
+          action.edit.path = cloneGeometry(before);
+          action.edit.operations = [];
+          action.changes = updateDataEdit(this.dataEdit, true);
+        } else if (!topology) {
+          if (phase !== 'start') {
+            const shape = component.shape as typeof component.shape & Pick<PenPathData, 'points' | 'easingIns' | 'easingOuts'>;
+
+            if ('points' in shape) {
+              for (const key of ['points', 'easingIns', 'easingOuts'] as const) {
+                (phase === 'cancel' ? before : path)[key].forEach((point, index) => Object.assign(shape[key][index], point));
+              }
+            }
+          }
+          action.changes = phase === 'start' ? [] : updateDataEdit(this.dataEdit, phase === 'cancel');
+        }
+        if (phase === 'commit' || phase === 'cancel') {
+          this.dataEdit = undefined;
+        }
+      }
       action.finish = false;
-    } else { action.create = { kind: 'pen', path: cloneGeometry(this.editContext.path) }; }
+    } else {
+      action.create = { kind: 'pen', path: cloneGeometry(this.editContext.path) };
+    }
 
     return action;
   }
@@ -1029,23 +1158,35 @@ export class PenGizmo extends Gizmo {
     if (this.editContext.drawing) {
       const previous = this.editContext.undoDraft.pop();
 
-      if (previous) { this.editContext.redoDraft.push(cloneGeometry(this.editContext.path)); this.editContext.path = previous; this.emit('update'); }
+      if (previous) {
+        this.editContext.redoDraft.push(cloneGeometry(this.editContext.path));
+        this.editContext.path = previous;
+        this.emit('update');
+      }
     } else if (this.editContext.selected?.part === 'segment' && this.editContext.target) {
       const segment = { ...this.editContext.selected };
 
-      this.editContext.beforeDrag = cloneGeometry(this.editContext.path); this.beginSession(); this.emit('start');
+      this.editContext.beforeDrag = cloneGeometry(this.editContext.path);
+      this.beginSession();
+      this.emit('start');
       const disconnected = disconnectPenSegment(this.editContext.path, segment.shape, segment.index);
 
-      this.editContext.selected = undefined; this.editContext.selectedNodes.clear(); this.editContext.dragging = undefined;
+      this.editContext.selected = undefined;
+      this.editContext.selectedNodes.clear();
+      this.editContext.dragging = undefined;
       if (disconnected) {
         this.emit('commit');
       }
-      this.editContext.beforeDrag = undefined; this.editContext.sessionId = 0; this.editContext.interactionState = 'idle';
+      this.editContext.beforeDrag = undefined;
+      this.editContext.sessionId = 0;
+      this.editContext.interactionState = 'idle';
     } else if (this.editContext.selected && this.editContext.target) {
       const selected = { ...this.editContext.selected };
       let keepSelection = false;
 
-      this.editContext.beforeDrag = cloneGeometry(this.editContext.path); this.beginSession(); this.emit('start');
+      this.editContext.beforeDrag = cloneGeometry(this.editContext.path);
+      this.beginSession();
+      this.emit('start');
       if (this.editContext.selected.part === 'point') {
         const shape = this.editContext.path.shapes[selected.shape];
 
@@ -1057,12 +1198,15 @@ export class PenGizmo extends Gizmo {
         } else {
           const nodes = this.selectedPointsInfo;
 
-          if (!nodes.length) { nodes.push({ shape: selected.shape, point: selected.index }); }
+          if (!nodes.length) {
+            nodes.push({ shape: selected.shape, point: selected.index });
+          }
 
           nodes.sort((a, b) => b.shape - a.shape || b.point - a.point).forEach(node => {
             deletePenPoint(this.editContext.path, node.shape, node.point, this.host.deleteBehavior ?? 'reconnect');
           });
-          this.editContext.selected = undefined; this.editContext.selectedNodes.clear();
+          this.editContext.selected = undefined;
+          this.editContext.selectedNodes.clear();
         }
       } else {
         const index = this.editContext.path.shapes[selected.shape]?.indexes[selected.index];
@@ -1077,8 +1221,13 @@ export class PenGizmo extends Gizmo {
         }
         this.editContext.selected = { ...selected, part: 'point' };
       }
-      this.emit('commit'); this.editContext.beforeDrag = undefined; this.editContext.sessionId = 0;
-      if (!keepSelection) { this.editContext.selected = undefined; this.editContext.selectedNodes.clear(); }
+      this.emit('commit');
+      this.editContext.beforeDrag = undefined;
+      this.editContext.sessionId = 0;
+      if (!keepSelection) {
+        this.editContext.selected = undefined;
+        this.editContext.selectedNodes.clear();
+      }
     }
     this.editContext.dragging = undefined;
   }
@@ -1086,7 +1235,9 @@ export class PenGizmo extends Gizmo {
   private appendLassoPoint (point: Vector2): void {
     const last = this.editContext.lassoPoints[this.editContext.lassoPoints.length - 1];
 
-    if (!last || last.distance(point) > 2) { this.editContext.lassoPoints.push(point.clone()); }
+    if (!last || last.distance(point) > 2) {
+      this.editContext.lassoPoints.push(point.clone());
+    }
   }
 
   private finishLasso (): void {
@@ -1128,11 +1279,15 @@ export class PenGizmo extends Gizmo {
       const t = lengthSquared ? Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared)) : 0;
 
       // 边界也属于套索区域，容许半个视口像素的投影误差。
-      if (Math.hypot(point.x - a.x - t * dx, point.y - a.y - t * dy) <= 0.5) { return true; }
+      if (Math.hypot(point.x - a.x - t * dx, point.y - a.y - t * dy) <= 0.5) {
+        return true;
+      }
       const intersects = (a.y > point.y) !== (b.y > point.y)
         && point.x < (b.x - a.x) * (point.y - a.y) / ((b.y - a.y) || Number.EPSILON) + a.x;
 
-      if (intersects) { inside = !inside; }
+      if (intersects) {
+        inside = !inside;
+      }
     }
 
     return inside;

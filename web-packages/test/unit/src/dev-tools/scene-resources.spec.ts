@@ -1,5 +1,5 @@
 import type { Composition, spec } from '@galacean/effects';
-import { Engine, Material, Player, RendererComponent, Scene, Texture, TextureSourceType } from '@galacean/effects';
+import { Engine, Material, Player, RendererComponent, Scene, Texture, TextureSourceType, math } from '@galacean/effects';
 import { EditorRuntimeSession } from '../../../../dev-tools/src/platform/effects-runtime/editor-runtime-session';
 import { isPersistentResource, resourceCandidates, resourceIdentity } from '../../../../dev-tools/src/features/assets/model/resource-identity';
 import { AssetReferenceControl } from '../../../../dev-tools/src/features/assets/ui/asset-reference-field';
@@ -126,6 +126,42 @@ describe('dev-tools/scene resources', () => {
     renderer.dispose(); temporary.dispose();
   });
 
+  it('restores editable object fields through history without replacing vectors or traversing prototypes', () => {
+    const renderer = new RendererComponent(player.engine) as RendererComponent & {
+      editorOptions: { enabled: boolean, name: string, mode?: string }[],
+      editVector: math.Vector3,
+    };
+
+    renderer.item = composition.sceneRoot;
+    renderer.definition.id = 'editable-renderer';
+    renderer.editorOptions = [{ enabled: true, name: 'Preview' }];
+    renderer.editVector = new math.Vector3(1, 2, 3);
+    const vector = renderer.editVector;
+
+    document = new SceneDocument(composition, scene.jsonScene);
+    document.observe('Edit component', () => {
+      renderer.editorOptions[0].enabled = false; renderer.editorOptions[0].mode = 'preview'; renderer.editVector.x = 4;
+    }, [renderer]);
+    document.commit(true);
+    document.undo();
+    expect(renderer.editorOptions).deep.equals([{ enabled: true, name: 'Preview' }]);
+    expect(renderer.editVector).equals(vector);
+    expect(vector.toArray()).deep.equals([1, 2, 3]);
+    document.redo();
+    expect(renderer.editorOptions).deep.equals([{ enabled: false, name: 'Preview', mode: 'preview' }]);
+    expect(renderer.editVector).equals(vector);
+    expect(vector.x).equals(4);
+    try {
+      serializer.applyExtras(renderer, JSON.parse('{"fields":{"editorOptions":[{"enabled":false,"__proto__":{"reviewPolluted":true},"constructor":{"prototype":{"reviewPolluted":true}}}]}}'));
+      expect(renderer.editorOptions).deep.equals([{ enabled: false }]);
+      expect(Object.getPrototypeOf(renderer.editorOptions[0])).equals(Object.prototype);
+      expect(Object.prototype).not.to.have.own.property('reviewPolluted');
+      expect(Object.getPrototypeOf(vector)).equals(math.Vector3.prototype);
+    } finally {
+      Reflect.deleteProperty(Object.prototype, 'reviewPolluted'); renderer.dispose();
+    }
+  });
+
   it('assigns and copies scene-only materials using authored references', () => {
     document = new SceneDocument(composition, scene.jsonScene);
     sceneWorkspace.current = document;
@@ -152,7 +188,11 @@ describe('dev-tools/scene resources', () => {
       expect(assigned).to.equal(document.serializer.object(materialId));
     } finally {
       Object.assign(assetReferenceClipboard, { id: undefined, asset: undefined, project: undefined }, previousReference);
-      if (clipboard) { Object.defineProperty(navigator, 'clipboard', clipboard); } else { Reflect.deleteProperty(navigator, 'clipboard'); }
+      if (clipboard) {
+        Object.defineProperty(navigator, 'clipboard', clipboard);
+      } else {
+        Reflect.deleteProperty(navigator, 'clipboard');
+      }
     }
   });
 });

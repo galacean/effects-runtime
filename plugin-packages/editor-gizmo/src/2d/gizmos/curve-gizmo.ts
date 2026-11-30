@@ -19,7 +19,7 @@ import type { CurveConfig } from '../configs/types';
 import { cloneConfigValue } from '../configs/config-definition';
 import { localToView, viewToLocal } from './content-edit-utils';
 import { GestureCursorType } from '../cursor';
-import { findMotionPaths, setMotionPath, type MotionPathTarget } from './motion-path';
+import { motionPathChange, findMotionPaths, setMotionPath, type MotionPathTarget } from './motion-path';
 
 /** 运动路径编辑事件。 */
 export interface CurveActionEvent extends GizmoActionEvent {
@@ -28,6 +28,7 @@ export interface CurveActionEvent extends GizmoActionEvent {
   itemId: string,
   /** 路径点在所属时间线中的关键帧时间，不改变播放头。 */
   keyframeTime: number,
+  clipId: string,
 }
 
 type CurveHit = { target: MotionPathTarget, index: number, control: boolean };
@@ -42,6 +43,7 @@ export class CurveGizmo extends Gizmo {
   private hover?: CurveHit;
   private selected?: CurveHit;
   private session?: CurveSession;
+  private excludedItemIds = new Set<string>();
 
   private get config (): Readonly<CurveConfig> {
     return this._owner.getConfigManager().get(curveConfig);
@@ -51,11 +53,22 @@ export class CurveGizmo extends Gizmo {
     return false;
   }
 
+  setExcludedItemIds (itemIds: Iterable<string>): void {
+    this.excludedItemIds = new Set(itemIds);
+    this.refreshInteraction();
+  }
+
   private targets (): MotionPathTarget[] {
-    return this._owner.getSelection().getSelectedPlayerItems().filter(item => item.isVisible).flatMap(findMotionPaths);
+    return this._owner.getSelection().getSelectedPlayerItems()
+      .filter(item => item.isVisible && !this.excludedItemIds.has(item.getInstanceId()))
+      .flatMap(findMotionPaths);
   }
 
   override onUpdate (): void {
+    this.refreshInteraction();
+  }
+
+  private refreshInteraction (): void {
     const targets = this.targets();
     const contains = (hit: CurveHit): boolean =>
       targets.some(target =>
@@ -67,6 +80,7 @@ export class CurveGizmo extends Gizmo {
     }
     if (this.hover && !contains(this.hover)) {
       this.hover = undefined;
+      this._owner.setCursor({ type: GestureCursorType.NORMAL, angle: 0 });
     }
     if (this.selected && !contains(this.selected)) {
       this.selected = undefined;
@@ -279,6 +293,8 @@ export class CurveGizmo extends Gizmo {
       : getControlPoints(keys[pointIndex - 1], keys[pointIndex], true).p3!.x;
 
     const event: CurveActionEvent = {
+      clipId: target.clip.getInstanceId(),
+      changes: phase === 'actionstart' ? [] : [{ ...motionPathChange(target, session.original), time: target.clip.start + time * target.clip.duration, normalizedTime: time }],
       source: this,
       editType: 'curve',
       itemId: target.item.getInstanceId(),

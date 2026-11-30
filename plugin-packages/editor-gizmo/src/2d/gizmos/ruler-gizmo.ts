@@ -1,4 +1,4 @@
-import { MouseButton, type InputEventKey, type InputEventMouseButton, type InputEventMouseMotion } from '@galacean/effects';
+import { MouseButton, spec, type InputEventKey, type InputEventMouseButton, type InputEventMouseMotion } from '@galacean/effects';
 import type { Control } from '@galacean/effects-plugin-gui';
 import { Box2 } from '@galacean/effects-math/es/extension/index';
 import { Gizmo } from '../gizmo';
@@ -20,7 +20,7 @@ export type { RulerDirection, RulerGuides } from './ruler-manager';
 
 /** 标尺提交事件携带最终参考线，宿主可据此记录历史或同步外部状态。 */
 export interface RulerActionEvent extends GizmoActionEvent {
-  /** 变更后的全部参考线，水平线记录 y，垂直线记录 x。 */
+  /** 变更后的全部参考线，相对标尺零点，水平线记录 y，垂直线记录 x。 */
   guides: RulerGuides,
 }
 
@@ -30,7 +30,7 @@ export interface RulerSelection {
   direction: RulerDirection,
   /** 参考线在对应方向数组中的索引。 */
   index: number,
-  /** 参考线的文档坐标。 */
+  /** 参考线相对标尺零点的文档坐标。 */
   value: number,
 }
 
@@ -92,7 +92,6 @@ export class RulerGizmo extends Gizmo {
   private offset = 0;
   /** 默认 Canvas 坐标系的固定文档原点，避免容器 resize 改变已存参考线坐标。 */
   private documentCenter?: Vector2;
-
   /**
    * 创建标尺 Gizmo。
    * @param owner Gizmo 宿主
@@ -114,6 +113,47 @@ export class RulerGizmo extends Gizmo {
   /** 返回当前标尺配置。 */
   get config (): Readonly<RulerConfig> {
     return this._owner.getConfigManager().get(rulerConfig);
+  }
+
+  /** 设置文档中的标尺零点，不改写已保存的参考线值。 */
+  setOrigin (origin: { x: number, y: number }): void {
+    if (!Number.isFinite(origin.x) || !Number.isFinite(origin.y)) {
+      throw new RangeError('[editor-gizmo] Ruler origin must be finite.');
+    }
+    this._owner.getConfigManager().set(rulerConfig, { origin: { x: origin.x, y: origin.y } });
+  }
+
+  /** 由宿主精确输入或菜单修改选中的参考线。 */
+  changeReference (value: number): boolean {
+    const selected = this.selectedGuide;
+
+    if (!selected || !Number.isFinite(value)) {
+      return false;
+    }
+    const guides = this.guides;
+
+    guides[selected.direction][selected.index] = value;
+
+    return this.commit(guides, true);
+  }
+
+  /** 清空一个方向或全部参考线，通过统一动作通知宿主。 */
+  clearReferences (direction?: RulerDirection): boolean {
+    const guides = this.guides;
+
+    if (direction) {
+      guides[direction] = [];
+    } else {
+      guides.horizontal = [];
+      guides.vertical = [];
+    }
+    const changed = this.commit(guides, true);
+
+    if (changed) {
+      this.clearInteraction();
+    }
+
+    return changed;
   }
 
   /** 返回参考线数据快照。 */
@@ -143,32 +183,28 @@ export class RulerGizmo extends Gizmo {
 
   /** @returns 当前是否选中了可删除的参考线。 */
   hasSelectedGuide (): boolean {
-    return this.config.enabled && this.selectedGuide !== undefined;
+    return this.config.enabled && this.config.linesVisible && this.selectedGuide !== undefined;
   }
 
   /**
-   * 删除当前选中的参考线。
+   * 删除当前方向中指定下标或选中的参考线。
    *
    * 删除操作通过与拖拽相同的 actioncommit 事件通知宿主，事件携带更新后的快照。
    * @returns 是否删除了参考线
    */
-  deleteRuler (): boolean {
+  deleteRuler (index = this.selectedGuide?.index): boolean {
     const selected = this.selectedGuide;
-
-    if (!selected || this.drag) {
-      return false;
-    }
     const guides = this.guides;
 
-    guides[selected.direction].splice(selected.index, 1);
-    this._owner.emit('actionstart', { source: this });
-    const changed = this.commit(guides);
+    if (!selected || index === undefined || !Number.isInteger(index) || index < 0 || index >= guides[selected.direction].length) {
+      return false;
+    }
+    guides[selected.direction].splice(index, 1);
+    const changed = this.commit(guides, true);
 
     if (changed) {
-      this.emitActionCommit();
+      this.clearInteraction();
     }
-
-    this.clearInteraction();
 
     return changed;
   }
@@ -185,13 +221,13 @@ export class RulerGizmo extends Gizmo {
       return false;
     }
     this.clearInteraction();
-    this.emitActionCommit();
+    this.emitActionCommit(this.guides, true);
 
     return true;
   }
 
-  /** 替换当前标尺中的全部参考线。 */
-  setRuler (guides: RulerGuides): void {
+  /** 同步已提交数据；自身命令完成后可保留选中态，撤销或切文档时使用默认行为。 */
+  setRuler (guides: RulerGuides, options: { preserveSelection?: boolean } = {}): void {
     const wasDragging = !!this.drag;
 
     // 外部替换不能留下未闭合的 actionstart；提交替换后的快照作为本次动作终点。
@@ -199,9 +235,13 @@ export class RulerGizmo extends Gizmo {
       this.clearDrag();
     }
     this.guides = guides;
-    this.clearInteraction();
+    if (!options.preserveSelection || wasDragging) {
+      this.clearInteraction();
+    } else if (!this.isValidSelection(guides)) {
+      this.selected = undefined;
+    }
     if (wasDragging) {
-      this.emitActionCommit();
+      this.emitActionCommit(this.guides, true);
     }
   }
 
@@ -219,6 +259,7 @@ export class RulerGizmo extends Gizmo {
    * @param event 鼠标按下事件
    */
   override onMouseDown (event: InputEventMouseButton): void {
+    this.onUpdate();
     if (!this.config.enabled || event.buttonIndex !== MouseButton.Left
       || this._owner.getActiveEditMode?.()?.id === 'text-edit') {
       return;
@@ -238,8 +279,23 @@ export class RulerGizmo extends Gizmo {
     this.setGuideCursor(selected.direction);
     const guides = this.guides;
 
+    if (event.doubleClick && selected.index >= 0) {
+      this._owner.emit('rulerdoubleclick', { source: this, ...selected, value: guides[selected.direction][selected.index] });
+
+      return;
+    }
+    if (selected.index < 0) {
+      this._owner.getConfigManager().set(rulerConfig, { linesVisible: true });
+    }
+
     this.preview = guides;
     const coordinate = this.coordinate(event.position, selected.direction);
+
+    if (!Number.isFinite(coordinate)) {
+      this.clearInteraction();
+
+      return;
+    }
 
     if (selected.index < 0) {
       selected.index = guides[selected.direction].length;
@@ -276,7 +332,7 @@ export class RulerGizmo extends Gizmo {
    * @param event 鼠标拖拽事件
    */
   override onMouseDrag (event: InputEventMouseMotion): void {
-    if (!this.drag || !this.preview) {
+    if (!this.config.enabled || !this.drag || !this.preview) {
       return;
     }
     this.setGuideCursor(this.drag.direction);
@@ -290,7 +346,7 @@ export class RulerGizmo extends Gizmo {
    * @param event 鼠标抬起事件
    */
   override onMouseUp (event: InputEventMouseButton): void {
-    if (!this.drag || !this.preview) {
+    if (!this.config.enabled || !this.drag || !this.preview) {
       this.resetCursor();
 
       return;
@@ -310,12 +366,16 @@ export class RulerGizmo extends Gizmo {
         this.preview[direction].splice(this.drag.index, 1);
         this.selected = undefined;
       }
-      this.commit(this.preview);
-      this.emitActionCommit();
+      const guides = this.preview;
+      const changed = this.commit(guides);
+
+      // 宿主可能在事件中同步 setRuler；先结束预览，避免重复发出终止事件。
+      this.clearDrag();
+      this.emitActionCommit(guides, !changed);
     } else {
       this.clearDrag();
       this.resetCursor();
-      this.emitActionCommit();
+      this.emitActionCommit(this.guides, true);
       event.accept();
 
       return;
@@ -382,15 +442,18 @@ export class RulerGizmo extends Gizmo {
     control.fillRect(outer.x, outer.y, outer.width, layout.rulerSize, rulerBackground);
     control.fillRect(outer.x, outer.y, layout.rulerSize, outer.height, rulerBackground);
     this.drawSelection(control, layout, content);
-    this.drawGuides(control, outer, content, guides);
+    if (config.linesVisible) {
+      this.drawGuides(control, outer, content, guides);
+    }
     const guidePosition = this.getGuidePositionLayout(control, layout, content, guides);
 
     const gridColor = toColor(config.rulerGridColor);
     const textColor = toColor(config.rulerTextColor);
     const rulerValueScale = this.getRulerValueScale();
-    // 一次性投影内容区角点，两个方向各取自己轴向的分量即可。
-    const docMin = this.toDocument(new Vector2(content.x, content.y));
-    const docMax = this.toDocument(new Vector2(content.x + content.width, content.y + content.height));
+    // 本帧刻度共用投影，避免逐刻度重复读取 Scene 和相机。
+    const { origin, scale } = this.getRulerProjection();
+    const docMin = new Vector2(content.x, content.y).subtract(origin).multiply(1 / scale);
+    const docMax = new Vector2(content.x + content.width, content.y + content.height).subtract(origin).multiply(1 / scale);
 
     for (const direction of ['horizontal', 'vertical'] as const) {
       const axis = this.getAxis(direction);
@@ -415,7 +478,7 @@ export class RulerGizmo extends Gizmo {
         if (value > to) {
           break;
         }
-        const location = this.location(value, direction);
+        const location = value * scale + origin[axis];
 
         if (location < locationMin || location > locationMax) {
           continue;
@@ -439,13 +502,14 @@ export class RulerGizmo extends Gizmo {
         }
       }
     }
-    control.fillRect(outer.x, outer.y, layout.rulerSize, layout.rulerSize, rulerBackground);
+    control.fillRect(outer.x, outer.y, layout.rulerSize, layout.rulerSize, toColor(config.cornerColor ?? config.rulerBackgroundColor));
     this.drawRulerBoundary(control, layout, gridColor);
     this.drawGuidePosition(control, guidePosition);
   }
 
   /** 释放配置监听、参考线吸附来源和当前交互。 */
   override dispose (): void {
+    this.cancelInteraction();
     this.clearInteraction();
     this.configOff();
     this.snapConfigOff();
@@ -458,9 +522,15 @@ export class RulerGizmo extends Gizmo {
    * @param change 标尺配置变更详情
    */
   private onConfigChange (change: ConfigChange<RulerConfig>): void {
-    if (!change.current.enabled && change.previous.enabled) {
+    const { current, previous } = change;
+    const coordinatesChanged = current.origin.x !== previous.origin.x || current.origin.y !== previous.origin.y;
+
+    if (!current.enabled && previous.enabled || !current.linesVisible && previous.linesVisible || coordinatesChanged) {
       if (!this.cancelInteraction()) {
         this.clearInteraction();
+      }
+      if (coordinatesChanged) {
+        this._owner.getSnapManager().clearSnappingVisualizations();
       }
     }
   }
@@ -531,7 +601,7 @@ export class RulerGizmo extends Gizmo {
    */
   private drawSelection (control: Control, layout: RulerLayout, content: RulerRect): void {
     const outer = layout.outerRect;
-    const size = new Vector2(outer.width, outer.height);
+    const size = this.getSize();
     const box = new Box2();
 
     for (const item of this._owner.getSelection().getSelectedPlayerItems()) {
@@ -546,7 +616,7 @@ export class RulerGizmo extends Gizmo {
     const maxX = Math.min(content.x + content.width, box.max.x);
     const minY = Math.max(content.y, box.min.y);
     const maxY = Math.min(content.y + content.height, box.max.y);
-    const color = toColor((this.config.guideColor & 0xffffff00) | 0x40);
+    const color = toColor(this.config.selectionColor ?? ((this.config.guideColor & 0xffffff00) | 0x40));
 
     if (maxX > minX) {
       control.fillRect(minX, outer.y, maxX - minX, layout.rulerSize, color);
@@ -621,7 +691,7 @@ export class RulerGizmo extends Gizmo {
    * @returns 位置标签排版结果；当前没有有效选中参考线时返回 undefined
    */
   private getGuidePositionLayout (control: Control, layout: RulerLayout, content: RulerRect, guides: RulerGuides): GuidePositionLayout | undefined {
-    if (!this.config.guidePositionVisible || !this.isValidSelection(guides)) {
+    if (!this.config.linesVisible || !this.config.guidePositionVisible || !this.isValidSelection(guides)) {
       return undefined;
     }
     const selected = this.selected!;
@@ -717,8 +787,7 @@ export class RulerGizmo extends Gizmo {
       .translate(centerX - measurement.lineHeight / 2, centerY + measurement.width / 2);
 
     graphics.pushTransform(transform);
-    control.drawText(0, 0, text, fontSize, color);
-    graphics.popTransform();
+    try { control.drawText(0, 0, text, fontSize, color); } finally { graphics.popTransform(); }
   }
 
   /**
@@ -808,7 +877,7 @@ export class RulerGizmo extends Gizmo {
 
   /** 每次吸附时重新投影参考线，保证模型修改、缩放和平移后使用当前 CSS 像素坐标。 */
   private snapGuides (): SnapGuide[] {
-    if (!this.config.enabled || this.drag) {
+    if (!this.config.enabled || !this.config.linesVisible || this.drag) {
       return [];
     }
     const guides = this.guides;
@@ -836,7 +905,7 @@ export class RulerGizmo extends Gizmo {
     if (!this.isInsideOuterOrRuler(point, outer, rulerHit)) {
       return undefined;
     }
-    const guideHit = this.hitTestGuides(point, content, rulerHit, guides);
+    const guideHit = this.config.linesVisible ? this.hitTestGuides(point, content, rulerHit, guides) : undefined;
 
     if (guideHit) {
       return guideHit;
@@ -956,7 +1025,7 @@ export class RulerGizmo extends Gizmo {
     let value = rawValue;
     const snapManager = this._owner.getSnapManager();
 
-    if (event.shiftPressed && this.config.shiftSnapEnabled && snapManager.enabled) {
+    if ((this.config.snapMode === 'always' || event.shiftPressed && this.config.shiftSnapEnabled) && snapManager.enabled) {
       const point = this.getGuideViewPoint(rawValue, direction);
       const axis = this.getAxis(direction);
 
@@ -970,7 +1039,9 @@ export class RulerGizmo extends Gizmo {
     } else {
       snapManager.clearSnappingVisualizations();
     }
-    this.preview[direction][this.drag.index] = value;
+    if (Number.isFinite(value)) {
+      this.preview[direction][this.drag.index] = value;
+    }
   }
 
   /**
@@ -991,10 +1062,20 @@ export class RulerGizmo extends Gizmo {
   /** 在拖拽开始时按当前选区和 Snap scope 缓存参考元素包围盒。 */
   private cacheSnapTargets (): void {
     const items = this._owner.getEngine().sceneServer.compositions[0]?.items ?? [];
+    const selected = this._owner.getSelection().getSelectedPlayerItems();
+
+    if (this.config.snapTargets === 'selection') {
+      const box = new Box2();
+
+      selected.filter(item => item.isVisible).forEach(item => box.union(getItemViewBox(item, this.getSize())));
+      this._owner.getSnapManager().cacheSnapTargetBoxes(box.isEmpty() ? [] : [box]);
+
+      return;
+    }
 
     this._owner.getSnapManager().cacheSnapTargetsForGuide(
       items,
-      this._owner.getSelection().getSelectedPlayerItems(),
+      selected,
       this.getSize(),
     );
   }
@@ -1037,22 +1118,16 @@ export class RulerGizmo extends Gizmo {
   private getLayout (): RulerLayout {
     const size = this.getSize();
     const rulerSize = Number.isFinite(this.config.rulerSize) ? Math.max(0, this.config.rulerSize) : 20;
-    const outerRect = {
-      x: 0,
-      y: 0,
-      width: Math.max(0, size.x),
-      height: Math.max(0, size.y),
-    };
+    const outerRect = { x: 0, y: 0, width: Math.max(0, size.x), height: Math.max(0, size.y) };
 
     return {
-      outerRect,
+      outerRect, rulerSize,
       contentRect: {
         x: rulerSize,
         y: rulerSize,
         width: Math.max(0, outerRect.width - rulerSize),
         height: Math.max(0, outerRect.height - rulerSize),
       },
-      rulerSize,
     };
   }
 
@@ -1065,33 +1140,41 @@ export class RulerGizmo extends Gizmo {
 
   /** 将当前视口坐标转换为标尺使用的文档坐标。 */
   private toDocument (point: Vector2): Vector2 {
-    const engine = this._owner.getEngine();
-    const size = this.getSize();
-    const center = this.getDocumentCenter(size);
-    const viewportCenter = size.clone().multiply(0.5);
-    const translation = ndcSizeToViewSize(GizmoViewportUtils.getViewportTranslation(engine), size);
+    const { origin, scale } = this.getRulerProjection();
 
-    return point.clone()
-      .subtract(translation)
-      .subtract(viewportCenter)
-      .multiply(new Vector2(1 / GizmoViewportUtils.getViewScale(engine), 1 / GizmoViewportUtils.getViewScale(engine)))
-      .add(center);
+    return point.clone().subtract(origin).multiply(1 / scale);
   }
 
   /** 将标尺使用的文档坐标投影到当前视口坐标。 */
   private toView (point: Vector2): Vector2 {
+    const { origin, scale } = this.getRulerProjection();
+
+    return point.clone().multiply(scale).add(origin);
+  }
+
+  /** 从运行时相机计算零点的 CSS 像素位置和每个设计像素的实际显示比例。 */
+  private getRulerProjection (): { origin: Vector2, scale: number } {
     const engine = this._owner.getEngine();
     const size = this.getSize();
     const translation = ndcSizeToViewSize(GizmoViewportUtils.getViewportTranslation(engine), size);
-    const center = this.getDocumentCenter(size);
-    const viewportCenter = size.clone().multiply(0.5);
-    const scale = GizmoViewportUtils.getViewScale(engine);
+    const composition = engine.sceneServer.compositions[0];
+    const scene = composition?.sceneRoot?.sourceScene?.jsonScene;
+    // 复用当前 Scene 尺寸；没有 Scene 尺寸时沿用 Canvas 文档坐标。
+    const previewSize = scene?.compositions.find(entry => entry.id === composition.sceneRoot.definition.id)?.previewSize;
+    const sceneSize = previewSize?.every(value => Number.isFinite(value) && value > 0) ? previewSize : undefined;
+    const center = sceneSize ? new Vector2(sceneSize[0] / 2, sceneSize[1] / 2) : this.getDocumentCenter(size);
+    let scale = GizmoViewportUtils.getViewScale(engine);
 
-    return point.clone()
-      .subtract(center)
-      .multiply(new Vector2(scale, scale))
-      .add(viewportCenter)
-      .add(translation);
+    if (sceneSize) {
+      // viewportMatrix 已包含宿主设置的 contentRatio 和用户 zoom；这里只补设计像素与画布的基准比例。
+      const clipMode = composition?.camera?.clipMode ?? spec.CameraClipMode.portrait;
+
+      scale *= clipMode === spec.CameraClipMode.portrait ? size.x / sceneSize[0] : size.y / sceneSize[1];
+    }
+    const origin = new Vector2(this.config.origin.x, this.config.origin.y)
+      .subtract(center).multiply(scale).add(size.clone().multiply(0.5)).add(translation);
+
+    return { origin, scale };
   }
 
   /** 返回默认 Canvas 坐标系的固定文档中心。 */
@@ -1125,17 +1208,40 @@ export class RulerGizmo extends Gizmo {
   }
 
   /**
-   * 提交发生变化的参考线，空操作不产生历史。
+   * 提交发生变化的参考线；菜单命令自行发出开始和结束事件。
    * @param guides 最终参考线
+   * @param startAction 是否独立开始动作（拖拽已经发出 actionstart）
    * @returns 是否产生了参考线变更
    */
-  private commit (guides: RulerGuides): boolean {
-    return this.rulerManager.setGuides(guides);
+  private commit (guides: RulerGuides, startAction = false): boolean {
+    if (startAction && (!this.config.enabled || this.drag)) {
+      return false;
+    }
+    const current = this.guides;
+    const changed = (['horizontal', 'vertical'] as const).some(direction =>
+      guides[direction].length !== current[direction].length || guides[direction].some((value, index) => value !== current[direction][index]));
+
+    if (!changed) {
+      return false;
+    }
+    if (startAction) {
+      this._owner.emit('actionstart', { source: this });
+    }
+    this.rulerManager.setGuides(guides);
+    if (startAction) {
+      this.emitActionCommit(guides);
+    }
+
+    return true;
   }
 
-  /** 发出参考线动作结束通知，携带当前已提交快照。 */
-  private emitActionCommit (): void {
-    this._owner.emit('actioncommit', { source: this, guides: this.guides } as RulerActionEvent);
+  /** 发出参考线动作结束通知，携带已提交快照或取消状态。 */
+  private emitActionCommit (guides = this.guides, canceled = false): void {
+    this._owner.emit('actioncommit', {
+      source: this,
+      guides: { horizontal: [...guides.horizontal], vertical: [...guides.vertical] },
+      ...(canceled ? { canceled: true } : {}),
+    } as RulerActionEvent);
   }
 
 }
