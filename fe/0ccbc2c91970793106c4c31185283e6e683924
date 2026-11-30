@@ -1,0 +1,85 @@
+plugin-packages/editor-gizmo/src/3d/math/rotation.ts
+  s_bb3f30c8bf708c::t_3ab6657ac0ddb0 1,4,12-13,17-23,25,27-32,35
+  s_bb3f30c8bf708c::t_9c5415a2d9d0e1 24
+  s_bb3f30c8bf708c::t_588f884737b894 2-3,5-11,14-16,26,33-34,36-49
+plugin-packages/editor-gizmo/src/3d/gizmo/transform-gizmo.ts
+  s_bb3f30c8bf708c::t_037c603d8e099d 50,255,259,367,374,514-517
+  s_bb3f30c8bf708c::t_5b1631cb7005c8 79-80,186-189,611,614,617,629,660,721,728,734,760,763,766,844,847,850,857,1068
+  s_bb3f30c8bf708c::t_9c5415a2d9d0e1 196-197,199
+  s_bb3f30c8bf708c::t_c3be35e9c3e8f4 178,180,192,257-258,260,399,451-453,466-468,534,539,549,557,633-634,642-643,649-659,974,986,994,1003-1008,1016,1027,1034,1111
+  s_bb3f30c8bf708c::t_de08e5133582ee 179,1023
+  s_bb3f30c8bf708c::t_029808789e0621 232,615
+  s_bb3f30c8bf708c::t_5b708e52549202 586-590,880-885,933
+  s_bb3f30c8bf708c::t_588f884737b894 14
+  s_848896e45ede31::t_153ed8c897bb08 181,951,958
+  s_bb3f30c8bf708c::t_a2b643dbe1e9d7 952-955,960,973,977-984,987,989-991,996,1024,1026,1028-1029,1031-1032,1035-1036,1038
+  s_bb3f30c8bf708c::t_aca86b7b751d7b 582,601,625,632,703,798,802,805,809-810,814,825,886,890,934,938-939,943-944,948
+  s_bb3f30c8bf708c::t_19febbe7e9af6e 904-906,1045
+  s_bb3f30c8bf708c::t_4532d50d361459 661-662
+  s_bb3f30c8bf708c::t_e0acc1d91581c7 985
+  s_bb3f30c8bf708c::t_7a4a9d020bb62c 1033
+plugin-packages/editor-gizmo/src/3d/index.ts
+  s_bb3f30c8bf708c::t_d008a7be39c4ef 2
+  s_bb3f30c8bf708c::t_288bad241da1a8 7
+plugin-packages/editor-gizmo/src/3d/editor-3d.ts
+  s_bb3f30c8bf708c::t_037c603d8e099d 1,321,336-343
+  s_bb3f30c8bf708c::t_d008a7be39c4ef 19-25,59,295-296
+plugin-packages/editor-gizmo/src/3d/editor-gizmo-plugin.ts
+  s_848896e45ede31::t_d3a5844e04b4d4 2,23,29-30,37
+plugin-packages/editor-gizmo/src/3d/gizmo/direction-gizmo.ts
+  s_bb3f30c8bf708c::t_6945cef7f23368 57-61,79
+  s_bb3f30c8bf708c::t_5b1631cb7005c8 149,158
+  s_bb3f30c8bf708c::t_aca86b7b751d7b 141,165
+plugin-packages/editor-gizmo/demo/src/editor.ts
+  s_848896e45ede31::t_66f8c692a43c76 94
+plugin-packages/editor-gizmo/src/3d/gizmo/gizmo-settings.ts
+  s_848896e45ede31::t_3c3a242c32c810 3,5-7
+  s_848896e45ede31::t_40d63b5fec1267 8
+plugin-packages/editor-gizmo/src/3d/gizmo/wireframe.ts
+  s_bb3f30c8bf708c::t_6945cef7f23368 22
+plugin-packages/editor-gizmo/src/3d/assets/gizmo-icons.ts
+  s_848896e45ede31::t_d3a5844e04b4d4 5-6
+  s_848896e45ede31::t_2de33a732d3dbf 30
+plugin-packages/editor-gizmo/src/3d/gizmo/gizmo-drawing.ts
+  s_bb3f30c8bf708c::t_6945cef7f23368 22,30,49,54,62-65,150
+  s_848896e45ede31::t_153ed8c897bb08 68
+  s_bb3f30c8bf708c::t_5b1631cb7005c8 15,127
+  s_bb3f30c8bf708c::t_19febbe7e9af6e 16,23,107
+  s_bb3f30c8bf708c::t_f728f339229db4 28-29,31-34,37-38,42,47,52,55,81-82,95
+plugin-packages/editor-gizmo/src/3d/gizmo/gizmo-picking.ts
+  s_bb3f30c8bf708c::t_c29ba37f46afea 8-9,194-200,238
+  s_bb3f30c8bf708c::t_6945cef7f23368 13-14
+  s_bb3f30c8bf708c::t_5b708e52549202 4,18-19,48,50-51
+  s_bb3f30c8bf708c::t_27b89467a2b85f 24-26,30-37,39-40,43,45,47,49,52-81,83-97,100-108,110-123,125-126,128-129,131-135,137-150,152-170,173,177-178,180-185,187-189,193
+  s_bb3f30c8bf708c::t_ba353dbc37f339 38,41-42,44,201-236,239-242
+  s_bb3f30c8bf708c::t_029808789e0621 82
+  s_bb3f30c8bf708c::t_0ba18f143c9850 237
+plugin-packages/editor-gizmo/src/3d/gizmo/gizmo-materials.ts
+  s_848896e45ede31::t_1c2b9533445ca0 315
+  s_bb3f30c8bf708c::t_05d5732a26d5a5 26,41,62
+  s_848896e45ede31::t_d3a5844e04b4d4 277,287-288,336
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fe0ccbc2c91970793106c4c31185283e6e683924",
+  "prompts": {},
+  "sessions": {
+    "s_848896e45ede31": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22a90-325d-76d2-b6e0-6645f48a0f0f",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_bb3f30c8bf708c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21707-6d5c-7662-9c33-0b7879822073",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
