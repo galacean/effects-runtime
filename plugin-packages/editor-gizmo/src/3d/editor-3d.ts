@@ -1,4 +1,4 @@
-import { EventEmitter, math, spec, type VFXItem, type Composition, type EventEmitterListener, type InputEventKey, type InputEventMouseButton, type InputEventMouseMotion, type MouseButton } from '@galacean/effects';
+import { EventEmitter, math, spec, type VFXItem, type Composition, type EventEmitterListener, type InputEventKey, type InputEventMouse, type InputEventMouseButton, type InputEventMouseMotion, type MouseButton } from '@galacean/effects';
 import { Control, FocusMode, MouseFilter, type ControlEvent } from '@galacean/effects-plugin-gui';
 import type { Selection } from '../2d/selection/selection';
 import type { Editor } from '../editor';
@@ -15,6 +15,13 @@ import { DirectionGizmo } from './gizmo/direction-gizmo';
 import { transformGizmoStyle } from './gizmo/gizmo-settings';
 
 export type ViewportTool = TransformMode | 'camera';
+
+export interface TransformSnapSettings {
+  rotation: number,
+  scale: number,
+  rotationEnabled: boolean,
+  scaleEnabled: boolean,
+}
 
 export type Editor3DInteractionEvents = {
   keyDown: [event: InputEventKey],
@@ -49,6 +56,7 @@ interface PointerCapture {
 
 /** A full-rect GUI control with its own spatial tools, input capture and drawing lifecycle. */
 export class Editor3D extends Control {
+  readonly snapSettings: TransformSnapSettings = { rotation: 15, scale: 1, rotationEnabled: false, scaleEnabled: false };
   readonly gizmos: Gizmo3D[] = [];
   readonly transformGizmo: TransformGizmo;
   readonly viewportCamera: ViewportCamera;
@@ -284,6 +292,8 @@ export class Editor3D extends Control {
 
   override onMouseDown (event: InputEventMouseButton): void {
     if (event.isAccepted() || this.capture) { return; }
+    this.transformGizmo.hover();
+    this.directionGizmo.hover();
     if (this.tryCapture(this.directionGizmo, event)) { return; }
     if (this.tryCapture(this.viewportCamera, event)) { return; }
     this.viewportCamera.stopNavigation();
@@ -308,8 +318,7 @@ export class Editor3D extends Control {
 
     if (event.isAccepted()) { return; }
     if (!capture) {
-      this.transformGizmo.hover(event.position);
-      this.directionGizmo.hover(event.position);
+      this.updateHover(event);
 
       return;
     }
@@ -324,6 +333,14 @@ export class Editor3D extends Control {
     if (!capture || event.buttonIndex !== capture.button) { return; }
     this.capture = undefined;
     capture.handler.onMouseUp?.(event);
+    this.updateHover(event);
+  }
+
+  private updateHover (event: InputEventMouse): void {
+    const position = event.altPressed ? undefined : event.position;
+
+    this.transformGizmo.hover(position);
+    this.directionGizmo.hover(position);
   }
 
   override onMouseWheel (event: InputEventMouseButton): void {

@@ -23,7 +23,7 @@ export function createGizmoLineMaterial (
         uniform mat4 _MatrixP;
         uniform vec4 effects_GizmoViewportSize;
         uniform float u_lineWidth;
-        uniform vec3 u_cameraPos;
+        uniform vec3 u_viewDirection;
         uniform vec3 u_center;
         uniform float u_showFull;
         uniform float u_frontOnly;
@@ -38,7 +38,7 @@ export function createGizmoLineMaterial (
           direction *= inversesqrt(max(dot(direction, direction), 0.000001));
           position.xy += vec2(-direction.y, direction.x) * a_Side * u_lineWidth / viewport * position.w;
           gl_Position = position;
-          v_back = u_frontOnly > 0.5 && u_showFull < 0.5 ? -dot(world.xyz - u_center, u_cameraPos - u_center) : -1.0;
+          v_back = u_frontOnly > 0.5 && u_showFull < 0.5 ? -dot(world.xyz - u_center, u_viewDirection) : -1.0;
         }`,
       fragment: `
         precision mediump float;
@@ -59,7 +59,7 @@ export function createGizmoLineMaterial (
   material.setFloat('u_lineWidth', transformGizmoStyle.lineWidth);
   material.setFloat('u_frontOnly', options.frontOnly ? 1 : 0);
   material.setFloat('u_showFull', 0);
-  material.setVector3('u_cameraPos', Vector3.ZERO);
+  material.setVector3('u_viewDirection', Vector3.ZERO);
   material.setVector3('u_center', Vector3.ZERO);
   material.depthTest = options.depthTest ?? false;
   material.depthMask = options.depthTest ?? false;
@@ -274,6 +274,7 @@ export function createGizmoIconMaterial (engine: Engine, data?: vec3 | Texture, 
         uniform vec3 u_color;
         uniform sampler2D u_iconTex;
         uniform float u_highlight;
+        uniform float u_premultipliedAlpha;
 
         varying vec2 v_uv;
 
@@ -283,7 +284,8 @@ export function createGizmoIconMaterial (engine: Engine, data?: vec3 | Texture, 
           {
               discard;
           }
-          gl_FragColor = vec4(color.xyz * mix(u_color, vec3(1.0, 1.0, 0.0), u_highlight), color.w * u_alpha.x);
+          color.rgb *= mix(color.a, 1.0, u_premultipliedAlpha);
+          gl_FragColor = vec4(color.rgb * mix(u_color, vec3(1.0, 1.0, 0.0), u_highlight) * u_alpha.x, color.a * u_alpha.x);
         }`,
         vertex: `
         precision highp float;
@@ -310,6 +312,7 @@ export function createGizmoIconMaterial (engine: Engine, data?: vec3 | Texture, 
 
   material.setMatrix('u_model', Matrix4.IDENTITY);
   material.setVector2('u_alpha', new Vector2(1, 0));
+  material.setFloat('u_premultipliedAlpha', data instanceof Texture && data.source.premultiplyAlpha ? 1 : 0);
 
   if (data instanceof Texture) {
     material.setTexture('u_iconTex', data);
@@ -330,7 +333,7 @@ export function createGizmoIconMaterial (engine: Engine, data?: vec3 | Texture, 
   material.stencilTest = false;
   material.blending = true;
   material.blendEquation = [glContext.FUNC_ADD, glContext.FUNC_ADD];
-  material.blendFunction = [glContext.SRC_ALPHA, glContext.ONE_MINUS_SRC_ALPHA, glContext.SRC_ALPHA, glContext.ONE_MINUS_SRC_ALPHA];
+  material.blendFunction = [glContext.ONE, glContext.ONE_MINUS_SRC_ALPHA, glContext.ONE, glContext.ONE_MINUS_SRC_ALPHA];
 
   return material;
 }

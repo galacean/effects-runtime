@@ -19,7 +19,7 @@ export function createWireframeMesh (engine: Engine, source: Geometry, sourceMat
   material.depthTest = true;
   material.setVector4('uPreviewColor', new Vector4(color[0], color[1], color[2], 1));
 
-  return updateWireframeMesh(source, sourceMaterial, { name: 'model-wireframe', geometry, material });
+  return updateWireframeMesh(source, sourceMaterial, { name: 'model-wireframe', kind: 'line', geometry, material });
 }
 
 export function updateWireframeMesh (source: Geometry, sourceMaterial: Material, wireframe: GizmoMesh): GizmoMesh {

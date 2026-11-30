@@ -54,9 +54,11 @@ export class DirectionGizmo extends Control {
       direction.setElement(index, 1);
       direction.applyQuaternion(orientation).multiply(directionGizmoStyle.axisLength);
       for (const part of drawing.meshes) {
-        if (!part.data.name.endsWith(axis) && part.data.name !== 'pos' + axis + 'Line') { continue; }
-        const line = part.data.name.endsWith('Line');
-        const sign = part.data.name.startsWith('neg') ? -1 : 1;
+        const id = part.handle?.id;
+
+        if (id !== 'pos' + axis && id !== 'neg' + axis) { continue; }
+        const line = part.data.kind === 'line';
+        const sign = id === 'neg' + axis ? -1 : 1;
         const point = direction.clone().multiply(sign);
 
         if (line) {
@@ -74,7 +76,7 @@ export class DirectionGizmo extends Control {
     }
     // Paint far markers first; the front-facing circles cover lines and rear markers.
     drawing.meshes.sort((a, b) => {
-      return a.local.position.z - b.local.position.z || Number(!a.data.name.endsWith('Line')) - Number(!b.data.name.endsWith('Line'));
+      return a.local.position.z - b.local.position.z || Number(a.data.kind !== 'line') - Number(b.data.kind !== 'line');
     });
     updateGizmoMatrices(drawing, camera.getInverseViewMatrix().multiply(model));
   }
@@ -136,7 +138,7 @@ export class DirectionGizmo extends Control {
 }
 
 function createDirectionDrawing (engine: Engine, texture: Map<string, Texture>): GizmoDrawing {
-  const boundingMap = new Map<string, GizmoBounds>();
+  const boundingMap = new Map<string, GizmoBounds[]>();
   const result = new Map<GizmoMesh, Transform>();
   const { axisLength, markerSize, lineWidth } = directionGizmoStyle;
   const colors = [color.xAxisColor, color.yAxisColor, color.zAxisColor];
@@ -144,7 +146,7 @@ function createDirectionDrawing (engine: Engine, texture: Map<string, Texture>):
   for (const [index, axis] of ['X', 'Y', 'Z'].entries()) {
     const stem = createGizmoMesh(engine, PrimitiveType.Plane, {
       size: { width: axisLength, height: lineWidth }, color: colors[index] as spec.vec3,
-      renderMode, name: 'pos' + axis + 'Line',
+      renderMode, name: 'pos' + axis + 'Line', kind: 'line', handleId: 'pos' + axis,
     });
 
     stem.material.depthMask = false;
@@ -153,14 +155,14 @@ function createDirectionDrawing (engine: Engine, texture: Map<string, Texture>):
       const name = (sign > 0 ? 'pos' : 'neg') + axis;
       const local = new Transform();
       const marker = createGizmoIcon(engine, {
-        size: { width: markerSize, height: markerSize }, color: colors[index] as spec.vec3, renderMode, name,
+        size: { width: markerSize, height: markerSize }, color: colors[index] as spec.vec3, renderMode, name, handleId: name,
       }, texture.get(name));
 
       local.position.setElement(index, axisLength * sign);
       marker.material.depthMask = false;
       result.set(marker, local);
       // Match the pick radius to the visible SVG circle.
-      boundingMap.set(name, { type: GizmoBoundsType.sphere, center: local.position, radius: markerSize * 0.42 });
+      boundingMap.set(name, [{ type: GizmoBoundsType.sphere, center: local.position, radius: markerSize * 0.42 }]);
     }
   }
 

@@ -1,9 +1,10 @@
 export { Editor3D } from './editor-3d';
-export type { Editor3DEvents, Editor3DInteractionEvents, ViewportTool } from './editor-3d';
+export type { Editor3DEvents, Editor3DInteractionEvents, ViewportTool, TransformSnapSettings } from './editor-3d';
 export { ViewportCamera } from './viewport/cameras/viewport-camera';
 export type { ViewportCameraState, ViewportCameraEvent } from './viewport/cameras/viewport-camera-types';
 export { Gizmo3D } from './gizmo/gizmo-3d';
 export { TransformGizmo } from './gizmo/transform-gizmo';
+export { getTransformRotation } from './math/rotation';
 export type { TransformGizmoOptions, TransformActionEvent, TransformMode, TransformSpace, PivotType } from './gizmo/transform-gizmo';
 export { DirectionGizmo } from './gizmo/direction-gizmo';
 export { GridGizmo } from './gizmo/grid-gizmo';

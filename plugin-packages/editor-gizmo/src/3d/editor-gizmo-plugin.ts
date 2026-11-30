@@ -1,5 +1,5 @@
 import type { Composition } from '@galacean/effects';
-import { Plugin, Texture, TextureSourceType } from '@galacean/effects';
+import { Plugin, Texture, TextureSourceType, glContext } from '@galacean/effects';
 import { axisIconMap } from './assets/gizmo-icons';
 
 export class EditorGizmoPlugin extends Plugin {
@@ -20,19 +20,21 @@ export class EditorGizmoPlugin extends Plugin {
     if (cached) { return cached; }
     const textures = new Map<string, Texture>();
     const transparent = { width: 1, height: 1, data: new Uint8Array(4) };
+    const textureOptions = { minFilter: glContext.LINEAR_MIPMAP_LINEAR, premultiplyAlpha: true };
 
     composition.loaderData.gizmoIconTextures = textures;
     for (const name of axisIconMap.keys()) {
       const image = this.iconImages.get(name);
 
-      textures.set(name, image ? Texture.create(composition.engine, { image }) : Texture.create(composition.engine, { data: transparent }));
+      textures.set(name, image ? Texture.create(composition.engine, { ...textureOptions, image, generateMipmap: true })
+        : Texture.create(composition.engine, { ...textureOptions, data: transparent }));
     }
     // A directly constructed composition has no scene asset preload.
     if (this.iconImages.size !== axisIconMap.size) {
       void this.loadIconImages().then(() => {
         for (const [name, texture] of textures) {
           if (texture.sourceType === TextureSourceType.data) {
-            texture.updateSource({ sourceType: TextureSourceType.image, image: this.iconImages.get(name)! });
+            texture.updateSource({ sourceType: TextureSourceType.image, image: this.iconImages.get(name)!, generateMipmap: true });
           }
         }
       });

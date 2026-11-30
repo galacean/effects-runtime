@@ -91,7 +91,7 @@ export class GeometryGizmo3D extends Gizmo3D {
 
           break;
       }
-      this.mesh = { name: example.type, geometry, material: createGizmoMaterial(owner.engine, example.options.color, example.options.depthTest) };
+      this.mesh = { name: example.type, kind: 'line', geometry, material: createGizmoMaterial(owner.engine, example.options.color, example.options.depthTest) };
     }
     this.transform = new Transform(example.transform);
   }

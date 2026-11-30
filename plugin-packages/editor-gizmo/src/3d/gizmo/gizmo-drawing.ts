@@ -12,44 +12,60 @@ export interface GizmoGeometryOptions {
   renderMode: GeometryDrawMode,
   depthTest?: boolean,
   name?: string,
+  kind?: GizmoMesh['kind'],
+  handleId?: string,
   alpha?: number,
 }
 
 export interface GizmoMesh {
   name: string,
+  kind: 'line' | 'mesh',
+  handleId?: string,
   geometry: Geometry,
   material: Material,
 }
 
+/** One interactive handle can contain several geometric pick shapes. */
+export interface GizmoHandle {
+  readonly id: string,
+  bounds: GizmoBounds[],
+  visible: boolean,
+}
+
 /** Procedural mesh resources owned and released by the drawing tool. */
 export interface GizmoDrawing {
-  bounds: Map<string, GizmoBounds>,
+  handles: Map<string, GizmoHandle>,
+  picking: 'screen' | 'depth',
   matrix: math.Matrix4,
   projection?: math.Matrix4,
   meshes: {
-    data: GizmoMesh, local: Transform, matrix: math.Matrix4,
+    data: GizmoMesh, local: Transform, matrix: math.Matrix4, handle?: GizmoHandle,
     position: math.Vector3, scale: math.Vector3, color: math.Vector3 | null,
   }[],
 }
 
-export function createGizmoDrawing (data: GizmoMesh | Map<GizmoMesh, Transform>, bounds = new Map<string, GizmoBounds>()): GizmoDrawing {
+export function createGizmoDrawing (data: GizmoMesh | Map<GizmoMesh, Transform>, bounds = new Map<string, GizmoBounds[]>()): GizmoDrawing {
   const meshes = data instanceof Map ? data : new Map([[data, new Transform()]]);
+  const handles = new Map(Array.from(bounds, ([id, bounds]) => [id, { id, bounds, visible: true }]));
 
   return {
-    bounds, matrix: new Matrix4(),
+    handles, picking: 'depth', matrix: new Matrix4(),
     meshes: Array.from(meshes, ([data, local]) => ({
-      data, local, matrix: new Matrix4(), position: local.position.clone(), scale: local.scale.clone(),
+      data, local, matrix: new Matrix4(), handle: data.handleId ? handles.get(data.handleId) : undefined,
+      position: local.position.clone(), scale: local.scale.clone(),
       color: data.material.getVector3('u_color')?.clone() ?? null,
     })),
   };
 }
 
 export function highlightGizmo (drawing: GizmoDrawing, key?: string): void {
-  for (const { data, color } of drawing.meshes) {
-    const selected = key !== undefined && (data.name === key || data.name === key + 'Line');
+  const active = key ? drawing.handles.get(key) : undefined;
+
+  for (const { data, color, handle } of drawing.meshes) {
+    const selected = !!handle && handle === active;
 
     if (color) {
-      data.material.setVector3('u_color', selected ? Vector3.fromArray(palette.highlightColor) : color);
+      data.material.setVector3('u_color', selected ? Vector3.fromArray(palette.hoverColor) : color);
     } else {
       data.material.setFloat('u_highlight', selected ? 1 : 0);
     }
@@ -62,7 +78,8 @@ export function updateGizmoMatrices (drawing: GizmoDrawing, matrix: math.Matrix4
 }
 
 export function drawGizmo (drawing: GizmoDrawing, renderer: Renderer): void {
-  for (const { data: { geometry, material }, matrix } of drawing.meshes) {
+  for (const { data: { geometry, material }, matrix, handle } of drawing.meshes) {
+    if (handle && !handle.visible) { continue; }
     material.setMatrix('u_model', matrix);
     if (drawing.projection) { material.setMatrix('_MatrixP', drawing.projection); }
     renderer.drawGeometry(geometry, matrix, material);
@@ -75,7 +92,7 @@ export function disposeGizmoDrawing (drawing: GizmoDrawing): void {
     data.material.dispose();
   }
   drawing.meshes.length = 0;
-  drawing.bounds.clear();
+  drawing.handles.clear();
 }
 
 /**
@@ -87,7 +104,7 @@ export function disposeGizmoDrawing (drawing: GizmoDrawing): void {
  */
 export function createGizmoMesh (engine: Engine, geometryType: PrimitiveType, options: GizmoGeometryOptions, materialType = 'default'): GizmoMesh {
   const {
-    size, color, alpha, renderMode, depthTest, name,
+    size, color, alpha, renderMode, depthTest, name, handleId,
   } = options;
   const geometry = createPrimitiveGeometry(engine, geometryType, size, renderMode);
   let material;
@@ -107,7 +124,7 @@ export function createGizmoMesh (engine: Engine, geometryType: PrimitiveType, op
       break;
   }
 
-  return { name: name ? name : geometryType.toString(), geometry, material };
+  return { name: name ? name : geometryType.toString(), kind: options.kind ?? 'mesh', handleId, geometry, material };
 }
 
 /**
@@ -130,5 +147,5 @@ export function createGizmoIcon (engine: Engine, options: GizmoGeometryOptions, 
 
   material.setVector3('u_color', Vector3.fromArray(options.color ?? [1, 1, 1]));
 
-  return { name: options.name || 'sprite', geometry, material };
+  return { name: options.name || 'sprite', kind: 'mesh', handleId: options.handleId, geometry, material };
 }

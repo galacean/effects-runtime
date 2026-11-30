@@ -2,7 +2,8 @@
 export const axisIconMap: Map<string, string> = new Map();
 
 function addSvgIcon (name: string, size: number, content: string): void {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${content}</svg>`;
+  const textureSize = 2 ** Math.ceil(Math.log2(size));
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${textureSize}" height="${textureSize}" viewBox="0 0 ${size} ${size}">${content}</svg>`;
 
   axisIconMap.set(name, 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg));
 }
@@ -26,7 +27,7 @@ for (const axis of ['X', 'Y', 'Z']) {
   for (const positive of [true, false]) {
     addSvgIcon((positive ? 'pos' : 'neg') + axis, 100, `
       <circle cx="50" cy="50" r="42" fill="white"/>
-      ${positive ? '' : '<circle cx="50" cy="50" r="33" fill="#bfbfbf"/>'}
+      ${positive ? '' : '<circle cx="50" cy="50" r="33" fill="#e6e6e6"/>'}
       ${positive ? `<text x="50" y="52" dominant-baseline="middle" text-anchor="middle" font-family="Arial,sans-serif" font-size="50" font-weight="bold">${axis}</text>` : ''}
     `);
   }
