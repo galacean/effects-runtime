@@ -3,10 +3,10 @@ precision highp float;
 varying vec2 vTex;
 
 uniform highp sampler2D _MainTex;
-uniform highp sampler2D u_SelectionDepth;
-uniform highp sampler2D u_SceneDepth;
-uniform vec2 u_PixelSize;
-uniform vec3 u_OutlineColor;
+uniform highp sampler2D _SelectionDepth;
+uniform highp sampler2D _SceneDepth;
+uniform vec2 _PixelSize;
+uniform vec3 _OutlineColor;
 
 struct SelectionPixel {
     vec3 id;
@@ -26,8 +26,8 @@ SelectionPixel readSelection(vec2 uv) {
     pixel.coverage = selection.a;
     if (selection.a > 0.0) {
         pixel.id = floor(selection.rgb / selection.a * 255.0 + 0.5);
-        float selectedDepth = texture2D(u_SelectionDepth, uv).r;
-        float sceneDepth = texture2D(u_SceneDepth, uv).r;
+        float selectedDepth = texture2D(_SelectionDepth, uv).r;
+        float sceneDepth = texture2D(_SceneDepth, uv).r;
         // Allow two depth-24 quantization steps on matching scene surfaces.
         float depthBias = 2.0 / 16777216.0;
         pixel.visible = 1.0 - smoothstep(depthBias, depthBias * 2.0, selectedDepth - sceneDepth);
@@ -40,10 +40,10 @@ float objectCoverage(SelectionPixel pixel, vec3 id) {
 }
 
 void main() {
-    SelectionPixel a = readSelection(vTex + vec2(1.0, 1.0) * u_PixelSize);
-    SelectionPixel b = readSelection(vTex + vec2(-1.0, -1.0) * u_PixelSize);
-    SelectionPixel c = readSelection(vTex + vec2(1.0, -1.0) * u_PixelSize);
-    SelectionPixel d = readSelection(vTex + vec2(-1.0, 1.0) * u_PixelSize);
+    SelectionPixel a = readSelection(vTex + vec2(1.0, 1.0) * _PixelSize);
+    SelectionPixel b = readSelection(vTex + vec2(-1.0, -1.0) * _PixelSize);
+    SelectionPixel c = readSelection(vTex + vec2(1.0, -1.0) * _PixelSize);
+    SelectionPixel d = readSelection(vTex + vec2(-1.0, 1.0) * _PixelSize);
     SelectionPixel reference = a;
     if (b.coverage > reference.coverage) { reference = b; }
     if (c.coverage > reference.coverage) { reference = c; }
@@ -59,5 +59,5 @@ void main() {
     float visible = max(max(a.visible, b.visible), max(c.visible, d.visible));
     float pattern = mod(floor(gl_FragCoord.x * 0.5) + floor(gl_FragCoord.y * 0.5), 2.0) * 0.6;
     float occludedAlpha = mix(0.2, 1.0, pattern);
-    gl_FragColor = vec4(u_OutlineColor, edge * mix(occludedAlpha, 1.0, visible));
+    gl_FragColor = vec4(_OutlineColor, edge * mix(occludedAlpha, 1.0, visible));
 }

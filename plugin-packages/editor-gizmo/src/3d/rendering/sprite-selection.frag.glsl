@@ -5,7 +5,7 @@ varying vec2 vTexCoord;
 varying vec3 vParams;
 
 uniform sampler2D _MainTex;
-uniform vec3 u_SelectionId;
+uniform vec3 _SelectionId;
 
 void main() {
     vec4 texel;
@@ -24,5 +24,5 @@ void main() {
         alpha *= texel.r;
     }
     if (alpha < 0.04) { discard; }
-    gl_FragColor = vec4(u_SelectionId, 1.0);
+    gl_FragColor = vec4(_SelectionId, 1.0);
 }

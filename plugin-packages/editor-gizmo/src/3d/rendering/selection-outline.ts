@@ -138,14 +138,14 @@ class SelectionDepthPass extends RenderPass {
 
           const material = this.materials.get(source, 'model');
 
-          material.setVector3('u_SelectionId', id);
+          material.setVector3('_SelectionId', id);
           renderer.drawGeometry(subMesh.getEffectsGeometry(), component.content.matrix, material, index);
         }
       } else {
         for (const [index, source] of component.materials.entries()) {
           const material = this.materials.get(source, 'sprite');
 
-          material.setVector3('u_SelectionId', id);
+          material.setVector3('_SelectionId', id);
           renderer.drawGeometry(component.geometry, component.transform.getWorldMatrix(), material, index);
         }
       }
@@ -175,9 +175,9 @@ class SelectionOutlinePass extends RenderPass {
     const selection = outline.selection!;
     const viewport = this.editor.viewportSize;
 
-    this.material.setTexture('u_SelectionDepth', selection.getDepthTexture()!);
-    this.material.setTexture('u_SceneDepth', outline.sceneDepth!);
-    this.material.setVector2('u_PixelSize', new math.Vector2(1 / viewport.x, 1 / viewport.y));
+    this.material.setTexture('_SelectionDepth', selection.getDepthTexture()!);
+    this.material.setTexture('_SceneDepth', outline.sceneDepth!);
+    this.material.setVector2('_PixelSize', new math.Vector2(1 / viewport.x, 1 / viewport.y));
     renderer.blit(selection.getColorTextures()[0], data.options?.target ?? null, this.material);
   }
 
@@ -185,8 +185,8 @@ class SelectionOutlinePass extends RenderPass {
     const texture = renderer.engine.assetServer.transparentTexture;
 
     this.material.setTexture('_MainTex', texture);
-    this.material.setTexture('u_SelectionDepth', texture);
-    this.material.setTexture('u_SceneDepth', texture);
+    this.material.setTexture('_SelectionDepth', texture);
+    this.material.setTexture('_SceneDepth', texture);
   }
 
   override dispose (): void {

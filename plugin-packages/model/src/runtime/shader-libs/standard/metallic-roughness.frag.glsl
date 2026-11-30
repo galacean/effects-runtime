@@ -101,7 +101,7 @@ uniform vec4 uPreviewColor;
 #endif
 
 #ifdef EDITOR_SELECTION
-uniform vec3 u_SelectionId;
+uniform vec3 _SelectionId;
 #endif
 
 
@@ -430,7 +430,7 @@ void main()
 
 #ifdef EDITOR_SELECTION
     if (baseColor.a < 0.01) { discard; }
-    gl_FragColor = vec4(u_SelectionId, 1.0);
+    gl_FragColor = vec4(_SelectionId, 1.0);
     return;
 #endif
 

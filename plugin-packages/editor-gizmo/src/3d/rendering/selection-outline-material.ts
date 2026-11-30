@@ -72,7 +72,7 @@ export function createSelectionOutlineMaterial (engine: Engine): Material {
     shader: { name: 'SelectionOutline', vertex: COPY_VERTEX_SHADER, fragment: outlineFragment, shared: true },
   });
 
-  material.setVector3('u_OutlineColor', new math.Vector3(1, 0.5, 0));
+  material.setVector3('_OutlineColor', new math.Vector3(1, 0.5, 0));
   material.depthTest = false;
   material.depthMask = false;
   material.stencilTest = false;
