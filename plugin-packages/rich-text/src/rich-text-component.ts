@@ -4,18 +4,20 @@ import {
   assertExist, math, effectsClass, spec, MaskableGraphic, applyMixins, TextStyle,
   TextComponentBase,
 } from '@galacean/effects';
+import { resolveCanvasSize } from './canvas-utils';
 import { RichTextLayout } from './rich-text-layout';
 import {
   createRichTextLayoutResult,
   type RichTextEditingLayout,
   type RichTextLayoutResult,
 } from './rich-text-layout-result';
+import { drawUnderlines, getVisibleUnderlineBounds, layoutUnderlines, resolveUnderlineStyle, type RichTextUnderline } from './rich-text-underline';
 import { generateProgram } from './rich-text-parser';
 import { toRGBA } from './color-utils';
 import { RichTextStrategyFactory } from './strategies/rich-text-factory';
 import type {
   RichWrapStrategy, RichOverflowStrategy, RichHorizontalAlignStrategy,
-  RichVerticalAlignStrategy,
+  RichVerticalAlignStrategy, RichLine, HorizontalAlignResult, VerticalAlignResult, OverflowResult, RichTextTextureInfo,
 } from './strategies/rich-text-interfaces';
 import { scaleLinesToFit } from './strategies/rich-text-interfaces';
 
@@ -31,6 +33,8 @@ export interface RichTextOptions {
   fontWeight?: spec.TextWeight,
   fontStyle?: spec.FontStyle,
   fontColor?: spec.vec4,
+  /** 片段启用下划线时的样式；解析时已填入显式线色或继承的文字颜色。 */
+  underlineStyle?: spec.RichTextUnderlineStyle,
   isNewLine: boolean,
 }
 
@@ -216,7 +220,13 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
     this.processedTextOptions = [];
     const useLegacy = this.textLayout.useLegacyRichText;
     let textOffset = 0;
+
     const program = generateProgram((text, context) => {
+      const fontColor = context.color ? toRGBA(context.color) : undefined;
+      const underlineStyle = useLegacy ? undefined : resolveUnderlineStyle(this.textStyle.isUnderline, this.textStyle.underlineStyle, context);
+
+      if (underlineStyle) { underlineStyle.color ??= fontColor ?? this.textStyle.textColor; }
+
       // 旧版布局保留换行占位空格。
       if (useLegacy && /^\n+$/.test(text)) {
         text = text.replace(/\n/g, '\n ');
@@ -249,8 +259,11 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
             options.fontSize = size;
           }
         }
-        if ('color' in context && context.color) {
-          options.fontColor = toRGBA(context.color);
+        if (fontColor) {
+          options.fontColor = fontColor;
+        }
+        if (underlineStyle && text.length > 0) {
+          options.underlineStyle = underlineStyle;
         }
         this.processedTextOptions.push(options);
         textOffset += text.length;
@@ -534,12 +547,17 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
         break;
     }
 
+    layout.maxTextWidth = frameW;
+    layout.maxTextHeight = frameH;
+
     // ── 步骤 3: 内容缩放（display 模式缩小以适配帧，其他模式跳过）──
+    let contentScale = 1;
+
     if (layout.overflow === spec.TextOverflow.display) {
       const contentW = Math.max(1, wrapResult.maxLineWidth || 0);
       const contentH = Math.max(1, wrapResult.totalHeight || 0);
 
-      scaleLinesToFit(wrapResult.lines, contentW, contentH, frameW, frameH);
+      contentScale = scaleLinesToFit(wrapResult.lines, contentW, contentH, frameW, frameH);
     }
 
     // ── 步骤 4: 对齐（在帧坐标系中，不依赖 overflow 模式）──
@@ -556,13 +574,11 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
       layout,
     );
 
+    const underlines = layoutUnderlines(wrapResult.lines, horizontalAlignResult, verticalAlignResult, contentScale);
+
     // ── 步骤 5: 溢出 / 画布解析（不依赖对齐模式枚举）──
-    const overflowResult = this.richOverflowStrategy.resolveCanvas(
-      wrapResult.lines,
-      frameW,
-      frameH,
-      horizontalAlignResult,
-      verticalAlignResult,
+    const overflowResult = this.resolveOverflow(
+      wrapResult.lines, horizontalAlignResult, verticalAlignResult, underlines, flipY,
     );
 
     // 组件显示尺寸使用逻辑单位。
@@ -572,39 +588,44 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
     );
 
     // 统一回写布局属性（逻辑单位）
-    layout.maxTextWidth = frameW;
-    layout.maxTextHeight = frameH;
     layout.width = overflowResult.canvasWidth;
     layout.height = overflowResult.canvasHeight;
     layout.frame = {
       x: overflowResult.renderOffsetX, y: overflowResult.renderOffsetY,
       width: frameW, height: frameH,
     };
-    const resolvedLayout = createRichTextLayoutResult(
+    // ── 步骤 6: 使用最终画布坐标生成绘制数据并更新纹理 ──
+    const layoutResult = createRichTextLayoutResult(
       wrapResult.lines,
       horizontalAlignResult,
       verticalAlignResult,
       overflowResult,
       this.textStyle,
+      underlines,
     );
 
-    this._resolvedLayout = this._retainEditingLayout ? resolvedLayout : undefined;
+    this._resolvedLayout = this._retainEditingLayout ? layoutResult : undefined;
 
-    // 排版结束后再确定绘制分辨率，fontScale 不参与布局计算。
-    const maxCanvasSize = this.getMaxCanvasSize();
-    const maxLogical = Math.max(overflowResult.canvasWidth, overflowResult.canvasHeight, 1);
-    const fontScale = Math.min(this.textStyle.fontScale, maxCanvasSize / maxLogical);
-    const physicalW = Math.min(maxCanvasSize, Math.max(1, Math.ceil(overflowResult.canvasWidth * fontScale)));
-    const physicalH = Math.min(maxCanvasSize, Math.max(1, Math.ceil(overflowResult.canvasHeight * fontScale)));
+    const { textureInfo } = overflowResult;
+    const { physicalW, physicalH } = textureInfo;
 
-    this.renderToTexture(physicalW, physicalH, flipY, context => {
-      // fontScale 仅作为渲染分辨率倍率，排版坐标全部为逻辑单位
-      context.scale(fontScale, fontScale);
-      // ── 步骤 6: 绘制 ──
-      this.drawTextWithStrategies(context, resolvedLayout);
+    this.renderToTexture(physicalW, physicalH, textureInfo.flipY, context => {
+      this.drawTextWithStrategies(context, layoutResult, textureInfo);
     });
 
     this.isDirty = false;
+  }
+
+  /** 溢出策略给出逻辑边界，再按设备纹理上限确定最终尺寸与偏移。 */
+  private resolveOverflow (
+    lines: RichLine[], horizontal: HorizontalAlignResult, vertical: VerticalAlignResult,
+    underlines: readonly RichTextUnderline[], flipY: boolean,
+  ): OverflowResult {
+    const bounds = this.richOverflowStrategy.resolveCanvas(
+      lines, this.textLayout, horizontal, vertical, getVisibleUnderlineBounds(underlines),
+    );
+
+    return resolveCanvasSize(bounds, this.textStyle.fontScale, this.getMaxCanvasSize(), flipY);
   }
 
   /**
@@ -613,7 +634,9 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
   private drawTextWithStrategies (
     context: CanvasRenderingContext2D,
     layoutResult: RichTextLayoutResult,
+    textureInfo: RichTextTextureInfo,
   ): void {
+    context.scale(textureInfo.fontScale, textureInfo.fontScale);
     layoutResult.drawRuns.forEach(run => {
       context.font = `${run.fontStyle} ${run.fontWeight} ${run.fontSize}px ${run.fontFamily}`;
       const [r, g, b, a] = run.fontColor;
@@ -621,6 +644,7 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
       context.fillStyle = `rgba(${r}, ${g}, ${b}, ${a})`;
       run.glyphs.forEach(glyph => context.fillText(glyph.char, glyph.x, glyph.baselineY));
     });
+    drawUnderlines(context, layoutResult.drawRuns, layoutResult.underlines, textureInfo);
   }
 
   private unsupported (name: string): never {
@@ -675,6 +699,18 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
    */
   setAutoWidth (value: boolean): void {
     this.unsupported('setAutoWidth');
+  }
+
+  /**
+   * 设置策略富文本的全文下划线。局部标签可覆盖开关和样式；旧版富文本忽略此调用。
+   * @param enabled - 全文下划线开关。关闭时，带 `<u>` 的片段仍可显示下划线。
+   * @param style - 替换当前的全文默认样式。省略时清除先前设置，恢复实线、自动线粗与偏移、跟随字色，并关闭字形避让。
+   */
+  setUnderline (enabled: boolean, style?: spec.RichTextUnderlineStyle): void {
+    if (!this.textStyle || this.textLayout.useLegacyRichText) { return; }
+    this.textStyle.isUnderline = enabled;
+    this.textStyle.underlineStyle = style;
+    this.isDirty = true;
   }
 
   /** 设置默认字号；局部 size 标签保留自身字号。 */

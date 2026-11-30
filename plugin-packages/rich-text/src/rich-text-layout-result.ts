@@ -1,6 +1,7 @@
 import type { TextStyle } from '@galacean/effects';
+import { toCanvasUnderlines, type RichTextUnderline } from './rich-text-underline';
 import type {
-  HorizontalAlignResult, OverflowResult, RichLine, VerticalAlignResult,
+  HorizontalAlignResult, CanvasBounds, RichLine, VerticalAlignResult,
 } from './strategies/rich-text-interfaces';
 
 /** 已完成布局的字符框，坐标位于最终画布的逻辑像素空间。 */
@@ -45,6 +46,7 @@ export interface RichTextLayoutResult {
   readonly width: number,
   readonly height: number,
   readonly drawRuns: readonly RichTextDrawRun[],
+  readonly underlines: readonly RichTextUnderline[],
   readonly characters: readonly RichTextCharacterBox[],
 }
 
@@ -53,15 +55,16 @@ export function createRichTextLayoutResult (
   lines: readonly RichLine[],
   horizontalResult: HorizontalAlignResult,
   verticalResult: VerticalAlignResult,
-  overflowResult: OverflowResult,
+  canvasBounds: CanvasBounds,
   textStyle: TextStyle,
+  underlines: readonly RichTextUnderline[],
 ): RichTextLayoutResult {
   const drawRuns: RichTextDrawRun[] = [];
   const characters: RichTextGlyph[] = [];
 
   lines.forEach((line, lineIndex) => {
-    const lineOffsetX = (horizontalResult.lineOffsets[lineIndex] ?? 0) + overflowResult.renderOffsetX;
-    const baselineY = (verticalResult.lineYOffsets[lineIndex] ?? 0) + overflowResult.renderOffsetY;
+    const lineOffsetX = (horizontalResult.lineOffsets[lineIndex] ?? 0) + canvasBounds.renderOffsetX;
+    const baselineY = (verticalResult.lineYOffsets[lineIndex] ?? 0) + canvasBounds.renderOffsetY;
     const glyphHeight = (line.lineAscent ?? 0) + (line.lineDescent ?? 0);
     const selectionHeight = Math.max(line.lineHeight, glyphHeight);
     const top = baselineY - (line.lineAscent ?? 0) - Math.max(0, (line.lineHeight - glyphHeight) / 2);
@@ -107,9 +110,10 @@ export function createRichTextLayoutResult (
   });
 
   return Object.freeze({
-    width: overflowResult.canvasWidth,
-    height: overflowResult.canvasHeight,
+    width: canvasBounds.canvasWidth,
+    height: canvasBounds.canvasHeight,
     drawRuns: Object.freeze(drawRuns),
+    underlines: toCanvasUnderlines(underlines, canvasBounds.renderOffsetX, canvasBounds.renderOffsetY),
     characters: Object.freeze(characters),
   });
 }
