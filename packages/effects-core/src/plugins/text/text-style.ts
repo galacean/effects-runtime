@@ -14,6 +14,7 @@ export class TextStyle {
    */
   isUnderline = false;
   /** 策略富文本的默认下划线样式。 */
+  /** @ts-expect-error */
   underlineStyle?: spec.RichTextUnderlineStyle;
   /**
    * 下划线高度（暂时无效）
@@ -82,9 +83,11 @@ export class TextStyle {
 
   update (options: spec.TextContentOptions): void {
     const {
-      textColor = [1, 1, 1, 1], fontSize = 40, underline = false, underlineStyle, outline, shadow,
+      textColor = [1, 1, 1, 1], fontSize = 40, outline, shadow,
       fontWeight = 'normal', fontStyle = 'normal', fontFamily = 'sans-serif',
     } = options;
+    // @ts-expect-error
+    const { underline = false, underlineStyle } = options;
 
     this.textColor = [...textColor];
     //@ts-expect-error

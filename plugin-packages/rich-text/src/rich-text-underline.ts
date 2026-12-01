@@ -4,6 +4,11 @@ import { toRGBA } from './color-utils';
 import type { RichTextDrawRun } from './rich-text-layout-result';
 import type { HorizontalAlignResult, VerticalAlignResult, RichLine, RichTextTextureInfo, VerticalBounds } from './strategies/rich-text-interfaces';
 
+/** @ts-expect-error */
+type RichTextUnderlineStyle = spec.RichTextUnderlineStyle;
+/** @ts-expect-error */
+type RichTextUnderlineMeasure = spec.RichTextUnderlineMeasure;
+
 /** 已对齐的下划线绘制数据，尺寸为逻辑像素。 */
 export interface RichTextUnderline {
   lineIndex: number,
@@ -12,14 +17,15 @@ export interface RichTextUnderline {
   width: number,
   height: number,
   color: TextStyle['textColor'],
+  /** @ts-expect-error */
   style: spec.RichTextUnderlineLineStyle,
   skipInk: boolean,
 }
 
 /** 根据整层配置和片段标签解析下划线样式。 */
 export function resolveUnderlineStyle (
-  enabled: boolean, defaultStyle: spec.RichTextUnderlineStyle = {}, context: Record<string, string | undefined>,
-): spec.RichTextUnderlineStyle | undefined {
+  enabled: boolean, defaultStyle: RichTextUnderlineStyle = {}, context: Record<string, string | undefined>,
+): RichTextUnderlineStyle | undefined {
   // 与颜色、字号一样，同名标签以内层值为准。
   if (context.u === 'false' || (!enabled && !('u' in context))) { return; }
 
@@ -46,7 +52,7 @@ export function resolveUnderlineStyle (
 }
 
 /** 将标签中的 `2px` 或 `-5%` 解析为度量值。格式不匹配时返回 `undefined`，使用自动度量。 */
-function parseMeasure (value: string): spec.RichTextUnderlineMeasure | undefined {
+function parseMeasure (value: string): RichTextUnderlineMeasure | undefined {
   const match = /^([+-]?(?:\d+\.?\d*|\.\d+))(px|%)$/.exec(value);
 
   if (match) { return { value: Number(match[1]), unit: match[2] === '%' ? 'percent' : 'px' }; }
@@ -87,12 +93,12 @@ export function layoutUnderlines (
 
 /** 以片段的实际宽度和行基线生成线段，`y` 为基准顶边。宽度或线粗为零时跳过。 */
 function createUnderline (
-  underlineStyle: spec.RichTextUnderlineStyle | undefined, fontSize: number,
+  underlineStyle: RichTextUnderlineStyle | undefined, fontSize: number,
   lineIndex: number, x: number, baseline: number, width: number, contentScale: number,
 ): RichTextUnderline | undefined {
   if (!underlineStyle?.color || !(width > 0)) { return; }
   /** 将线粗或偏移换算成逻辑像素。偏移可为负值，负线粗回退到默认值。 */
-  const resolveMeasure = (measure: spec.RichTextUnderlineMeasure | undefined, fallback: number, allowNegative: boolean) => {
+  const resolveMeasure = (measure: RichTextUnderlineMeasure | undefined, fallback: number, allowNegative: boolean) => {
     if (!measure || !Number.isFinite(measure.value) || (!allowNegative && measure.value < 0)) { return fallback; }
     // 当前字号已应用内容倍率，只有显式 px 需要在这里换算。
     if (measure.unit === 'px') { return measure.value * contentScale; }
