@@ -654,6 +654,18 @@ export type RulerGuideSelectionMode = 'line' | 'ruler';
 
 /** 标尺、参考线及参考元素吸附配置。 */
 export type RulerConfig = {
+  /** 标尺零点；使用 Scene 左上角起算的设计像素，没有 Scene 尺寸时沿用 Canvas 文档坐标。 */
+  origin: { x: number, y: number },
+  /** 只隐藏参考线及其命中/吸附，保留标尺刻度。 */
+  linesVisible: boolean,
+  /** 拖动参考线时的吸附触发方式；默认按 Shift。 */
+  snapMode: 'shift' | 'always',
+  /** scene 沿用场景候选规则；selection 使用可见选区的联合包围盒。 */
+  snapTargets: 'scene' | 'selection',
+  /** 可选选区投影颜色；默认由 guideColor 派生。 */
+  selectionColor?: number,
+  /** 可选左上角背景色；默认沿用标尺背景。 */
+  cornerColor?: number,
   /** 是否启用标尺刻度、参考线交互与参考线吸附。 */
   enabled: boolean,
   /** 标尺带宽度，单位为 CSS 像素。 */
