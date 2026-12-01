@@ -1,4 +1,4 @@
-import { MouseButton, Transform, math, type Camera, type Composition, type InputEventMouseButton, type InputEventMouseMotion, type InputEventKey } from '@galacean/effects';
+import { MouseButton, Transform, math, type Camera, type Composition, type InputEventMouseButton, type InputEventMouseMotion, type InputEventKey, type VFXItem } from '@galacean/effects';
 import type { Editor3D } from '../../editor-3d';
 import type { Point3 } from '../../../math/types';
 import { add3, sub3, mul3, length3, unit3 } from '../../../math/vector3';
@@ -336,15 +336,21 @@ export class ViewportCamera {
     if (this.flyKeys.delete(event.keycode.toLowerCase())) { event.accept(); }
   }
   focusSelection (): void {
-    const selected = this.viewport.transformGizmo.selectedParents;
+    this.focusItems(this.viewport.transformGizmo.selectedParents);
+  }
+
+  /** Frame scene items without changing the current selection. */
+  focusItems (items: readonly VFXItem[]): boolean {
     const size = this.viewport.viewportSize;
     const composition = this.viewport.composition;
 
-    if (!composition || !selected.length || size.x <= 0 || size.y <= 0) { return; }
+    if (!composition || !items.length || size.x <= 0 || size.y <= 0) { return false; }
     const camera = this.state;
 
-    if (!camera) { return; }
-    const points = getItemWorldBoundsCorners(selected);
+    if (!camera) { return false; }
+    const points = getItemWorldBoundsCorners(items);
+
+    if (!points.length || points.some(p => ![p.x, p.y, p.z].every(Number.isFinite))) { return false; }
     const min = { x: Infinity, y: Infinity, z: Infinity }, max = { x: -Infinity, y: -Infinity, z: -Infinity };
 
     for (const p of points) {
@@ -360,9 +366,11 @@ export class ViewportCamera {
     const halfFov = Math.atan(Math.min(tanHalfX, tanHalfY));
     const direction = unit3(sub3(camera.position, camera.target));
 
-    if (!(halfFov > 0) || !this.beginNavigation()) { return; }
+    if (!(halfFov > 0) || !this.beginNavigation()) { return false; }
     this.preview({ ...camera, target: center, position: add3(center, mul3(direction, radius / Math.sin(halfFov) * 1.3)) }, true);
     this.navigation!.committed = true;
+
+    return true;
   }
   orientToAxis (axis: number, sign: number): void {
     const camera = this.beginNavigation();
