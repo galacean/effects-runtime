@@ -898,12 +898,16 @@ export class PSubMesh {
 
       const skybox = sceneStates.skybox;
 
-      if (skybox !== undefined && skybox.available) {
+      if (skybox?.available) {
+        material.enableMacro('USE_IBL', true);
+        material.enableMacro('USE_TEX_LOD', true);
         material.setVector2('_IblIntensity', new Vector2(skybox.currentIntensity, skybox.currentReflectionsIntensity));
         material.setTexture('_brdfLUT', skybox.brdfLUT as Texture);
         if (skybox.diffuseImage !== undefined) {
+          material.disableMacro('IRRADIANCE_COEFFICIENTS');
           material.setTexture('_DiffuseEnvSampler', skybox.diffuseImage);
         } else {
+          material.enableMacro('IRRADIANCE_COEFFICIENTS', true);
           const coeffs = skybox.irradianceCoeffs as number[][];
           const aliasName = ['l00', 'l1m1', 'l10', 'l11', 'l2m2', 'l2m1', 'l20', 'l21', 'l22'];
 
@@ -913,6 +917,10 @@ export class PSubMesh {
         }
         material.setInt('_MipCount', skybox.specularMipCount - 1);
         material.setTexture('_SpecularEnvSampler', skybox.specularImage);
+      } else {
+        material.disableMacro('USE_IBL');
+        material.disableMacro('USE_TEX_LOD');
+        material.disableMacro('IRRADIANCE_COEFFICIENTS');
       }
     }
   }

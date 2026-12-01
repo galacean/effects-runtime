@@ -296,7 +296,6 @@ export class PSceneManager {
     this.lightManager.dispose();
     this.cameraManager.dispose();
     this.brdfLUT = undefined;
-    this.skybox?.dispose();
     this.skybox = undefined;
     this.renderedMeshSet.clear();
     //
@@ -321,17 +320,9 @@ export class PSceneManager {
 
       addItem(this.meshList, mesh);
     } else if (item instanceof PSkybox) {
-      const skybox = item;
-
-      skybox.setup(this.brdfLUT);
-      if (!this.renderSkybox) {
-        // renderable会控制天空盒是否作为背景渲染，来自用户(编辑器)的输入
-        // this.renderSkybox是播放时候的控制参数。
-        // -- 如果是false，会强制天空不渲染。
-        // -- 如果是true，会按照用户设置来渲染天空盒。
-        skybox.renderable = false;
-      }
-      this.skybox = skybox;
+      this.configureSkybox(item);
+      this.skybox = item;
+      if (this.sceneStates) { this.sceneStates.skybox = item; }
     } else if (item instanceof PLight) {
       this.lightManager.insertLight(item);
     } else {
@@ -341,11 +332,17 @@ export class PSceneManager {
     addItem(this.itemList, item);
   }
 
+  configureSkybox (skybox: PSkybox) {
+    skybox.brdfLUT ??= this.brdfLUT;
+    if (!this.renderSkybox) { skybox.renderable = false; }
+  }
+
   /**
    * 从场景中删除插件元素
    * @param item - 插件元素
    */
   removeItem (item: PMesh | PCamera | PLight | PSkybox) {
+    removeItem(this.itemList, item);
     if (item instanceof PMesh) {
       const mesh = item;
 
@@ -355,14 +352,15 @@ export class PSceneManager {
 
       removeItem(this.meshList, mesh);
     } else if (item instanceof PSkybox) {
-      this.skybox = undefined;
+      if (this.skybox === item) {
+        this.skybox = this.itemList.filter((candidate): candidate is PSkybox => candidate instanceof PSkybox).pop();
+        if (this.sceneStates) { this.sceneStates.skybox = this.skybox; }
+      }
     } else if (item instanceof PLight) {
       this.lightManager.remove(item);
     } else {
       this.cameraManager.remove(item);
     }
-
-    removeItem(this.itemList, item);
   }
 
   /**
