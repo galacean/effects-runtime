@@ -1,0 +1,36 @@
+plugin-packages/editor-gizmo/src/3d/viewport/cameras/viewport-camera.ts
+  s_3581cee5eff3ba::t_415d3552d23f6f 1,339-343,347,350-353,369,372-373
+web-packages/dev-tools/src/ui/icons/editor-icon-paths.ts
+  s_3581cee5eff3ba::t_46b2e30c3d4fb3 3-5
+web-packages/dev-tools/src/features/scene/viewport/scene-tools.ts
+  s_3581cee5eff3ba::t_46b2e30c3d4fb3 1,23-29
+web-packages/dev-tools/src/features/scene/viewport/scene-toolbar.ts
+  s_3581cee5eff3ba::t_46b2e30c3d4fb3 6,16,71-72,88-90,110-111,123,125-126,130-131,146-149,155-156,167,219-250,262-269,290-291,301-302,307-308
+  s_3581cee5eff3ba::t_ffba6da681d87c 157
+  s_3581cee5eff3ba::t_510b7eb86a655b 73,91,106,112,124,132,134,154,166,337
+  s_3581cee5eff3ba::t_aaa89fc139dd8a 315,320-322,325-328,333-336,338,342,351-361
+web-packages/dev-tools/src/features/scene/viewport/scene-viewport-panel.ts
+  s_3581cee5eff3ba::t_985d158bacc660 1,267-268,294,306
+  s_3581cee5eff3ba::t_5136b500f601c3 299-301
+  s_3581cee5eff3ba::t_f8badeb790ba8f 3,63,94,100,104-107,118,138,184,194,198-199,201-205,207-217,220-222,224-227,279,295,322,358,424,434-437,547
+web-packages/dev-tools/src/features/scene/viewport/scene-gizmo.ts
+  s_3581cee5eff3ba::t_415d3552d23f6f 6-7,45,49,63,89-91,168-171,179-180,185,190,196-197,204-207,275,279-280,284,288-289,293-295
+  s_3581cee5eff3ba::t_f8badeb790ba8f 199
+  s_3581cee5eff3ba::t_fef559b518b6c0 202-203,208
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "38f855155e91fe0b317b710cd81aafacad13e5a4",
+  "prompts": {},
+  "sessions": {
+    "s_3581cee5eff3ba": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230c3-6ca6-7841-bc3b-0bdacee4211e",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
