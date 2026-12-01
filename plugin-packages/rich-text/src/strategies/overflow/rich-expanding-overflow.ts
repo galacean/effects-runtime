@@ -78,11 +78,11 @@ export class RichExpandingOverflowStrategy implements RichOverflowStrategy {
     const expandH = getCanvasPadding(frameWidth, contentLeft, contentRight);
 
     // ── 最终画布尺寸 ──
-    const canvasWidth = Math.ceil(frameWidth + expandH * 2);
+    const canvasWidth = Math.max(1, Math.ceil(frameWidth + expandH * 2));
     const canvasHeight = Math.max(1, Math.ceil(frameHeight + expandV * 2));
 
     return {
-      canvasWidth: Math.max(1, canvasWidth),
+      canvasWidth,
       canvasHeight,
       renderOffsetX: expandH,
       renderOffsetY: expandV,
