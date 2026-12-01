@@ -1,0 +1,19 @@
+plugin-packages/rich-text/src/strategies/overflow/rich-expanding-overflow.ts
+  s_4d19e0305a7839::t_44e71420f4289c 81,85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "a6348acaa7a99c7da2f8bb2729e895ab34846b92",
+  "prompts": {},
+  "sessions": {
+    "s_4d19e0305a7839": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22c9b-fab0-7041-acd7-f8c118782d84",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "linxi <guoshiquan.gsq@antgroup.com>"
+    }
+  }
+}
