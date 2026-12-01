@@ -1,0 +1,186 @@
+{
+  "version": "3.4",
+  "type": "ge",
+  "playerVersion": {
+    "web": "2.6.2",
+    "native": "0.0.1.202311221223"
+  },
+  "compositionId": "ddebe7c702f540d4866d85afdd41f15b",
+  "plugins": [
+    "rich-text"
+  ],
+  "images": [],
+  "fonts": [],
+  "textures": [],
+  "bins": [],
+  "compositions": [
+    {
+      "id": "ddebe7c702f540d4866d85afdd41f15b",
+      "name": "策略富文本下划线",
+      "duration": 5,
+      "endBehavior": 4,
+      "previewSize": [
+        836,
+        366
+      ],
+      "camera": {
+        "fov": 60,
+        "far": 40,
+        "near": 0.1,
+        "clipMode": 1,
+        "position": [
+          0,
+          0,
+          8
+        ],
+        "rotation": [
+          0,
+          0,
+          0
+        ]
+      },
+      "components": [
+        {
+          "id": "30c6dca635974433a759b512b9c089e9"
+        }
+      ]
+    }
+  ],
+  "items": [
+    {
+      "id": "aa275e8a7a7d46f18018e8e3fa3c21e5",
+      "name": "underline-preview",
+      "duration": 5,
+      "type": "richtext",
+      "visible": true,
+      "endBehavior": 0,
+      "delay": 0,
+      "renderLevel": "B+",
+      "transform": {
+        "position": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        },
+        "scale": {
+          "x": 1,
+          "y": 1,
+          "z": 1
+        },
+        "eulerHint": {
+          "x": 0,
+          "y": 0,
+          "z": 0
+        }
+      },
+      "components": [
+        {
+          "id": "aa86927fc9c740a0a93053e0bec4bd06"
+        }
+      ],
+      "dataType": "VFXItemData"
+    }
+  ],
+  "components": [
+    {
+      "id": "30c6dca635974433a759b512b9c089e9",
+      "item": {
+        "id": ""
+      },
+      "dataType": "CompositionComponent",
+      "items": [
+        {
+          "id": "aa275e8a7a7d46f18018e8e3fa3c21e5"
+        }
+      ],
+      "timelineAsset": {
+        "id": "7ab8a83757dd44c68749d5efe09fcf67"
+      },
+      "sceneBindings": [
+        {
+          "key": {
+            "id": "c6e4b301b954437d94513968b6e74c88"
+          },
+          "value": {
+            "id": "aa275e8a7a7d46f18018e8e3fa3c21e5"
+          }
+        }
+      ],
+      "startTime": 0
+    },
+    {
+      "id": "aa86927fc9c740a0a93053e0bec4bd06",
+      "item": {
+        "id": "aa275e8a7a7d46f18018e8e3fa3c21e5"
+      },
+      "dataType": "RichTextComponent",
+      "options": {
+        "text": "",
+        "fontSize": 58,
+        "fontFamily": "sans-serif",
+        "textColor": [
+          24,
+          26,
+          31,
+          1
+        ],
+        "textAlign": 1,
+        "textVerticalAlign": 0,
+        "maxTextWidth": 360,
+        "maxTextHeight": 200,
+        "lineHeight": 80,
+        "wrapEnabled": false,
+        "autoResize": 2,
+        "textOverflow": 0,
+        "useLegacyRichText": false
+      },
+      "renderer": {
+        "renderMode": 1
+      }
+    }
+  ],
+  "geometries": [],
+  "materials": [],
+  "shaders": [],
+  "animations": [],
+  "miscs": [
+    {
+      "id": "7ab8a83757dd44c68749d5efe09fcf67",
+      "dataType": "TimelineAsset",
+      "tracks": [
+        {
+          "id": "c6e4b301b954437d94513968b6e74c88"
+        }
+      ]
+    },
+    {
+      "id": "c6e4b301b954437d94513968b6e74c88",
+      "dataType": "ObjectBindingTrack",
+      "children": [
+        {
+          "id": "10783640d81a4390954dd87ed6de5035"
+        }
+      ],
+      "clips": []
+    },
+    {
+      "id": "10783640d81a4390954dd87ed6de5035",
+      "dataType": "ActivationTrack",
+      "children": [],
+      "clips": [
+        {
+          "start": 0,
+          "duration": 5,
+          "endBehavior": 0,
+          "asset": {
+            "id": "fff9ae8f9475465c8842081237d6da89"
+          }
+        }
+      ]
+    },
+    {
+      "id": "fff9ae8f9475465c8842081237d6da89",
+      "dataType": "ActivationPlayableAsset"
+    }
+  ]
+}

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>策略富文本下划线</title>
+  <style>
+    :root { font-family: Inter, system-ui, sans-serif; color: #21252b; background: #f3f3f5; color-scheme: light; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    .workspace { width: min(1240px, 100%); margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) 322px; align-items: start; gap: 24px; padding: 28px; }
+    .sample { min-width: 0; }
+    h1 { margin: 0 0 16px; font-size: 26px; font-weight: 650; }
+    .stage { position: relative; overflow: hidden; height: 366px; background: #fff; outline: 1px solid #e0e1e6; border-radius: 10px; }
+    .stage canvas { display: block; }
+    .editor { display: grid; gap: 8px; margin-top: 20px; font-size: 13px; font-weight: 600; }
+    textarea { resize: vertical; border: 1px solid #d8dae0; border-radius: 8px; padding: 12px; font: inherit; font-size: 15px; line-height: 1.5; background: #fff; color: #21252b; }
+    .hint { margin: 8px 0; min-height: 1.4em; font-size: 13px; color: #595e69; }
+    .inspector { background: #fff; border: 1px solid #e2e3e7; border-radius: 12px; padding: 17px; box-shadow: 0 2px 5px #191a2010; }
+    .inspector-title { font-size: 16px; font-weight: 650; padding: 0 0 14px; border-bottom: 1px solid #ededf0; }
+    fieldset { padding: 0; border: none; margin: 13px 0; display: grid; }
+    legend { font-size: 13px; color: #565b65; padding: 0; margin-bottom: 7px; }
+    .choices { display: flex; gap: 2px; padding: 2px; background: #f0f1f3; border-radius: 7px; }
+    .choices label { display: grid; position: relative; flex: 1; cursor: pointer; }
+    .choices input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+    .choices span { text-align: center; line-height: 32px; border: 1px solid transparent; border-radius: 5px; pointer-events: none; }
+    .choices input:checked + span { background: #fff; border-color: #dedfe4; }
+    .solid { text-decoration: underline; }
+    .dotted { text-decoration: underline dotted; }
+    .wavy { text-decoration: underline wavy; }
+    .measure { display: grid; align-items: center; grid-template-columns: 1fr 63px 65px; gap: 8px; margin: 13px 0; font-size: 13px; }
+    .measure input[type=range] { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: #2465d4; }
+    input[type=number], select, button { min-height: 31px; border: 1px solid #dedfe4; border-radius: 6px; background: #f7f7f9; color: #222; padding: 3px 7px; font: inherit; }
+    input[type=number] { width: 62px; }
+    .row { min-height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 13px; }
+    .text-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+    .text-control { display: grid; align-content: start; gap: 4px; min-width: 0; font-size: 13px; }
+    .text-control input[type=number], .text-control select { width: 100%; }
+    .color-row { flex-wrap: wrap; justify-content: flex-start; }
+    .alpha { margin-left: auto; }
+    .alpha input { width: 52px; }
+    input[type=color] { width: 31px; height: 27px; padding: 0; border: 0; background: none; }
+    button { cursor: pointer; margin-top: 11px; }
+    :focus-visible, .choices input:focus-visible + span { outline: 2px solid #2465d4; outline-offset: 2px; }
+    [hidden] { display: none !important; }
+    @media (max-width: 730px) { .workspace { padding: 14px; gap: 14px; grid-template-columns: 1fr; } .stage { height: 300px; } }
+  </style>
+</head>
+<body>
+  <main class="workspace">
+    <section class="sample">
+      <h1>策略富文本下划线</h1>
+      <div class="stage" id="stage" role="img" aria-label="GE 富文本场景预览"></div>
+      <label class="editor">样本文字
+        <textarea id="sample" rows="3" spellcheck="false">你好啊 123
+Ag Typography
+g y p 文字装饰</textarea>
+      </label>
+      <p class="hint" id="scope-hint" role="status">整段文字</p>
+    </section>
+    <form id="controls" class="inspector" aria-label="装饰参数">
+      <div class="inspector-title">文字样式</div>
+      <fieldset><legend>应用范围</legend><div class="choices" id="scope">
+        <label><input type="radio" name="scope" value="all" checked><span>整层</span></label>
+        <label><input type="radio" name="scope" value="range"><span>选区</span></label>
+      </div></fieldset>
+      <fieldset><legend>下划线</legend><div class="choices">
+        <label title="无装饰"><input type="radio" name="type" value="none" aria-label="无装饰"><span>—</span></label>
+        <label title="下划线"><input type="radio" name="type" value="underline" aria-label="下划线" checked><span class="solid">U</span></label>
+      </div></fieldset>
+      <div id="underline-settings">
+        <fieldset><legend>线型</legend><div class="choices">
+          <label title="实线"><input type="radio" name="style" value="solid" aria-label="实线" checked><span class="solid">U</span></label>
+          <label title="点线"><input type="radio" name="style" value="dotted" aria-label="点线"><span class="dotted">U</span></label>
+          <label title="波浪线"><input type="radio" name="style" value="wavy" aria-label="波浪线"><span class="wavy">U</span></label>
+        </div></fieldset>
+        <div class="measure"><label for="thickness">线粗</label><input id="thickness" type="number" min="0" step="0.5" value="6"><select id="thickness-unit" aria-label="线粗单位"><option value="auto">自动</option><option value="px">px</option><option value="percent" selected>%</option></select><input id="thickness-range" type="range" min="0" max="40" step="0.5" value="6" aria-label="线粗滑块"></div>
+        <div class="measure"><label for="offset">偏移</label><input id="offset" type="number" step="0.5" value="10.5"><select id="offset-unit" aria-label="偏移单位"><option value="auto">自动</option><option value="px">px</option><option value="percent" selected>%</option></select><input id="offset-range" type="range" min="-40" max="60" step="0.5" value="10.5" aria-label="偏移滑块"></div>
+        <label class="row"><span>避开字形</span><input id="skip-ink" type="checkbox"></label>
+        <label class="row"><span>跟随文字颜色</span><input id="auto-color" type="checkbox"></label>
+        <div class="row color-row" id="color-row"><label for="color">线色</label><input id="color" type="color" value="#a71e1e"><span id="color-value">#A71E1E</span><label class="alpha">透明度 <input id="opacity" type="number" min="0" max="100" value="100">%</label></div>
+      </div>
+      <fieldset><legend>文字样式 · 整层</legend><div class="text-controls" data-text-controls>
+        <label class="text-control">字体
+          <select id="font-family"><option value="sans-serif">无衬线</option><option value="serif">衬线</option><option value="monospace">等宽</option></select>
+        </label>
+        <label class="text-control">字号 <input id="font-size" type="number" min="12" max="112" value="58"></label>
+        <label class="text-control">字重
+          <select id="font-weight"><option value="normal">常规</option><option value="bold">粗体</option><option value="lighter">细体</option></select>
+        </label>
+        <label class="text-control">字形
+          <select id="font-style"><option value="normal">常规</option><option value="italic">斜体</option><option value="oblique">倾斜</option></select>
+        </label>
+        <label class="text-control">字色 <input id="text-color" type="color" value="#181a1f"></label>
+        <label class="text-control">不透明度 (%) <input id="text-opacity" type="number" min="0" max="100" value="100"></label>
+      </div></fieldset>
+      <fieldset><legend>文字排版 · 整层</legend><div class="text-controls" data-text-controls>
+        <label class="text-control">水平对齐
+          <select id="text-align"><option value="left">左对齐</option><option value="middle" selected>居中</option><option value="right">右对齐</option></select>
+        </label>
+        <label class="text-control">垂直对齐
+          <select id="text-vertical-align"><option value="top">顶部</option><option value="middle">居中</option><option value="bottom">底部</option></select>
+        </label>
+        <label class="text-control">行高 (px) <input id="line-height" type="number" min="0" step="0.5" placeholder="自动"></label>
+        <label class="text-control">字距 (px) <input id="letter-space" type="number" step="0.5" value="0"></label>
+        <label class="text-control">文本框宽 (px) <input id="frame-width" type="number" min="1" value="360" placeholder="随预览"></label>
+        <label class="text-control">文本框高 (px) <input id="frame-height" type="number" min="1" value="200" placeholder="自适应"></label>
+        <label class="text-control">溢出方式
+          <select id="text-overflow"><option value="visible">可见</option><option value="clip">裁切</option><option value="display">缩小适配</option></select>
+        </label>
+        <label class="row">自动换行 <input id="wrap-enabled" type="checkbox"></label>
+      </div></fieldset>
+      <button id="restore-defaults" type="button">恢复初始设置</button>
+    </form>
+  </main>
+  <script type="module" src="./src/decoration.ts"></script>
+</body>
+</html>
