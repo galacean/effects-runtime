@@ -1,0 +1,29 @@
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline-material.ts
+  s_59a62657d34435::t_1e675d154c21d6 2,40-43
+web-packages/dev-tools/src/features/assets/runtime/runtime-asset-source.ts
+  s_59a62657d34435::t_1e675d154c21d6 89-91
+packages/effects-core/src/render/shader.ts
+  s_59a62657d34435::t_1e675d154c21d6 127,172-183,196-197,199
+packages/effects-core/src/render/geometry.ts
+  s_59a62657d34435::t_1e675d154c21d6 357,366
+packages/effects-webgl/src/gl-shader-library.ts
+  s_59a62657d34435::t_1e675d154c21d6 43-44,47-48,193-194,196
+web-packages/dev-tools/src/features/assets/preview/material-preview-renderer.ts
+  s_59a62657d34435::t_1e675d154c21d6 227
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e21e5141a6221dcee0f1c42ca98e2f83f955dc9a",
+  "prompts": {},
+  "sessions": {
+    "s_59a62657d34435": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22b0e-b3cb-7a93-9df1-d9ca536ef5d8",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
