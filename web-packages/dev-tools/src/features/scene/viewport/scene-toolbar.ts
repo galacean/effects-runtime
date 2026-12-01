@@ -126,7 +126,7 @@ export class SceneToolbar extends EditorToolbar {
     this.shapes.primary.disabled = this.shapes.dropdown.disabled = this.zoom.disabled = disabled;
     if (gizmo && SCENE_SHAPE_TOOLS.includes(gizmo.tool as ShapePrimitive)) { this.shapes.shape = gizmo.tool as ShapePrimitive; }
     this.shapes.primary.iconName = SCENE_TOOLS[this.shapes.shape].icon;
-    this.camera.text = o.is2DMode ? '2D' : this.width > 600 ? 'Perspective' : '3D';
+    this.camera.text = o.is2DMode ? '2D' : '3D';
     this.distance.text = o.is2DMode ? (gizmo?.handler.getConfigManager().get(selectionSnapConfig).distance ?? 5) + ' px' : 'Snap';
     this.space.text = gizmo?.handler3D.space === 'local' ? 'Local' : 'World';
     this.pivotMenu.text = gizmo?.handler3D.pivotType === 'object-center' ? 'Pivot' : gizmo?.handler3D.pivotType === 'world-origin' ? 'Origin' : 'Center';
@@ -284,8 +284,8 @@ export class SceneToolbar extends EditorToolbar {
 
     return [
       { label: 'Camera', heading: true },
-      { label: '2D Canvas', icon: 'scene', checked: o.is2DMode, action: () => o.set2DMode(true) },
-      { label: 'Perspective', icon: 'cube', checked: !o.is2DMode, action: () => o.set2DMode(false) },
+      { label: '2D', icon: 'scene', checked: o.is2DMode, action: () => o.set2DMode(true) },
+      { label: '3D', icon: 'cube', checked: !o.is2DMode, action: () => o.set2DMode(false) },
       { label: 'Framing', heading: true },
       { label: 'Frame Selection', icon: 'viewportSelection', shortcut: 'F', enabled: !!o.gizmo?.selectedItems.length, action: () => o.gizmo?.frameSelection() },
       { label: 'Frame All', icon: 'viewportBounds', shortcut: 'Home', enabled: !!o.gizmo, action: () => o.gizmo?.frameAll() },
