@@ -93,25 +93,21 @@ export class TrailMesh {
     ];
     const useAttributeTrailStart = maxTrailCount > 64;
     const colorLookupFilters = { minFilter: glContext.NEAREST, magFilter: glContext.NEAREST };
-    let shaderCacheId = 0;
 
     if (colorOverLifetime) {
       macros.push(['COLOR_OVER_LIFETIME', true]);
-      shaderCacheId |= 1;
       uniformValues.uColorOverLifetime = this.ownTexture(Texture.createWithData(
         engine, imageDataFromGradient(colorOverLifetime), colorLookupFilters,
       ));
     }
     if (colorOverTrail) {
       macros.push(['COLOR_OVER_TRAIL', true]);
-      shaderCacheId |= 1 << 2;
       uniformValues.uColorOverTrail = this.ownTexture(Texture.createWithData(
         engine, imageDataFromGradient(colorOverTrail), colorLookupFilters,
       ));
     }
     if (useAttributeTrailStart) {
       macros.push(['ATTR_TRAIL_START', 1]);
-      shaderCacheId |= 1 << 3;
     } else {
       uniformValues.uTrailStart = new Float32Array(maxTrailCount);
     }
@@ -139,9 +135,7 @@ export class TrailMesh {
         fragment,
         macros,
         glslVersion: level === 1 ? GLSLVersion.GLSL1 : GLSLVersion.GLSL3,
-        shared: true,
         name: `trail#${name}`,
-        cacheId: `-t:+${shaderCacheId}+${keyFrameMeta.index}+${keyFrameMeta.max}`,
       },
     });
 
@@ -471,7 +465,6 @@ export function getTrailMeshShader (
   gpuCapability: GPUCapability,
   env = '',
 ): ShaderWithSource {
-  let shaderCacheId = 0;
   const lookUpTexture = getConfig(RENDER_PREFER_LOOKUP_TEXTURE) ? 1 : 0;
   const enableVertexTexture = gpuCapability.detail.maxVertexTextures > 0;
   const macros: ShaderMacros = [
@@ -483,18 +476,15 @@ export function getTrailMeshShader (
 
   if (trails.colorOverLifetime) {
     macros.push(['COLOR_OVER_LIFETIME', true]);
-    shaderCacheId |= 1;
   }
   if (trails.colorOverTrail) {
     macros.push(['COLOR_OVER_TRAIL', true]);
-    shaderCacheId |= 1 << 2;
   }
 
   const useAttributeTrailStart = particleMaxCount > 64;
 
   if (useAttributeTrailStart) {
     macros.push(['ATTR_TRAIL_START', 1]);
-    shaderCacheId |= 1 << 3;
   }
   getKeyFrameMetaByRawValue(keyFrameMeta, trails.opacityOverLifetime);
   getKeyFrameMetaByRawValue(keyFrameMeta, trails.widthOverTrail);
@@ -506,8 +496,6 @@ export function getTrailMeshShader (
     vertex: trailVert,
     fragment: particleFrag,
     macros,
-    shared: true,
     name: 'trail#' + name,
-    cacheId: `-t:+${shaderCacheId}+${keyFrameMeta.index}+${keyFrameMeta.max}`,
   };
 }

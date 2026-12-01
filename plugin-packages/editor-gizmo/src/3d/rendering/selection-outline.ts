@@ -1,14 +1,17 @@
 import {
-  ContextItem, FilterMode, SpriteComponent, RenderPass, RenderPassEvent, RendererFeature,
+  ContextItem, FilterMode, RenderPass, RenderPassEvent, RendererFeature, glContext,
   RenderTextureFormat, ResourceData, TextureLoadAction, math,
-  type GPUFramebuffer, type Material, type Renderer, type RenderingData, type Texture, type VFXItem,
+  type GPUFramebuffer, type Material, type Renderer, type RendererComponent, type RenderingData, type Texture, type VFXItem,
 } from '@galacean/effects';
-import { ModelMeshComponent } from '@galacean/effects-plugin-model';
 import type { Editor3D } from '../editor-3d';
-import { createSelectionOutlineMaterial, SelectionMaterials } from './selection-outline-material';
+import { createSelectionOutlineMaterial, SelectionShaders } from './selection-outline-material';
 
-type SelectionRenderer = ModelMeshComponent | SpriteComponent;
-type SelectionDraw = { component: SelectionRenderer, id: math.Vector3 };
+type SelectionDraw = { component: RendererComponent, id: math.Vector3 };
+type SelectionMaterialState = Pick<Material,
+| 'shader' | 'blending' | 'depthTest' | 'depthMask' | 'depthFunc'
+| 'culling' | 'polygonOffsetFill' | 'sampleAlphaToCoverage'
+>;
+type SavedMaterial = { material: Material, state: SelectionMaterialState };
 
 /** Targets belong to one camera render and are returned to the pool after compositing. */
 class SelectionOutlineData extends ContextItem {
@@ -29,27 +32,24 @@ class SelectionOutlineData extends ContextItem {
 export class SelectionOutline extends RendererFeature {
   private depthPass: SelectionDepthPass;
   private compositePass: SelectionOutlinePass;
-  private materials: SelectionMaterials;
+  private shaders: SelectionShaders;
 
   constructor (private readonly editor: Editor3D) { super(); }
 
   override create (renderer: Renderer): void {
-    this.materials = new SelectionMaterials(renderer.engine);
-    this.depthPass = new SelectionDepthPass(renderer, this.materials);
+    this.shaders = new SelectionShaders(renderer.engine);
+    this.depthPass = new SelectionDepthPass(renderer, this.shaders);
     this.compositePass = new SelectionOutlinePass(renderer, this.editor);
   }
 
   override addRenderPasses (renderer: Renderer, data: RenderingData): void {
     if (!this.editor.enabled || !this.editor.visible || data.options?.camera !== this.editor.composition?.camera) { return; }
     const selected = new Map(this.editor.selectedItems.map((item, index) => [item, index + 1]));
-    const sources = new Set<Material>();
     const draws: SelectionDraw[] = [];
 
     if (selected.size) {
       for (const component of data.renderList.objects) {
-        if (!(component instanceof ModelMeshComponent || component instanceof SpriteComponent)
-          || !component.getVisible() || component.maskManager.isMask) { continue; }
-        if (component instanceof ModelMeshComponent && !component.sceneManager) { continue; }
+        if (!component.materials.length || component.maskManager.isMask) { continue; }
         let id = 0;
 
         for (let item: VFXItem | undefined = component.item; item; item = item.parent) {
@@ -63,10 +63,8 @@ export class SelectionOutline extends RendererFeature {
         }
         if (id === 0) { continue; }
         draws.push({ component, id: new math.Vector3((id & 255) / 255, (id >> 8 & 255) / 255, (id >> 16 & 255) / 255) });
-        component.materials.forEach(material => sources.add(material));
       }
     }
-    this.materials.retain(sources);
     if (!draws.length) { return; }
     const outline = data.frameData.create(SelectionOutlineData);
 
@@ -79,12 +77,12 @@ export class SelectionOutline extends RendererFeature {
     this.active = false;
     this.depthPass.dispose();
     this.compositePass.dispose();
-    this.materials.dispose();
+    this.shaders.dispose();
   }
 }
 
 class SelectionDepthPass extends RenderPass {
-  constructor (renderer: Renderer, private readonly materials: SelectionMaterials) {
+  constructor (renderer: Renderer, private readonly shaders: SelectionShaders) {
     super(renderer);
     this.name = 'SelectionDepthPass';
     this.renderPassEvent = RenderPassEvent.AfterRenderingPostProcessing;
@@ -100,6 +98,8 @@ class SelectionDepthPass extends RenderPass {
     const halfFloat = capabilities.halfFloatTexture && capabilities.halfFloatColorAttachment;
     const samples = halfFloat ? renderer.msaaSamples : 1;
 
+    const previousId = data.globalUniforms.vector3s._SelectionId;
+
     outline.sceneDepth = data.frameData.get(ResourceData).cameraDepth;
     if (!outline.sceneDepth) {
       // The default framebuffer has no sampleable depth attachment.
@@ -114,8 +114,44 @@ class SelectionDepthPass extends RenderPass {
 
     outline.selection = renderer.getTemporaryRT('EditorSelection', width, height, 24, FilterMode.Nearest, format, samples);
     this.beginTarget(renderer, outline.selection);
-    this.draw(renderer, outline.draws);
+    for (const { component, id } of outline.draws) {
+      const savedMaterials: SavedMaterial[] = [];
+
+      for (const material of new Set(component.materials)) {
+        savedMaterials.push({
+          material,
+          state: {
+            shader: material.shader,
+            blending: material.blending,
+            depthTest: material.depthTest,
+            depthMask: material.depthMask,
+            depthFunc: material.depthFunc,
+            culling: material.culling,
+            polygonOffsetFill: material.polygonOffsetFill,
+            sampleAlphaToCoverage: material.sampleAlphaToCoverage,
+          },
+        });
+        material.shader = this.shaders.get(material.shader);
+        material.blending = false;
+        material.depthTest = true;
+        material.depthMask = true;
+        material.depthFunc = glContext.LEQUAL;
+        material.culling = false;
+        material.polygonOffsetFill = false;
+        material.sampleAlphaToCoverage = false;
+      }
+      renderer.setGlobalVector3('_SelectionId', id);
+      renderer.renderMeshes([component]);
+      for (const { material, state } of savedMaterials) {
+        Object.assign(material, state);
+      }
+    }
     outline.selection.resolve();
+    if (previousId === undefined) {
+      delete data.globalUniforms.vector3s._SelectionId;
+    } else {
+      data.globalUniforms.vector3s._SelectionId = previousId;
+    }
     renderer.setFramebuffer(target);
     renderer.setViewport(...viewport);
   }
@@ -126,30 +162,6 @@ class SelectionDepthPass extends RenderPass {
       colorAction: TextureLoadAction.clear, clearColor: [0, 0, 0, 0],
       depthAction: TextureLoadAction.clear, clearDepth: 1, stencilAction: TextureLoadAction.clear,
     });
-  }
-
-  private draw (renderer: Renderer, draws: readonly SelectionDraw[]): void {
-    for (const { component, id } of draws) {
-      component.maskManager.drawStencilMask(renderer, component);
-      if (component instanceof ModelMeshComponent) {
-        component.content.updateMaterial(component.sceneManager!);
-        for (const [index, subMesh] of component.content.subMeshes.entries()) {
-          const source = subMesh.getEffectsMaterial();
-
-          const material = this.materials.get(source);
-
-          material.setVector3('_SelectionId', id);
-          renderer.drawGeometry(subMesh.getEffectsGeometry(), component.content.matrix, material, index);
-        }
-      } else {
-        for (const [index, source] of component.materials.entries()) {
-          const material = this.materials.get(source);
-
-          material.setVector3('_SelectionId', id);
-          renderer.drawGeometry(component.geometry, component.transform.getWorldMatrix(), material, index);
-        }
-      }
-    }
   }
 
   override onCameraCleanup (renderer: Renderer, data: RenderingData): void {

@@ -108,7 +108,6 @@ export class BoxMesh {
         shader: {
           vertex: this.vertexShader,
           fragment: this.fragmentShader,
-          shared: true,
         },
       }
     );

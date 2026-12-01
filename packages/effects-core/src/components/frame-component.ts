@@ -150,7 +150,6 @@ export class FrameComponent extends RendererComponent implements Maskable {
             gl_Position = effects_MatrixVP * effects_ObjectToWorld * vec4(aPos, 1.0);
           }
         `,
-        shared: true,
       },
     });
 

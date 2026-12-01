@@ -17,9 +17,7 @@ export enum ShaderCompileResultStatus {
 
 export interface ShaderCompileResult {
   status: ShaderCompileResultStatus,
-  cacheId?: string,
   error?: string | null,
-  shared?: boolean,
   compileTime?: number,
 }
 
@@ -28,7 +26,7 @@ export enum GLSLVersion {
   'GLSL3' = '300 es',
 }
 
-export interface SharedShaderWithSource {
+export interface ShaderWithSource {
   /**
    * fragment shader字符串
    */
@@ -49,43 +47,29 @@ export interface SharedShaderWithSource {
    * shader的宏定义
    */
   macros?: ShaderMacros,
-  /**
-   * 是否共用GLProgram
-   * shared为true时，
-   * 如果提供了cacheId，cacheId相同的shader会共用一个GLProgram
-   * 如果没有提供cacheId，会根据字符串hash计算出cacheId，字符串相同的shader将会使用同一个GLProgram
-   */
-  shared?: boolean,
-  /**
-   * 相同cacheId的shader会使用同一个GLProgram
-   */
-  cacheId?: string,
 }
-
-export type ShaderWithSource = SharedShaderWithSource;
 
 export class ShaderVariant extends Asset {
   shader: Shader;
-  program: GPUProgram;
-  compileResult: ShaderCompileResult;
-  initialized = false;
-
-  private uniformsNames: string[] = [];
-  private samplerList: string[] = [];
+  private disposed = false;
 
   constructor (
     engine: Engine,
     public readonly source: ShaderWithSource,
-    public readonly key: string,
+    public readonly program: GPUProgram,
+    private readonly library: ShaderLibrary,
   ) {
     super(engine);
   }
 
+  get key (): string { return this.program.key; }
+  get compileResult (): ShaderCompileResult { return this.program.compileResult; }
+  get initialized (): boolean { return this.program.isReady; }
+
   initialize (): void {
-    if (this.initialized) {
-      return;
+    if (!this.initialized) {
+      this.library.compileShader(this);
     }
-    this.engine.displayServer.renderingDevice.getShaderLibrary()!.compileShader(this);
   }
 
   setFloat (name: string, value: number) {
@@ -128,28 +112,6 @@ export class ShaderVariant extends Asset {
     this.program.setMatrixArray(name, array);
   }
 
-  fillShaderInformation (uniformNames: string[], samplers: string[]): void {
-    // Keep the original names so locations can be queried again after restoration.
-    this.uniformsNames = uniformNames.slice();
-    this.samplerList = samplers.slice();
-    this.program.fillShaderInformation(uniformNames, samplers);
-  }
-
-  /** @hide */
-  resetForContextRestore (): void {
-    this.initialized = false;
-  }
-
-  /** @hide Refill locations using the cached names after compilation. */
-  refillUniforms () {
-    if (!this.initialized || !this.program) {
-      return;
-    }
-    if (this.uniformsNames.length > 0 || this.samplerList.length > 0) {
-      this.fillShaderInformation(this.uniformsNames, this.samplerList);
-    }
-  }
-
   override toData (): void {
     const shaderData = this.definition as spec.ShaderData;
 
@@ -159,12 +121,10 @@ export class ShaderVariant extends Asset {
     shaderData.fragment = this.source.fragment;
   }
 
-  override dispose () {
-    if (this.compileResult && this.compileResult.shared) {
-      return;
-    }
-    this.program?.dispose();
-
+  override dispose (): void {
+    if (this.disposed) { return; }
+    this.disposed = true;
+    this.library.deleteShader(this.key);
     super.dispose();
   }
 
@@ -173,49 +133,70 @@ export class ShaderVariant extends Asset {
   }
 
   isReady () {
-    return !!this.program;
+    return this.program.isReady;
   }
 }
 
 @effectsClass(spec.DataType.Shader)
 export class Shader extends Asset {
   shaderData: spec.ShaderData;
+  private readonly variants = new Map<string, ShaderVariant>();
 
-  createVariant (macros?: Record<string, number | boolean>) {
+  constructor (engine: Engine, private readonly library?: ShaderLibrary) {
+    super(engine);
+  }
+
+  createVariant (macros?: Record<string, number | boolean>): ShaderVariant {
     const shaderMacros: ShaderMacros = [];
 
     if (macros) {
-      for (const key of Object.keys(macros)) {
-        shaderMacros.push([key, macros[key]]);
+      for (const name of Object.keys(macros).sort()) {
+        shaderMacros.push([name, macros[name]]);
       }
     }
-    const shaderVariant = this.engine.displayServer.renderingDevice.getShaderLibrary()!.createShader(this.shaderData, shaderMacros);
+    const key = JSON.stringify(shaderMacros);
+    let variant = this.variants.get(key);
 
-    shaderVariant.shader = this;
+    if (!variant) {
+      const library = this.library ?? this.engine.displayServer.renderingDevice.getShaderLibrary()!;
 
-    return shaderVariant;
+      variant = library.createShader(this.shaderData, shaderMacros);
+      variant.shader = this;
+      this.variants.set(key, variant);
+    }
+
+    return variant;
   }
 
   override fromData (data: spec.ShaderData): void {
     super.fromData(data);
+    this.clearVariants();
     this.shaderData = data;
+  }
+
+  override dispose (): void {
+    this.clearVariants();
+    super.dispose();
+  }
+
+  private clearVariants (): void {
+    for (const variant of this.variants.values()) { variant.dispose(); }
+    this.variants.clear();
   }
 }
 
-// TODO: 临时用，待移除
 export interface ShaderLibrary {
-  readonly shaderResults: { [cacheId: string]: ShaderCompileResult },
+  readonly shaderResults: { [key: string]: ShaderCompileResult },
 
-  addShader (shader: ShaderWithSource): void,
+  /** Acquire a program for precompilation. Release it with deleteShader. */
+  addShader (shader: ShaderWithSource, macros?: ShaderMacros): string,
 
   compileShader (shader: ShaderVariant, asyncCallback?: (result: ShaderCompileResult) => void): void,
 
   createShader (shaderSource: ShaderWithSource, macros?: ShaderMacros): ShaderVariant,
 
-  /**
-   * @param cacheId
-   */
-  deleteShader (cacheId: string): void,
+  /** Release one program reference acquired by addShader or createShader. */
+  deleteShader (key: string): void,
 
   /***
    * 编译现有的所有shader

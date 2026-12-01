@@ -73,23 +73,6 @@ void main() { assetPreviewVertex(); assetPreviewNormal = mat3(_AssetPreviewWorld
   };
 }
 
-/** Owns preview shader programs without adding them to the scene's shader library. */
-class MaterialPreviewShader extends Shader {
-  constructor (engine: Engine, private readonly library: GLShaderLibrary, data: spec.ShaderData) {
-    super(engine); this.unregisterObject();
-    this.shaderData = { ...data };
-  }
-
-  override createVariant (macros?: Record<string, number | boolean>) {
-    const variant = this.library.createShader({ ...this.shaderData, shared: true, cacheId: undefined }, Object.entries(macros ?? {}));
-
-    variant.unregisterObject();
-    if (!variant.initialized && variant.compileResult?.status !== ShaderCompileResultStatus.fail) { this.library.compileShader(variant); }
-
-    return variant;
-  }
-}
-
 /** Renders an isolated material preview using the editor's existing graphics device. */
 export class MaterialPreviewRenderer implements RenderedPreview {
   get texture (): Texture | (() => Texture | undefined) { return () => this.ready && !this.disposed ? this.color : undefined; }
@@ -102,7 +85,7 @@ export class MaterialPreviewRenderer implements RenderedPreview {
   private readonly target: GPUFramebuffer;
   private readonly color: Texture;
   private material?: Material;
-  private shader?: MaterialPreviewShader;
+  private shader?: Shader;
   private library?: GLShaderLibrary;
   private shaderVersion = '';
   private version = '';
@@ -199,7 +182,9 @@ export class MaterialPreviewRenderer implements RenderedPreview {
       const device = this.engine.displayServer.renderingDevice as EditorRenderingDevice;
 
       this.library = new GLShaderLibrary(device);
-      this.shader = new MaterialPreviewShader(this.engine, this.library, previewShader(input.shader, view.lit));
+      this.shader = new Shader(this.engine, this.library);
+      this.shader.unregisterObject();
+      this.shader.fromData(previewShader(input.shader, view.lit));
       this.material = new Material(this.engine); this.material.unregisterObject();
       this.shaderVersion = shaderVersion;
     }
@@ -239,6 +224,7 @@ export class MaterialPreviewRenderer implements RenderedPreview {
 
   private validateShader (material: Material): void {
     material.createShaderVariant();
+    material.shaderVariant.initialize();
     if (material.shaderVariant.compileResult?.status !== ShaderCompileResultStatus.success) {
       throw new Error(material.shaderVariant.compileResult?.error || 'The material shader could not be compiled.');
     }

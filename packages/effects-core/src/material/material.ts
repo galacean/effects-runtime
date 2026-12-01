@@ -100,7 +100,6 @@ export class Material extends Asset implements Disposable {
   protected samplers: string[] = [];
   protected uniforms: string[] = [];
 
-  protected uniformDirty = true;
   protected macrosDirty = true;
   protected materialState = new MaterialState();
 
@@ -122,12 +121,14 @@ export class Material extends Asset implements Disposable {
       this.shaderSource = shader;
       this.props = props;
 
-      this._shader = new Shader(engine);
-      this._shader.shaderData = {
+      const materialShader = new Shader(engine);
+
+      materialShader.shaderData = {
         ...props.shader,
         id: generateGUID(),
         dataType: spec.DataType.Shader,
       };
+      this.shader = materialShader;
     } else {
       this.name = 'Material' + seed++;
       this.renderType = MaterialRenderType.normal;
@@ -142,7 +143,9 @@ export class Material extends Asset implements Disposable {
     if (this._shader === value) {
       return;
     }
+    this._shader?.off('changed', this.onShaderChanged);
     this._shader = value;
+    this._shader.on('changed', this.onShaderChanged);
     this.shaderDirty = true;
   }
 
@@ -377,7 +380,6 @@ export class Material extends Asset implements Disposable {
       this.shaderVariant = this._shader.createVariant(this.enabledMacros);
       this.macrosDirty = false;
       this.shaderDirty = false;
-      this.uniformDirty = true;
     }
   }
 
@@ -394,23 +396,10 @@ export class Material extends Asset implements Disposable {
     let name: string;
 
     if (globalUniforms) {
-      for (name of globalUniforms.uniforms) {
-        this.checkUniform(name);
-      }
+      for (name of globalUniforms.uniforms) { this.checkUniform(name); }
       for (name of globalUniforms.samplers) {
-        if (!this.samplers.includes(name)) {
-          this.samplers.push(name);
-          this.uniformDirty = true;
-        }
+        if (!this.samplers.includes(name)) { this.samplers.push(name); }
       }
-    }
-
-    if (this.uniformDirty) {
-      shaderVariant.fillShaderInformation(this.uniforms, this.samplers);
-      this.uniformDirty = false;
-    }
-
-    if (globalUniforms) {
       for (name in globalUniforms.floats) {
         shaderVariant.setFloat(name, globalUniforms.floats[name]);
       }
@@ -588,7 +577,6 @@ export class Material extends Asset implements Disposable {
   setTexture (name: string, texture: Texture) {
     if (!this.samplers.includes(name)) {
       this.samplers.push(name);
-      this.uniformDirty = true;
     }
     this.textures[name] = texture;
   }
@@ -622,7 +610,6 @@ export class Material extends Asset implements Disposable {
     clonedMaterial.matrixArrays = this.matrixArrays;
     clonedMaterial.samplers = this.samplers;
     clonedMaterial.uniforms = this.uniforms;
-    clonedMaterial.uniformDirty = true;
 
     return clonedMaterial;
   }
@@ -831,10 +818,13 @@ export class Material extends Asset implements Disposable {
 
   /*** 内部方法 ***/
 
+  private readonly onShaderChanged = (): void => {
+    this.shaderDirty = true;
+  };
+
   private checkUniform (uniformName: string): void {
     if (!this.uniforms.includes(uniformName)) {
       this.uniforms.push(uniformName);
-      this.uniformDirty = true;
     }
   }
 
@@ -842,7 +832,7 @@ export class Material extends Asset implements Disposable {
     if (this.destroyed) {
       return;
     }
-    this.shaderVariant?.dispose();
+    this._shader?.off('changed', this.onShaderChanged);
     this.textures = {};
 
     // @ts-expect-error

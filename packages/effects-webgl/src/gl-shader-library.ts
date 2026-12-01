@@ -1,330 +1,265 @@
 import type {
   Disposable, RestoreHandler, ShaderCompileResult, ShaderLibrary, ShaderMacros, ShaderWithSource,
-  SharedShaderWithSource,
 } from '@galacean/effects-core';
 import { ShaderCompileResultStatus, ShaderType, ShaderFactory, ShaderVariant } from '@galacean/effects-core';
 import type { GPUProgramWebGL } from './gpu-program-webgl';
 import { assignInspectorName } from './debug-utils';
 import type { RenderingDeviceWebGL } from './rendering-device-webgl';
 
-interface GLShaderCompileResult extends ShaderCompileResult {
-  program?: WebGLProgram,
+type CompileCallback = (result: ShaderCompileResult) => void;
+
+interface ProgramCompilation {
+  nativeProgram: WebGLProgram,
+  startTime: number,
+  callbacks: CompileCallback[],
+  frame?: number,
 }
 
-let shaderSeed = 0;
+interface CachedProgram {
+  source: ShaderWithSource,
+  cacheKey: string,
+  program: GPUProgramWebGL,
+  references: number,
+  compilation?: ProgramCompilation,
+}
+
+let programSeed = 0;
 
 export class GLShaderLibrary implements ShaderLibrary, Disposable, RestoreHandler {
   readonly shaderResults: Record<string, ShaderCompileResult> = {};
 
   private glAsyncCompileExt: KHR_parallel_shader_compile | null;
-  private programMap: Record<string, GPUProgramWebGL> = {};
-  private glVertShaderMap = new Map<number, WebGLShader>();
-  private glFragShaderMap = new Map<number, WebGLShader>();
+  private readonly programCache = new Map<string, CachedProgram>();
+  private readonly programs = new Map<string, CachedProgram>();
+  private readonly glVertShaderMap = new Map<string, WebGLShader>();
+  private readonly glFragShaderMap = new Map<string, WebGLShader>();
   private shaderAllDone = false;
-  private cachedShaders: Record<string, ShaderVariant> = {};
 
-  constructor (
-    public device: RenderingDeviceWebGL
-  ) {
+  constructor (public device: RenderingDeviceWebGL) {
     this.glAsyncCompileExt = device.gpuCapability.glAsyncCompileExt;
   }
 
-  compileAllShaders (asyncCallback?: (results: ShaderCompileResult[]) => void) {
-    if (!this.shaderAllDone) {
-      const pendings: string[] = [];
+  compileAllShaders (asyncCallback?: (results: ShaderCompileResult[]) => void): void {
+    const pending = this.shaderAllDone ? [] : Array.from(this.programs.values()).filter(entry => {
+      const status = entry.program.compileResult.status;
 
-      for (const key of Object.keys(this.cachedShaders)) {
-        if (!this.cachedShaders[key].initialized) {
-          pendings.push(key);
-        }
-      }
+      return status === ShaderCompileResultStatus.noShader || status === ShaderCompileResultStatus.compiling;
+    });
 
-      if (asyncCallback) {
-        if (pendings.length) {
-          Promise.all<Promise<ShaderCompileResult>[]>(
-            pendings.map(key => new Promise(resolve => this.compileShader(this.cachedShaders[key], resolve)))
-          )
-            .then(asyncCallback)
-            .catch(() => 0);
-        } else {
-          asyncCallback([]);
-        }
-      } else {
-        pendings.map(key => this.compileShader(this.cachedShaders[key]));
-      }
+    if (!pending.length) {
       this.shaderAllDone = true;
-    } else if (asyncCallback) {
-      asyncCallback([]);
+      asyncCallback?.([]);
+
+      return;
     }
+    // Rendering must not synchronously finish an asynchronous batch already submitted.
+    this.shaderAllDone = true;
+    if (!asyncCallback) {
+      pending.forEach(entry => this.compileProgram(entry));
+
+      return;
+    }
+    const results: ShaderCompileResult[] = new Array(pending.length);
+    let remaining = pending.length;
+
+    pending.forEach((entry, index) => this.compileProgram(entry, result => {
+      results[index] = result;
+      if (--remaining === 0) { asyncCallback(results); }
+    }));
   }
 
-  // TODO 创建shader的ShaderWithSource和shader的source类型一样，待优化。
-  addShader (shaderSource: ShaderWithSource, macros?: ShaderMacros): string {
-    const mergedMacros: ShaderMacros = [];
-
-    if (shaderSource.macros) {
-      mergedMacros.push(...shaderSource.macros);
-    }
-    if (macros) {
-      // TODO 合并 shaderSource.macros 中已经存在的 macro
-      mergedMacros.push(...macros);
-    }
-    const shaderWithMacros = {
-      ...shaderSource,
-      vertex: ShaderFactory.genFinalShaderCode({
-        level: this.device.gpuCapability.level,
-        shaderType: ShaderType.vertex,
-        shader: shaderSource.vertex,
-        macros: mergedMacros,
-      }),
-      fragment: ShaderFactory.genFinalShaderCode({
-        level: this.device.gpuCapability.level,
-        shaderType: ShaderType.fragment,
-        shader: shaderSource.fragment,
-        macros: mergedMacros,
-      }),
-    };
-    const shaderCacheId = this.computeShaderCacheId(shaderWithMacros);
-
-    if (this.cachedShaders[shaderCacheId]) {
-      return shaderCacheId;
-    }
-    this.shaderAllDone = false;
-
-    let shared = false;
-
-    if (shaderWithMacros.shared || (shaderWithMacros as SharedShaderWithSource).cacheId) {
-      shared = true;
-    }
-    this.cachedShaders[shaderCacheId] = new ShaderVariant(this.device.engine, {
-      ...shaderWithMacros,
-      vertex: shaderWithMacros.vertex,
-      fragment: shaderWithMacros.fragment,
-      name: shaderWithMacros.name || shaderCacheId,
-      shared,
-    }, shaderCacheId);
-
-    return shaderCacheId;
+  addShader (source: ShaderWithSource, macros?: ShaderMacros): string {
+    return this.acquireProgram(source, macros).program.key;
   }
 
-  createShader (shaderSource: ShaderWithSource, macros?: ShaderMacros) {
-    const shaderCacheId = this.addShader(shaderSource, macros);
+  createShader (source: ShaderWithSource, macros?: ShaderMacros): ShaderVariant {
+    const entry = this.acquireProgram(source, macros);
 
-    return this.cachedShaders[shaderCacheId];
+    return new ShaderVariant(this.device.engine, entry.source, entry.program, this);
   }
 
-  compileShader (shader: ShaderVariant, asyncCallback?: (result: ShaderCompileResult) => void) {
-    const { shared: sourceShared, vertex, fragment, name } = shader.source;
-    const { cacheId } = shader.source;
-    let shared = false;
+  compileShader (shader: ShaderVariant, asyncCallback?: CompileCallback): void {
+    const entry = this.programs.get(shader.program.key);
 
-    if (sourceShared || cacheId) {
-      shared = true;
-    }
-
-    const gl = this.device.gl;
-    const result: GLShaderCompileResult = { shared, status: ShaderCompileResultStatus.compiling };
-    const linkProgram = this.createProgram(gl, vertex, fragment, result);
-    const ext = this.glAsyncCompileExt;
-    const startTime = performance.now();
-    const setupProgram = (glProgram: GPUProgramWebGL) => {
-      result.status = ShaderCompileResultStatus.success;
-      result.compileTime = performance.now() - startTime;
-      shader.program = glProgram;
-      shader.initialized = true;
-
-      if (this.programMap[shader.key] !== undefined) {
-        console.warn(`Find duplicated shader key: ${shader.key}.`);
-      }
-      this.programMap[shader.key] = glProgram;
-      // console.log('compileShader ' + result.cacheId + ' ' + result.compileTime + ' ', shader.source);
-    };
-    const checkComplete = () => {
-      if (this.device.disposed) {
-        console.warn('The player is destroyed during the loadScene process. Please check the timing of calling loadScene and dispose. A common situation is that when calling loadScene, await is not added. This will cause dispose to be called before loadScene is completed.');
-
-        return asyncCallback?.(result);
-      }
-      if (shader.initialized) {
-        return asyncCallback?.(result);
-      }
-      const shouldLink =
-        !asyncCallback ||
-        !ext ||
-        (ext && gl.getProgramParameter(result.program!, ext.COMPLETION_STATUS_KHR) == true);
-      const program = shouldLink && linkProgram();
-
-      if (program) {
-        if (result.status !== ShaderCompileResultStatus.fail) {
-          assignInspectorName(program, name);
-          const glProgram = this.device.createProgram(shader.key);
-
-          glProgram.initialize(program);
-
-          // FIXME: 这个检测不能在这里调用，安卓上会有兼容性问题。要么开发版使用，要么移到Shader首次使用时
-          gl.validateProgram(program);
-          const valid = gl.getProgramParameter(program, gl.VALIDATE_STATUS);
-
-          if (!valid) {
-            const error = gl.getProgramInfoLog(program);
-            const err0 = 'the same texture';
-            const err1 = 'Two textures of different types use the same sampler';
-
-            if (error?.includes(err0) || error?.includes(err1)) {
-              // 忽略这类错误
-              setupProgram(glProgram);
-            } else {
-              result.status = ShaderCompileResultStatus.fail;
-              result.error = error;
-              console.error(
-                'compileProgramError: ' + error,
-                '\nvertex:\n',
-                vertex,
-                '\nfragment:\n',
-                fragment
-              );
-              glProgram.dispose();
-            }
-          } else {
-            setupProgram(glProgram);
-          }
-        }
-        asyncCallback?.(result);
-      } else if (asyncCallback) {
-        requestAnimationFrame(checkComplete);
-      }
-    };
-
-    shader.compileResult = result;
-    checkComplete();
-  }
-
-  private computeShaderCacheId (shader: ShaderWithSource): string {
-    const { vertex = '', fragment = '', shared } = shader;
-    const { cacheId } = shader;
-    let shaderCacheId: string;
-
-    if (shared || cacheId) {
-      shaderCacheId = cacheId || `shared_${stringHash(vertex, fragment)}`;
+    if (entry) {
+      this.compileProgram(entry, asyncCallback);
     } else {
-      shaderCacheId = 'instanced_' + shaderSeed++;
+      asyncCallback?.(shader.compileResult);
     }
-
-    return shaderCacheId;
   }
 
-  private createProgram (
-    gl: WebGLRenderingContext,
-    vs: string,
-    fs: string,
-    result: GLShaderCompileResult
-  ): () => WebGLProgram | null {
-    const program = gl.createProgram();
-    const vertexShader = this.createGLShader(gl, gl.VERTEX_SHADER, vs);
-    const fragShader = this.createGLShader(gl, gl.FRAGMENT_SHADER, fs);
+  private acquireProgram (source: ShaderWithSource, macros: ShaderMacros = []): CachedProgram {
+    const macroValues = new Map([...(source.macros ?? []), ...macros]);
+    const mergedMacros: ShaderMacros = Array.from(macroValues.keys()).sort().map(name => [name, macroValues.get(name)!]);
+    const vertex = ShaderFactory.genFinalShaderCode({
+      level: this.device.gpuCapability.level, shaderType: ShaderType.vertex, shader: source.vertex, macros: mergedMacros,
+    });
+    const fragment = ShaderFactory.genFinalShaderCode({
+      level: this.device.gpuCapability.level, shaderType: ShaderType.fragment, shader: source.fragment, macros: mergedMacros,
+    });
+    // Include the boundary so different vertex/fragment pairs cannot share a key.
+    const cacheKey = `${vertex.length}:${vertex}${fragment}`;
+    let entry = this.programCache.get(cacheKey);
 
-    if (program && vertexShader && fragShader) {
-      gl.attachShader(program, vertexShader);
-      gl.attachShader(program, fragShader);
-      gl.linkProgram(program);
-      result.program = program;
+    if (!entry) {
+      const program = this.device.createProgram(`program_${programSeed++}`);
+
+      entry = { source: { ...source, vertex, fragment }, cacheKey, program, references: 0 };
+      this.programCache.set(cacheKey, entry);
+      this.programs.set(program.key, entry);
+      this.shaderResults[program.key] = program.compileResult;
+      this.shaderAllDone = false;
+    }
+    entry.references++;
+
+    return entry;
+  }
+
+  private compileProgram (entry: CachedProgram, asyncCallback?: CompileCallback): void {
+    const result = entry.program.compileResult;
+
+    if (entry.program.isReady || result.status === ShaderCompileResultStatus.fail) {
+      asyncCallback?.(result);
+
+      return;
+    }
+    if (!entry.compilation) {
+      const gl = this.device.gl;
+      const vertex = this.createGLShader(gl.VERTEX_SHADER, entry.source.vertex);
+      const fragment = this.createGLShader(gl.FRAGMENT_SHADER, entry.source.fragment);
+      const nativeProgram = gl.createProgram();
+
+      if (!nativeProgram || !vertex || !fragment) {
+        if (nativeProgram) { gl.deleteProgram(nativeProgram); }
+        result.status = ShaderCompileResultStatus.fail;
+        result.error = 'Unable to create the shader program.';
+        asyncCallback?.(result);
+
+        return;
+      }
+      gl.attachShader(nativeProgram, vertex);
+      gl.attachShader(nativeProgram, fragment);
+      gl.linkProgram(nativeProgram);
+      entry.compilation = { nativeProgram, startTime: performance.now(), callbacks: [] };
       result.status = ShaderCompileResultStatus.compiling;
-
-      return function () {
-        result.program = undefined;
-        const linked = gl.getProgramParameter(program, gl.LINK_STATUS);
-
-        if (!linked) {
-          // 链接失败，获取并打印错误信息
-          const info = gl.getProgramInfoLog(program);
-
-          console.error(`Failed to link program: ${info}.`);
-          const vsCheckResult = checkShader(gl, vertexShader, 'vertex', vs);
-          const fsCheckResult = checkShader(gl, fragShader, 'fragment', fs);
-
-          result.status = ShaderCompileResultStatus.fail;
-          if (vsCheckResult) {
-            result.error = vsCheckResult.error;
-            result.status = vsCheckResult.status;
-          }
-          if (fsCheckResult) {
-            result.error = fsCheckResult.error;
-            result.status = fsCheckResult.status;
-          }
-
-          return program;
-        }
-
-        return program;
-      };
     }
-    result.status = ShaderCompileResultStatus.fail;
-
-    return () => null;
+    if (asyncCallback) { entry.compilation.callbacks.push(asyncCallback); }
+    this.finishCompilation(entry, !asyncCallback);
   }
 
-  private createGLShader (gl: WebGLRenderingContext, shaderType: GLenum, code: string): WebGLShader | null {
-    const map = shaderType === gl.VERTEX_SHADER ? this.glVertShaderMap : this.glFragShaderMap;
-    const strHash = stringHash(code ?? '');
-    const ret = map.get(strHash);
+  private finishCompilation (entry: CachedProgram, synchronous: boolean): void {
+    const compilation = entry.compilation;
 
-    if (ret) {
-      return ret;
+    if (!compilation) { return; }
+    const { gl } = this.device;
+    const { nativeProgram, startTime } = compilation;
+    const result = entry.program.compileResult;
+
+    if (!synchronous && this.glAsyncCompileExt && !gl.getProgramParameter(nativeProgram, this.glAsyncCompileExt.COMPLETION_STATUS_KHR)) {
+      if (compilation.frame === undefined) {
+        compilation.frame = requestAnimationFrame(() => {
+          compilation.frame = undefined;
+          this.finishCompilation(entry, false);
+        });
+      }
+
+      return;
     }
-    const shader = gl.createShader(shaderType);
+    if (compilation.frame !== undefined) { cancelAnimationFrame(compilation.frame); }
+    const linked = gl.getProgramParameter(nativeProgram, gl.LINK_STATUS);
+
+    if (linked) {
+      entry.program.initialize(nativeProgram);
+      assignInspectorName(nativeProgram, entry.source.name);
+      gl.validateProgram(nativeProgram);
+      const valid = gl.getProgramParameter(nativeProgram, gl.VALIDATE_STATUS);
+      const validationError = valid ? null : gl.getProgramInfoLog(nativeProgram);
+      const samplerValidation = validationError?.includes('the same texture') || validationError?.includes('Two textures of different types use the same sampler');
+
+      if (!valid && !samplerValidation) {
+        result.status = ShaderCompileResultStatus.fail;
+        result.error = validationError;
+        entry.program.releaseGPU();
+      } else {
+        result.status = ShaderCompileResultStatus.success;
+        result.error = undefined;
+      }
+    } else {
+      result.status = ShaderCompileResultStatus.fail;
+      result.error = gl.getProgramInfoLog(nativeProgram) ?? 'Shader program linking failed.';
+      const vertex = this.glVertShaderMap.get(entry.source.vertex);
+      const fragment = this.glFragShaderMap.get(entry.source.fragment);
+
+      if (vertex) { checkShader(gl, vertex, 'vertex', entry.source.vertex); }
+      if (fragment) { checkShader(gl, fragment, 'fragment', entry.source.fragment); }
+      gl.deleteProgram(nativeProgram);
+    }
+    result.compileTime = performance.now() - startTime;
+    entry.compilation = undefined;
+    if (result.status === ShaderCompileResultStatus.fail) { console.error('compileProgramError: ' + result.error); }
+    compilation.callbacks.forEach(callback => callback(result));
+  }
+
+  private createGLShader (type: GLenum, code: string): WebGLShader | null {
+    const { gl } = this.device;
+    const cache = type === gl.VERTEX_SHADER ? this.glVertShaderMap : this.glFragShaderMap;
+    const cached = cache.get(code);
+
+    if (cached) { return cached; }
+    const shader = gl.createShader(type);
 
     if (shader) {
       gl.shaderSource(shader, code);
       gl.compileShader(shader);
-      map.set(strHash, shader);
+      cache.set(code, shader);
     }
 
     return shader;
   }
 
-  deleteShader (cacheId: string): void {
-    const program = this.programMap[cacheId];
+  deleteShader (key: string): void {
+    const entry = this.programs.get(key);
 
-    if (program !== undefined) {
-      program.dispose();
-      delete this.programMap[cacheId];
-    }
-    const result = this.shaderResults[cacheId];
+    if (!entry || --entry.references > 0) { return; }
+    this.programs.delete(key);
+    this.programCache.delete(entry.cacheKey);
+    delete this.shaderResults[key];
+    this.cancelCompilation(entry);
+    entry.program.dispose();
+  }
 
-    if (result !== undefined) {
-      delete this.shaderResults[cacheId];
-    }
+  private cancelCompilation (entry: CachedProgram): void {
+    const compilation = entry.compilation;
+
+    if (!compilation) { return; }
+    entry.compilation = undefined;
+    if (compilation.frame !== undefined) { cancelAnimationFrame(compilation.frame); }
+    const { gl } = this.device;
+
+    if (gl.isProgram(compilation.nativeProgram)) { gl.deleteProgram(compilation.nativeProgram); }
+    const result = entry.program.compileResult;
+
+    result.status = ShaderCompileResultStatus.noShader;
+    compilation.callbacks.forEach(callback => callback(result));
   }
 
   async restore (): Promise<void> {
-    const gl = this.device.gl;
-
-    // 上下文重建后扩展对象引用已失效，需要重新获取。
-    this.glAsyncCompileExt = gl.getExtension('KHR_parallel_shader_compile');
-    // 旧分配已在上下文丢失时释放，这里注销不再复用的程序对象。
-    for (const key in this.programMap) {
-      this.programMap[key].dispose();
-    }
-    this.programMap = {};
-    this.glVertShaderMap = new Map<number, WebGLShader>();
-    this.glFragShaderMap = new Map<number, WebGLShader>();
+    this.glAsyncCompileExt = this.device.gl.getExtension('KHR_parallel_shader_compile');
+    this.clearShaderStages();
     this.shaderAllDone = false;
+    const entries = Array.from(this.programs.values());
 
-    // 逐个 shader 复用首次编译路径重编译。KHR_parallel_shader_compile 存在时，
-    // compileShader 会通过 requestAnimationFrame 轮询完成状态，因此必须等待回调后
-    // 才能允许 engine 恢复渲染，避免材质绑定 context lost 前的失效 program。
-    await Promise.all(Object.keys(this.cachedShaders).map(key => {
-      const shader = this.cachedShaders[key];
+    await Promise.all(entries.map(entry => {
+      const callbacks = entry.compilation?.callbacks.splice(0) ?? [];
 
-      shader.resetForContextRestore();
+      this.cancelCompilation(entry);
+      entry.program.releaseGPU();
+      entry.program.compileResult.status = ShaderCompileResultStatus.noShader;
+      entry.program.compileResult.error = undefined;
 
       return new Promise<void>(resolve => {
-        this.compileShader(shader, result => {
-          // 重编译完成后用缓存的 uniform/sampler 名称重新查询 location，
-          // 对齐目标实现"重编译后内部刷新 location、不依赖外部 markDirty"。
-          if (result.status === ShaderCompileResultStatus.success) {
-            shader.refillUniforms();
-          }
+        this.compileProgram(entry, result => {
+          callbacks.forEach(callback => callback(result));
           resolve();
         });
       });
@@ -332,24 +267,26 @@ export class GLShaderLibrary implements ShaderLibrary, Disposable, RestoreHandle
   }
 
   dispose (): void {
-    Object.keys(this.programMap).forEach(key => {
-      const program = this.programMap[key];
+    const entries = Array.from(this.programs.values());
 
-      program.dispose();
-    });
-    this.programMap = {};
-    if (this.device) {
-      const gl = this.device.gl;
-
-      this.glFragShaderMap.forEach(shader => {
-        gl.deleteShader(shader);
-      });
-      this.glVertShaderMap.forEach(shader => {
-        gl.deleteShader(shader);
-      });
-      this.glVertShaderMap = new Map<number, WebGLShader>();
-      this.glFragShaderMap = new Map<number, WebGLShader>();
+    this.programs.clear();
+    this.programCache.clear();
+    for (const entry of entries) {
+      delete this.shaderResults[entry.program.key];
+      this.cancelCompilation(entry);
+      entry.program.dispose();
     }
+    this.clearShaderStages();
+  }
+
+  private clearShaderStages (): void {
+    const { gl } = this.device;
+
+    // Handles from a lost context are already invalid after restoration.
+    this.glVertShaderMap.forEach(shader => { if (gl.isShader(shader)) { gl.deleteShader(shader); } });
+    this.glFragShaderMap.forEach(shader => { if (gl.isShader(shader)) { gl.deleteShader(shader); } });
+    this.glVertShaderMap.clear();
+    this.glFragShaderMap.clear();
   }
 }
 

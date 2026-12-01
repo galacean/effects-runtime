@@ -53,23 +53,6 @@ export interface MaterialDataBlockDestroyOptions {
   textures?: DestroyOptions,
 }
 
-//使用提前编译的shader进行绘制，传递提前编译的shaderCacheId
-/**
- * @example
- * const mtl0 = new Material({
- *  shader:{
- *   fragment:'...',
- *   vertex:'...',
- *   cacheId:'mtl_01'
- * }});
- *
- * const mtl2 = new Material({
- *   shader:{
- *     cacheId:'mtl_01'
- *   }
- * });
- * mtl2 use the same program with mtl0
- */
 export type UniformValueDataType = spec.TypedArray | number | number[] | Texture | Texture[] | number[][] | Vector2 | Vector3 | Vector4 | Matrix3 | Matrix4;
 export type UniformStruct = Record<string, UniformValueDataType>;
 

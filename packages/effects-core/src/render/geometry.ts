@@ -354,7 +354,7 @@ export class Geometry extends Asset {
 
       return;
     }
-    let vertexArrayObject: VertexArrayObject | undefined = vertexArrayObjects[shader.key];
+    let vertexArrayObject: VertexArrayObject | undefined = vertexArrayObjects[shader.program.key];
 
     if (!vertexArrayObject) {
       vertexArrayObject = device.recordVertexArrayObject(
@@ -363,7 +363,7 @@ export class Geometry extends Asset {
         shader,
       );
       if (vertexArrayObject) {
-        vertexArrayObjects[shader.key] = vertexArrayObject;
+        vertexArrayObjects[shader.program.key] = vertexArrayObject;
       }
     }
     if (vertexArrayObject) {

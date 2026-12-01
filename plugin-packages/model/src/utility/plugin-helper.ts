@@ -16,7 +16,7 @@ import type {
   ModelTextureTransform, ModelTreeOptions, ModelAnimTrackOptions, ModelMeshComponent,
 } from '../index';
 import type { PMaterialBase, PImageBufferData } from '../runtime';
-import { Matrix3, Matrix4, Vector3, Vector4, DEG2RAD, PMorph, PGlobalState } from '../runtime';
+import { Matrix3, Matrix4, Vector3, Vector4, DEG2RAD, PMorph } from '../runtime';
 import { RayTriangleTesting } from './hit-test-helper';
 
 type Box3 = math.Box3;
@@ -399,7 +399,6 @@ export class MeshHelper {
    * @returns Mesh 对象
    */
   static createFilterMesh (engine: Engine, name: string, material: PMaterialBase): Mesh {
-    const globalState = PGlobalState.getInstance();
     const vertexShader = material.vertexShaderCode;
     const fragmentShader = material.fragmentShaderCode;
     const geometry = Geometry.create(engine, MeshHelper.getPlaneGeometry());
@@ -410,7 +409,6 @@ export class MeshHelper {
         shader: {
           vertex: vertexShader,
           fragment: fragmentShader,
-          shared: globalState.shaderShared,
           glslVersion: isWebGL2 ? GLSLVersion.GLSL3 : GLSLVersion.GLSL1,
         },
       }

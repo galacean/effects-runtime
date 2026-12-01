@@ -1,79 +1,50 @@
-import { COPY_VERTEX_SHADER, GLSLVersion, Material, glContext, itemFrag, math, spec, type Engine, type Shader } from '@galacean/effects';
+import { COPY_VERTEX_SHADER, Material, Shader, glContext, itemFrag, math, spec, type Engine } from '@galacean/effects';
+import { fetchPBRShaderCode, fetchUnlitShaderCode } from '@galacean/effects-plugin-model';
 import outlineFragment from './selection-outline.frag.glsl';
 import selectionFragment from './selection-depth.frag.glsl';
 import modelFragment from './model-selection.frag.glsl';
 import spriteFragment from './sprite-selection.frag.glsl';
 
-interface SelectionVariant {
-  shader: Shader,
-  material: Material,
-}
+const modelFragments = new Set([
+  fetchPBRShaderCode().fragmentShaderCode,
+  fetchUnlitShaderCode().fragmentShaderCode,
+]);
 
-/** Reuse source vertex shaders without changing scene materials. */
-export class SelectionMaterials {
-  private readonly variants = new Map<Material, SelectionVariant>();
+/** Cache replacement shaders while retaining each source's vertex code and macros. */
+export class SelectionShaders {
+  private readonly shaders = new Map<spec.ShaderData, Shader>();
 
   constructor (private readonly engine: Engine) {}
 
-  get (source: Material): Material {
-    let entry = this.variants.get(source);
+  get (source: Shader): Shader {
+    const data = source.shaderData;
+    let shader = this.shaders.get(data);
 
-    if (entry?.shader !== source.shader) {
-      entry?.material.dispose();
-      const { vertex } = source.shader.shaderData;
-      const material = Material.create(this.engine, {
-        shader: {
-          name: 'EditorSelection', vertex, fragment: this.getBuiltinFragment(source.shader),
-          macros: source.props?.shader.macros,
-          glslVersion: this.engine.displayServer.renderingDevice.gpuCapability.level === 2 ? GLSLVersion.GLSL3 : GLSLVersion.GLSL1,
-          shared: true,
-        },
-      });
+    if (!shader) {
+      shader = new Shader(this.engine);
+      const selectionData = {
+        ...data,
+        id: shader.getInstanceId(),
+        name: 'EditorSelection',
+        fragment: this.getFragment(data),
+      };
 
-      entry = { shader: source.shader, material };
-      this.variants.set(source, entry);
+      shader.fromData(selectionData);
+      this.shaders.set(data, shader);
     }
-    const material = entry.material;
 
-    material.cloneUniforms(source);
-    for (const name of Object.keys(material.enabledMacros)) {
-      if (!(name in source.enabledMacros)) { material.disableMacro(name); }
-    }
-    for (const name of Object.keys(source.enabledMacros)) { material.enableMacro(name, source.enabledMacros[name]); }
-    material.blending = false;
-    material.depthTest = true;
-    material.depthMask = true;
-    material.depthFunc = glContext.LEQUAL;
-    material.culling = false;
-    material.stencilTest = source.stencilTest;
-    material.stencilRef = source.stencilRef;
-    material.stencilMask = source.stencilMask;
-    material.stencilFunc = source.stencilFunc;
-    material.stencilOpFail = source.stencilOpFail;
-    material.stencilOpZFail = source.stencilOpZFail;
-    material.stencilOpZPass = source.stencilOpZPass;
-
-    return material;
-  }
-
-  retain (sources: ReadonlySet<Material>): void {
-    for (const [source, entry] of this.variants) {
-      if (!sources.has(source)) {
-        entry.material.dispose();
-        this.variants.delete(source);
-      }
-    }
+    return shader;
   }
 
   dispose (): void {
-    this.variants.forEach(entry => entry.material.dispose());
-    this.variants.clear();
+    this.shaders.forEach(shader => shader.dispose());
+    this.shaders.clear();
   }
 
-  private getBuiltinFragment (shader: Shader): string {
-    const { id, fragment } = shader.shaderData;
-
-    if (id === spec.BuiltinObjectGUID.PBRShader || id === spec.BuiltinObjectGUID.UnlitShader) { return modelFragment; }
+  private getFragment ({ id, fragment }: spec.ShaderData): string {
+    if (id === spec.BuiltinObjectGUID.PBRShader || id === spec.BuiltinObjectGUID.UnlitShader || modelFragments.has(fragment)) {
+      return modelFragment;
+    }
     if (fragment === itemFrag) { return spriteFragment; }
 
     return selectionFragment;
@@ -82,7 +53,7 @@ export class SelectionMaterials {
 
 export function createSelectionOutlineMaterial (engine: Engine): Material {
   const material = Material.create(engine, {
-    shader: { name: 'SelectionOutline', vertex: COPY_VERTEX_SHADER, fragment: outlineFragment, shared: true },
+    shader: { name: 'SelectionOutline', vertex: COPY_VERTEX_SHADER, fragment: outlineFragment },
   });
 
   material.setVector3('_OutlineColor', new math.Vector3(1, 0.5, 0));

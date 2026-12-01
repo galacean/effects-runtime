@@ -8,7 +8,6 @@ const { Vector3 } = math;
 export function createEditorPrimitivesMaterial (engine: Engine, color: vec3, alpha = 1): Material {
   const material = Material.create(engine, {
     shader: {
-      shared: true,
       fragment: `
         precision mediump float;
 
