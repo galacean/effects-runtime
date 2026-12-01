@@ -25,6 +25,7 @@ export abstract class GPUProgram extends GPUResource {
   abstract setQuaternion (name: string, value: Quaternion): void;
   abstract setMatrix (name: string, value: Matrix4): void;
   abstract setMatrix3 (name: string, value: Matrix3): void;
+  abstract setVector3Array (name: string, array: number[]): void;
   abstract setVector4Array (name: string, array: number[]): void;
   abstract setMatrixArray (name: string, array: number[]): void;
   abstract bind (): void;

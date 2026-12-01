@@ -17,16 +17,6 @@ export interface ProgramAttributeInfo {
   readonly loc: number,
 }
 
-// TODO: 待移除？
-export interface ProgramUniformInfo {
-  readonly loc: WebGLUniformLocation,
-  readonly subInfos: ProgramUniformInfo[],
-  readonly name: string,
-  readonly size: number,
-  readonly type: number,
-  readonly textureIndex: number,
-  readonly isTexture: boolean,
-}
 export class GPUProgramWebGL extends GPUProgram {
   program: WebGLProgram | null = null;
 
@@ -50,13 +40,13 @@ export class GPUProgramWebGL extends GPUProgram {
   }
 
   override setFloat (name: string, value: number) {
-    (this.device as RenderingDeviceWebGL).setFloat(this.getUniformLocation(name), value);
+    (this.device as RenderingDeviceWebGL).setFloat(this.uniformLocations[name], value);
   }
   override setInt (name: string, value: number) {
-    (this.device as RenderingDeviceWebGL).setInt(this.getUniformLocation(name), value);
+    (this.device as RenderingDeviceWebGL).setInt(this.uniformLocations[name], value);
   }
   override setFloats (name: string, value: number[]) {
-    (this.device as RenderingDeviceWebGL).setFloats(this.getUniformLocation(name), value);
+    (this.device as RenderingDeviceWebGL).setFloats(this.uniformLocations[name], value);
   }
   override setTexture (name: string, texture: Texture) {
     const channel = this.samplerChannels[name];
@@ -66,31 +56,34 @@ export class GPUProgramWebGL extends GPUProgram {
     }
   }
   override setVector2 (name: string, value: Vector2) {
-    (this.device as RenderingDeviceWebGL).setVector2(this.getUniformLocation(name), value);
+    (this.device as RenderingDeviceWebGL).setVector2(this.uniformLocations[name], value);
   }
   override setVector3 (name: string, value: Vector3) {
-    (this.device as RenderingDeviceWebGL).setVector3(this.getUniformLocation(name), value);
+    (this.device as RenderingDeviceWebGL).setVector3(this.uniformLocations[name], value);
   }
   override setVector4 (name: string, value: Vector4) {
-    (this.device as RenderingDeviceWebGL).setVector4(this.getUniformLocation(name), value);
+    (this.device as RenderingDeviceWebGL).setVector4(this.uniformLocations[name], value);
   }
   override setColor (name: string, value: Color) {
-    (this.device as RenderingDeviceWebGL).setColor(this.getUniformLocation(name), value);
+    (this.device as RenderingDeviceWebGL).setColor(this.uniformLocations[name], value);
   }
   override setQuaternion (name: string, value: Quaternion) {
-    (this.device as RenderingDeviceWebGL).setQuaternion(this.getUniformLocation(name), value);
+    (this.device as RenderingDeviceWebGL).setQuaternion(this.uniformLocations[name], value);
   }
   override setMatrix (name: string, value: Matrix4) {
-    (this.device as RenderingDeviceWebGL).setMatrix(this.getUniformLocation(name), value);
+    (this.device as RenderingDeviceWebGL).setMatrix(this.uniformLocations[name], value);
   }
   override setMatrix3 (name: string, value: Matrix3) {
-    (this.device as RenderingDeviceWebGL).setMatrix3(this.getUniformLocation(name), value);
+    (this.device as RenderingDeviceWebGL).setMatrix3(this.uniformLocations[name], value);
+  }
+  override setVector3Array (name: string, array: number[]) {
+    (this.device as RenderingDeviceWebGL).setVector3Array(this.uniformLocations[name], array);
   }
   override setVector4Array (name: string, array: number[]) {
-    (this.device as RenderingDeviceWebGL).setVector4Array(this.getUniformLocation(name), array);
+    (this.device as RenderingDeviceWebGL).setVector4Array(this.uniformLocations[name], array);
   }
   override setMatrixArray (name: string, array: number[]) {
-    (this.device as RenderingDeviceWebGL).setMatrixArray(this.getUniformLocation(name), array);
+    (this.device as RenderingDeviceWebGL).setMatrixArray(this.uniformLocations[name], array);
   }
 
   override bind (): void {
@@ -133,19 +126,6 @@ export class GPUProgramWebGL extends GPUProgram {
     }
 
     return attribMap;
-  }
-
-  private getUniformLocation (name: string): WebGLUniformLocation | null {
-    let location = this.uniformLocations[name];
-
-    if (location === undefined) {
-      const { gl } = this.device as RenderingDeviceWebGL;
-
-      location = gl.getUniformLocation(this.program!, name);
-      this.uniformLocations[name] = location;
-    }
-
-    return location;
   }
 
   private initializeUniforms (): void {

@@ -134,11 +134,14 @@ export class BoxMesh {
    */
   update (modelMatrix: Matrix4, viewProjMatrix: Matrix4, positions: Float32Array, lineColor: Vector3) {
     const material = this.mesh.material;
+    const points: Vector3[] = [];
+
+    for (let i = 0; i < positions.length; i += 3) {
+      points.push(Vector3.fromArray(positions, i));
+    }
 
     material.setMatrix('effects_ObjectToWorld', modelMatrix);
-    for (let i = 0; i < positions.length; i += 3) {
-      material.setVector3(`_PositionList[${i / 3}]`, Vector3.fromArray(positions, i));
-    }
+    material.setVector3Array('_PositionList', points);
     material.setVector3('_LineColor', lineColor);
   }
 

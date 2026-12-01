@@ -1,6 +1,6 @@
 import * as spec from '@galacean/effects-specification';
-import type { Color, Matrix3, Quaternion, Vector2, Vector3 } from '@galacean/effects-math/es/core/index';
-import { Vector4, Matrix4 } from '@galacean/effects-math/es/core/index';
+import type { Color, Matrix3, Quaternion, Vector2 } from '@galacean/effects-math/es/core/index';
+import { Vector3, Vector4, Matrix4 } from '@galacean/effects-math/es/core/index';
 import * as math from '@galacean/effects-math/es/core/index';
 import type { GlobalUniforms, Renderer, ShaderVariant, ShaderWithSource } from '../render';
 import { Shader } from '../render/shader';
@@ -94,6 +94,7 @@ export class Material extends Asset implements Disposable {
   protected matrice3s: Record<string, Matrix3> = {};
   protected textures: Record<string, Texture> = {};
   protected floatArrays: Record<string, number[]> = {};
+  protected vector3Arrays: Record<string, number[]> = {};
   protected vector4Arrays: Record<string, number[]> = {};
   protected matrixArrays: Record<string, number[]> = {};
 
@@ -457,6 +458,9 @@ export class Material extends Asset implements Disposable {
     for (name in this.matrice3s) {
       shaderVariant.setMatrix3(name, this.matrice3s[name]);
     }
+    for (name in this.vector3Arrays) {
+      shaderVariant.setVector3Array(name, this.vector3Arrays[name]);
+    }
     for (name in this.vector4Arrays) {
       shaderVariant.setVector4Array(name, this.vector4Arrays[name]);
     }
@@ -543,6 +547,17 @@ export class Material extends Asset implements Disposable {
     this.matrice3s[name] = value;
   }
 
+  getVector3Array (name: string): number[] {
+    return this.vector3Arrays[name];
+  }
+  setVector3Array (name: string, array: Vector3[]): void {
+    this.checkUniform(name);
+    this.vector3Arrays[name] = [];
+    for (const v of array) {
+      this.vector3Arrays[name].push(v.x, v.y, v.z);
+    }
+  }
+
   getVector4Array (name: string): number[] {
     return this.vector4Arrays[name];
   }
@@ -606,6 +621,7 @@ export class Material extends Asset implements Disposable {
     clonedMaterial.matrice3s = this.matrice3s;
     clonedMaterial.textures = this.textures;
     clonedMaterial.floatArrays = this.floatArrays;
+    clonedMaterial.vector3Arrays = this.vector3Arrays;
     clonedMaterial.vector4Arrays = this.vector4Arrays;
     clonedMaterial.matrixArrays = this.matrixArrays;
     clonedMaterial.samplers = this.samplers;
@@ -649,6 +665,18 @@ export class Material extends Asset implements Disposable {
     }
     for (name in sourceMaterial.matrice3s) {
       this.setMatrix3(name, sourceMaterial.matrice3s[name]);
+    }
+    for (name in sourceMaterial.vector3Arrays) {
+      const vec3Array: Vector3[] = [];
+
+      for (let i = 0; i < sourceMaterial.vector3Arrays[name].length; i += 3) {
+        vec3Array.push(new Vector3(
+          sourceMaterial.vector3Arrays[name][i],
+          sourceMaterial.vector3Arrays[name][i + 1],
+          sourceMaterial.vector3Arrays[name][i + 2],
+        ));
+      }
+      this.setVector3Array(name, vec3Array);
     }
     for (name in sourceMaterial.vector4Arrays) {
       const vec4Array: Vector4[] = [];
@@ -847,6 +875,7 @@ export class Material extends Asset implements Disposable {
     this.matrice3s = {};
     this.textures = {};
     this.floatArrays = {};
+    this.vector3Arrays = {};
     this.vector4Arrays = {};
     this.matrixArrays = {};
     this.samplers = [];

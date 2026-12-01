@@ -105,6 +105,9 @@ export class ShaderVariant extends Asset {
   setMatrix3 (name: string, value: Matrix3) {
     this.program.setMatrix3(name, value);
   }
+  setVector3Array (name: string, array: number[]) {
+    this.program.setVector3Array(name, array);
+  }
   setVector4Array (name: string, array: number[]) {
     this.program.setVector4Array(name, array);
   }

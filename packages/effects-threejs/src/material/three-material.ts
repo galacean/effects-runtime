@@ -402,6 +402,11 @@ export class ThreeMaterial extends Material {
     this.textures[name] = texture;
   }
 
+  override setVector3Array (name: string, array: Vector3[]): void {
+    super.setVector3Array(name, array);
+    this.setUniform(name, this.getVector3Array(name));
+  }
+
   override getVector4Array (name: string): number[] {
     return this.threeUniforms[name].value as number[];
   }

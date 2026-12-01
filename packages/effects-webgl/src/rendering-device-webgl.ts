@@ -1079,6 +1079,11 @@ export class RenderingDeviceWebGL extends RenderingDevice {
     this.setFloat4(uniform, value.x, value.y, value.z, value.w);
   }
 
+  setVector3Array (uniform: Nullable<WebGLUniformLocation>, array: number[]) {
+    if (!uniform || array.length % 3 !== 0) { return; }
+    this.gl.uniform3fv(uniform, array);
+  }
+
   setVector4Array (uniform: Nullable<WebGLUniformLocation>, array: number[]) {
     if (!uniform || array.length % 4 !== 0) { return; }
     this.gl.uniform4fv(uniform, array);
