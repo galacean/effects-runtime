@@ -104,7 +104,7 @@ export function colorToArr (hex: string | number[], normalized?: boolean): vec4 
 
   if (typeof hex === 'string') {
     hex = hex.replace(/[\s\t\r\n]/g, '');
-    let m = /rgba?\(([.\d]+),([.\d]+),([.\d]+),?([.\d]+)?\)/.exec(hex);
+    let m = /rgba?\(([.\d]+),([.\d]+),([.\d]+)(?:,([.\d]+)?)?\)/.exec(hex);
 
     if (m) {
       const a = +m[4];
