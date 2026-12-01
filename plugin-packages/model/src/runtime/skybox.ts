@@ -6,7 +6,7 @@ import { PEntity } from './object';
 import { PMaterialBase } from './material';
 import type { PSceneManager } from './scene';
 import { WebGLHelper } from '../utility/plugin-helper';
-import { Matrix4, Vector2, Vector3 } from './math';
+import { Matrix4 } from './math';
 import type { ModelSkyboxComponent } from '../plugin/model-item';
 
 /**
@@ -68,7 +68,10 @@ export class PSkybox extends PEntity {
   /**
    * 是否构建过
    */
-  isBuilt = false;
+  get isBuilt (): boolean { return !!this.skyboxMesh; }
+
+  private readonly viewRotation = new Matrix4();
+  private readonly inverseViewProjection = new Matrix4();
 
   /**
    * 构造函数
@@ -76,37 +79,32 @@ export class PSkybox extends PEntity {
    * @param data - 天空盒参数
    * @param owner - 所属天空盒组件元素
    */
-  constructor (name: string, data: ModelSkyboxComponentData, owner?: ModelSkyboxComponent) {
+  constructor (name: string, data?: ModelSkyboxComponentData, owner?: ModelSkyboxComponent) {
     super();
     this.name = name;
     this.type = PObjectType.skybox;
     this.visible = false;
     this.owner = owner;
 
-    const { irradianceCoeffs } = data;
+    this.priority = owner?.item?.renderOrder ?? 0;
+    if (data) { this.setSource(data); }
+  }
 
+  setSource (data: ModelSkyboxComponentData) {
     this.renderable = data.renderable;
     this.intensity = data.intensity;
     this.reflectionsIntensity = data.reflectionsIntensity;
-    if (irradianceCoeffs) {
-      this.irradianceCoeffs = [];
-      for (let i = 0; i < irradianceCoeffs.length; i += 3) {
-        this.irradianceCoeffs.push([
-          irradianceCoeffs[i],
-          irradianceCoeffs[i + 1],
-          irradianceCoeffs[i + 2],
-        ]);
-      }
-    } else {
-      this.irradianceCoeffs = [];
-    }
-
-    this.diffuseImage = data.diffuseImage as unknown as Texture;
-    this.specularImage = data.specularImage as unknown as Texture;
+    this.diffuseImage = data.diffuseImage as Texture | undefined;
+    this.specularImage = data.specularImage as Texture;
     this.specularImageSize = data.specularImageSize;
     this.specularMipCount = data.specularMipCount;
-
-    this.priority = owner?.item?.renderOrder || 0;
+    this.irradianceCoeffs = undefined;
+    if (data.irradianceCoeffs) {
+      this.irradianceCoeffs = [];
+      for (let i = 0; i < data.irradianceCoeffs.length; i += 3) {
+        this.irradianceCoeffs.push(data.irradianceCoeffs.slice(i, i + 3));
+      }
+    }
   }
 
   /**
@@ -123,35 +121,26 @@ export class PSkybox extends PEntity {
    * @returns
    */
   build (scene: PSceneManager) {
-    if (this.isBuilt) {
-      return;
+    if (!this.skyboxMesh) {
+      this.skyboxMaterial = new PMaterialSkyboxFilter();
+      this.skyboxMaterial.build();
+      this.skyboxMesh = scene.getSceneCache().getFilterMesh('SkyboxFilterPlane', this.skyboxMaterial);
     }
 
-    this.isBuilt = true;
-    this.skyboxMaterial = new PMaterialSkyboxFilter();
-    this.skyboxMaterial.create(this);
-    this.skyboxMaterial.build();
-    //
-    const sceneCache = scene.getSceneCache();
-
-    this.skyboxMesh = sceneCache.getFilterMesh('SkyboxFilterPlane', this.skyboxMaterial);
-    this.skyboxMesh.priority = this.priority;
-    this.skyboxMaterial.updateUniforms(this.skyboxMesh.material);
+    return this.skyboxMesh;
   }
 
-  /**
-   * 渲染天空盒
-   * @param scene - 场景
-   * @param renderer - 渲染器
-   */
   override render (scene: PSceneManager, renderer: Renderer) {
-    this.updateMaterial(scene);
+    const texture = this.owner?.backgroundTexture ?? this.specularImage;
 
-    if (this.visible && this.renderable && this.skyboxMesh !== undefined) {
-      const mesh = this.skyboxMesh;
+    if (!this.visible || !this.renderable || !texture) { return; }
+    const mesh = this.build(scene);
+    const { projectionMatrix, viewMatrix } = scene.sceneStates;
 
-      renderer.drawGeometry(mesh.geometry, Matrix4.IDENTITY, mesh.material);
-    }
+    this.inverseViewProjection.copyFrom(projectionMatrix).multiply(this.viewRotation.extractRotation(viewMatrix)).invert();
+    mesh.material.setMatrix('_InvViewProjectionMatrix', this.inverseViewProjection);
+    mesh.material.setTexture('_SkyCubemap', texture);
+    renderer.drawGeometry(mesh.geometry, Matrix4.IDENTITY, mesh.material);
   }
 
   /**
@@ -169,32 +158,13 @@ export class PSkybox extends PEntity {
     this.skyboxMaterial = undefined;
   }
 
-  private updateMaterial (scene: PSceneManager) {
-    this.build(scene);
-
-    if (this.visible && this.renderable && this.skyboxMesh !== undefined && this.skyboxMaterial !== undefined) {
-      const sceneStates = scene.sceneStates;
-      const camera = sceneStates.camera;
-      const viewMatrix = sceneStates.viewMatrix;
-      const newProjViewMatrix = camera.getNewProjectionMatrix(camera.fov).multiply(viewMatrix).invert();
-      const material = this.skyboxMesh.material;
-
-      this.skyboxMaterial.updateUniforms(material);
-      material.setMatrix('_InvViewProjectionMatrix', newProjViewMatrix);
-    }
-  }
-
   /**
    * 是否可用，根据内部的强度、辐射照度系数、漫反射贴图和高光贴图状态
    */
   get available (): boolean {
-    if (!this.isValid()) { return false; }
-
-    if (this.intensity <= 0 && this.reflectionsIntensity <= 0) { return false; }
-
-    if (this.irradianceCoeffs === undefined && this.diffuseImage === undefined) { return false; }
-
-    return this.specularImage !== undefined && this.specularMipCount >= 0;
+    return this.visible && !!this.specularImage && !!this.brdfLUT
+      && (this.hasDiffuseImage || this.hasIrradianceCoeffs)
+      && (this.intensity > 0 || this.reflectionsIntensity > 0);
   }
 
   /**
@@ -222,7 +192,7 @@ export class PSkybox extends PEntity {
    * 是否有辐射照度系数
    */
   get hasIrradianceCoeffs (): boolean {
-    return this.irradianceCoeffs !== undefined;
+    return this.irradianceCoeffs?.length === 9;
   }
 
 }
@@ -231,116 +201,18 @@ export class PSkybox extends PEntity {
  * 天空盒材质类
  */
 export class PMaterialSkyboxFilter extends PMaterialBase {
-  /**
-   * 强度
-   */
-  intensity = 1.0;
-  /**
-   * 反射强度
-   */
-  reflectionsIntensity = 1.0;
-  /**
-   * BRDF 查询纹理
-   */
-  brdfLUT?: Texture;
-  /**
-   * 辐射照度系数
-   */
-  irradianceCoeffs?: number[][];
-  /**
-   * 漫反射贴图
-   */
-  diffuseImage?: Texture;
-  /**
-   * 高光贴图
-   */
-  specularImage!: Texture;
-  /**
-   * 高光贴图 Mip 数目
-   */
-  specularMipCount = 0;
-
-  /**
-   * 创建天空盒材质，从天空盒对象
-   * @param skybox - 天空盒对象
-   */
-  create (skybox: PSkybox) {
+  constructor () {
+    super();
     this.type = PObjectType.material;
     this.materialType = PMaterialType.skyboxFilter;
-    this.ZTest = false;
-    //
-    this.name = skybox.name;
-    this.intensity = skybox.intensity;
-    this.reflectionsIntensity = skybox.reflectionsIntensity;
-    this.brdfLUT = skybox.brdfLUT;
-    this.irradianceCoeffs = skybox.irradianceCoeffs;
-    this.diffuseImage = skybox.diffuseImage;
-    this.specularImage = skybox.specularImage;
-    this.specularMipCount = skybox.specularMipCount;
   }
 
-  /**
-   * 销毁，需要解除资源引用
-   */
-  override dispose () {
-    super.dispose();
-    this.brdfLUT = undefined;
-    this.irradianceCoeffs = undefined;
-    this.diffuseImage = undefined;
-    // @ts-expect-error
-    this.specularImage = undefined;
-  }
-
-  /**
-   * 获取着色器特性列表
-   * @returns
-   */
-  override getShaderFeatures (): string[] {
-    const featureList: string[] = [];
-
-    featureList.push('USE_IBL 1');
-    featureList.push('USE_TEX_LOD 1');
-    if (this.diffuseImage === undefined) { featureList.push('IRRADIANCE_COEFFICIENTS 1'); }
-
-    return featureList;
-  }
-
-  /**
-   * 更新着色器 Uniform 数据
-   * @param material - 对应的 Core 层材质
-   */
-  override updateUniforms (material: Material) {
-    if (this.brdfLUT === undefined) {
-      throw new Error('Setup brdfLUT for skybox at first.');
-    }
-
-    material.setVector2('_IblIntensity', new Vector2(2.0, 2.0));
-    material.setTexture('_brdfLUT', this.brdfLUT);
-    if (this.diffuseImage !== undefined) {
-      material.setTexture('_DiffuseEnvSampler', this.diffuseImage);
-    } else {
-      const coeffs = this.irradianceCoeffs;
-
-      if (coeffs === undefined || coeffs.length != 9) { throw new Error(`Invalid skybox irradiance coeffs ${coeffs}.`); }
-
-      const aliasName = ['l00', 'l1m1', 'l10', 'l11', 'l2m2', 'l2m1', 'l20', 'l21', 'l22'];
-
-      aliasName.forEach((n, i) => {
-        material.setVector3(`_shCoefficients.${n}`, Vector3.fromArray(coeffs[i] as spec.vec3));
-      });
-    }
-    material.setInt('_MipCount', this.specularMipCount - 1);
-    material.setTexture('_SpecularEnvSampler', this.specularImage);
-  }
-
-  /**
-   * 设置对应的材质状态
-   * @param material - 对应的 Core 层材质
-   */
   override setMaterialStates (material: Material) {
     material.depthTest = true;
+    material.depthFunc = glContext.LEQUAL;
     material.depthMask = false;
-    this.setFaceSideStates(material);
+    material.culling = false;
+    material.blending = false;
   }
 }
 
