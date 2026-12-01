@@ -1,0 +1,21 @@
+web-packages/dev-tools/src/features/scene/viewport/scene-toolbar.ts
+  s_3581cee5eff3ba::t_86d1b08cbfd2e1 129,287-288
+plugin-packages/editor-gizmo/src/3d/gizmo/direction-gizmo.ts
+  s_3581cee5eff3ba::t_44a75310003c10 161
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4fcf21fc75da71289785d80b040af0047bd173e7",
+  "prompts": {},
+  "sessions": {
+    "s_3581cee5eff3ba": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230c3-6ca6-7841-bc3b-0bdacee4211e",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
