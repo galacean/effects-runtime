@@ -1,14 +1,9 @@
 import { COPY_VERTEX_SHADER, Material, Shader, glContext, itemFrag, math, spec, type Engine } from '@galacean/effects';
-import { fetchPBRShaderCode, fetchUnlitShaderCode } from '@galacean/effects-plugin-model';
+import * as modelPlugin from '@galacean/effects-plugin-model';
 import outlineFragment from './selection-outline.frag.glsl';
 import selectionFragment from './selection-depth.frag.glsl';
 import modelFragment from './model-selection.frag.glsl';
 import spriteFragment from './sprite-selection.frag.glsl';
-
-const modelFragments = new Set([
-  fetchPBRShaderCode().fragmentShaderCode,
-  fetchUnlitShaderCode().fragmentShaderCode,
-]);
 
 /** Cache replacement shaders while retaining each source's vertex code and macros. */
 export class SelectionShaders {
@@ -42,10 +37,12 @@ export class SelectionShaders {
   }
 
   private getFragment ({ id, fragment }: spec.ShaderData): string {
-    if (id === spec.BuiltinObjectGUID.PBRShader || id === spec.BuiltinObjectGUID.UnlitShader || modelFragments.has(fragment)) {
+    if (fragment === itemFrag) { return spriteFragment; }
+    if (id === spec.BuiltinObjectGUID.PBRShader || id === spec.BuiltinObjectGUID.UnlitShader
+      || fragment === modelPlugin?.fetchPBRShaderCode?.().fragmentShaderCode
+      || fragment === modelPlugin?.fetchUnlitShaderCode?.().fragmentShaderCode) {
       return modelFragment;
     }
-    if (fragment === itemFrag) { return spriteFragment; }
 
     return selectionFragment;
   }

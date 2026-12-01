@@ -124,6 +124,7 @@ export class ShaderVariant extends Asset {
   override dispose (): void {
     if (this.disposed) { return; }
     this.disposed = true;
+    this.shader?.removeVariant(this);
     this.library.deleteShader(this.key);
     super.dispose();
   }
@@ -168,6 +169,18 @@ export class Shader extends Asset {
     return variant;
   }
 
+  /** @internal */
+  removeVariant (variant: ShaderVariant): void {
+    for (const [key, cached] of this.variants) {
+      if (cached === variant) {
+        this.variants.delete(key);
+        this.eventEmitter.emit('changed', this);
+
+        return;
+      }
+    }
+  }
+
   override fromData (data: spec.ShaderData): void {
     super.fromData(data);
     this.clearVariants();
@@ -180,8 +193,10 @@ export class Shader extends Asset {
   }
 
   private clearVariants (): void {
-    for (const variant of this.variants.values()) { variant.dispose(); }
+    const variants = Array.from(this.variants.values());
+
     this.variants.clear();
+    for (const variant of variants) { variant.dispose(); }
   }
 }
 

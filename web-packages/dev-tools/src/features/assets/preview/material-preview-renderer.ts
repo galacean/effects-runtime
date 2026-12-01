@@ -224,6 +224,7 @@ export class MaterialPreviewRenderer implements RenderedPreview {
 
   private validateShader (material: Material): void {
     material.createShaderVariant();
+    material.shaderVariant.unregisterObject();
     material.shaderVariant.initialize();
     if (material.shaderVariant.compileResult?.status !== ShaderCompileResultStatus.success) {
       throw new Error(material.shaderVariant.compileResult?.error || 'The material shader could not be compiled.');

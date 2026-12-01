@@ -40,10 +40,12 @@ export class GLShaderLibrary implements ShaderLibrary, Disposable, RestoreHandle
   }
 
   compileAllShaders (asyncCallback?: (results: ShaderCompileResult[]) => void): void {
-    const pending = this.shaderAllDone ? [] : Array.from(this.programs.values()).filter(entry => {
+    if (this.shaderAllDone && !asyncCallback) { return; }
+    const pending = Array.from(this.programs.values()).filter(entry => {
       const status = entry.program.compileResult.status;
 
-      return status === ShaderCompileResultStatus.noShader || status === ShaderCompileResultStatus.compiling;
+      return status === ShaderCompileResultStatus.noShader
+        || (asyncCallback !== undefined && status === ShaderCompileResultStatus.compiling);
     });
 
     if (!pending.length) {
@@ -186,12 +188,12 @@ export class GLShaderLibrary implements ShaderLibrary, Disposable, RestoreHandle
       }
     } else {
       result.status = ShaderCompileResultStatus.fail;
-      result.error = gl.getProgramInfoLog(nativeProgram) ?? 'Shader program linking failed.';
       const vertex = this.glVertShaderMap.get(entry.source.vertex);
       const fragment = this.glFragShaderMap.get(entry.source.fragment);
+      const vertexError = vertex && checkShader(gl, vertex, 'vertex', entry.source.vertex)?.error;
+      const fragmentError = fragment && checkShader(gl, fragment, 'fragment', entry.source.fragment)?.error;
 
-      if (vertex) { checkShader(gl, vertex, 'vertex', entry.source.vertex); }
-      if (fragment) { checkShader(gl, fragment, 'fragment', entry.source.fragment); }
+      result.error = [vertexError, fragmentError].filter(Boolean).join('\n') || gl.getProgramInfoLog(nativeProgram);
       gl.deleteProgram(nativeProgram);
     }
     result.compileTime = performance.now() - startTime;
