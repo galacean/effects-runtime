@@ -8,6 +8,42 @@
 
 ---
 
+## 2.10.6
+
+`2026-11-09`
+
+- Fix(multimedia): preserve settings until the first video binding. [#1590](https://github.com/galacean/effects-runtime/pull/1590) @ChengYi996
+
+## 2.10.5
+
+`2026-11-06`
+
+- Fix: preserve video playback rate during automatic updates. [#1570](https://github.com/galacean/effects-runtime/pull/1570) @ChengYi996
+
+## 2.10.4
+
+`2026-10-12`
+
+- Fix: migrate legacy mask references through scene 3.7. [#1559](https://github.com/galacean/effects-runtime/pull/1559) @ChengYi996
+
+## 2.10.3
+
+`2026-09-15`
+
+- Fix: unbind VAO after WebGL draw calls. [#1543](https://github.com/galacean/effects-runtime/pull/1543) @wumaolinmaoan
+
+## 2.10.2
+
+`2026-09-07`
+
+- Fix: guard optional canvas DOM APIs. [#1538](https://github.com/galacean/effects-runtime/pull/1538) @wumaolinmaoan
+
+## 2.10.1
+
+`2026-09-03`
+
+- Fix: preserve context for externally owned canvas. [#1535](https://github.com/galacean/effects-runtime/pull/1535) @wumaolinmaoan
+
 ## 2.10.0
 
 `2026-08-31`
