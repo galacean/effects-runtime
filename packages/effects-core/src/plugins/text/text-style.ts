@@ -10,12 +10,9 @@ export class TextStyle {
    */
   fontStyle: spec.FontStyle; // ttf
   /**
-   * 策略富文本是否默认绘制下划线
+   * 是否有下划线（暂时无效）
    */
-  isUnderline = false;
-  /** 策略富文本的默认下划线样式。 */
-  /** @ts-expect-error */
-  underlineStyle?: spec.RichTextUnderlineStyle;
+  isUnderline = false; // ttf
   /**
    * 下划线高度（暂时无效）
    */
@@ -77,15 +74,12 @@ export class TextStyle {
 
   fontOffset = 0;
 
-  constructor (options: spec.TextContentOptions | spec.RichTextContentOptions) {
+  constructor (options: spec.TextContentOptions) {
     this.update(options);
   }
 
-  update (options: spec.TextContentOptions | spec.RichTextContentOptions): void {
-    const {
-      textColor = [1, 1, 1, 1], fontSize = 40, outline, shadow,
-      fontWeight = 'normal', fontStyle = 'normal', fontFamily = 'sans-serif',
-    } = options;
+  update (options: spec.TextContentOptions): void {
+    const { textColor = [1, 1, 1, 1], fontSize = 40, outline, shadow, fontWeight = 'normal', fontStyle = 'normal', fontFamily = 'sans-serif' } = options;
 
     this.textColor = [...textColor];
     //@ts-expect-error
@@ -94,9 +88,6 @@ export class TextStyle {
     this.fontStyle = fontStyle;
     this.fontFamily = fontFamily;
     this.fontSize = fontSize; // 暂时取消字号限制 Math.min(fontSize, this.maxFontSize);
-
-    this.isUnderline = 'underline' in options && options.underline === true;
-    this.underlineStyle = 'underlineStyle' in options ? options.underlineStyle : undefined;
 
     // 重置描边状态
     this.isOutlined = false;

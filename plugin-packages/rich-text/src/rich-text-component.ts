@@ -6,6 +6,7 @@ import {
 } from '@galacean/effects';
 import { resolveCanvasSize } from './canvas-utils';
 import { RichTextLayout } from './rich-text-layout';
+import { RichTextStyle } from './rich-text-style';
 import {
   createRichTextLayoutResult,
   type RichTextEditingLayout,
@@ -84,6 +85,7 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
   textLayout: RichTextLayout;
 
   processedTextOptions: RichTextOptions[] = [];
+  private richTextStyle: RichTextStyle;
   /** 仅在编辑器消费期间保留的最终布局，避免播放期常驻逐字坐标。 */
   private _resolvedLayout: RichTextLayoutResult | undefined;
   private _retainEditingLayout = false;
@@ -187,6 +189,7 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
     this.interaction = interaction;
 
     this.textStyle = new TextStyle(options);
+    this.richTextStyle = new RichTextStyle(options);
     this.textLayout = new RichTextLayout(options);
     this.text = this.textLayout.useLegacyRichText
       ? (options.text ? options.text.toString() : ' ')
@@ -224,7 +227,7 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
 
     const program = generateProgram((text, context) => {
       const fontColor = context.color ? toRGBA(context.color) : undefined;
-      const underlineStyle = useLegacy ? undefined : resolveUnderlineStyle(this.textStyle.isUnderline, this.textStyle.underlineStyle, context);
+      const underlineStyle = useLegacy ? undefined : resolveUnderlineStyle(this.richTextStyle.underline, this.richTextStyle.underlineStyle, context);
 
       if (underlineStyle) { underlineStyle.color ??= fontColor ?? this.textStyle.textColor; }
 
@@ -281,6 +284,7 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
    */
   protected updateWithOptions (options: spec.RichTextContentOptions): void {
     this.textStyle = new TextStyle(options);
+    this.richTextStyle = new RichTextStyle(options);
     this.textLayout = new RichTextLayout(options);
     this.text = this.textLayout.useLegacyRichText
       ? (options.text ? options.text.toString() : ' ')
@@ -709,9 +713,9 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
    */
   /** @ts-expect-error */
   setUnderline (enabled: boolean, style?: spec.RichTextUnderlineStyle): void {
-    if (!this.textStyle || this.textLayout.useLegacyRichText) { return; }
-    this.textStyle.isUnderline = enabled;
-    this.textStyle.underlineStyle = style;
+    if (!this.richTextStyle || this.textLayout.useLegacyRichText) { return; }
+    this.richTextStyle.underline = enabled;
+    this.richTextStyle.underlineStyle = style;
     this.isDirty = true;
   }
 
