@@ -227,7 +227,7 @@ for (const glType of ['webgl', 'webgl2'] as const) {
       SerializationHelper.deserialize(JSON.parse(JSON.stringify(data)), shape);
       shape.onUpdate(0);
       engine.renderer.clear({ colorAction: TextureLoadAction.clear, clearColor: [0, 0, 0, 0] });
-      engine.renderer.renderMeshes([shape]);
+      engine.renderer.drawRenderers([shape]);
       const gl = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;
       const pixels = new Uint8Array(8 * 8 * 4);
 
@@ -255,7 +255,7 @@ for (const glType of ['webgl', 'webgl2'] as const) {
       shape.fromData(data);
       shape.onUpdate(0);
       engine.renderer.clear({ colorAction: TextureLoadAction.clear, clearColor: [0, 0, 0, 0] });
-      engine.renderer.renderMeshes([shape]);
+      engine.renderer.drawRenderers([shape]);
       gl.readPixels(0, 0, 8, 8, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       const transformed = Array.from({ length: 64 }, (_, i) => pixels[i * 4 + 3] > 127);
 

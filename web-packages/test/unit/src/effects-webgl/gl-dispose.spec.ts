@@ -75,7 +75,7 @@ describe('webgl/dispose', function () {
 
     material.setTexture('uTexColor', texture);
 
-    renderer.renderScene(scene, { camera: new Camera('') });
+    renderer.engine.renderingServer.renderCamera(scene, { camera: new Camera('') });
 
     mesh.dispose();
     expect(mesh.isDestroyed).to.be.true;
@@ -103,7 +103,7 @@ describe('webgl/dispose', function () {
 
     material.setTexture('uTexColor', texture);
 
-    renderer.renderScene(scene, { camera: new Camera('') });
+    renderer.engine.renderingServer.renderCamera(scene, { camera: new Camera('') });
     material.dispose = spy1;
     geom.dispose = spy2;
 
@@ -137,7 +137,7 @@ describe('webgl/dispose', function () {
 
     material.setTexture('uTexColor', texture);
 
-    renderer.renderScene(scene, { camera: new Camera('') });
+    renderer.engine.renderingServer.renderCamera(scene, { camera: new Camera('') });
     mesh.dispose({ geometries: DestroyOptions.keep });
     expect(spy2).not.has.been.called;
     expect(spy1).has.been.called.once;
@@ -158,7 +158,7 @@ describe('webgl/dispose', function () {
     scene.addRenderer(mesh);
 
     material.setTexture('uTexColor', texture);
-    renderer.renderScene(scene, { camera: new Camera('') });
+    renderer.engine.renderingServer.renderCamera(scene, { camera: new Camera('') });
 
     mesh.dispose({
       geometries: DestroyOptions.keep,
@@ -181,7 +181,7 @@ describe('webgl/dispose', function () {
     scene.addRenderer(mesh);
 
     material.setTexture('uTexColor', texture);
-    renderer.renderScene(scene, { camera: new Camera('') });
+    renderer.engine.renderingServer.renderCamera(scene, { camera: new Camera('') });
 
     mesh.dispose({ material: { textures: DestroyOptions.keep } });
 
@@ -205,7 +205,7 @@ describe('webgl/dispose', function () {
 
     material.setTexture('uTexColor', texture);
 
-    renderer.renderScene(scene, { camera: new Camera('') });
+    renderer.engine.renderingServer.renderCamera(scene, { camera: new Camera('') });
 
     mesh.dispose({
       geometries: DestroyOptions.keep,
@@ -226,7 +226,7 @@ describe('webgl/dispose', function () {
     const pass = new RenderPass(renderer);
 
     scene.addRenderer(result.mesh);
-    renderer.renderScene(scene, { camera: new Camera('') });
+    renderer.engine.renderingServer.renderCamera(scene, { camera: new Camera('') });
     pass.dispose();
     expect(pass.isDisposed).to.equal(true);
     expect(result.mesh.isDestroyed).to.equal(false);

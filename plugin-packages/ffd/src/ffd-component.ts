@@ -154,18 +154,7 @@ export class FFDComponent extends Component {
       material.setVector3('_BoundMax', this.boundMax);
       material.setInt('_RowNum', this.rowNum);
       material.setInt('_ColNum', this.colNum);
-
-      for (let i = 0; i < this.colNum; i++) {
-        for (let j = 0; j < this.rowNum; j++) {
-          const idx = i * this.rowNum + j;
-
-          if (idx < this.controlPoints.length) {
-            const controlPoint = this.controlPoints[idx];
-
-            material.setVector3(`_ControlPoints[${idx}]`, controlPoint);
-          }
-        }
-      }
+      material.setVector3Array('_ControlPoints', this.controlPoints);
     }
   }
 }

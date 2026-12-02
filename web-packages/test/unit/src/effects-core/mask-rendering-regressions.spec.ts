@@ -54,7 +54,7 @@ for (const glType of ['webgl', 'webgl2'] as const) {
         depthAction: TextureLoadAction.clear, clearDepth: 1,
         stencilAction: TextureLoadAction.clear, clearStencil: 0,
       });
-      engine.renderer.renderMeshes(data.renderList.objects);
+      engine.renderer.drawRenderers(data.renderList.objects);
       data.frameData.dispose();
       const gl = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;
       const pixels = new Uint8Array(8 * 8 * 4);

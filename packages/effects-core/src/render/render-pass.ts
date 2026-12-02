@@ -5,7 +5,10 @@ import type { Disposable } from '../utils';
 import type { GPUResource } from '../gpu-resource';
 import type { RenderingData } from './rendering-data';
 
-/** Pass execution stages. Passes at the same event retain enqueue order. */
+/**
+ * Custom pass insertion points. Offsets stay within the preceding point's range.
+ * Equal event values retain enqueue order; built-in passes follow the renderer's fixed flow.
+ */
 export enum RenderPassEvent {
   BeforeRendering = 0,
   BeforeRenderingObjects = 100,
@@ -109,7 +112,8 @@ let seed = 1;
  */
 export class RenderPass implements Disposable {
   /**
-   * 执行阶段，同阶段按入队顺序执行。
+   * 自定义 Pass 的插入阶段及阶段内排序；相同值按入队顺序执行。
+   * 内置 Pass 的执行位置由 Renderer 固定编排。
    */
   renderPassEvent: RenderPassEvent = RenderPassEvent.BeforeRendering;
   /**
@@ -132,14 +136,14 @@ export class RenderPass implements Disposable {
   }
 
   /**
-   * 准备当前阶段的目标和参数并绘制，每次场景渲染调用一次
+   * 准备当前阶段的目标和参数并绘制，每次相机渲染调用一次
    */
   execute (renderer: Renderer, data: RenderingData) {
     // OVERRIDE
   }
 
   /**
-   * 本次场景的所有阶段结束后调用，用于清理借用的资源引用。
+   * 本次相机的所有阶段结束后调用，用于清理借用的资源引用。
    */
   onCameraCleanup (renderer: Renderer, data: RenderingData) {
     // OVERRIDE

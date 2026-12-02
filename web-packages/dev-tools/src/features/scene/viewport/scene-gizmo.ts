@@ -1,7 +1,10 @@
 import type { Composition } from '@galacean/effects';
 import { ShapeComponent, VFXItem, math, spec } from '@galacean/effects';
 import {
-  GestureHandler,
+  Editor,
+  type Editor2D,
+  type Editor3D,
+  type ViewportCameraState,
   GizmoViewportUtils,
   HandGizmoTool,
   ItemCreateGizmoTool,
@@ -39,9 +42,11 @@ type CameraView = {
   viewport: math.Matrix4,
 };
 
-/** 将 Scene 的工具、面板选区和相机视图接入共享的 2D 编辑能力。 */
+/** 将 Scene 的工具、面板选区和相机视图接入共享的 2D/3D 编辑能力。 */
 export class SceneGizmo {
-  readonly handler: GestureHandler;
+  private readonly editor: Editor;
+  readonly handler: Editor2D;
+  readonly handler3D: Editor3D;
   /** 当前场景的标尺 Gizmo，供场景快捷键和宿主持久化使用。 */
   get ruler (): RulerGizmo { return this.handler.getGizmoManager().get('ruler')!; }
   readonly brush: SceneBrushTool;
@@ -55,8 +60,8 @@ export class SceneGizmo {
   private visible = true;
   private readonly initialView: CameraView;
   private readonly initial2DView: CameraView;
+  private readonly initial3DView: ViewportCameraState;
   private view2D: CameraView;
-  private view3D: CameraView;
   private readonly unsubscribeSelection: () => void;
   private readonly unsubscribeWorkspace: () => void;
   private readonly unsubscribeRulerStart: () => void;
@@ -73,12 +78,17 @@ export class SceneGizmo {
       viewport: new math.Matrix4(),
     };
     this.view2D = this.initial2DView;
-    this.view3D = this.initialView;
 
     const canvas = composition.pluginRoot.getComponent(UICanvas) ?? composition.pluginRoot.addComponent(UICanvas);
 
     canvas.order = Number.MAX_SAFE_INTEGER;
-    this.handler = new GestureHandler(composition.engine);
+    this.editor = new Editor(composition.engine);
+    this.editor.rootItem.setActive(false);
+    this.editor.rootItem.setParent(canvas.item);
+    this.handler = this.editor.editor2D;
+    this.handler3D = this.editor.editor3D;
+    this.initial3DView = this.handler3D.viewportCamera.state!;
+    this.handler3D.viewportCamera.setState(this.initial3DView);
     this.brush = new SceneBrushTool(this.handler, brushSettings);
     this.geometry = new SceneGeometryTools(composition, this.handler, (kind, continueCreate, finish = true) => {
       if (kind === 'pen' && !finish) {
@@ -89,9 +99,6 @@ export class SceneGizmo {
         if (kind === 'text') { this.editText(); }
       }
     });
-    this.handler.parent = canvas.rootControl;
-    this.handler.visible = false;
-    this.handler.enabled = false;
     this.handler.setActiveTool(new MoveGizmoTool(this.handler));
     this.unsubscribeWorkspace = sceneWorkspace.subscribeDocument(document => this.bindRulerDocument(document));
     this.bindRulerDocument(sceneWorkspace.current);
@@ -158,6 +165,10 @@ export class SceneGizmo {
   }
 
   update (): void {
+    // Restrict picking to authored items, including newly created scene objects.
+    this.handler3D.selectableItems = new Set(this.composition.items.filter(item =>
+      !!item.definition.id && item !== this.composition.sceneRoot && item !== this.composition.root,
+    ));
     this.geometry.flush();
     if (this.handler.getActiveEditMode().id === 'default-selection' && ['pen', 'rect', 'ellipse', 'polygon', 'star'].includes(this.tool)) { this.tool = 'transform'; }
   }
@@ -165,29 +176,36 @@ export class SceneGizmo {
   set2DMode (value: boolean): void {
     if (this.is2D !== value) {
       if (value) {
-        this.view3D = this.captureView();
+        // Release the temporary 3D camera before restoring the saved canvas view.
+        this.editor.setMode('2d');
         this.restoreView(this.view2D);
       } else {
         this.handler.resetEditMode();
         this.view2D = this.captureView();
-        this.restoreView(this.view3D);
+        this.restoreView(this.initialView);
       }
       this.is2D = value;
       this.setTool('transform');
     }
+    this.editor.setMode(value ? '2d' : '3d');
     this.setVisible(this.visible);
   }
 
   setVisible (value: boolean): void {
     this.visible = value;
-    const enabled = value && this.is2D;
+    const enabled2D = value && this.is2D;
+    const enabled3D = value && !this.is2D;
 
-    if (!enabled && this.handler.enabled) {
+    if (!enabled2D && !this.handler.ignoreInteraction) {
       this.handler.resetEditMode();
     }
-    this.handler.visible = enabled;
-    this.handler.enabled = enabled;
-    this.handler.ignoreInteraction = !enabled;
+    const wasActive = this.editor.rootItem.isActive;
+
+    this.editor.rootItem.setActive(value);
+    this.handler.ignoreInteraction = !enabled2D;
+    // Renderer features and camera updates also run outside the GUI tree.
+    if (this.handler3D.enabled !== enabled3D) { this.handler3D.setActive(enabled3D); }
+    if (enabled3D && !wasActive) { this.handler3D.grabFocus(true); }
   }
 
   setTool (tool: SceneTool): void {
@@ -254,23 +272,27 @@ export class SceneGizmo {
   }
 
   frameSelection (): void {
-    this.frameItems(this.selectedItems);
+    if (this.is2D) { this.frameItems(this.selectedItems); } else { this.handler3D.viewportCamera.focusSelection(); }
   }
 
   frameAll (): boolean {
-    return this.frameItems(this.composition.items.filter(isPlayerItemVisible));
+    return this.is2D ? this.frameItems(this.composition.items.filter(isPlayerItemVisible))
+      : this.handler3D.viewportCamera.focusItems(this.handler3D.getSelectionCandidates());
   }
 
   resetView (): void {
-    this.restoreView(this.is2D ? this.initial2DView : this.initialView);
+    if (this.is2D) { this.restoreView(this.initial2DView); } else { this.handler3D.viewportCamera.setState(this.initial3DView); }
   }
 
   get snapping (): boolean {
-    return this.handler.getConfigManager().get(selectionSnapConfig).enabled;
+    return this.is2D ? this.handler.getConfigManager().get(selectionSnapConfig).enabled
+      : this.handler3D.snapSettings.rotationEnabled && this.handler3D.snapSettings.scaleEnabled;
   }
 
   set snapping (enabled: boolean) {
-    this.handler.getConfigManager().set(selectionSnapConfig, { enabled });
+    if (this.is2D) { this.handler.getConfigManager().set(selectionSnapConfig, { enabled }); } else {
+      this.handler3D.snapSettings.rotationEnabled = this.handler3D.snapSettings.scaleEnabled = enabled;
+    }
   }
 
   get selectionInfo (): boolean {
@@ -300,7 +322,7 @@ export class SceneGizmo {
     this.releaseRulerState?.();
     this.releaseRulerState = undefined;
     this.rulerDocument = undefined;
-    this.handler.dispose();
+    this.editor.dispose();
   }
 
   /** 将标尺数据接入当前场景文档的编辑状态和历史记录。 */

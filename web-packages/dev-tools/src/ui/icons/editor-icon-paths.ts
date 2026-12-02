@@ -1,5 +1,8 @@
 export const EDITOR_ICON_PATHS = {
   toolSelect: '<path d="M4 2.5v13l3.5-3.3L11 18l2.5-1.5-3.4-5.5H16L4 2.5Z" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  toolMove: '<path d="M10 2v16M2 10h16M7 5l3-3 3 3M7 15l3 3 3-3M5 7l-3 3 3 3M15 7l3 3-3 3" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  toolRotate: '<path d="M16.5 7A7 7 0 1 0 17 12M16.5 3v4h-4" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  toolScale: '<path d="M4 9v7h7M4 16 16 4M10 4h6v6" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
   toolHand: '<g stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 10V5.5a1.25 1.25 0 0 1 2.5 0V10M9 9V3.75a1.25 1.25 0 0 1 2.5 0V9M11.5 9V5a1.25 1.25 0 0 1 2.5 0v5M14 9V7.5a1.25 1.25 0 0 1 2.5 0v4.25c0 3.5-1.75 5.75-5.25 5.75h-1c-1.75 0-2.75-.75-3.75-2L3 11.25a1.3 1.3 0 0 1 2-1.6L6.5 11"/></g>',
   toolPen: '<g stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m13 2 5 5-4.5 8-10 1.5L5 6.5 13 2ZM3.5 16.5l5.25-5.25M11.5 3.5l5 5"/><circle cx="10" cy="10" r="1.75"/></g>',
   toolBrush: '<g stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9.5 10.5 5.75-7.75a1.6 1.6 0 0 1 2.25 2.25L11 12.5M8 10.5c-2.25 0-3.5 1.5-3.5 3.5 0 1.25-1 2.5-2 3 2 .5 6.75.75 7.75-2.25C11 12.75 10 10.5 8 10.5Z"/></g>',

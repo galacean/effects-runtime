@@ -22,6 +22,7 @@ export default defineConfig(({ mode }) => {
           'context-lost-restore': resolve(__dirname, 'html/context-lost-restore.html'),
           'control': resolve(__dirname, 'html/control.html'),
           'gizmo-2d': resolve(__dirname, 'html/gizmo-2d.html'),
+          'ffd': resolve(__dirname, 'html/ffd.html'),
           'dashboard': resolve(__dirname, 'html/dashboard.html'),
           'dynamic-image': resolve(__dirname, 'html/dynamic-image.html'),
           'dynamic-video': resolve(__dirname, 'html/dynamic-video.html'),

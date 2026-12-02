@@ -6,6 +6,7 @@ import {
   InputEventMouseButton,
   Player,
   Plugin,
+  RendererComponent,
   VFXItem,
   math,
   registerPlugin,
@@ -118,7 +119,10 @@ describe('plugin-gui/GUI topology', () => {
 
     composition.sceneTicking.update.tick = () => calls.push('scene:update');
     composition.sceneTicking.lateUpdate.tick = () => calls.push('scene:lateUpdate');
-    composition.renderer.renderComposition = () => calls.push('scene:render');
+    const rendererComponent = new RendererComponent(engine);
+
+    rendererComponent.render = () => calls.push('scene:render');
+    composition.sceneRendering.addRenderer(rendererComponent);
     gui.windowRoot.update = () => calls.push('gui:update');
     gui.windowRoot.render = () => calls.push('gui:render');
     engine.mainLoop(16);

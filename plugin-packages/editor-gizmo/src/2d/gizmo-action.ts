@@ -4,7 +4,7 @@ import type { ShapeDrawingActionEvent } from './gizmos/shape/geometry';
 import type { FrameCreateData, ItemCreateType, TextCreateData } from './gizmos/item-create-gizmo';
 import type { AutoLayoutChangeInfo } from './frame/frame-assisted-layout';
 import type { TransformType } from './gizmos/resize-selection-gizmo/transform-types';
-import type { RulerActionEvent } from './gizmos/ruler-gizmo';
+import type { RulerActionEvent, RulerSelection } from './gizmos/ruler-gizmo';
 import type { CurveActionEvent } from './gizmos/curve-gizmo';
 import type { GradientActionEvent, GradientSelectionEvent } from './gizmos/gradient-gizmo';
 import type { CrystalLatticeActionEvent } from './gizmos/crystal-lattice-gizmo';
@@ -64,10 +64,39 @@ export type GizmoItemCreateInfo =
   | GizmoRichTextItemCreateInfo
   | GizmoSimpleItemCreateInfo;
 
+/** Detached authored data emitted after a gizmo edit. */
+export type GizmoDataValue = number | string | boolean | null | undefined | GizmoDataValue[] | { [key: string]: GizmoDataValue };
+
+export type GizmoDataChange = {
+  kind: 'value',
+  itemId: string,
+  targetId: string,
+  propertyPath: string,
+  before: GizmoDataValue,
+  after: GizmoDataValue,
+} | {
+  kind: 'clip',
+  itemId: string,
+  targetId: string,
+  propertyPaths: string[],
+  compositionId: string,
+  trackId: string,
+  clipId: string,
+  time: number,
+  normalizedTime: number,
+  /** A vertex track created by this gesture; inactive means it was canceled or reverted. */
+  createdTrack?: { active: boolean, data: { [key: string]: GizmoDataValue } },
+  /** Complete clip data, including untouched channels, for persistence and undo. */
+  before: { [key: string]: GizmoDataValue },
+  after: { [key: string]: GizmoDataValue },
+};
+
 /** 所有 Gizmo 业务操作共享的基础事件。 */
 export interface GizmoActionEvent {
   /** 触发事件的 Gizmo。 */
   source: Gizmo,
+  /** Changes from gesture start to the current result; canceled updates contain restored data. */
+  changes?: readonly GizmoDataChange[],
   /** 本次预览已经恢复起始数据；通过 actionupdate 通知，不产生提交。 */
   canceled?: boolean,
 }
@@ -204,6 +233,8 @@ export type GizmoOwnerEvents = {
   actioncommit: [GizmoActionLifecycleEvent],
   /** 渐变色标选中索引或位置百分比变化。 */
   gradientselectionchange: [GradientSelectionEvent],
+  /** 双击已有参考线，供宿主打开精确输入。 */
+  rulerdoubleclick: [GizmoActionEvent & RulerSelection],
   /** 元素层级位置变更事件。 */
   placementchange: [GizmoPlacementChangeEvent],
   /** 画板子元素刷新事件。 */

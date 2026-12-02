@@ -1,6 +1,8 @@
 import {
   Composition,
   CompositionComponent,
+  FloatPropertyPlayableAsset,
+  FloatPropertyTrack,
   FrameComponent,
   Geometry,
   InputEventKey,
@@ -9,11 +11,16 @@ import {
   MouseButton,
   MouseButtonMask,
   Player,
+  PlayState,
   ShapeComponent,
   SpriteComponent,
   TimelineAsset,
   TransformPlayableAsset,
   TransformTrack,
+  Vector2PropertyPlayableAsset,
+  Vector2PropertyTrack,
+  Vector3ropertyPlayableAsset,
+  Vector3PropertyTrack,
   VertexElementType,
   math,
   spec,
@@ -32,13 +39,15 @@ import {
   DefaultVFXItems,
   EffectsEditMode,
   GestureCursorType,
-  GestureHandler,
+  type Editor2D,
   GizmoTool,
   GradientGizmo,
   GradientEditMode,
   LatticeEditMode,
+  LoadingTextTipType,
   MoveGizmoTool,
   MoveSelectionGizmo,
+  PenGizmo,
   ResizeSelectionGizmo,
   TransformType,
   registerItemGeometry,
@@ -46,6 +55,7 @@ import {
   getItemViewBox,
   TransformHandlesGizmo,
   transformHandlesConfig,
+  resizeSelectionConfig,
   curveConfig,
   gradientConfig,
   crystalLatticeConfig,
@@ -57,15 +67,20 @@ import {
   setColorPaint,
   setGradientPaint,
   setMotionPath,
-  getTransformedBoxCorners,
-  inverseTransformBoxPoint,
-  transformBoxPoint,
   findMotionPaths,
   updateMotionPathTranslation,
   GizmoType,
   FFDWireframeGizmo,
   type GradientSelectionEvent,
+  type GizmoDataChange,
+  type PenPathData,
 } from '../../../../../../plugin-packages/editor-gizmo/src/2d';
+import { Editor } from '../../../../../../plugin-packages/editor-gizmo/src/editor';
+import { getTransformedBoxCorners, inverseTransformBoxPoint, transformBoxPoint } from '../../../../../../plugin-packages/editor-gizmo/src/math';
+import { beginDataEdit, updateDataEdit } from '../../../../../../plugin-packages/editor-gizmo/src/2d/data-editing';
+import { SceneDocument } from '../../../../../dev-tools/src/features/scene/document/scene-document';
+import { SceneSerializer } from '../../../../../dev-tools/src/features/scene/serialization/scene-serializer';
+import { attachPreservingWorld, editSceneStructure } from '../../../../../dev-tools/src/features/scene/operations/scene-structure-edit';
 import { moveAnchor } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/transform-handles-gizmo';
 import { sampleGradient } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/gradient-gizmo';
 import { wireframeTriangles } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/ffd-wireframe-gizmo';
@@ -84,7 +99,8 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
   let player: Player;
   let container: HTMLDivElement;
   let composition: Composition;
-  let handler: GestureHandler;
+  let gizmoEditor: Editor;
+  let handler: Editor2D;
   let actions: { phase: string, canceled?: boolean, keyframeTime?: number }[];
 
   before(() => {
@@ -97,7 +113,8 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     composition = new Composition(player.engine);
     composition.camera.position = new Vector3(0, 0, 12);
     composition.camera.fov = 45;
-    handler = new GestureHandler(player.engine);
+    gizmoEditor = new Editor(player.engine);
+    handler = gizmoEditor.editor2D;
     actions = [];
     handler.setActiveEditMode(new SelectionEditMode(handler));
     for (const phase of ['actionstart', 'actionupdate', 'actioncommit'] as const) {
@@ -109,7 +126,7 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     }
   });
   afterEach(() => {
-    handler.dispose();
+    gizmoEditor.dispose();
     player.destroyCurrentCompositions();
   });
   after(() => {
@@ -1388,6 +1405,176 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     });
   }
 
+  describe('curve element exclusions', () => {
+    it('hides every path handle and blocks input without changing selection, visibility or authored data', () => {
+      const { item, clip, gizmo } = path();
+      const original = structuredClone(clip.transformAnimationData);
+      const points = findMotionPaths(item)[0].path;
+      const baseline = recordDrawing();
+
+      gizmo.draw(baseline.control);
+      expect(baseline.calls.length).greaterThan(0);
+      const ids = new Set([item.getInstanceId()]);
+
+      gizmo.setExcludedItemIds(ids);
+      ids.clear(); // The API owns a snapshot, not the caller's mutable collection.
+      const hidden = recordDrawing();
+
+      gizmo.draw(hidden.control);
+      expect(hidden.calls).length(0);
+      for (const value of [...points[1], ...points[2]]) {
+        const position = localToView(item, new Vector3(...value), item.transform.getParentMatrix());
+        const hover = drag(position);
+        const press = down(position);
+
+        gizmo.onMouseMove(hover);
+        gizmo.onMouseDown(press);
+        gizmo.onMouseDrag(drag(position.clone().add(new Vector2(30, 20))));
+        gizmo.onMouseUp(down(position));
+        expect(hover.isAccepted()).equals(false);
+        expect(press.isAccepted()).equals(false);
+      }
+      expect(actions).length(0);
+      expect(item.isVisible).equals(true);
+      expect(handler.getSelection().getSelectedPlayerItems()).deep.equals([item]);
+      expect(clip.transformAnimationData).deep.equals(original);
+      gizmo.setExcludedItemIds([]);
+      const restored = recordDrawing();
+
+      gizmo.draw(restored.control);
+      expect(restored.calls).deep.equals(baseline.calls);
+      gizmo.dispose();
+    });
+
+    it('filters by ID even after renaming and keeps other selected curves editable', () => {
+      const { item, clip, component, gizmo } = path();
+      const second = sprite();
+      const track = new TransformTrack(player.engine);
+      const secondClip = track.createClip(TransformPlayableAsset);
+      const secondPath = structuredClone(findMotionPaths(item)[0].path);
+
+      for (const values of [secondPath[1], secondPath[2]]) {
+        values.forEach(point => { point[1] += 4; });
+      }
+      secondClip.setData({ ...structuredClone(clip.transformAnimationData), id: secondClip.getInstanceId(),
+        positionOverLifetime: { path: [spec.ValueType.BEZIER_CURVE_PATH, secondPath] } });
+      component.timelineAsset!.tracks.push(track);
+      component.timelineAsset!.markAsChanged();
+      component.setBinding(track, second);
+      component.sampleTime(component.getTime());
+      item.name = second.name = 'Same name';
+      const baseline = recordDrawing();
+
+      gizmo.draw(baseline.control); // Only the second item is selected by sprite().
+      expect(baseline.calls.length).greaterThan(0);
+      select(item, second);
+      gizmo.setExcludedItemIds([item.getInstanceId(), item.getInstanceId(), 'unknown-id']);
+      const filtered = recordDrawing();
+
+      gizmo.draw(filtered.control);
+      expect(filtered.calls).deep.equals(baseline.calls);
+      item.name = 'Renamed while excluded';
+      const renamed = recordDrawing();
+
+      gizmo.draw(renamed.control);
+      expect(renamed.calls).deep.equals(baseline.calls);
+      const original = structuredClone(clip.transformAnimationData);
+      const start = localToView(second, new Vector3(...secondPath[1][0]), second.transform.getParentMatrix());
+      const end = start.clone().add(new Vector2(20, 15));
+
+      gizmo.onMouseDown(down(start));
+      gizmo.onMouseDrag(drag(end));
+      gizmo.setExcludedItemIds([item.getInstanceId()]);
+      gizmo.onMouseUp(down(end));
+      expect(findMotionPaths(second)[0].path).not.deep.equals(secondPath);
+      expect(clip.transformAnimationData).deep.equals(original);
+      expect(actions.filter(action => action.canceled)).length(0);
+      expect(actions.filter(action => action.phase === 'actioncommit')).length(1);
+      expect(handler.getSelection().getSelectedPlayerItems()).deep.equals([item, second]);
+      gizmo.dispose();
+    });
+
+    for (const controlPoint of [false, true]) {
+      it(`immediately rolls back an excluded ${controlPoint ? 'control handle' : 'anchor'} drag and ignores its trailing events`, () => {
+        const { item, clip, gizmo } = path();
+        const original = structuredClone(clip.transformAnimationData);
+        const originalPath = findMotionPaths(item)[0].path;
+        const start = localToView(item, new Vector3(...originalPath[controlPoint ? 2 : 1][1]), item.transform.getParentMatrix());
+        const end = start.clone().add(new Vector2(25, -15));
+
+        gizmo.onMouseDown(down(start));
+        gizmo.onMouseDrag(drag(end));
+        expect(clip.transformAnimationData).not.deep.equals(original);
+        gizmo.setExcludedItemIds([item.getInstanceId()]);
+        expect(clip.transformAnimationData).deep.equals(original);
+        expect(actions.filter(action => action.canceled)).length(1);
+        gizmo.setExcludedItemIds([item.getInstanceId()]);
+        gizmo.setExcludedItemIds([]);
+        gizmo.onMouseDrag(drag(end.clone().add(new Vector2(15, 15))));
+        gizmo.onMouseUp(down(end));
+        expect(clip.transformAnimationData).deep.equals(original);
+        expect(actions.filter(action => action.canceled)).length(1);
+        expect(actions.filter(action => action.phase === 'actioncommit')).length(0);
+        gizmo.onMouseDown(down(start));
+        gizmo.onMouseDrag(drag(end));
+        gizmo.onMouseUp(down(end));
+        expect(clip.transformAnimationData).not.deep.equals(original);
+        expect(actions.filter(action => action.phase === 'actioncommit')).length(1);
+        gizmo.dispose();
+      });
+    }
+
+    it('clears the hover cursor and selected point when excluded, without reviving them on restore', () => {
+      const { item, gizmo } = path();
+      const point = findMotionPaths(item)[0].path[1][1];
+      const start = localToView(item, new Vector3(...point), item.transform.getParentMatrix());
+      const baseline = recordDrawing();
+      let cursor: GestureCursorType | undefined;
+
+      handler.setCursor = result => { cursor = result.type; };
+      gizmo.draw(baseline.control);
+      gizmo.onMouseMove(drag(start));
+      expect(cursor).equals(GestureCursorType.HAND);
+      gizmo.onMouseDown(down(start));
+      gizmo.onMouseUp(down(start));
+      const selected = recordDrawing();
+
+      gizmo.draw(selected.control);
+      expect(selected.calls).not.deep.equals(baseline.calls);
+      gizmo.setExcludedItemIds([item.getInstanceId()]);
+      expect(cursor).equals(GestureCursorType.NORMAL);
+      gizmo.setExcludedItemIds([]);
+      const restored = recordDrawing();
+
+      gizmo.draw(restored.control);
+      expect(restored.calls).deep.equals(baseline.calls);
+      gizmo.dispose();
+    });
+
+    for (const phase of ['actionstart', 'actionupdate'] as const) {
+      it(`safely cancels when an ${phase} listener excludes the active item`, () => {
+        const { item, clip, gizmo } = path();
+        const original = structuredClone(clip.transformAnimationData);
+        const point = findMotionPaths(item)[0].path[1][1];
+        const start = localToView(item, new Vector3(...point), item.transform.getParentMatrix());
+
+        handler.on(phase, event => {
+          if (event.source === gizmo && !event.canceled) {
+            gizmo.setExcludedItemIds([item.getInstanceId()]);
+          }
+        });
+        gizmo.onMouseDown(down(start));
+        gizmo.onMouseDrag(drag(start.clone().add(new Vector2(20, 10))));
+        gizmo.onMouseDrag(drag(start.clone().add(new Vector2(40, 20))));
+        gizmo.onMouseUp(down(start));
+        expect(clip.transformAnimationData).deep.equals(original);
+        expect(actions.filter(action => action.canceled)).length(1);
+        expect(actions.filter(action => action.phase === 'actioncommit')).length(0);
+        gizmo.dispose();
+      });
+    }
+  });
+
   it('resamples edited paths through the asset API while preserving clip metadata and other channels', () => {
     const { item, clip, component } = path();
 
@@ -1450,8 +1637,393 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     expect(findMotionPaths(item)[0].path).deep.equals(original);
   });
 
-  it('moves the path with a freely dragged item and keeps the result when the timeline samples again', () => {
-    const { item, component } = path();
+  it('updates existing keys, inserts only once, keeps static fields, and restores authored data', () => {
+    const item = DefaultVFXItems.createShapeItem(composition);
+    const shape = item.getComponent(ShapeComponent);
+
+    shape.fromData({ ...shape.definition, id: shape.getInstanceId(), dataType: spec.DataType.ShapeComponent, item: { id: item.getInstanceId() }, type: spec.ShapePrimitiveType.Rectangle, width: 2, height: 3, roundness: 0,
+      fills: [], strokes: [], renderer: { renderMode: spec.RenderMode.MESH } } as spec.ShapeComponentData);
+    const geometry = shape.shape as typeof shape.shape & { width: number, height: number };
+    const component = composition.sceneRoot.getComponent(CompositionComponent);
+    const timeline = new TimelineAsset(player.engine);
+    const track = new FloatPropertyTrack(player.engine);
+    const clip = track.createClip(FloatPropertyPlayableAsset);
+
+    track.setData({ id: track.getInstanceId(), dataType: spec.DataType.FloatPropertyTrack, path: 'shape.width' });
+    clip.setData({ id: clip.getInstanceId(), dataType: spec.DataType.FloatPropertyPlayableAsset,
+      start: 2, duration: 4, endBehavior: spec.EndBehavior.freeze,
+      curveData: [spec.ValueType.LINE, [[0, 2], [1, 4]]] });
+    timeline.tracks.push(track);
+    component.fromData({ id: component.getInstanceId(), dataType: spec.DataType.CompositionComponent, item: { id: composition.sceneRoot.getInstanceId() },
+      timelineAsset: { id: timeline.getInstanceId() }, sceneBindings: [] });
+    component.setBinding(track, shape);
+    component.sampleTime(2);
+    const original = structuredClone(clip.definition);
+    const height = geometry.height;
+    let state = beginDataEdit([{ item, target: shape, paths: ['shape.width', 'shape.height'] }]);
+
+    geometry.width = 5; geometry.height = height + 2;
+    let changes = updateDataEdit(state);
+
+    expect(clip.definition.curveData[1]).deep.equals([[0, 5], [1, 4]]);
+    expect(changes.some(change => change.kind === 'value' && change.propertyPath === 'shape.height')).equals(true);
+    component.sampleTime(2);
+    expect(geometry.width).equals(5);
+    expect(geometry.height).equals(height + 2);
+    updateDataEdit(state, true);
+    expect(clip.definition).deep.equals(original);
+    expect(geometry.height).equals(height);
+
+    component.sampleTime(3);
+    state = beginDataEdit([{ item, target: shape, paths: ['shape.width'] }]);
+    for (const value of [6, 7, 8]) { geometry.width = value; changes = updateDataEdit(state); }
+    expect(clip.definition.curveData[1]).deep.equals([[0, 2], [0.25, 8], [1, 4]]);
+    const change = changes.find((change): change is Extract<GizmoDataChange, { kind: 'clip' }> => change.kind === 'clip')!;
+
+    expect(change.after).deep.equals(clip.definition);
+    (change.after.curveData as [spec.ValueType.LINE, [number, number][]])[1][1][1] = -1;
+    component.sampleTime(3);
+    expect(geometry.width).equals(8);
+    geometry.width = 2.5; updateDataEdit(state);
+    expect(clip.definition).deep.equals(original);
+  });
+
+  it('rejects vector edits driven by scalar child tracks without changing their saved data', () => {
+    const item = sprite();
+    const component = composition.sceneRoot.getComponent(CompositionComponent);
+    const timeline = new TimelineAsset(player.engine);
+    const track = new FloatPropertyTrack(player.engine);
+    const clip = track.createClip(FloatPropertyPlayableAsset);
+
+    track.setData({ id: track.getInstanceId(), dataType: spec.DataType.FloatPropertyTrack, path: 'transform.position.x' });
+    clip.setData({ id: clip.getInstanceId(), dataType: spec.DataType.FloatPropertyPlayableAsset,
+      start: 0, duration: 4, curveData: [spec.ValueType.LINE, [[0, 0], [1, 4]]] });
+    timeline.tracks.push(track);
+    component.fromData({ id: component.getInstanceId(), dataType: spec.DataType.CompositionComponent,
+      item: { id: composition.sceneRoot.getInstanceId() }, timelineAsset: { id: timeline.getInstanceId() }, sceneBindings: [] });
+    component.setBinding(track, item); component.sampleTime(1);
+    const original = structuredClone(clip.definition);
+    const position = item.transform.position.clone();
+    const gizmo = new MoveSelectionGizmo(handler);
+    const start = localToView(item, new Vector3());
+
+    gizmo.onMouseDown(down(start));
+    expect(() => gizmo.onMouseDrag(drag(start.clone().add(new Vector2(30, 20))))).throws('Cannot uniquely edit');
+    expect(item.transform.position.toArray()).deep.equals(position.toArray());
+    expect(clip.definition).deep.equals(original);
+    gizmo.dispose();
+  });
+
+  it('edits animated gradient stop times with history and leaves rejected operations playing', () => {
+    const { item, component: shape, gizmo } = gradient();
+    const paint = getGradientPaint(shape, 'fill', 0)!;
+
+    paint.gradientStops.stops.splice(1, 0, { time: 0.5, color: new math.Color(0, 1, 0, 1) },
+      { time: 0.8, color: new math.Color(1, 1, 0, 1) });
+    setGradientPaint(shape, 'fill', 0, paint);
+    const component = composition.sceneRoot.getComponent(CompositionComponent);
+    const timeline = new TimelineAsset(player.engine);
+    const track = new FloatPropertyTrack(player.engine);
+    const clip = track.createClip(FloatPropertyPlayableAsset);
+
+    track.setData({ id: track.getInstanceId(), dataType: spec.DataType.FloatPropertyTrack, path: 'fills.0.gradientStops.stops.1.time' });
+    clip.setData({ id: clip.getInstanceId(), dataType: spec.DataType.FloatPropertyPlayableAsset,
+      start: 0, duration: 4, endBehavior: spec.EndBehavior.freeze, curveData: [spec.ValueType.LINE, [[0, 0.5], [1, 0.6]]] });
+    timeline.tracks.push(track);
+    component.fromData({ id: component.getInstanceId(), dataType: spec.DataType.CompositionComponent,
+      item: { id: composition.sceneRoot.getInstanceId() }, timelineAsset: { id: timeline.getInstanceId() }, sceneBindings: [] });
+    component.setBinding(track, shape); component.sampleTime(0); component.play();
+    gizmo.selectStop(1);
+    gizmo.onKeyDown(key('Delete'));
+    const add = localToView(item, new Vector3(-0.6, 0, 0)).add(new Vector2(0, 12));
+
+    gizmo.onMouseDown(down(add)); gizmo.onMouseUp(down(add));
+    expect(component.state).equals(PlayState.Playing);
+    expect(getGradientPaint(shape, 'fill', 0)!.gradientStops.stops).length(4);
+    expect(actions).length(0);
+    // Selecting an existing stop from the insertion lane must not be treated as adding one.
+    const existing = localToView(item, new Vector3()).add(new Vector2(0, 21));
+
+    gizmo.selectStop(0);
+    gizmo.onMouseDown(down(existing)); gizmo.onMouseUp(down(existing));
+    expect(gizmo.selectedStopIndex).equals(1);
+    expect(getGradientPaint(shape, 'fill', 0)!.gradientStops.stops).length(4);
+    // A neighbor animates from .5 to .6; moving .8 to .54 would cross it later.
+    const neighbor = localToView(item, new Vector3(0.72, 0, 0)).add(new Vector2(0, 12));
+    const crossing = localToView(item, new Vector3(0.096, 0, 0)).add(new Vector2(0, 12));
+
+    gizmo.onMouseDown(down(neighbor)); gizmo.onMouseDrag(drag(crossing)); gizmo.onMouseUp(down(crossing));
+    component.sampleTime(2);
+    expect(getGradientPaint(shape, 'fill', 0)!.gradientStops.stops.map(stop => stop.time)).deep.equals([0, 0.55, 0.8, 1]);
+    component.sampleTime(0); component.play();
+    const serializer = new SceneSerializer(composition);
+
+    for (const object of [item, ...item.components, component]) { object.definition = serializer.read(object).data; }
+    const document = new SceneDocument(composition, { compositionId: 'scene', items: [], components: [], miscs: [],
+      compositions: [{ id: 'scene', children: [], components: [], duration: 6, endBehavior: spec.EndBehavior.freeze }] } as unknown as spec.JSONScene);
+    let changes: readonly GizmoDataChange[] | undefined;
+
+    for (const phase of ['actionstart', 'actionupdate', 'actioncommit'] as const) { handler.on(phase, event => { changes = event.changes; }); }
+    const observe = (action: () => void) => document.observeChanges('Edit stop', capture => { capture([item]); changes = undefined; action(); }, () => changes);
+    const start = localToView(item, new Vector3()).add(new Vector2(0, 12));
+
+    observe(() => gizmo.onMouseDown(down(start)));
+    expect(component.state).equals(PlayState.Paused);
+    observe(() => gizmo.onMouseDrag(drag(start.clone().add(new Vector2(20, 0)))));
+    const edited = getGradientPaint(shape, 'fill', 0)!.gradientStops.stops[1].time;
+
+    expect(edited).greaterThan(0.5);
+    observe(() => gizmo.onMouseDrag(drag(localToView(item, new Vector3(1.5, 0, 0)).add(new Vector2(0, 12)))));
+    expect(getGradientPaint(shape, 'fill', 0)!.gradientStops.stops[1].time).closeTo(edited, 1e-7);
+    observe(() => gizmo.onMouseUp(down(start))); document.commit(true);
+    const saved = document.scene.components.find(data => data.id === document.serializer.id(shape)) as spec.ShapeComponentData;
+
+    expect((saved.fills[0] as spec.GradientPaintData).gradientStops[1][1][0]).equals(0.5);
+    component.sampleTime(0);
+    expect(getGradientPaint(shape, 'fill', 0)!.gradientStops.stops[1].time).closeTo(edited, 1e-7);
+    document.undo();
+    expect(getGradientPaint(shape, 'fill', 0)!.gradientStops.stops[1].time).closeTo(0.5, 1e-7);
+    document.redo();
+    expect(getGradientPaint(shape, 'fill', 0)!.gradientStops.stops[1].time).closeTo(edited, 1e-7);
+    // A full static stop list must not pause an independently animated endpoint either.
+    const full = getGradientPaint(shape, 'fill', 0)!;
+    const endpointTrack = new Vector2PropertyTrack(player.engine);
+    const endpointClip = endpointTrack.createClip(Vector2PropertyPlayableAsset);
+
+    full.gradientStops.stops = [0, 0.1, 0.2, 0.3, 0.7, 0.8, 0.9, 1].map(time => ({ time, color: new math.Color(1, 0, 0, 1) }));
+    setGradientPaint(shape, 'fill', 0, full);
+    endpointTrack.setData({ id: endpointTrack.getInstanceId(), dataType: spec.DataType.Vector2PropertyTrack, path: 'fills.0.startPoint' });
+    endpointClip.setData({ id: endpointClip.getInstanceId(), dataType: spec.DataType.Vector2PropertyPlayableAsset, start: 0, duration: 4,
+      curveData: [spec.ValueType.VECTOR2_CURVE, [[spec.ValueType.LINE, [[0, 0.2], [1, 0.3]]], [spec.ValueType.CONSTANT, 0.5]]] });
+    timeline.tracks.splice(0, 1, endpointTrack); timeline.markAsChanged(); component.setBinding(endpointTrack, shape); component.play();
+    const actionCount = actions.length;
+
+    gizmo.onMouseDown(down(start)); gizmo.onMouseUp(down(start));
+    expect(component.state).equals(PlayState.Playing);
+    expect(getGradientPaint(shape, 'fill', 0)!.gradientStops.stops).length(8);
+    expect(actions).length(actionCount);
+    gizmo.dispose(); document.dispose();
+  });
+
+  it('clears loading selection and keeps one overlay through text, texture and tool rebuilds', () => {
+    const item = sprite(), id = item.getInstanceId();
+    const manager = handler.getLoadingManager();
+    const texture = player.engine.assetServer.whiteTexture;
+
+    manager.add(id, { type: LoadingTextTipType.TEXT, text: 'Loading', clearSelected: true });
+    expect(handler.getSelection().getSelectedPlayerItems()).not.includes(item);
+    manager.update(id, { type: LoadingTextTipType.TEXTURE, texture });
+    handler.rebuildGizmos();
+    expect(manager.ids).deep.equals([id]);
+    expect(handler.getGizmoManager().get('loading')!.idMap.size).equals(1);
+    manager.delete(id);
+    expect(handler.getGizmoManager().get('loading')!.idMap.size).equals(0);
+    expect(texture.isDestroyed).equals(false);
+  });
+
+  it('keeps a static lattice editable after saving, undoing and redoing a drag', () => {
+    const { item, component, gizmo } = lattice();
+    const initial = component.getLattice();
+
+    component.definition = { id: component.getInstanceId(), dataType: spec.DataType.FFDComponent,
+      item: { id: item.getInstanceId() }, rowNum: initial.rows, colNum: initial.columns,
+      boundMin: initial.min, boundMax: initial.max, controlPoints: initial.points };
+    component.fromData(component.definition as spec.FFDComponentData);
+    const document = new SceneDocument(composition, { compositionId: 'scene', items: [], components: [], miscs: [],
+      compositions: [{ id: 'scene', children: [], components: [], duration: 6, endBehavior: spec.EndBehavior.freeze }] } as unknown as spec.JSONScene);
+    const move = () => document.observe('Edit lattice', () => {
+      const start = localToView(item, component.getLattice().points[0]);
+
+      gizmo.onMouseDown(down(start));
+      gizmo.onMouseDrag(drag(start.clone().add(new Vector2(30, 0))));
+      gizmo.onMouseUp(down(start));
+    }, [item]);
+
+    move(); document.commit(true);
+    const edited = component.getLattice().points;
+    const saved = structuredClone(document.scene);
+
+    expect(edited[0].x).greaterThan(initial.points[0].x);
+    document.undo();
+    expect(component.getLattice().points).deep.equals(initial.points);
+    document.redo();
+    expect(component.getLattice().points).deep.equals(edited);
+    expect(document.scene).deep.equals(saved);
+    move(); document.commit(true);
+    expect(component.getLattice().points[0].x).greaterThan(edited[0].x);
+    gizmo.dispose(); document.dispose();
+  });
+
+  for (const kind of ['pen', 'lattice'] as const) {
+    it(`keys all ${kind} vertices and missing tracks together, with save, cancel, undo and redo`, () => {
+      let pathSelected = true;
+      const { item, component: target, gizmo } = kind === 'lattice' ? lattice() : (() => {
+        const item = DefaultVFXItems.createShapeItem(composition);
+        const component = item.getComponent(ShapeComponent);
+
+        component.fromData({ id: component.getInstanceId(), dataType: spec.DataType.ShapeComponent,
+          item: { id: item.getInstanceId() }, type: spec.ShapePrimitiveType.Custom,
+          points: [{ x: -1, y: -0.5 }, { x: 1, y: -0.5 }, { x: 0, y: 0.5 }],
+          easingIns: Array.from({ length: 3 }, () => ({ x: 0, y: 0 })),
+          easingOuts: Array.from({ length: 3 }, () => ({ x: 0, y: 0 })),
+          shapes: [{ close: true, indexes: [0, 1, 2].map(point => ({ point, easingIn: point, easingOut: point })) }],
+          fills: [], strokes: [], renderer: { renderMode: spec.RenderMode.MESH } } as spec.ShapeComponentData);
+        select(item);
+
+        return { item, component, gizmo: new PenGizmo(handler, {
+          canEdit: () => true,
+          readPath: () => pathSelected ? { itemId: item.getInstanceId(), component, path: component.shape as typeof component.shape & PenPathData } : undefined,
+          localToView: point => localToView(item, new Vector3(point.x, point.y, 0)),
+          viewToLocal: point => {
+            const local = viewToLocal(item, point);
+
+            return local && new Vector2(local.x, local.y);
+          },
+        }, 'edit') };
+      })();
+      const vertices = (): { path: string, value: number[] }[] => target instanceof FFDComponent
+        ? target.getLattice().points.map((point, i) => ({ path: `controlPoints.${i}`, value: point.toArray() }))
+        : (['points', 'easingIns', 'easingOuts'] as const).flatMap(field =>
+          (target.shape as typeof target.shape & PenPathData)[field].map((point, i) => ({ path: `shape.${field}.${i}`, value: [point.x, point.y] })));
+      const component = composition.sceneRoot.getComponent(CompositionComponent);
+      const timeline = new TimelineAsset(player.engine);
+      const track = kind === 'pen' ? new Vector2PropertyTrack(player.engine) : new Vector3PropertyTrack(player.engine);
+      const clip = kind === 'pen' ? track.createClip(Vector2PropertyPlayableAsset) : track.createClip(Vector3ropertyPlayableAsset);
+      const first = vertices()[0];
+
+      track.setData({ id: track.getInstanceId(), dataType: kind === 'pen' ? spec.DataType.Vector2PropertyTrack : spec.DataType.Vector3PropertyTrack, path: first.path });
+      clip.setData({ id: clip.getInstanceId(), dataType: kind === 'pen' ? spec.DataType.Vector2PropertyPlayableAsset : spec.DataType.Vector3PropertyPlayableAsset,
+        name: first.path, start: 2, duration: 4, endBehavior: spec.EndBehavior.freeze,
+        curveData: [kind === 'pen' ? spec.ValueType.VECTOR2_CURVE : spec.ValueType.VECTOR3_CURVE,
+          first.value.map((value, axis) => axis === 0 ? [spec.ValueType.LINE, [[0, value], [1, value + 1]]] : [spec.ValueType.CONSTANT, value])] });
+      timeline.tracks.push(track);
+      component.fromData({ id: component.getInstanceId(), dataType: spec.DataType.CompositionComponent, item: { id: composition.sceneRoot.getInstanceId() },
+        timelineAsset: { id: timeline.getInstanceId() }, sceneBindings: [] });
+      component.setBinding(track, target);
+      const serializer = new SceneSerializer(composition);
+
+      if (target instanceof FFDComponent) {
+        const lattice = target.getLattice();
+
+        target.definition = { dataType: spec.DataType.FFDComponent, rowNum: lattice.rows, colNum: lattice.columns,
+          controlPoints: lattice.points, boundMin: lattice.min, boundMax: lattice.max };
+      }
+      for (const object of [item, ...item.components, component]) { object.definition = serializer.read(object).data; }
+      if (target instanceof FFDComponent) {
+        target.fromData(target.definition as spec.FFDComponentData);
+      }
+      component.sampleTime(3);
+      const original = structuredClone(clip.definition);
+      const initial = vertices();
+      const start = localToView(item, new Vector3(...initial[0].value));
+      const document = new SceneDocument(composition, { compositionId: 'scene', items: [], components: [], miscs: [],
+        compositions: [{ id: 'scene', children: [], components: [], duration: 6, endBehavior: spec.EndBehavior.freeze }] } as unknown as spec.JSONScene);
+      const originalScene = structuredClone(document.scene);
+      let changes: readonly GizmoDataChange[] | undefined;
+
+      for (const phase of ['actionstart', 'actionupdate', 'actioncommit'] as const) {
+        handler.on(phase, event => {
+          if (event.source === gizmo) {
+            changes = event.changes;
+          }
+        });
+      }
+      const observe = (action: () => void) => document.observeChanges('Edit vertices', capture => {
+        capture([item]); changes = undefined; action();
+      }, () => changes);
+      const move = () => {
+        observe(() => gizmo.onMouseDown(down(start)));
+        for (const x of [20, 40]) { observe(() => gizmo.onMouseDrag(drag(start.clone().add(new Vector2(x, 0))))); }
+      };
+
+      move();
+      const canceledTracks = timeline.tracks.slice(1);
+
+      expect(canceledTracks).length(initial.length - 1);
+      // Losing selection during a drag must roll back the original component and its new tracks.
+      pathSelected = false;
+      observe(() => gizmo.onKeyDown(key()));
+      pathSelected = true;
+      document.commit(true);
+      expect(timeline.tracks).deep.equals([track]);
+      expect(canceledTracks.every(track => !track.isRegistered && !track.getClips()[0].isRegistered)).equals(true);
+      expect(clip.definition).deep.equals(original);
+      expect(document.scene).deep.equals(originalScene);
+
+      move();
+      const moved = vertices();
+
+      expect(moved[0].value[0]).greaterThan(initial[0].value[0]);
+      expect(moved.slice(1)).deep.equals(initial.slice(1));
+      expect(timeline.tracks).length(initial.length);
+      expect(changes?.filter(change => change.kind === 'clip')).length(initial.length);
+      for (const track of timeline.tracks) {
+        const vertex = moved.find(vertex => vertex.path === track.definition.path)!;
+        const curve = track.getClips()[0].definition.curveData;
+
+        expect(component.getBinding(track)).equals(target);
+        curve[1].forEach((channel: [number, number[][]], axis: number) => {
+          expect(channel[0]).equals(spec.ValueType.LINE);
+          expect(channel[1].map(key => key[0])).deep.equals([0, 0.25, 1]);
+          expect(channel[1][1][1]).closeTo(vertex.value[axis], 1e-7);
+        });
+      }
+      observe(() => gizmo.onMouseUp(down(start)));
+      document.commit(true);
+      const saved = structuredClone(document.scene);
+
+      for (const track of timeline.tracks) {
+        const clip = track.getClips()[0];
+
+        expect((saved.miscs.find(data => data.id === clip.getInstanceId()) as spec.Vector2PropertyPlayableAssetData).curveData).deep.equals(clip.definition.curveData);
+        expect(saved.miscs.some(data => data.id === track.getInstanceId())).equals(true);
+      }
+      expect((saved.miscs.find(data => data.id === timeline.getInstanceId()) as spec.TimelineAssetData).tracks).length(initial.length);
+      expect((saved.components.find(data => data.id === component.definition.id) as spec.CompositionComponentData).sceneBindings).length(initial.length);
+      document.undo();
+      expect(timeline.tracks).deep.equals([track]);
+      expect(clip.definition).deep.equals(original);
+      expect(vertices()).deep.equals(initial);
+      expect(document.scene).deep.equals(originalScene);
+      document.redo();
+      expect(timeline.tracks).length(initial.length);
+      expect(vertices()).deep.equals(moved);
+      expect(document.scene).deep.equals(saved);
+
+      // Reuse the existing frame, then add another complete frame using the same tracks.
+      const ids = timeline.tracks.map(track => track.getInstanceId());
+      const otherClip = timeline.tracks[1].getClips()[0];
+      const otherData = structuredClone(otherClip.definition) as spec.TimelineClipData & { curveData: [spec.ValueType, [spec.ValueType.LINE, [number, number][]][]] };
+
+      // An untouched animated vertex can have a sampled value different from its authored base.
+      otherData.curveData[1][0][1][1][1] += 0.3;
+      otherClip.setData(otherData); timeline.markAsChanged();
+      const bases = structuredClone(target.definition);
+
+      for (const time of [3, 4]) {
+        component.sampleTime(time);
+        const previous = vertices()[0].value[0];
+        const nextStart = localToView(item, new Vector3(...vertices()[0].value));
+
+        observe(() => gizmo.onMouseDown(down(nextStart)));
+        observe(() => gizmo.onMouseDrag(drag(nextStart.clone().add(new Vector2(20, 0)))));
+        observe(() => gizmo.onMouseUp(down(nextStart)));
+        document.commit(true);
+        expect(target.definition).deep.equals(bases);
+        expect(vertices()[0].value[0]).greaterThan(previous);
+        expect(timeline.tracks.map(track => track.getInstanceId())).deep.equals(ids);
+        for (const track of timeline.tracks) {
+          track.getClips()[0].definition.curveData[1].forEach((channel: [number, number[][]]) =>
+            expect(channel[1].map(key => key[0])).deep.equals(time === 3 ? [0, 0.25, 1] : [0, 0.25, 0.5, 1]));
+        }
+      }
+      gizmo.dispose();
+      document.dispose();
+    });
+  }
+
+  it('inserts one path key while dragging, saves it, and restores it through undo and redo', () => {
+    const { item, component, clip } = path();
     const parent = DefaultVFXItems.createEmpty(composition);
 
     parent.transform.setScale(-1.2, 0.8, 1);
@@ -1461,31 +2033,99 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     const position = item.transform.position.clone();
     const start = localToView(item, new Vector3());
     const gizmo = new MoveSelectionGizmo(handler);
+    const document = new SceneDocument(composition, { compositionId: 'scene', items: [], components: [], miscs: [],
+      compositions: [{ id: 'scene', children: [], components: [], duration: 6, endBehavior: spec.EndBehavior.freeze }] } as unknown as spec.JSONScene);
+    let changes: readonly GizmoDataChange[] | undefined;
 
-    gizmo.onMouseDown(down(start));
-    gizmo.onMouseDrag(drag(start.clone().add(new Vector2(32, 18))));
-    gizmo.onMouseDrag(drag(start.clone().add(new Vector2(64, 36))));
+    for (const phase of ['actionstart', 'actionupdate', 'actioncommit'] as const) {
+      handler.on(phase, event => {
+        if (event.source === gizmo) {
+          changes = event.changes;
+        }
+      });
+    }
+    const observe = (action: () => void) => document.observeChanges('Move', capture => {
+      capture([item]); changes = undefined; action();
+    }, () => changes);
+
+    observe(() => gizmo.onMouseDown(down(start)));
+    observe(() => gizmo.onMouseDrag(drag(start.clone().add(new Vector2(32, 18)))));
+    observe(() => gizmo.onMouseDrag(drag(start.clone().add(new Vector2(64, 36)))));
     const movedPosition = item.transform.position.clone();
     const delta = movedPosition.clone().subtract(position);
     const moved = findMotionPaths(item)[0].path;
 
     expect(delta.length()).greaterThan(0.1);
-    expect(moved[0]).deep.equals(original[0]);
-    for (const channel of [1, 2] as const) {
-      moved[channel].forEach((value, index) => {
-        const expected = new Vector3(...original[channel][index]).add(delta);
+    expect(moved[1]).length(original[1].length + 1);
+    expect(moved[1][0]).deep.equals(original[1][0]);
+    expect(moved[1][2]).deep.equals(original[1][1]);
+    expect(moved[1][3]).deep.equals(original[1][2]);
+    moved[1][1].forEach((axis, i) => expect(axis).closeTo(movedPosition.toArray()[i], 1e-5));
+    observe(() => gizmo.onMouseUp(down(start)));
+    document.commit(true);
+    expect(changes?.find(change => change.kind === 'clip')?.after).deep.equals(clip.transformAnimationData);
+    const saved = document.scene.miscs.find(data => data.id === clip.getInstanceId()) as spec.TransformPlayableAssetData;
 
-        value.forEach((axis, i) => expect(axis).closeTo(expected.toArray()[i], 1e-5));
-      });
-    }
-    gizmo.onMouseUp(down(start));
+    expect(saved.positionOverLifetime!.path).deep.equals([spec.ValueType.BEZIER_CURVE_PATH, moved]);
     component.sampleTime(component.getTime());
     expect(component.getTime()).equals(3);
     item.transform.position.toArray().forEach((value, i) => expect(value).closeTo(movedPosition.toArray()[i], 1e-5));
     component.sampleTime(6);
-    item.transform.position.toArray().forEach((value, i) => expect(value).closeTo(moved[1][2][i], 1e-5));
+    item.transform.position.toArray().forEach((value, i) => expect(value).closeTo(original[1][2][i], 1e-5));
+    component.sampleTime(3);
+    document.undo();
+    expect(findMotionPaths(item)[0].path).deep.equals(original);
+    expect(item.transform.position.distance(position)).lessThan(1e-5);
+    document.redo();
+    expect(findMotionPaths(item)[0].path).deep.equals(moved);
+    expect(item.transform.position.distance(movedPosition)).lessThan(1e-5);
     expect(actions.filter(action => action.phase === 'actioncommit')).length(1);
+    document.dispose();
     gizmo.dispose();
+  });
+
+  it('saves animated scale and position from one group gesture and restores the whole clip through history', () => {
+    const { item, component, clip } = path();
+
+    clip.setData({ ...clip.transformAnimationData, sizeOverLifetime: { size: [spec.ValueType.LINE, [[0, 1], [1, 2]]] } });
+    component.timelineAsset!.markAsChanged(); component.sampleTime(4);
+    const second = sprite();
+
+    second.setPosition(2, -1, 0); select(item, second);
+    const serializer = new SceneSerializer(composition);
+    const original = serializer.read(clip).data;
+
+    for (const object of [item, second, component]) { object.definition = serializer.read(object).data; }
+    const document = new SceneDocument(composition, { compositionId: 'scene', items: [], components: [], miscs: [],
+      compositions: [{ id: 'scene', children: [], components: [], duration: 6, endBehavior: spec.EndBehavior.freeze }] } as unknown as spec.JSONScene);
+    const resize = new ResizeSelectionGizmo(handler), gizmo = new TransformHandlesGizmo(handler, resize);
+    let changes: readonly GizmoDataChange[] | undefined;
+
+    for (const phase of ['actionstart', 'actionupdate', 'actioncommit'] as const) { handler.on(phase, event => { changes = event.changes; }); }
+    const observe = (action: () => void) => document.observeChanges('Scale group', capture => {
+      capture([item, second]); changes = undefined; action();
+    }, () => changes);
+
+    resize.refreshWireframeBySelectedItems();
+    const start = getTransformedBoxCorners(resize.wireframe.transform!)[0];
+    const center = resize.wireframe.anchor.clone();
+    const end = center.clone().add(start.clone().subtract(center).multiply(1.5));
+
+    observe(() => gizmo.onMouseDown(down(start, { altPressed: true })));
+    observe(() => gizmo.onMouseDrag(drag(end, false, true)));
+    observe(() => gizmo.onMouseUp(down(end)));
+    document.commit(true);
+    const edited = serializer.read(clip).data;
+
+    expect(edited.positionOverLifetime).not.deep.equals(original.positionOverLifetime);
+    expect(edited.sizeOverLifetime).not.deep.equals(original.sizeOverLifetime);
+    expect((document.scene.miscs.find(data => data.id === clip.getInstanceId()) as spec.TransformPlayableAssetData).sizeOverLifetime).deep.equals(edited.sizeOverLifetime);
+    document.undo();
+    expect(serializer.read(clip).data).deep.equals(original);
+    expect(document.canUndo).equals(false);
+    document.redo();
+    expect(serializer.read(clip).data).deep.equals(edited);
+    gizmo.dispose(); resize.dispose(); document.dispose();
   });
 
   for (const axis of ['free', 'x', 'y']) {
@@ -1506,8 +2146,8 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
       expect(findMotionPaths(item)[0].path).not.deep.equals(original);
       const delta = item.transform.position.clone().subtract(position);
 
-      expect(findMotionPaths(item)[0].path[2][0][0]).closeTo(original[2][0][0] + delta.x, 1e-5);
-      expect(findMotionPaths(item)[0].path[2][0][1]).closeTo(original[2][0][1] + delta.y, 1e-5);
+      expect(findMotionPaths(item)[0].path[1]).length(original[1].length + 1);
+      expect(findMotionPaths(item)[0].path[1][0]).deep.equals(original[1][0]);
       if (axis === 'x') {
         expect(delta.y).closeTo(0, 1e-5);
       }
@@ -1554,6 +2194,102 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
       });
     }
     expect(moved[0]).deep.equals(snapshot.paths[0].path[0]);
+  });
+
+  it('saves reparented path keys in the new coordinates and restores them through history', () => {
+    const { item, component, clip } = path();
+    const parent = DefaultVFXItems.createEmpty(composition);
+    const track = component.timelineAsset!.flattenedTracks.find(track => track.getClips().includes(clip))!;
+    const sharedTrack = new TransformTrack(player.engine);
+
+    sharedTrack.addClip(clip);
+    component.timelineAsset!.tracks.push(sharedTrack);
+    component.timelineAsset!.markAsChanged();
+    component.setBinding(sharedTrack, item);
+    const extraPaths: spec.FixedVec3Expression[] = [
+      [spec.ValueType.LINEAR_PATH, [[[0, 0, 0, 1], [1, 1, 1, 0]], [[1, 2, 0], [3, 4, 0]]]],
+      [spec.ValueType.CONSTANT_VEC3, [4, 5, 0]],
+    ];
+    const extraClips = extraPaths.map((path, i) => {
+      const extra = track.createClip(TransformPlayableAsset);
+
+      extra.setData({ id: extra.getInstanceId(), dataType: spec.DataType.TransformPlayableAsset,
+        name: 'Position ' + i, start: 10 + i * 2, duration: 1, positionOverLifetime: { path: structuredClone(path) } });
+
+      return extra;
+    });
+
+    parent.setPosition(100, 2, 0);
+    parent.transform.setScale(-2, 0.7, 1);
+    parent.transform.setRotation(0, 0, 30);
+    const originalParent = item.parent;
+    const original = captureMotionPaths(item);
+    const serializer = new SceneSerializer(composition);
+
+    clip.setData(clip.transformAnimationData);
+    for (const object of [item, parent, ...item.components, component]) { object.definition = serializer.read(object).data; }
+    const document = new SceneDocument(composition, { compositionId: 'scene', items: [], components: [], miscs: [],
+      compositions: [{ id: 'scene', children: [], components: [], duration: 6, endBehavior: spec.EndBehavior.freeze }] } as unknown as spec.JSONScene);
+
+    const originalScene = structuredClone(document.scene);
+    const originalClip = serializer.read(clip).data;
+    const invalidParent = DefaultVFXItems.createEmpty(composition);
+    const other = DefaultVFXItems.createEmpty(composition);
+
+    invalidParent.transform.setScale(0, 1, 1);
+    expect(editSceneStructure(document, 'Failed multi-item drop', () => {
+      attachPreservingWorld(item, parent);
+      attachPreservingWorld(other, invalidParent);
+    }, true)).equals(false);
+    expect(item.parent).equals(originalParent);
+    expect(serializer.read(clip).data).deep.equals(originalClip);
+    extraClips.forEach((extra, i) => expect(extra.transformAnimationData.positionOverLifetime!.path).deep.equals(extraPaths[i]));
+    expect(document.scene).deep.equals(originalScene);
+    expect(document.canUndo).equals(false);
+    other.dispose(); invalidParent.dispose();
+
+    expect(editSceneStructure(document, 'Move into frame', () => attachPreservingWorld(item, parent), true)).equals(true);
+    document.commit(true);
+    const moved = structuredClone(findMotionPaths(item)[0].path);
+    const matrix = item.transform.getParentMatrix()!;
+
+    for (const channel of [1, 2] as const) {
+      moved[channel].forEach((point, i) => {
+        const expected = new Vector3(...original.paths[0].path[channel][i]).applyMatrix(original.parentMatrix);
+
+        expect(new Vector3(...point).applyMatrix(matrix).distance(expected)).lessThan(1e-5);
+      });
+    }
+    const saved = document.scene.miscs.find(data => data.id === clip.getInstanceId()) as spec.TransformPlayableAssetData;
+
+    expect(saved.positionOverLifetime!.path![1]).deep.equals(moved);
+    const coordinates = (path: spec.FixedVec3Expression) => path[0] === spec.ValueType.CONSTANT_VEC3 ? [path[1]] : path[1][1];
+
+    extraClips.forEach((extra, i) => {
+      const path = extra.transformAnimationData.positionOverLifetime!.path!;
+
+      expect(path[0]).equals(extraPaths[i][0]);
+      coordinates(path).forEach((point, j) => expect(new Vector3(...point).applyMatrix(matrix)
+        .distance(new Vector3(...coordinates(extraPaths[i])[j]).applyMatrix(original.parentMatrix))).lessThan(1e-5));
+      const saved = document.scene.miscs.find(data => data.id === extra.getInstanceId()) as spec.TransformPlayableAssetData;
+
+      expect(saved.positionOverLifetime!.path).deep.equals(path);
+    });
+    const editedExtras = extraClips.map(extra => serializer.read(extra).data);
+
+    component.sampleTime(2);
+    expect(item.transform.getWorldPosition().distance(new Vector3(...original.paths[0].path[1][0]).applyMatrix(original.parentMatrix))).lessThan(1e-5);
+    document.undo();
+    expect(item.parent?.getInstanceId()).equals(originalParent?.getInstanceId());
+    expect(findMotionPaths(item)[0].path).deep.equals(original.paths[0].path);
+    extraClips.forEach((extra, i) => expect(extra.transformAnimationData.positionOverLifetime!.path).deep.equals(extraPaths[i]));
+    component.sampleTime(2);
+    expect(item.transform.getWorldPosition().distance(new Vector3(...original.paths[0].path[1][0]).applyMatrix(original.parentMatrix))).lessThan(1e-5);
+    document.redo();
+    expect(item.parent?.getInstanceId()).equals(parent.getInstanceId());
+    expect(findMotionPaths(item)[0].path).deep.equals(moved);
+    extraClips.forEach((extra, i) => expect(serializer.read(extra).data).deep.equals(editedExtras[i]));
+    document.dispose();
   });
 
   it('keeps motion snapshots and previous path values independent across repeated translations', () => {
@@ -2649,6 +3385,9 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     it(`restores the existing ${operation} tool on Escape, including mirrored transforms`, () => {
       const item = sprite();
 
+      if (operation === 'resize') {
+        handler.getConfigManager().set(resizeSelectionConfig, { resolveResizeBehavior: () => 'resize-x' });
+      }
       item.transform.setScale(1.2, -1.5, 1);
       item.transform.setRotation(0, 0, 20);
       const resize = new ResizeSelectionGizmo(handler);
@@ -2667,17 +3406,40 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
       const rotation = item.transform.rotation.clone();
       const press = down(start);
 
-      gizmo.onMouseDown(press);
+      item.definition = new SceneSerializer(composition).read(item).data;
+      const document = new SceneDocument(composition, { compositionId: 'scene', items: [], components: [], miscs: [],
+        compositions: [{ id: 'scene', children: [], components: [], duration: 6, endBehavior: spec.EndBehavior.freeze }] } as unknown as spec.JSONScene);
+      let changes: readonly GizmoDataChange[] | undefined;
+
+      for (const phase of ['actionstart', 'actionupdate', 'actioncommit'] as const) { handler.on(phase, event => { changes = event.changes; }); }
+      const observe = (action: () => void) => document.observeChanges('Resize or rotate', capture => {
+        capture([item]); changes = undefined; action();
+      }, () => changes);
+
+      observe(() => gizmo.onMouseDown(press));
       expect(press.isAccepted()).equals(true);
-      gizmo.onMouseDrag(drag(end));
+      observe(() => gizmo.onMouseDrag(drag(end)));
       expect([...item.transform.getWorldMatrix().elements]).not.deep.equals(matrix);
-      gizmo.onKeyDown(key());
+      if (operation === 'resize') {
+        const position = item.transform.position;
+
+        item.transform.setPosition(position.x + 0.75, position.y - 0.5, position.z);
+        matrix[12] += 0.75;
+        matrix[13] -= 0.5;
+      }
+      observe(() => gizmo.onKeyDown(key()));
+      document.cancel(changes);
       gizmo.onMouseDrag(drag(end));
       gizmo.onMouseUp(down(end));
       item.transform.getWorldMatrix().elements.forEach((value, index) => expect(value).closeTo(matrix[index], 1e-5));
       expect(item.transform.rotation.toArray()).deep.equals(rotation.toArray());
       expect(actions.filter(action => action.phase === 'actioncommit')).length(0);
       expect(actions.at(-1)?.canceled).equals(true);
+      const saved = document.scene.items.find(data => data.id === document.serializer.id(item))!;
+
+      expect(saved.transform!.position).deep.equals({ x: matrix[12], y: matrix[13], z: matrix[14] });
+      expect(document.canUndo).equals(false);
+      document.dispose();
       gizmo.dispose();
       resize.dispose();
     });
@@ -2870,7 +3632,8 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
   });
 
   it('keeps the original selection modes free of optional editing gizmos', () => {
-    const ordinary = new GestureHandler(player.engine);
+    const editor = new Editor(player.engine);
+    const ordinary = editor.editor2D;
 
     try {
       expect(ordinary.getActiveEditMode()).instanceOf(DefaultSelectionMode);
@@ -2892,7 +3655,7 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
       ]);
       effects.forEach(gizmo => gizmo.dispose());
     } finally {
-      ordinary.dispose();
+      editor.dispose();
     }
   });
 
@@ -3110,7 +3873,11 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
         const origin = new Vector3().applyMatrix(item.transform.getWorldMatrix());
 
         expect(anchor.length()).greaterThan(0);
-        if (operation === 'rotate') { item.transform.setRotation(0, 0, 65); } else { item.transform.setScale(3, 2.5, 1); }
+        if (operation === 'rotate') {
+          item.transform.setRotation(0, 0, 65);
+        } else {
+          item.transform.setScale(3, 2.5, 1);
+        }
         const edited = Array.from(item.transform.getWorldMatrix().elements);
 
         expect(new Vector3().applyMatrix(item.transform.getWorldMatrix()).distance(origin)).greaterThan(0.01);
@@ -3217,7 +3984,8 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
               gizmo.onMouseDrag(drag(start.clone().add(new Vector2(15, 10))));
               gizmo.onMouseUp(down(start));
               component.sampleTime(component.getTime());
-              gizmo.dispose(); resize.dispose();
+              gizmo.dispose();
+              resize.dispose();
             }
             const second = sprite();
 
@@ -3239,9 +4007,15 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
             const editedPosition = item.transform.position.clone();
 
             expect(findMotionPaths(item)[0].path).not.deep.equals(original);
-            if (cancel) { gizmo.onKeyDown(key()); }
+            if (cancel) {
+              gizmo.onKeyDown(key());
+            }
             gizmo.onMouseUp(down(end)); component.sampleTime(component.getTime());
-            if (cancel) { expect(findMotionPaths(item)[0].path).deep.equals(original); } else { expect(item.transform.position.distance(editedPosition)).lessThan(1e-5); }
+            if (cancel) {
+              expect(findMotionPaths(item)[0].path).deep.equals(original);
+            } else {
+              expect(item.transform.position.distance(editedPosition)).lessThan(1e-5);
+            }
             gizmo.dispose(); resize.dispose();
           });
         }
@@ -3285,13 +4059,18 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
             gizmo.onMouseDrag(drag(start.clone().add(new Vector2(15, 10))));
             const displacement = item.transform.position.clone().subtract(beforePosition);
 
-            if (cancel) { gizmo.onKeyDown(key()); displacement.set(0, 0, 0); }
+            if (cancel) {
+              gizmo.onKeyDown(key());
+              displacement.set(0, 0, 0);
+            }
             gizmo.onMouseUp(down(start));
             const anchor = item.transform.anchor.clone();
 
             component.sampleTime(component.getTime());
             item.transform.getWorldMatrix().elements.forEach((value, axis) => expect(value).closeTo(beforeMatrix[axis], 1e-5));
-            if (cancel) { expect(clip.transformAnimationData).deep.equals(beforeData); }
+            if (cancel) {
+              expect(clip.transformAnimationData).deep.equals(beforeData);
+            }
             // Only the gesture's displacement is added to the path; later rotation/scale uses the current anchor.
             const endPosition = new Vector3(...beforePath[1][2]).add(displacement);
 
@@ -3314,14 +4093,20 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
         const resize = new ResizeSelectionGizmo(handler), gizmo = new TransformHandlesGizmo(handler, resize);
         let committed: { transformType?: TransformType, transformTypes?: TransformType[] } = {};
 
-        handler.on('actioncommit', event => { if ('transformType' in event) { committed = event; } });
+        handler.on('actioncommit', event => {
+          if ('transformType' in event) {
+            committed = event;
+          }
+        });
         resize.refreshWireframeBySelectedItems();
         const start = resize.wireframe.anchor.clone().add(new Vector2(40, 0));
         const moved = start.clone().add(new Vector2(20, 0));
 
         gizmo.onMouseDown(down(start)); gizmo.onMouseDrag(drag(moved));
         gizmo.onMouseDrag(drag(moved, false, true));
-        if (rotate) { gizmo.onMouseDrag(drag(moved.clone().add(new Vector2(0, 20)), false, true)); }
+        if (rotate) {
+          gizmo.onMouseDrag(drag(moved.clone().add(new Vector2(0, 20)), false, true));
+        }
         gizmo.onMouseUp(down(moved, { altPressed: true }));
         expect(committed.transformType).equals(rotate ? TransformType.MIXED : TransformType.TRANSLATION);
         expect(committed.transformTypes).deep.equals(rotate ? [TransformType.TRANSLATION, TransformType.ROTATION] : [TransformType.TRANSLATION]);
@@ -3442,7 +4227,9 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
 
           item.setParent(frame.item);
           handler.setActiveEditMode(new EffectsEditMode(handler, frame.item.getInstanceId()));
-        } else { handler.setActiveEditMode(new DefaultSelectionMode(handler)); }
+        } else {
+          handler.setActiveEditMode(new DefaultSelectionMode(handler));
+        }
         select(item); handler.setActiveTool(new MoveGizmoTool(handler));
         const editor = new DemoEditor(player, scene, handler, container);
 

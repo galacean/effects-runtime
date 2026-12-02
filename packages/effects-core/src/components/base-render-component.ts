@@ -82,7 +82,6 @@ export class MaskableGraphic extends RendererComponent implements Maskable {
       shader: {
         fragment: itemFrag,
         vertex: itemVert,
-        shared: true,
       },
     });
 

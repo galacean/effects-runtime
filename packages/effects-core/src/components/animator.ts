@@ -16,6 +16,15 @@ export class Animator extends Component {
   private graphAsset: AnimationGraphAsset | null = null;
 
   /**
+   * @hide
+   * 获取动画图实例
+   * @returns 动画图实例，尚未初始化时返回 null
+   */
+  getGraphInstance (): GraphInstance | null {
+    return this.graphInstance;
+  }
+
+  /**
    * 设置布尔类型参数
    * @param name - 参数名
    * @param value - 参数值

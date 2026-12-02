@@ -2,7 +2,7 @@ import type {
   Engine, HitTestBoxParams, HitTestCustomParams, HitTestSphereParams, Renderer,
 } from '@galacean/effects';
 import {
-  HitTestType, Behaviour, RendererComponent, VFXItem, effectsClass, spec, AnimationClip, math,
+  HitTestType, Behaviour, RendererComponent, Texture, VFXItem, effectsClass, spec, AnimationClip, math,
 } from '@galacean/effects';
 import type {
   ModelCameraComponentData, ModelItemBounding, ModelLightComponentData,
@@ -273,6 +273,8 @@ export class ModelSkyboxComponent extends RendererComponent {
    * 天空盒参数
    */
   data?: ModelSkyboxComponentData;
+  /** 可见背景的高清纹理，默认使用环境反射贴图。 */
+  backgroundTexture?: Texture;
   /**
    * 场景管理器
    */
@@ -291,65 +293,55 @@ export class ModelSkyboxComponent extends RendererComponent {
   }
 
   /**
-   * 组件开始，需要创建内部对象和添加到场景管理器中
+   * 创建本次进入场景时使用的天空盒数据
    */
-  override onStart (): void {
+  override onAwake (): void {
     this.createContent();
     this.priority = this.item.renderOrder;
+    this.setVisible(true);
+  }
+
+  override onEnable (): void {
+    super.onEnable();
     this.sceneManager = getSceneManager(this);
     this.sceneManager?.addItem(this.content);
-    this.setVisible(true);
-
-    if (this.content.skyboxMesh) {
-      this.materials = [this.content.skyboxMesh.material];
-    }
   }
 
-  /**
-   * 组件渲染，需要检查可见性
-   * @param renderer - 渲染器
-   * @returns
-   */
-  override render (renderer: Renderer) {
-    if (!this.getVisible() || !this.sceneManager) {
-      return;
-    }
-
-    this.maskProcessor.applyMasks(renderer, this);
-
-    this.content.render(this.sceneManager, renderer);
-  }
-
-  /**
-   * 组件销毁，需要重场景管理器中删除
-   */
-  override onDestroy (): void {
+  override onDisable (): void {
     this.sceneManager?.removeItem(this.content);
     this.sceneManager = undefined;
-    this.content.dispose();
+    super.onDisable();
   }
 
-  /**
-   * 反序列化，记录传入参数
-   * @param data - 组件参数
-   */
+  override render (renderer: Renderer) {
+    const scene = this.sceneManager;
+
+    if (!scene || scene.skybox !== this.content || !this.getVisible() || !this.content.renderable) { return; }
+
+    this.material = this.content.build(scene).material;
+    this.maskProcessor.applyMasks(renderer, this);
+    this.content.render(scene, renderer);
+  }
+
+  override onDestroy (): void {
+    this.content?.dispose();
+  }
+
   override fromData (data: ModelSkyboxComponentData): void {
     super.fromData(data);
-
-    data.diffuseImage = data.diffuseImage ? this.findObject(data.diffuseImage) : undefined;
-    data.specularImage = this.findObject(data.specularImage);
-    this.data = data;
+    this.data = {
+      ...data,
+      diffuseImage: data.diffuseImage && this.findObject(data.diffuseImage, Texture),
+      specularImage: this.findObject(data.specularImage, Texture),
+    };
+    if (this.content) {
+      this.content.setSource(this.data);
+      this.sceneManager?.configureSkybox(this.content);
+    }
   }
 
-  /**
-   * 创建内部对象
-   */
   createContent () {
-    if (this.data) {
-      const skyboxData = this.data;
-
-      this.content = new PSkybox(this.item.name, skyboxData, this);
-    }
+    this.content = new PSkybox(this.item.name, this.data, this);
   }
 
   /**
