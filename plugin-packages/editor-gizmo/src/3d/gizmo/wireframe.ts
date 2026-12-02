@@ -10,7 +10,7 @@ export function createWireframeMesh (engine: Engine, source: Geometry, sourceMat
   const material = Material.create(engine, {
     ...sourceMaterial.props,
     shader: {
-      vertex, fragment, macros: [['PREVIEW_BORDER', 1]] as ShaderMacros, shared: true,
+      vertex, fragment, macros: [['PREVIEW_BORDER', 1]] as ShaderMacros,
       name: 'model-wireframe',
       glslVersion: engine.displayServer.renderingDevice.gpuCapability.level === 2 ? GLSLVersion.GLSL3 : GLSLVersion.GLSL1,
     },

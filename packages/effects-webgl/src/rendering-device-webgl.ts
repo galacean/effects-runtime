@@ -1079,6 +1079,11 @@ export class RenderingDeviceWebGL extends RenderingDevice {
     this.setFloat4(uniform, value.x, value.y, value.z, value.w);
   }
 
+  setVector3Array (uniform: Nullable<WebGLUniformLocation>, array: number[]) {
+    if (!uniform || array.length % 3 !== 0) { return; }
+    this.gl.uniform3fv(uniform, array);
+  }
+
   setVector4Array (uniform: Nullable<WebGLUniformLocation>, array: number[]) {
     if (!uniform || array.length % 4 !== 0) { return; }
     this.gl.uniform4fv(uniform, array);
@@ -1099,15 +1104,13 @@ export class RenderingDeviceWebGL extends RenderingDevice {
     this.gl.uniformMatrix4fv(uniform, false, array);
   }
 
-  setTexture (uniform: Nullable<WebGLUniformLocation>, channel: number, texture: Texture) {
-    if (!uniform) { return; }
+  setTexture (channel: number, texture: Texture) {
     // 必须走 this.activeTexture / this.bindTexture 包装，以保持 activeTextureIndex / currentTextureBinding 缓存一致。
     // 否则后续 engine.bindTexture(sameTex) 会因缓存判定相同而跳过实际绑定，导致 texImage2D 写到错误纹理
     const glTex = texture.getGPUTexture() as GPUTextureWebGL;
 
     this.activeTexture(this.gl.TEXTURE0 + channel);
     this.bindTexture(glTex.target, glTex.textureBuffer);
-    this.gl.uniform1i(uniform, channel);
   }
 
   /**

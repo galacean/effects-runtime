@@ -350,10 +350,6 @@ export class PGlobalState {
    */
   isWebGL2: boolean;
   /**
-   * 是否共享 Shader
-   */
-  shaderShared: boolean;
-  /**
    * 运行时环境，编辑器模式或设备模式
    */
   runtimeEnv: string;
@@ -388,7 +384,6 @@ export class PGlobalState {
 
   private constructor () {
     this.isWebGL2 = false;
-    this.shaderShared = true;
     this.runtimeEnv = PLAYER_OPTIONS_ENV_EDITOR;
     this.compatibleMode = 'gltf';
     this.visBoundingBox = false;
@@ -401,7 +396,6 @@ export class PGlobalState {
    */
   reset () {
     this.isWebGL2 = false;
-    this.shaderShared = true;
     this.runtimeEnv = PLAYER_OPTIONS_ENV_EDITOR;
     this.compatibleMode = 'gltf';
     this.visBoundingBox = false;

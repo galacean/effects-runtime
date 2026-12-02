@@ -147,7 +147,7 @@ export class ContentObjectAssetEditor extends EditorWindow {
     let error: string | undefined;
 
     for (const shader of shaders) {
-      const variant = shaderLibrary.createShader({ vertex: shader.vertex, fragment: shader.fragment, name: library.entry(draft.id)?.name, shared: true });
+      const variant = shaderLibrary.createShader({ vertex: shader.vertex, fragment: shader.fragment, name: library.entry(draft.id)?.name });
 
       variant.unregisterObject(); shaderLibrary.compileShader(variant);
       if (variant.compileResult?.status !== ShaderCompileResultStatus.success) {
