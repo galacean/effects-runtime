@@ -158,6 +158,11 @@ export class MaterialState {
     this.stencilTest = value;
   }
 
+  setStencilMask (value: [front: number, back: number]): void {
+    this.setStencilReadMask(value);
+    this.setStencilWriteMask(value);
+  }
+
   setStencilReadMask (value: [front: number, back: number]) {
     if (this.stencilReadMask[0] === value[0] && this.stencilReadMask[1] === value[1]) {
       return;

@@ -46,7 +46,7 @@ export class RendererComponent extends Component {
     }
   }
 
-  override fromData (data: spec.RendererComponentData & { trackMatte?: spec.TrackMatteOptions }): void {
+  override fromData (data: spec.RendererComponentData): void {
     super.fromData(data);
     this.maskProcessor.loadTrackMatte(this.engine, data);
     if (data.materials !== undefined) {

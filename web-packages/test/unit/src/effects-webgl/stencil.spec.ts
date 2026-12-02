@@ -1,4 +1,4 @@
-import { Engine, Geometry, Material, TextureLoadAction, glContext, math } from '@galacean/effects-core';
+import { Engine, Geometry, Material, MaterialState, TextureLoadAction, glContext, math } from '@galacean/effects-core';
 import type { RenderingDeviceWebGL } from '@galacean/effects-webgl';
 
 const { expect } = chai;
@@ -62,28 +62,37 @@ void main() { gl_FragColor = uColor; }`,
     }
 
     it('keeps stencil read and write masks independent', () => {
-      material.stencilTest = true;
-      material.stencilReadMask = [1, 1];
-      material.setupStates(engine);
+      const state = new MaterialState();
+
+      state.setStencilTest(true);
+      state.setStencilMask([1, 1]);
+      state.apply(engine);
       expect(gl.getParameter(gl.STENCIL_VALUE_MASK)).equals(1);
       expect(gl.getParameter(gl.STENCIL_BACK_VALUE_MASK)).equals(1);
-      expect(gl.getParameter(gl.STENCIL_WRITEMASK)).equals(0xff);
-      expect(gl.getParameter(gl.STENCIL_BACK_WRITEMASK)).equals(0xff);
+      expect(gl.getParameter(gl.STENCIL_WRITEMASK)).equals(1);
+      expect(gl.getParameter(gl.STENCIL_BACK_WRITEMASK)).equals(1);
 
-      material.stencilWriteMask = [2, 4];
-      material.setupStates(engine);
+      state.setStencilWriteMask([2, 4]);
+      state.apply(engine);
 
       expect(gl.getParameter(gl.STENCIL_VALUE_MASK)).equals(1);
       expect(gl.getParameter(gl.STENCIL_BACK_VALUE_MASK)).equals(1);
       expect(gl.getParameter(gl.STENCIL_WRITEMASK)).equals(2);
       expect(gl.getParameter(gl.STENCIL_BACK_WRITEMASK)).equals(4);
 
-      material.stencilReadMask = [8, 8];
-      material.setupStates(engine);
+      state.setStencilReadMask([8, 8]);
+      state.apply(engine);
       expect(gl.getParameter(gl.STENCIL_VALUE_MASK)).equals(8);
       expect(gl.getParameter(gl.STENCIL_BACK_VALUE_MASK)).equals(8);
       expect(gl.getParameter(gl.STENCIL_WRITEMASK)).equals(2);
       expect(gl.getParameter(gl.STENCIL_BACK_WRITEMASK)).equals(4);
+
+      state.setStencilMask([8, 8]);
+      state.apply(engine);
+      expect(gl.getParameter(gl.STENCIL_VALUE_MASK)).equals(8);
+      expect(gl.getParameter(gl.STENCIL_BACK_VALUE_MASK)).equals(8);
+      expect(gl.getParameter(gl.STENCIL_WRITEMASK)).equals(8);
+      expect(gl.getParameter(gl.STENCIL_BACK_WRITEMASK)).equals(8);
     });
 
     it('compares selected stencil bits without writing when the write mask is zero', () => {
