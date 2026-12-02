@@ -1,37 +1,42 @@
-import { Transform, Geometry, glContext, type Engine, type Material, type Renderer } from '@galacean/effects';
-import { createEditorPrimitivesMaterial } from './editor-primitives-material';
+import { Geometry, Material, glContext, math, type Engine, type Renderer } from '@galacean/effects';
+import type { Editor3D } from '../editor-3d';
+import vertex from '../rendering/grid.vert.glsl';
+import fragment from '../rendering/grid.frag.glsl';
 import { Gizmo3D } from './gizmo-3d';
 
 /** World-space floor grids drawn with scene depth in the editor overlay. */
 export class GridGizmo extends Gizmo3D {
-  private geometries: { geometry: Geometry, material: Material }[] = [];
-  private readonly transform = new Transform();
+  private readonly geometry: Geometry;
+  private readonly material: Material;
 
-  override update (): void {
-    if (this.geometries.length) { return; }
-    this.transform.setRotation(90, 0, 0);
-    this.geometries = [50, 200].map(parts => {
-      const geometry = createGridGeometry(this.owner.engine, 100, parts);
-      const material = createEditorPrimitivesMaterial(this.owner.engine, [0.5, 0.5, 0.5], 0.5);
-
-      return { geometry, material };
+  constructor (owner: Editor3D) {
+    super(owner);
+    this.geometry = Geometry.create(owner.engine, {
+      attributes: { a_Position: { size: 2, data: new Float32Array([-1, -1, 3, -1, -1, 3]) } },
+      mode: glContext.TRIANGLES, drawCount: 3,
     });
+    this.material = Material.create(owner.engine, { shader: { name: 'EditorGrid', vertex, fragment } });
+    this.material.setVector4('_GridColor', new math.Vector4(0.5, 0.5, 0.5, 0.5));
+    this.material.depthTest = true;
+    this.material.depthFunc = glContext.LEQUAL;
+    this.material.depthMask = false;
+    this.material.stencilTest = false;
+    this.material.culling = false;
+    this.material.blending = true;
+    this.material.blendFunction = [glContext.SRC_ALPHA, glContext.ONE_MINUS_SRC_ALPHA, glContext.ONE, glContext.ONE_MINUS_SRC_ALPHA];
   }
 
   override draw (renderer: Renderer): void {
-    if (this.visible) {
-      for (const { geometry, material } of this.geometries) {
-        renderer.drawGeometry(geometry, this.transform.getWorldMatrix(), material);
-      }
-    }
+    const camera = this.owner.composition?.camera;
+
+    if (!this.visible || !camera) { return; }
+    this.material.setMatrix('_InverseViewProjection', camera.getInverseViewProjectionMatrix());
+    renderer.drawGeometry(this.geometry, math.Matrix4.IDENTITY, this.material);
   }
 
   override dispose (): void {
-    for (const { geometry, material } of this.geometries) {
-      geometry.dispose();
-      material.dispose();
-    }
-    this.geometries.length = 0;
+    this.geometry.dispose();
+    this.material.dispose();
     super.dispose();
   }
 }

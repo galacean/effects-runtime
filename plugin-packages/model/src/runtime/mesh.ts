@@ -909,6 +909,8 @@ export class PSubMesh {
           material.setTexture('_SpecularEnvLow', environment.lodTextureLow!);
         } else {
           material.setTexture('_SpecularEnvSampler', environment);
+          material.setTexture('_SpecularEnvHigh', environment);
+          material.setTexture('_SpecularEnvLow', environment);
         }
       } else {
         material.disableMacro('USE_IBL');

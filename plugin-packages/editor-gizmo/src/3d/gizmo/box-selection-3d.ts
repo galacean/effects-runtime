@@ -1,8 +1,6 @@
-import type { math } from '@galacean/effects';
-import { MouseButton, type VFXItem, type InputEventMouseButton, type InputEventMouseMotion } from '@galacean/effects';
+import { math, MouseButton, RendererComponent, type VFXItem, type InputEventMouseButton, type InputEventMouseMotion } from '@galacean/effects';
 import type { Point2 } from '../../math/types';
 import type { Editor3D } from '../editor-3d';
-import { getItemWorldBoundsCorners } from '../viewport/item-bounds';
 
 interface MarqueeRect {
   readonly left: number,
@@ -62,20 +60,55 @@ export class BoxSelection3D {
   }
 
   private itemsInRect (rect: MarqueeRect): VFXItem[] {
-    const hits: VFXItem[] = [];
+    const composition = this.viewport.composition;
 
-    for (const item of this.viewport.getSelectionCandidates()) {
-      const points = getItemWorldBoundsCorners([item]).map(point => this.viewport.project(point)).filter((point): point is math.Vector2 => !!point);
+    if (!composition) { return []; }
+    const candidates = new Set(this.viewport.getSelectionCandidates());
+    const hits = new Set<VFXItem>();
 
-      if (!points.length) { continue; }
-      const xs = points.map(p => p.x), ys = points.map(p => p.y);
+    for (const item of composition.items) {
+      let candidate: VFXItem | undefined = item;
 
-      if (Math.min(...xs) <= rect.right && Math.max(...xs) >= rect.left && Math.min(...ys) <= rect.bottom && Math.max(...ys) >= rect.top) {
-        hits.push(item);
+      // Resolve geometry to its nearest selectable ancestor, matching pointer picking.
+      while (candidate && !candidates.has(candidate)) {
+        if (!candidate.isActive || !candidate.isVisible) {
+          candidate = undefined;
+
+          break;
+        }
+        candidate = candidate.parent;
+      }
+      if (!candidate || hits.has(candidate)) { continue; }
+      if (item.getComponents(RendererComponent).some(renderer => renderer.enabled && this.intersectsRect(renderer, rect))) {
+        hits.add(candidate);
       }
     }
 
-    return hits;
+    return Array.from(hits);
+  }
+
+  private intersectsRect (renderer: RendererComponent, rect: MarqueeRect): boolean {
+    const bounds = renderer.getBoundingBox();
+
+    if (bounds.isEmpty()) { return false; }
+    const matrix = renderer.transform.getWorldMatrix();
+    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+
+    for (const x of [bounds.min.x, bounds.max.x]) {
+      for (const y of [bounds.min.y, bounds.max.y]) {
+        for (const z of [bounds.min.z, bounds.max.z]) {
+          const point = this.viewport.project(new math.Vector3(x, y, z).applyMatrix(matrix));
+
+          if (!point) { continue; }
+          left = Math.min(left, point.x);
+          top = Math.min(top, point.y);
+          right = Math.max(right, point.x);
+          bottom = Math.max(bottom, point.y);
+        }
+      }
+    }
+
+    return left <= rect.right && right >= rect.left && top <= rect.bottom && bottom >= rect.top;
   }
 
   cancel (): void {

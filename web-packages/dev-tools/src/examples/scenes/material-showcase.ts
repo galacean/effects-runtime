@@ -4,6 +4,7 @@ import { createPrimitiveGeometry, PrimitiveType } from '@galacean/effects-plugin
 const gridSize = 7;
 const sphereRadius = 0.7;
 const spacing = 2;
+const galleryOffsetX = -40;
 
 /** Store one sphere geometry shared by every material sample. */
 function createSphereGeometryData (engine: Engine): spec.GeometryData {
@@ -44,13 +45,16 @@ function createSphereGeometryData (engine: Engine): spec.GeometryData {
 }
 
 function createMaterialData (metallic: number, roughness: number): spec.MaterialData {
+  // The material input is gamma encoded; its linear reflectance is 0.9.
+  const baseColor = Math.pow(0.9, 1 / 2.2);
+
   return {
-    id: generateGUID(), name: 'Metallic ' + metallic.toFixed(2) + ' / Roughness ' + roughness.toFixed(2), dataType: spec.DataType.Material,
+    id: generateGUID(), name: 'White / Metallic ' + metallic.toFixed(2) + ' / Roughness ' + roughness.toFixed(2), dataType: spec.DataType.Material,
     shader: { id: spec.BuiltinObjectGUID.PBRShader },
     stringTags: { RenderType: spec.RenderType.Opaque, RenderFace: spec.RenderFace.Front },
     macros: [], ints: {}, vector4s: {}, textures: {},
     floats: { ZWrite: 1, ZTest: 1, _MetallicFactor: metallic, _RoughnessFactor: roughness },
-    colors: { _BaseColorFactor: { r: 0.95, g: 0.71, b: 0.32, a: 1 } },
+    colors: { _BaseColorFactor: { r: baseColor, g: baseColor, b: baseColor, a: 1 } },
   };
 }
 
@@ -67,13 +71,17 @@ function addItem (scene: spec.JSONScene, name: string, type: spec.ItemType, sibl
   return item;
 }
 
-/** Compare roughness along X and metallic along Z, with a constant base color. */
+/** Keep the 3D samples outside the initial 2D view. */
 export function addMaterialShowcase (scene: spec.JSONScene, engine: Engine): void {
   const composition = scene.compositions[0];
   const gallery = addItem(scene, 'Metallic / Roughness', spec.ItemType.null, composition.children!);
   const geometry = createSphereGeometryData(engine);
   const center = (gridSize - 1) / 2;
 
+  gallery.transform = {
+    position: { x: galleryOffsetX, y: 0, z: 0 },
+    eulerHint: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 },
+  };
   scene.geometries.push(geometry);
   for (let rowIndex = 0; rowIndex < gridSize; rowIndex++) {
     const metallic = rowIndex / (gridSize - 1);
@@ -111,13 +119,16 @@ export function addMaterialShowcase (scene: spec.JSONScene, engine: Engine): voi
   };
 
   light.transform = {
-    position: { x: 0, y: 4, z: 0 }, eulerHint: { x: -35, y: -35, z: 0 }, scale: { x: 1, y: 1, z: 1 },
+    position: { x: galleryOffsetX, y: 4, z: 0 }, eulerHint: { x: -35, y: -35, z: 0 }, scale: { x: 1, y: 1, z: 1 },
   };
   light.components.push({ id: component.id });
   scene.components.push(component);
   composition.name = 'PBR Material Grid';
   composition.previewSize = [1280, 960];
-  composition.camera.position = [10, 12, 18];
-  composition.camera.rotation = [-29, 29, 0];
-  composition.camera.far = 100;
+  composition.camera.position = [galleryOffsetX + 20, 12, 18];
+  composition.camera.rotation = [-24, 48, 0];
+  composition.camera.fov = 90;
+  composition.camera.clipMode = spec.CameraClipMode.portrait;
+  composition.camera.near = 0.1;
+  composition.camera.far = 10000;
 }
