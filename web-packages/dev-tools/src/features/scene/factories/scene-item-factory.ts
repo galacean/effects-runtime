@@ -1,4 +1,5 @@
 import { generateGUID, spec } from '@galacean/effects';
+import { defaultSkyboxOptions } from './default-skybox';
 
 export interface SceneItemOptions { type: spec.ItemType, label: string }
 
@@ -51,8 +52,7 @@ export function createSceneItemData (entry: SceneItemOptions, duration: number):
     components.push(component(spec.DataType.MeshComponent, { geometry: { id: geometry.id }, materials: [{ id: material.id }],
       interaction: { type: spec.ModelBoundingType.box, center: [0, 0, 0], size: [1, 1, 1] } }));
   } else if (entry.type === spec.ItemType.skybox) {
-    components.push(component(spec.DataType.SkyboxComponent, { renderable: false, intensity: 1, reflectionsIntensity: 1,
-      irradianceCoeffs: new Array(27).fill(0), specularImageSize: 0, specularMipCount: 0 }));
+    components.push(component(spec.DataType.SkyboxComponent, defaultSkyboxOptions));
   } else if (entry.type === spec.ItemType.interact) {
     components.push(component(spec.DataType.InteractComponent, interaction));
   } else if (entry.type === spec.ItemType.tree) {

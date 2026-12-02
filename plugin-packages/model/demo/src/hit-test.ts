@@ -27,8 +27,6 @@ async function getCurrentScene () {
     gltf: {
       resource: url,
       compatibleMode: 'tiny3d',
-      skyboxType: 'NFT',
-      skyboxVis: true,
     },
     effects: {
       duration: duration,

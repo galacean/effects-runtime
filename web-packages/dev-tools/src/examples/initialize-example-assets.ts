@@ -5,10 +5,10 @@ import { validateAssetWrite } from '../features/assets/storage/asset-write-valid
 import type { WorkspaceRepository } from '../features/assets/storage/workspace-repository';
 import { DEFAULT_PROJECT_ID } from '../features/projects/project-types';
 import { requestResult } from '../platform/browser-storage/indexeddb';
-import { createVectorStrokeScene } from './scenes/vector-stroke-scene';
+import { createDefaultDemoScene } from './scenes/default-scene';
 
 const EXAMPLE_SCENES = [
-  { key: 'vector-stroke', revision: 6, name: 'Vector Strokes', create: createVectorStrokeScene },
+  { key: 'vector-stroke', revision: 9, name: 'Vector Strokes', create: createDefaultDemoScene },
 ];
 
 interface ExampleSetting { value: string | { id: string, revision: number, updatedAt?: number } }

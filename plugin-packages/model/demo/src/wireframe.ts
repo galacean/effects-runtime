@@ -66,7 +66,7 @@ class ModelWireframePass extends RenderPass {
   constructor (renderer: Renderer, private readonly feature: ModelWireframeRenderer) {
     super(renderer);
     this.name = 'model-wireframe';
-    this.renderPassEvent = RenderPassEvent.AfterRenderingObjects;
+    this.renderPassEvent = RenderPassEvent.AfterRenderingTransparents;
   }
 
   override execute (renderer: Renderer): void { this.feature.draw(renderer); }

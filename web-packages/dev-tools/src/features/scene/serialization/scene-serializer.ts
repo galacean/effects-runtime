@@ -141,7 +141,7 @@ export class SceneSerializer {
     const type = object instanceof UICanvas ? 'UICanvas' : this.componentType(object) ?? object.constructor.name;
     let id: string = object.definition.id || (object instanceof Component && object.item ? this.id(object.item) + ':' + type : object.getInstanceId());
 
-    if (this.objects.get(id)?.isRegistered && this.objects.get(id) !== object) {
+    if (!isResource(object) && this.objects.get(id)?.isRegistered && this.objects.get(id) !== object) {
       id = object.getInstanceId();
     }
     this.ids.set(object, id); this.objects.set(id, object);

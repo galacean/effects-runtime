@@ -1,6 +1,6 @@
 /* eslint-disable padding-line-between-statements */
-import type { Geometry, VertexBuffer } from '@galacean/effects';
-import { AssetManager, Player, Texture, spec, math, Engine, Material, SceneLoader } from '@galacean/effects';
+import type { Geometry, VertexBuffer, SphericalPolynomial } from '@galacean/effects';
+import { AssetManager, Player, Texture, spec, math, Engine, Material, SceneLoader, TextureSourceType } from '@galacean/effects';
 import type { ModelCameraComponent, ModelLightComponent, ModelSkyboxComponent } from '@galacean/effects-plugin-model';
 import {
   PEntity, PObject, PLightType, PMaterialType, PObjectType, PTransform, PCamera, PLight,
@@ -715,7 +715,17 @@ describe('渲染插件单测', function () {
   it('Skybox 测试', () => {
     const canvas = document.createElement('canvas');
     const engine = new Engine(canvas);
-    const specularTexture = Texture.create(engine, { data: { data: new Uint8Array(), width: 2, height: 2 } });
+    const sphericalPolynomial: SphericalPolynomial = {
+      x: [1, 2, 3], y: [4, 5, 6], z: [0, 0, 0],
+      xx: [1, 1, 1], yy: [1, 1, 1], zz: [1, 1, 1],
+      yz: [0, 0, 0], zx: [0, 0, 0], xy: [0, 0, 0],
+    };
+    const face = { data: new Uint8Array(16), width: 2, height: 2 };
+    const environmentTexture = Texture.create(engine, {
+      target: 34067, sourceType: TextureSourceType.data, isRGBD: false,
+      cube: [face, face, face, face, face, face],
+      environment: { sphericalPolynomial, lodGenerationScale: 0.8, lodGenerationOffset: 0 },
+    });
     const brdfLUTTexture = Texture.create(engine, { data: { data: new Uint8Array(), width: 2, height: 2 } });
     const options = {
       id: '003',
@@ -725,10 +735,7 @@ describe('渲染插件单测', function () {
       renderable: true,
       intensity: 3.45,
       reflectionsIntensity: 1.23,
-      irradianceCoeffs: [1, 2, 3, 4, 5, 6],
-      specularImage: specularTexture,
-      specularImageSize: 128,
-      specularMipCount: 6,
+      environmentTexture,
     };
     const skybox = new PSkybox('skybox1', options, { item: { renderOrder: 123 } } as unknown as ModelSkyboxComponent);
     skybox.setup(brdfLUTTexture);
@@ -737,10 +744,9 @@ describe('渲染插件单测', function () {
     expect(skybox.name).to.eql('skybox1');
     expect(skybox.intensity).to.eql(3.45);
     expect(skybox.reflectionsIntensity).to.eql(1.23);
-    expect(skybox.irradianceCoeffs).to.eql([[1, 2, 3], [4, 5, 6]]);
-    expect(skybox.specularImage).to.eql(specularTexture);
-    expect(skybox.specularImageSize).to.eql(128);
-    expect(skybox.specularMipCount).to.eql(6);
+    expect(skybox.sphericalPolynomial).to.eql(sphericalPolynomial);
+    expect(skybox.environmentTexture).to.equal(environmentTexture);
+    expect(skybox.mipCount).to.eql(2);
 
     engine.dispose();
   });

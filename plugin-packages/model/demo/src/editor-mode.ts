@@ -1,6 +1,6 @@
 import type { Player } from '@galacean/effects';
 import { math, spec } from '@galacean/effects';
-import { CameraGestureHandlerImp, PSkyboxCreator, PSkyboxType } from '@galacean/effects-plugin-model';
+import { CameraGestureHandlerImp } from '@galacean/effects-plugin-model';
 import { LoaderImplEx } from '../../src/helper';
 import { ModelWireframeRenderer } from './wireframe';
 
@@ -78,22 +78,6 @@ async function getCurrentScene () {
     scale: [1, 1, 1],
     duration: duration,
     endBehavior: spec.EndBehavior.restart,
-  });
-
-  const skyboxParams = PSkyboxCreator.getSkyboxParams(PSkyboxType.NFT);
-
-  const specularImageList = skyboxParams.specularImage;
-  const diffuseImageList = specularImageList[specularImageList.length - 1];
-
-  loader.addSkybox({
-    type: 'url',
-    renderable: false,
-    intensity: 1,
-    reflectionsIntensity: 1,
-    diffuseImage: diffuseImageList,
-    specularImage: specularImageList,
-    specularImageSize: Math.pow(2, specularImageList.length - 1),
-    specularMipCount: specularImageList.length,
   });
 
   const { jsonScene } = loader.getLoadResult();

@@ -20,11 +20,6 @@
 #endif
 
 
-#ifdef USE_HDR
-#extension GL_OES_texture_float : enable
-#extension GL_OES_texture_float_linear : enable
-#endif
-
 #ifdef GL_FRAGMENT_PRECISION_HIGH
   precision highp float;
 #else
@@ -137,63 +132,64 @@ struct MaterialInfo
     }
 #endif
 
-#ifdef IRRADIANCE_COEFFICIENTS
-vec3 getIrradiance( vec3 norm, SHCoefficients c ) {
-    float x = norm.x;
-    float y = norm.y;
-    float z = norm.z;
-    float c1 = 0.429043;
-    float c2 = 0.511664;
-    float c3 = 0.743125;
-    float c4 = 0.886227;
-    float c5 = 0.247708;
-    vec3 irradiance =
-    c1 * c.l22 * (x * x - y * y) +
-    c3 * c.l20 * (z * z) +
-    c4 * c.l00 -
-    c5 * c.l20 +
-    2.0 * c1 * (c.l2m2 * x * y + c.l21 * x * z + c.l2m1 * y * z) +
-    2.0 * c2 * (c.l11 * x + c.l1m1 * y + c.l10 * z);
-    return irradiance;
-}
-#endif
-
 // Calculation of the lighting contribution from an optional Image Based Light source.
 // Precomputed Environment Maps are required uniform inputs and are computed as outlined in [1].
 // See our README.md on Environment Maps [3] for additional discussion.
 #ifdef USE_IBL
+vec3 getEnvironmentIrradiance(vec3 normal)
+{
+    return _SphericalPolynomial.x * normal.x
+        + _SphericalPolynomial.y * normal.y
+        + _SphericalPolynomial.z * normal.z
+        + _SphericalPolynomial.xx * normal.x * normal.x
+        + _SphericalPolynomial.yy * normal.y * normal.y
+        + _SphericalPolynomial.zz * normal.z * normal.z
+        + _SphericalPolynomial.yz * normal.y * normal.z
+        + _SphericalPolynomial.zx * normal.z * normal.x
+        + _SphericalPolynomial.xy * normal.x * normal.y;
+}
+
+vec4 sampleEnvironment(vec3 direction, float lod)
+{
+#ifdef ENVIRONMENT_LOD_FALLBACK
+    float lodBlend = clamp(lod / log2(_EnvironmentLod.x), 0.0, 1.0) * 2.0;
+    vec4 middleSample = textureCube(_SpecularEnvSampler, direction);
+
+    if (lodBlend < 1.0)
+    {
+        vec4 highSample = textureCube(_SpecularEnvHigh, direction);
+
+        return mix(highSample, middleSample, lodBlend);
+    }
+
+    vec4 lowSample = textureCube(_SpecularEnvLow, direction);
+
+    return mix(middleSample, lowSample, lodBlend - 1.0);
+#else
+    float mipLevel = clamp(lod * _EnvironmentLod.y + _EnvironmentLod.z, 0.0, float(_MipCount));
+
+    return _textureCubeLodEXT(_SpecularEnvSampler, direction, mipLevel);
+#endif
+}
+
 vec3 getIBLContribution(MaterialInfo materialInfo, vec3 n, vec3 v)
 {
     float NdotV = clamp(dot(n, v), 0.0, 1.0);
-
-    float lod = clamp(materialInfo.perceptualRoughness * float(_MipCount), 0.0, float(_MipCount));
+    float alphaG = materialInfo.perceptualRoughness * materialInfo.perceptualRoughness + 0.0005;
+    float lod = log2(_EnvironmentLod.x * alphaG);
     vec3 reflection = normalize(reflect(-v, n));
 
     vec2 brdfSamplePoint = clamp(vec2(NdotV, materialInfo.perceptualRoughness), vec2(0.0, 0.0), vec2(1.0, 1.0));
     // retrieve a scale and bias to F0. See [1], Figure 3
     vec2 brdf = texture2D(_brdfLUT, brdfSamplePoint).rg;
-    //vec4 diffuseSample = textureCube(_DiffuseEnvSampler, n);
-    vec4 diffuseColor = vec4(1.0,0.0,0.0,1.0);
-    #ifdef IRRADIANCE_COEFFICIENTS
-    vec3 irradiance = getIrradiance( n, _shCoefficients );
-    diffuseColor = vec4(irradiance,1.0);
-    #else
-    diffuseColor = textureCube(_DiffuseEnvSampler, n);
-    #endif
 
-#ifdef USE_TEX_LOD
-    vec4 specularSample = _textureCubeLodEXT(_SpecularEnvSampler, reflection, lod);
+    vec3 diffuseLight = getEnvironmentIrradiance(n);
+    vec4 specularSample = sampleEnvironment(reflection, lod);
+
+#ifdef REFLECTION_RGBD
+    vec3 specularLight = pow(specularSample.rgb, vec3(2.2)) / specularSample.a;
 #else
-    vec4 specularSample = textureCube(_SpecularEnvSampler, reflection, lod);
-#endif
-
-#ifdef USE_HDR
-    // Already linear.
-    vec3 diffuseLight = diffuseColor.rgb;
     vec3 specularLight = specularSample.rgb;
-#else
-    vec3 diffuseLight = SRGBtoLINEAR(diffuseColor).rgb;
-    vec3 specularLight = SRGBtoLINEAR(specularSample).rgb;
 #endif
 
     vec3 diffuse = diffuseLight * materialInfo.diffuseColor;

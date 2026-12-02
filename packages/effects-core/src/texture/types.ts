@@ -3,6 +3,29 @@ import type * as spec from '@galacean/effects-specification';
 type DataRange = [start: number, length: number];
 type ImageSource = HTMLImageElement | HTMLCanvasElement;
 
+export interface SphericalPolynomial {
+  x: spec.vec3,
+  y: spec.vec3,
+  z: spec.vec3,
+  xx: spec.vec3,
+  yy: spec.vec3,
+  zz: spec.vec3,
+  yz: spec.vec3,
+  zx: spec.vec3,
+  xy: spec.vec3,
+}
+
+export interface EnvironmentTextureData {
+  sphericalPolynomial: SphericalPolynomial,
+  lodGenerationScale: number,
+  lodGenerationOffset: number,
+}
+
+export interface TextureCubeJSONOptions extends spec.SerializedTextureCube {
+  isRGBD?: boolean,
+  environment?: EnvironmentTextureData,
+}
+
 export enum TextureLoadAction {
   whatever = 0,
   //preserve previous attachment
@@ -102,6 +125,7 @@ export type TextureFactorySourceFrom =
   | TextureFactorySourceFromCompressed;
 
 export interface TextureConfigOptions extends spec.TextureConfigOptionsBase {
+  isRGBD?: boolean,
   sourceFrom?: TextureFactorySourceFrom,
 }
 
@@ -109,18 +133,20 @@ export interface TextureOptionsBase extends TextureConfigOptions, spec.TextureFo
 }
 
 export interface TextureCubeSourceOptionsImage extends TextureOptionsBase {
+  environment?: EnvironmentTextureData,
   sourceType: TextureSourceType.image | TextureSourceType.data,
   target: WebGLRenderingContext['TEXTURE_CUBE_MAP'],
   cube: TextureSourceCubeData,
 }
 
 export interface TextureCubeSourceOptionsImageMipmaps extends TextureOptionsBase {
+  environment?: EnvironmentTextureData,
   sourceType?: TextureSourceType.mipmaps,
   mipmaps: TextureSourceCubeData[],
   target: WebGLRenderingContext['TEXTURE_CUBE_MAP'],
 }
 
-export type TextureCubeSourceOptions = TextureCubeSourceOptionsImage | TextureCubeSourceOptionsImageMipmaps;
+export type TextureCubeSourceOptions = TextureCubeSourceOptionsImage | TextureCubeSourceOptionsImageMipmaps | TextureCubeSourceOptionsFramebuffer;
 
 export type TextureDataType = {
   data: spec.TypedArray,
@@ -160,10 +186,19 @@ export interface Texture2DSourceOptionsCompressed extends TextureOptionsBase {
   target?: WebGLRenderingContext['TEXTURE_2D'] | WebGLRenderingContext['TEXTURE_CUBE_MAP'],
 }
 
-export interface Texture2DSourceOptionsFramebuffer extends TextureOptionsBase {
+export interface TextureFramebufferOptions extends TextureOptionsBase {
   sourceType: TextureSourceType.framebuffer,
   data?: { width: number, height: number },
+  /** Number of mip levels allocated for rendering. Defaults to one. */
+  mipLevelCount?: number,
+}
+
+export interface Texture2DSourceOptionsFramebuffer extends TextureFramebufferOptions {
   target?: WebGLRenderingContext['TEXTURE_2D'],
+}
+
+export interface TextureCubeSourceOptionsFramebuffer extends TextureFramebufferOptions {
+  target: WebGLRenderingContext['TEXTURE_CUBE_MAP'],
 }
 
 export interface Texture2DSourceOptionsNone extends TextureOptionsBase {

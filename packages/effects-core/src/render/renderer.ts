@@ -9,7 +9,8 @@ import type { GPUFramebuffer } from './gpu-framebuffer';
 import { Geometry } from './geometry';
 import { VertexElementType } from './vertex-element-type';
 import { RenderingData } from './rendering-data';
-import { DrawObjectsPass } from './draw-objects-pass';
+import { DrawOpaquePass } from './draw-opaque-pass';
+import { DrawTransparentPass } from './draw-transparent-pass';
 import { BloomPass, ToneMappingPass } from './post-process-pass';
 import type { RendererFeature } from './renderer-feature';
 import type { RenderPass, RenderPassClearAction } from './render-pass';
@@ -18,15 +19,6 @@ import type { ShaderLibrary } from './shader';
 import type { Texture } from '../texture';
 import { math } from '..';
 import { glContext } from '../gl';
-
-const renderPassEvents: readonly RenderPassEvent[] = [
-  RenderPassEvent.BeforeRendering,
-  RenderPassEvent.BeforeRenderingObjects,
-  RenderPassEvent.AfterRenderingObjects,
-  RenderPassEvent.BeforeRenderingPostProcessing,
-  RenderPassEvent.AfterRenderingPostProcessing,
-  RenderPassEvent.AfterRendering,
-];
 
 // Blit shader 定义
 const BLIT_VERTEX_SHADER = `
@@ -59,7 +51,8 @@ export class Renderer {
 
   protected currentFramebuffer: GPUFramebuffer | null = null;
   protected disposed = false;
-  private readonly drawObjectsPass: DrawObjectsPass;
+  private readonly drawOpaquePass: DrawOpaquePass;
+  private readonly drawTransparentPass: DrawTransparentPass;
   private readonly bloomPass: BloomPass;
   private readonly toneMappingPass: ToneMappingPass;
   private readonly features: RendererFeature[] = [];
@@ -70,7 +63,8 @@ export class Renderer {
 
   constructor (public engine: Engine) {
     this.msaaSamples = engine.options.antialias === false ? 1 : 4;
-    this.drawObjectsPass = new DrawObjectsPass(this);
+    this.drawOpaquePass = new DrawOpaquePass(this);
+    this.drawTransparentPass = new DrawTransparentPass(this);
     this.bloomPass = new BloomPass(this, 7);
     this.toneMappingPass = new ToneMappingPass(this);
   }
@@ -221,16 +215,17 @@ export class Renderer {
 
     this.setFramebuffer(sceneTarget ?? cameraData.targetTexture ?? null);
 
-    this.executeCustomPasses(RenderPassEvent.BeforeRendering);
-    this.executeCustomPasses(RenderPassEvent.BeforeRenderingObjects);
-    this.executeRenderPass(this.drawObjectsPass);
-    this.executeCustomPasses(RenderPassEvent.AfterRenderingObjects);
+    this.executeCustomPasses(RenderPassEvent.BeforeRendering, RenderPassEvent.AfterRenderingOpaques);
+    this.executeRenderPass(this.drawOpaquePass);
+    this.executeCustomPasses(RenderPassEvent.AfterRenderingOpaques, RenderPassEvent.AfterRenderingTransparents);
+    this.executeRenderPass(this.drawTransparentPass);
+    this.executeCustomPasses(RenderPassEvent.AfterRenderingTransparents, RenderPassEvent.BeforeRenderingPostProcessing);
 
     if (sceneTarget) {
       this.resolveSceneTarget(sceneTarget);
     }
 
-    this.executeCustomPasses(RenderPassEvent.BeforeRenderingPostProcessing);
+    this.executeCustomPasses(RenderPassEvent.BeforeRenderingPostProcessing, RenderPassEvent.AfterRenderingPostProcessing);
 
     if (cameraData.postProcessEnabled) {
       this.executeRenderPass(this.bloomPass);
@@ -238,13 +233,13 @@ export class Renderer {
     }
 
     this.executeCustomPasses(RenderPassEvent.AfterRenderingPostProcessing);
-    this.executeCustomPasses(RenderPassEvent.AfterRendering);
 
     for (const pass of this.customRenderPassQueue) {
       pass.onCameraCleanup(this, data);
     }
 
-    this.drawObjectsPass.onCameraCleanup(this, data);
+    this.drawOpaquePass.onCameraCleanup(this, data);
+    this.drawTransparentPass.onCameraCleanup(this, data);
 
     if (cameraData.postProcessEnabled) {
       this.bloomPass.onCameraCleanup(this, data);
@@ -262,14 +257,10 @@ export class Renderer {
     this.setViewport(...previousViewport);
   }
 
-  /** Executes one insertion point, including offsets up to the next declared event. */
-  private executeCustomPasses (injectionPoint: RenderPassEvent): void {
-    const index = renderPassEvents.indexOf(injectionPoint);
-    // The final insertion point includes all remaining custom passes.
-    const endEvent: RenderPassEvent = renderPassEvents[index + 1] ?? Infinity;
-
+  /** Executes custom passes from startEvent up to, but excluding, endEvent. */
+  private executeCustomPasses (startEvent: RenderPassEvent, endEvent: RenderPassEvent = Infinity): void {
     for (const pass of this.customRenderPassQueue) {
-      if (pass.renderPassEvent >= injectionPoint && pass.renderPassEvent < endEvent) {
+      if (pass.renderPassEvent >= startEvent && pass.renderPassEvent < endEvent) {
         this.executeRenderPass(pass);
       }
     }
@@ -417,7 +408,8 @@ export class Renderer {
       return;
     }
 
-    this.drawObjectsPass.dispose();
+    this.drawOpaquePass.dispose();
+    this.drawTransparentPass.dispose();
     this.bloomPass.dispose();
     this.toneMappingPass.dispose();
     for (const feature of this.features) {

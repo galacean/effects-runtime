@@ -1,3 +1,4 @@
+import { spec } from '@galacean/effects';
 import type { MenuAction } from '../../../ui/controls/menu';
 import type { EditorIcon } from '../../../ui/icons/control-icons';
 import type { SceneItemPlacement } from '../operations/scene-item-operations';
@@ -17,6 +18,12 @@ export function createItemActions (target?: SceneItemPlacement): MenuAction[] {
   return [...new Set(entries.map(entry => entry.group))].map(group => ({ label: group, icon: categoryIcons[group], enabled,
     children: entries.filter(entry => entry.group === group).map(entry => ({ label: entry.label,
       icon: entry.icon,
-      action: () => { if (document === sceneWorkspace.current) { new SceneItemOperations(document!).create(entry, target); } } })),
+      action: () => {
+        if (document !== sceneWorkspace.current) { return; }
+        const operations = new SceneItemOperations(document!);
+
+        if (entry.type === spec.ItemType.skybox) { return operations.createSkybox(target); }
+        operations.create(entry, target);
+      } })),
   }));
 }

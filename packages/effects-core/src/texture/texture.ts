@@ -5,13 +5,14 @@ import { Asset } from '../asset';
 import { effectsClass } from '../decorators';
 import { TextureSourceType } from './types';
 import { getTextureSourceSize } from './utils';
-import type { TextureFactorySourceFrom, TextureSourceOptions, TextureDataType, TextureOptionsBase } from './types';
+import type { TextureFactorySourceFrom, TextureSourceOptions, TextureDataType, TextureOptionsBase, EnvironmentTextureData } from './types';
 import { glContext } from '../gl';
 import type { Engine } from '../engine';
 import { loadImage, loadVideo } from '../downloader';
 import { generateGUID, throwDestroyedError } from '../utils';
 import { logger } from '../utils/logger';
 import { VideoFrameTracker } from './video-frame-tracker';
+import { expandRGBDCubemap } from './rgbd-texture';
 
 let seed = 1;
 
@@ -44,6 +45,7 @@ export class Texture extends Asset {
   protected destroyed = false;
   protected offloaded: boolean;
   private gpuTexture?: GPUTexture;
+  private rgbd = false;
   /**
    * 仅持有 fromVideo 创建的视频源，外部传入和克隆的视频源由原所有者释放。
    */
@@ -132,6 +134,18 @@ export class Texture extends Asset {
 
   get isDestroyed (): boolean {
     return this.destroyed;
+  }
+
+  /** Whether the uploaded texture still requires RGBD decoding when sampled. */
+  get isRGBD (): boolean {
+    this.initialize();
+
+    return this.rgbd;
+  }
+
+  get environment (): EnvironmentTextureData | undefined {
+    return this.source.target === glContext.TEXTURE_CUBE_MAP && 'environment' in this.source
+      ? this.source.environment : undefined;
   }
 
   /**
@@ -236,8 +250,23 @@ export class Texture extends Asset {
     if (!this.gpuTexture?.isInitialized) {
       return;
     }
-    this.gpuTexture.update(this.source, options);
+    if (!this.prepareSource()) {
+      this.gpuTexture.update(this.source, options);
+    }
     this.markVideoFrameUploaded();
+  }
+
+  private prepareSource (): boolean {
+    const source = this.source;
+    const isRGBD = source.isRGBD === true;
+    const expanded = isRGBD
+      && source.target === glContext.TEXTURE_CUBE_MAP
+      && source.sourceType === TextureSourceType.mipmaps
+      && expandRGBDCubemap(this, source);
+
+    this.rgbd = isRGBD && !expanded;
+
+    return expanded;
   }
 
   /**
@@ -249,9 +278,9 @@ export class Texture extends Asset {
       return;
     }
     this.engine.effectsObjectServer.addTexture(this);
-    const gpuTexture = this.getGPUTexture();
-
-    gpuTexture.initialize(this.source);
+    if (!this.prepareSource()) {
+      this.getGPUTexture().initialize(this.source);
+    }
     this.markVideoFrameUploaded();
     this.release();
   }
@@ -265,7 +294,9 @@ export class Texture extends Asset {
   }
 
   restore (): void {
-    this.getGPUTexture().restore(this.source);
+    if (!this.prepareSource()) {
+      this.getGPUTexture().restore(this.source);
+    }
     this.markVideoFrameUploaded();
   }
 

@@ -45,8 +45,6 @@ export async function loadGLTFSceneECS (options: LoadGLTFSceneECSOptions) {
     gltf: {
       resource: options.url,
       compatibleMode: 'tiny3d',
-      skyboxType: 'NFT',
-      skyboxVis: true,
     },
     effects: {
       duration: duration,

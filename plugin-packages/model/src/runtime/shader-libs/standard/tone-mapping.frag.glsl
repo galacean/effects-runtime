@@ -1,4 +1,5 @@
 uniform float _Exposure;
+uniform bool _PostToneMapping;
 
 const float GAMMA = 2.2;
 const float INV_GAMMA = 1.0 / GAMMA;
@@ -61,6 +62,11 @@ vec3 toneMapACES(vec3 color)
 vec3 toneMap(vec3 color)
 {
     color *= _Exposure;
+
+    // The scene target uses gamma-encoded color; leave the tone curve to post processing.
+    if (_PostToneMapping) {
+        return LINEARtoSRGB(color);
+    }
 
 #ifdef TONEMAP_UNCHARTED
     return toneMapUncharted(color);

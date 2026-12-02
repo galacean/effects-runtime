@@ -58,18 +58,21 @@ export async function deserializeMipmapTexture (
     })));
 
     const loadedMipmaps = await Promise.all(jobs);
+    const first = mipmaps[0]?.[0];
+    const bin = Array.isArray(first) ? first[1][0] : undefined;
+    const file = bin === undefined ? undefined : files[bin];
+    const binarySource = file && mipmaps.every(mip => mip.every(pointer => Array.isArray(pointer) && pointer[1][0] === bin)) ? {
+      target, type: TextureSourceType.mipmaps, bin: file.url,
+      mipmaps: mipmaps.map(mip => mip.map(pointer => [pointer[1][1] ?? 0, pointer[1][2]])),
+    } : undefined;
 
     return {
       keepImageSource: false,
       ...textureOptions,
       ...{
         mipmaps: loadedMipmaps,
-        sourceFrom: {
-          target,
-          // bin,
-          type: TextureSourceType.mipmaps,
-          // mipmaps: mipmaps.map(mipmap => mipmap.map(pointer => [pointer[1][1], pointer[1][2]])),
-        },
+        sourceType: TextureSourceType.mipmaps,
+        sourceFrom: binarySource,
       } as TextureCubeSourceOptions,
     };
   } else {

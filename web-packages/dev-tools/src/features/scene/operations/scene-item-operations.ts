@@ -1,9 +1,10 @@
 import type { EffectsObject } from '@galacean/effects';
-import { Component, CompositionComponent, VFXItem, generateGUID, math } from '@galacean/effects';
+import { Component, CompositionComponent, VFXItem, generateGUID, math, spec } from '@galacean/effects';
 import { EditorSelection } from '../../../framework/selection/editor-selection';
 import type { SceneDocument } from '../document/scene-document';
 import type { SceneItemOptions } from '../factories/scene-item-factory';
 import { createSceneItemData } from '../factories/scene-item-factory';
+import { addDefaultSkyboxResources, loadDefaultSkyboxResources } from '../factories/default-skybox';
 import { sceneWorkspace } from '../scene-workspace';
 import { jsonData } from '../serialization/scene-values';
 import type { Data } from '../serialization/scene-values';
@@ -21,6 +22,21 @@ export interface SceneItemCopy {
 
 export class SceneItemOperations {
   constructor (readonly document: SceneDocument) { }
+
+  async createSkybox (target?: SceneItemPlacement): Promise<VFXItem | undefined> {
+    const resources = await loadDefaultSkyboxResources();
+
+    if (this.document !== sceneWorkspace.current) { return; }
+    const source = this.document.composition.sceneRoot.sourceScene!;
+    const cache = source.objectsDataCache ??= new Map();
+
+    addDefaultSkyboxResources(this.document.scene);
+    for (const texture of resources) {
+      if (!cache.has(texture.id!)) { cache.set(texture.id!, texture as spec.EffectsObjectData); }
+    }
+
+    return this.create({ type: spec.ItemType.skybox, label: 'Skybox' }, target);
+  }
 
   create (type: SceneItemOptions, target?: SceneItemPlacement, initialize?: (item: VFXItem) => void): VFXItem | undefined {
     let item: VFXItem | undefined;
@@ -43,6 +59,7 @@ export class SceneItemOperations {
       const instance = objectsById.get(definition.id);
 
       if (!(instance instanceof VFXItem)) { throw new Error(`Cannot instantiate item "${definition.id}".`); }
+      for (const object of objectsById.values()) { serializer.id(object); }
       instance.setParent(parent);
       instance.renderOrder = Math.ceil(Math.max(0, ...composition.items.filter(other => other !== instance).map(other => other.renderOrder))) + 1;
       for (const data of objects) {
