@@ -1,0 +1,68 @@
+web-packages/dev-tools/src/app/editor-application.ts
+  h_f2571758b99ad7 17,23,45
+web-packages/dev-tools/src/app/editor-main-toolbar.ts
+  h_f2571758b99ad7 1-55
+web-packages/dev-tools/src/app/layout/default-layout.ts
+  h_f2571758b99ad7 10
+web-packages/dev-tools/src/features/animation-clip/animation-clip-editor.ts
+  h_f2571758b99ad7 536,538-539,541-542,544
+web-packages/dev-tools/src/features/animation-clip/animation-clip-style.ts
+  h_f2571758b99ad7 13,20-21,23,28-31,44
+web-packages/dev-tools/src/features/animation-graph/animation-graph-editor.ts
+  h_f2571758b99ad7 12,86,88,90-92
+web-packages/dev-tools/src/features/animation-graph/model/nodes/flow-editor-node.ts
+  h_f2571758b99ad7 4,62-66
+web-packages/dev-tools/src/features/assets/editors/asset-editor-layout.ts
+  h_f2571758b99ad7 11,65-66,68,70-71
+web-packages/dev-tools/src/features/assets/editors/content-object-asset-editor.ts
+  h_f2571758b99ad7 186
+web-packages/dev-tools/src/features/assets/preview/image-preview-viewport.ts
+  h_f2571758b99ad7 19,21,27,65,69,71
+web-packages/dev-tools/src/features/assets/preview/material-preview-widget.ts
+  h_f2571758b99ad7 40,43,71
+web-packages/dev-tools/src/features/content-browser/content-browser-panel.ts
+  h_f2571758b99ad7 14,56,90,100-101,103,107,110-111,118,120-121,123,126,131,159,208,285,300
+web-packages/dev-tools/src/features/content-browser/content-sources-view.ts
+  h_f2571758b99ad7 3,20,59-63,66,72,89,93,98-100,105-116,119-126,128-129,146,148,151
+web-packages/dev-tools/src/features/hierarchy/hierarchy-panel.ts
+  h_f2571758b99ad7 11,72-74,80,85,87,319-320,322-324,327-333,338,340-341
+web-packages/dev-tools/src/features/scene/viewport/scene-toolbar.ts
+  h_f2571758b99ad7 3-4,8,11,29,33,35,54-56,65,70-71,76,80-84,87-93,95-101,106,114,119-123,125,145,149,153,156,166,172,176,178,180,185,189,228-241,245,252-253,273-285,342-345,348-351,360
+web-packages/dev-tools/src/features/scene/viewport/scene-tools.ts
+  h_f2571758b99ad7 8,25,28
+web-packages/dev-tools/src/features/sequencer/sequencer-panel.ts
+  h_f2571758b99ad7 133
+web-packages/dev-tools/src/features/sequencer/sequencer-style.ts
+  h_f2571758b99ad7 14
+web-packages/dev-tools/src/ui/asset-view/asset-view.ts
+  h_f2571758b99ad7 278
+web-packages/dev-tools/src/ui/controls/breadcrumb-bar.ts
+  h_f2571758b99ad7 9,19-20,35,63-65,77,79,81-82,90-91
+web-packages/dev-tools/src/ui/controls/menu.ts
+  h_f2571758b99ad7 321,329
+web-packages/dev-tools/src/ui/controls/toolbar.ts
+  h_f2571758b99ad7 2,7-8,57-77
+web-packages/dev-tools/src/ui/controls/tooltip.ts
+  h_f2571758b99ad7 51
+web-packages/dev-tools/src/ui/controls/window-title-bar.ts
+  h_f2571758b99ad7 21-22
+web-packages/dev-tools/src/ui/graph-editor/graph-editor-view.ts
+  h_f2571758b99ad7 92,105-108,113,135,175,181,193,199,201-202,220,222,228-230,232,399-404,406-407,507
+web-packages/dev-tools/src/ui/graph-editor/graph-style.ts
+  h_f2571758b99ad7 2,5-6,8,14-24
+web-packages/dev-tools/src/ui/icons/editor-icon-paths.ts
+  h_f2571758b99ad7 2-5,140-147
+web-packages/dev-tools/src/ui/theme/control-theme.ts
+  h_f2571758b99ad7 7,23,135-141,148-153,174-180,182-193
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "39b6b5611fa1c889572b601b79d76a5735f775fe",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
