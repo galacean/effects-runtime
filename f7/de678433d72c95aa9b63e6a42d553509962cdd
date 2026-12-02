@@ -1,0 +1,32 @@
+plugin-packages/ffd/demo/src/index.ts
+  s_7473ebe19ae635::t_cf9dec232b9155 3-2567
+  s_7473ebe19ae635::t_775c63bf3905d5 1-2,2568-2581
+web-packages/demo/src/ffd.ts
+  s_7473ebe19ae635::t_1afd788a69d698 1-2581
+plugin-packages/ffd/vite.config.js
+  s_7473ebe19ae635::t_775c63bf3905d5 15
+web-packages/demo/vite.config.js
+  s_7473ebe19ae635::t_cffbd5ec0b9176 25
+plugin-packages/ffd/demo/index.html
+  s_7473ebe19ae635::t_775c63bf3905d5 2,4-16,19-20
+web-packages/demo/index.html
+  s_7473ebe19ae635::t_cffbd5ec0b9176 22
+web-packages/demo/html/ffd.html
+  s_7473ebe19ae635::t_cffbd5ec0b9176 2,6,8-10,14,19-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f7de678433d72c95aa9b63e6a42d553509962cdd",
+  "prompts": {},
+  "sessions": {
+    "s_7473ebe19ae635": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a215fb-bb2e-7f31-88d8-023baacf45a7",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "澄弈 <chengyi.zzm@gmail.com>"
+    }
+  }
+}
