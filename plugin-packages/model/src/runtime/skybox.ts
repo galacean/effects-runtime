@@ -138,16 +138,13 @@ export class PSkybox extends PEntity {
     if (!this.visible || !this.renderable || !texture) { return; }
     const mesh = this.build(scene);
     const { projectionMatrix, viewMatrix } = scene.sceneStates;
-    const { cameraData, globalVolume } = renderer.renderingData;
 
-    mesh.material.enableMacro('TONEMAP_ACES');
     mesh.material.enableMacro('SKY_RGBD', texture.isRGBD);
 
     this.inverseViewProjection.copyFrom(projectionMatrix).multiply(this.viewRotation.extractRotation(viewMatrix)).invert();
     mesh.material.setMatrix('_InvViewProjectionMatrix', this.inverseViewProjection);
     mesh.material.setTexture('_SkyCubemap', texture);
-    mesh.material.setFloat('_Exposure', this.owner?.backgroundIntensity ?? 1);
-    mesh.material.setInt('_PostToneMapping', Number(!!(cameraData?.postProcessEnabled && globalVolume?.tonemapping.active)));
+    mesh.material.setFloat('_BackgroundIntensity', this.owner?.backgroundIntensity ?? 1);
     renderer.drawGeometry(mesh.geometry, Matrix4.IDENTITY, mesh.material);
   }
 

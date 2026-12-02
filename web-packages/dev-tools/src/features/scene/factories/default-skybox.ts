@@ -11,7 +11,7 @@ const bin: spec.BinaryFile = {
 
 export const defaultSkyboxOptions: Omit<ModelSkyboxComponentData, 'id' | 'item' | 'dataType'> = {
   renderable: true, intensity: 1, reflectionsIntensity: 1,
-  environmentTexture: { id: texture.id! }, backgroundIntensity: 1.3459482193,
+  environmentTexture: { id: texture.id! }, backgroundIntensity: 1,
 };
 
 /** Store the environment as ordinary scene resources so saving and reloading retain it. */

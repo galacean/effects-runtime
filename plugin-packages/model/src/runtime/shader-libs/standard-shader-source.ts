@@ -1,7 +1,6 @@
 import { ShaderFactory } from '@galacean/effects';
 import { default as animationVertGLSL } from './standard/animation.vert.glsl';
 import { default as extensionsFragGLSL } from './standard/extensions.frag.glsl';
-import { default as toneMappingFragGLSL } from './standard/tone-mapping.frag.glsl';
 import { default as texturesVertGLSL } from './standard/textures.vert.glsl';
 import { default as functionsFragGLSL } from './standard/functions.frag.glsl';
 import { default as shadowFragGLSL } from './standard/shadow.frag.glsl';
@@ -29,7 +28,6 @@ export namespace StandardShaderSource {
 
 ShaderFactory.registerInclude('animation.vert.glsl', animationVertGLSL);
 ShaderFactory.registerInclude('extensions.frag.glsl', extensionsFragGLSL);
-ShaderFactory.registerInclude('tone-mapping.frag.glsl', toneMappingFragGLSL);
 ShaderFactory.registerInclude('textures.vert.glsl', texturesVertGLSL);
 ShaderFactory.registerInclude('functions.frag.glsl', functionsFragGLSL);
 ShaderFactory.registerInclude('shadow.frag.glsl', shadowFragGLSL);

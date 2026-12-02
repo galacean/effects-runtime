@@ -185,13 +185,10 @@ export class PMesh extends PEntity {
    */
   override render (scene: PSceneManager, renderer: Renderer) {
     this.updateMaterial(scene);
-    const { cameraData, globalVolume } = renderer.renderingData;
-    const postToneMapping = !!(cameraData?.postProcessEnabled && globalVolume?.tonemapping.active);
 
     this.subMeshes.forEach((subMesh, index) => {
       const material = subMesh.getEffectsMaterial();
 
-      material.setInt('_PostToneMapping', Number(postToneMapping));
       renderer.drawGeometry(
         subMesh.getEffectsGeometry(),
         this.matrix,

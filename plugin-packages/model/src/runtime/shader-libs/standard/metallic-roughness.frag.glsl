@@ -28,7 +28,7 @@
 
 
 #include <extensions.frag.glsl>
-#include <tone-mapping.frag.glsl>
+#include "../../../../../../packages/effects-core/src/shader/color-space.glsl"
 #include <textures.vert.glsl>
 #include <functions.frag.glsl>
 #include <shadow-common.vert.glsl>
@@ -343,14 +343,14 @@ void main()
     vec3 f0 = vec3(0.04);
 
 #ifdef PREVIEW_BORDER
-    gl_FragColor = uPreviewColor;
+    gl_FragColor = vec4(sRGBToOutput(uPreviewColor.rgb), uPreviewColor.a);
     return;
 #endif
 
 #ifdef MATERIAL_SPECULARGLOSSINESS
 
 #ifdef HAS_SPECULAR_GLOSSINESS_MAP
-    vec4 sgSample = SRGBtoLINEAR(texture2D(_SpecularGlossinessSampler, getSpecularGlossinessUV()));
+    vec4 sgSample = sRGBToLinear(texture2D(_SpecularGlossinessSampler, getSpecularGlossinessUV()));
     perceptualRoughness = (1.0 - sgSample.a * _GlossinessFactor); // glossiness to roughness
     f0 = sgSample.rgb * _SpecularFactor; // specular
 #else
@@ -359,9 +359,9 @@ void main()
 #endif // ! HAS_SPECULAR_GLOSSINESS_MAP
 
 #ifdef HAS_DIFFUSE_MAP
-    baseColor = SRGBtoLINEAR(texture2D(_DiffuseSampler, getDiffuseUV())) * _DiffuseFactor;
+    baseColor = sRGBToLinear(texture2D(_DiffuseSampler, getDiffuseUV())) * _DiffuseFactor;
 #else
-    baseColor = SRGBtoLINEAR(_DiffuseFactor);
+    baseColor = sRGBToLinear(_DiffuseFactor);
 #endif // !HAS_DIFFUSE_MAP
 
     baseColor *= getVertexColor();
@@ -395,9 +395,9 @@ void main()
 
     // The albedo may be defined from a base texture or a flat color
 #ifdef HAS_BASE_COLOR_MAP
-    baseColor = SRGBtoLINEAR(texture2D(_BaseColorSampler, getBaseColorUV())) * _BaseColorFactor;
+    baseColor = sRGBToLinear(texture2D(_BaseColorSampler, getBaseColorUV())) * _BaseColorFactor;
 #else
-    baseColor = SRGBtoLINEAR(_BaseColorFactor);
+    baseColor = sRGBToLinear(_BaseColorFactor);
 #endif
 
     baseColor *= getVertexColor();
@@ -424,9 +424,9 @@ void main()
     #ifndef DEBUG_OUTPUT // no debug
         #ifdef ADD_FOG
             vec3 mixColor = getMixFogColor(baseColor.rgb);
-            vec4 fragColorUnlit = vec4(LINEARtoSRGB(mixColor) * baseColor.a, baseColor.a);
+            vec4 fragColorUnlit = vec4(linearToOutput(mixColor) * baseColor.a, baseColor.a);
         #else
-            vec4 fragColorUnlit = vec4(LINEARtoSRGB(baseColor.rgb) * baseColor.a, baseColor.a);
+            vec4 fragColorUnlit = vec4(linearToOutput(baseColor.rgb) * baseColor.a, baseColor.a);
         #endif
         gl_FragColor = fragColorUnlit;
     #else
@@ -447,7 +447,7 @@ void main()
         #endif
 
         #ifdef DEBUG_BASECOLOR
-            gl_FragColor.rgb = LINEARtoSRGB(baseColor.rgb);
+            gl_FragColor.rgb = linearToSRGB(baseColor.rgb);
         #endif
 
         #ifdef DEBUG_OCCLUSION
@@ -462,6 +462,7 @@ void main()
             gl_FragColor.rgb = vec3(baseColor.a);
         #endif
 
+        gl_FragColor.rgb = sRGBToOutput(gl_FragColor.rgb);
         gl_FragColor.a = 1.0;
     #endif
     return;
@@ -549,37 +550,20 @@ void main()
     color = mix(color, color * ao, _OcclusionStrength);
 #endif
 
-    vec3 emissive = vec3(0);
-/*#ifdef HAS_EMISSIVE_MAP
-    emissive = SRGBtoLINEAR(texture2D(_EmissiveSampler, getEmissiveUV())).rgb * _EmissiveFactor.rgb * _EmissiveIntensity;
-    color += emissive;
+    vec3 emissive = vec3(0.0);
+#ifdef HAS_EMISSIVE
+    emissive += _EmissiveFactor.rgb * _EmissiveIntensity;
+#endif
+#ifdef HAS_EMISSIVE_MAP
+    emissive += sRGBToLinear(texture2D(_EmissiveSampler, getEmissiveUV())).rgb * _EmissiveFactor.rgb * _EmissiveIntensity;
 #endif
 
-#ifdef HAS_EMISSIVE
-    color += _EmissiveFactor.rgb * _EmissiveIntensity;
-#endif*/
-
-#ifndef DEBUG_OUTPUT // no debug
-   // regular shading
-    #ifdef ADD_FOG
-        // 处理曝光
-        vec4 toneMapColor = SRGBtoLINEAR(vec4(toneMap(color), baseColor.a));
-        // 最终颜色处理完成后再添加雾
-        color = getMixFogColor(toneMapColor.rgb);
-        vec4 fragColorOut = vec4(LINEARtoSRGB(color.rgb) * baseColor.a, baseColor.a);
-    #else
-        color = toneMap(color) * baseColor.a;
-        // emmisive要放在tone mapping之后，否则会导致光影过弱
-        #ifdef HAS_EMISSIVE
-          color += _EmissiveFactor.rgb * _EmissiveIntensity;
-        #endif
-        #ifdef HAS_EMISSIVE_MAP
-          emissive = SRGBtoLINEAR(texture2D(_EmissiveSampler, getEmissiveUV())).rgb * _EmissiveFactor.rgb * _EmissiveIntensity;
-          color += emissive;
-        #endif
-        vec4 fragColorOut = vec4(color, baseColor.a);
-    #endif
-    gl_FragColor = fragColorOut;
+#ifndef DEBUG_OUTPUT
+    color += emissive;
+#ifdef ADD_FOG
+    color = getMixFogColor(color);
+#endif
+    gl_FragColor = vec4(linearToOutput(color) * baseColor.a, baseColor.a);
 #else // debug output
 
     #ifdef DEBUG_UV
@@ -599,7 +583,7 @@ void main()
     #endif
 
     #ifdef DEBUG_BASECOLOR
-        gl_FragColor.rgb = LINEARtoSRGB(baseColor.rgb);
+        gl_FragColor.rgb = linearToSRGB(baseColor.rgb);
     #endif
 
     #ifdef DEBUG_OCCLUSION
@@ -617,10 +601,10 @@ void main()
         #endif
 
         #ifdef HAS_EMISSIVE_MAP
-            emissive = SRGBtoLINEAR(texture2D(_EmissiveSampler, getEmissiveUV())).rgb * _EmissiveFactor.rgb * _EmissiveIntensity;
+            emissive = sRGBToLinear(texture2D(_EmissiveSampler, getEmissiveUV())).rgb * _EmissiveFactor.rgb * _EmissiveIntensity;
         #endif
 
-        gl_FragColor.rgb = LINEARtoSRGB(emissive);
+        gl_FragColor.rgb = linearToSRGB(emissive);
     #endif
 
     #ifdef DEBUG_F0
@@ -666,9 +650,10 @@ void main()
                 debugDiffuse += getIBLContribution(diffuseMaterialInfo, normal, view);
             #endif
         #endif
-        gl_FragColor.rgb = toneMap(debugDiffuse);
+        gl_FragColor.rgb = linearToSRGB(debugDiffuse);
     #endif
 
+    gl_FragColor.rgb = sRGBToOutput(gl_FragColor.rgb);
     gl_FragColor.a = 1.0;
 
 #endif // !DEBUG_OUTPUT

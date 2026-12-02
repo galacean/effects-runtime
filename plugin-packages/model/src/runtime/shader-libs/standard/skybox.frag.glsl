@@ -1,8 +1,9 @@
 precision highp float;
 
-#include <tone-mapping.frag.glsl>
+#include "../../../../../../packages/effects-core/src/shader/color-space.glsl"
 
 uniform samplerCube _SkyCubemap;
+uniform float _BackgroundIntensity;
 
 varying vec3 v_CameraDir;
 
@@ -16,6 +17,6 @@ void main()
     vec3 color = sampleColor.rgb;
 #endif
 
-    color = toneMap(color);
+    color = linearToOutput(color * _BackgroundIntensity);
     gl_FragColor = vec4(color, 1.0);
 }
