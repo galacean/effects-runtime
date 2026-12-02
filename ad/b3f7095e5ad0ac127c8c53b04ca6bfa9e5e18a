@@ -1,0 +1,22 @@
+packages/effects-core/src/material/material-state.ts
+  s_1959265e50472a::t_4b1951174c7ee5 161-163
+  s_1959265e50472a::t_d6e8f84be6e2b9 179-182,292-293
+web-packages/test/unit/src/effects-webgl/stencil.spec.ts
+  s_1959265e50472a::t_ec6aa51301a89f 83,86,90,92-95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "adb3f7095e5ad0ac127c8c53b04ca6bfa9e5e18a",
+  "prompts": {},
+  "sessions": {
+    "s_1959265e50472a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a167e8-3a91-7343-a48b-562f2e9d9a2c",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "澄弈 <chengyi.zzm@gmail.com>"
+    }
+  }
+}
