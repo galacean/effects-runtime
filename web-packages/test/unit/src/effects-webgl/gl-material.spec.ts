@@ -616,7 +616,7 @@ describe('webgl/gl-material', () => {
 
     expect(new Float32Array(data2)).to.eqls(new Float32Array(testData));
     sceneRendering.addRenderer(mesh);
-    renderer.renderScene(sceneRendering, { camera: new Camera('') });
+    renderer.engine.renderingServer.renderCamera(sceneRendering, { camera: new Camera('') });
 
     const material = mesh.material;
     const program = (material.shaderVariant.program as GPUProgramWebGL).program!;

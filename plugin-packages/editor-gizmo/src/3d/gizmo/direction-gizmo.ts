@@ -158,7 +158,7 @@ function createDirectionDrawing (engine: Engine, texture: Map<string, Texture>):
         size: { width: markerSize, height: markerSize }, color: colors[index] as spec.vec3, renderMode, name, handleId: name,
       }, texture.get(name));
 
-      local.position.setElement(index, axisLength * sign);
+      local.setPosition(index === 0 ? axisLength * sign : 0, index === 1 ? axisLength * sign : 0, index === 2 ? axisLength * sign : 0);
       marker.material.depthMask = false;
       result.set(marker, local);
       // Match the pick radius to the visible SVG circle.

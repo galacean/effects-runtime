@@ -1,4 +1,5 @@
-import type { Composition, Player } from '@galacean/effects';
+import { RenderPass, RenderPassEvent, RendererFeature } from '@galacean/effects';
+import type { Composition, Player, Renderer, RenderingData } from '@galacean/effects';
 import { VideoComponent } from '@galacean/effects-plugin-multimedia';
 
 const FRAMES_PER_ROUND = 5;
@@ -15,8 +16,33 @@ interface FrameInfo {
   scriptSeeks?: number,
 }
 
+/** Read the completed screen output after the GUI pass. */
+class CaptureRendererFeature extends RendererFeature {
+  captureFrame = () => {};
+  private pass: RenderPass;
+
+  override create (renderer: Renderer): void {
+    this.pass = new RenderPass(renderer);
+    this.pass.name = 'VideoReplayCapturePass';
+    this.pass.renderPassEvent = RenderPassEvent.AfterRendering + 200;
+    this.pass.execute = () => this.captureFrame();
+  }
+
+  override addRenderPasses (renderer: Renderer, data: RenderingData): void {
+    const { isLastCamera, targetTexture } = data.cameraData!;
+
+    if (isLastCamera && !targetTexture) {
+      renderer.enqueuePass(this.pass);
+    }
+  }
+
+  override dispose (): void {
+    this.pass.dispose();
+  }
+}
+
 /**
- * 在首次播放前挂载，在合成绘制后的 overlay 阶段读取尚未清空的绘图缓冲。
+ * 在首次播放前挂载，在最终输出 Pass 中读取尚未清空的绘图缓冲。
  */
 export function attachVideoReplayCapture (player: Player, composition: Composition, panel: HTMLElement): () => void {
   const status = panel.querySelector<HTMLElement>('#capture-status')!;
@@ -165,9 +191,13 @@ export function attachVideoReplayCapture (player: Player, composition: Compositi
     }
   }
 
-  const capture = { render: captureRenderedFrame };
+  const renderer = player.engine.renderer;
+  const capture = renderer.rendererFeatures.find((feature): feature is CaptureRendererFeature => feature instanceof CaptureRendererFeature)
+    ?? new CaptureRendererFeature();
 
-  player.engine.renderer.addOverlayRenderer(capture);
+  renderer.addRendererFeature(capture);
+  capture.captureFrame = captureRenderedFrame;
+  capture.active = true;
 
   clearButton.onclick = () => {
     rounds.textContent = '';
@@ -181,7 +211,8 @@ export function attachVideoReplayCapture (player: Player, composition: Compositi
   };
 
   function dispose (): void {
-    player.engine.renderer.removeOverlayRenderer(capture);
+    capture.active = false;
+    capture.captureFrame = () => {};
     restoreVideoTime();
     clearButton.onclick = null;
   }

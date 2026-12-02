@@ -43,7 +43,7 @@ export class SelectionOutline extends RendererFeature {
   }
 
   override addRenderPasses (renderer: Renderer, data: RenderingData): void {
-    if (!this.editor.enabled || !this.editor.visible || data.options?.camera !== this.editor.composition?.camera) { return; }
+    if (!this.editor.enabled || !this.editor.visible || data.cameraData?.camera !== this.editor.composition?.camera) { return; }
     const selected = new Map(this.editor.selectedItems.map((item, index) => [item, index + 1]));
     const draws: SelectionDraw[] = [];
 
@@ -92,8 +92,8 @@ class SelectionDepthPass extends RenderPass {
     const outline = data.frameData.get(SelectionOutlineData);
     const target = renderer.getFramebuffer();
     const viewport = renderer.getViewport();
-    const width = data.options?.target?.viewport[2] ?? renderer.getWidth();
-    const height = data.options?.target?.viewport[3] ?? renderer.getHeight();
+    const width = data.cameraData?.targetTexture?.viewport[2] ?? renderer.getWidth();
+    const height = data.cameraData?.targetTexture?.viewport[3] ?? renderer.getHeight();
     const capabilities = renderer.engine.displayServer.renderingDevice.gpuCapability.detail;
     const halfFloat = capabilities.halfFloatTexture && capabilities.halfFloatColorAttachment;
     const samples = halfFloat ? renderer.msaaSamples : 1;
@@ -105,7 +105,7 @@ class SelectionDepthPass extends RenderPass {
       // The default framebuffer has no sampleable depth attachment.
       outline.sceneDepthTarget = renderer.getTemporaryRT('EditorSceneDepth', width, height, 24, FilterMode.Nearest, RenderTextureFormat.RGBA32, samples);
       this.beginTarget(renderer, outline.sceneDepthTarget);
-      renderer.renderMeshes(data.renderList.objects);
+      renderer.drawRenderers(data.renderList.objects);
       outline.sceneDepthTarget.resolve();
       outline.sceneDepth = outline.sceneDepthTarget.getDepthTexture();
     }
@@ -141,7 +141,7 @@ class SelectionDepthPass extends RenderPass {
         material.sampleAlphaToCoverage = false;
       }
       renderer.setGlobalVector3('_SelectionId', id);
-      renderer.renderMeshes([component]);
+      renderer.drawRenderers([component]);
       for (const { material, state } of savedMaterials) {
         Object.assign(material, state);
       }
@@ -190,7 +190,7 @@ class SelectionOutlinePass extends RenderPass {
     this.material.setTexture('_SelectionDepth', selection.getDepthTexture()!);
     this.material.setTexture('_SceneDepth', outline.sceneDepth!);
     this.material.setVector2('_PixelSize', new math.Vector2(1 / viewport.x, 1 / viewport.y));
-    renderer.blit(selection.getColorTextures()[0], data.options?.target ?? null, this.material);
+    renderer.blit(selection.getColorTextures()[0], data.cameraData?.targetTexture ?? null, this.material);
   }
 
   override onCameraCleanup (renderer: Renderer): void {

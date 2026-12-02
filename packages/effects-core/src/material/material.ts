@@ -7,7 +7,6 @@ import { Shader } from '../render/shader';
 import type { Texture } from '../texture';
 import type { DestroyOptions, Disposable } from '../utils';
 import { assertExist, generateGUID, isFunction, logger, throwDestroyedError } from '../utils';
-import type { UniformValue } from './types';
 import type { Engine } from '../engine';
 import { Asset } from '../asset';
 import { effectsClass } from '../decorators';
@@ -24,14 +23,6 @@ export interface MaterialDestroyOptions {
   textures?: DestroyOptions,
 }
 
-/**
- * 材质渲染类型
- */
-export enum MaterialRenderType {
-  normal = 0,
-  transformFeedback = 1,
-}
-
 export type UndefinedAble<U> = U | undefined;
 
 /**
@@ -46,14 +37,6 @@ export interface MaterialProps {
    * 材质的名称，未传入会自动设置为 `Material[seed]`
    */
   name?: string,
-  /**
-   * 渲染类型
-   */
-  renderType?: MaterialRenderType,
-  /**
-   * uniform 数据
-   */
-  uniformValues?: Record<string, UniformValue>,
 }
 
 /**
@@ -68,12 +51,8 @@ let seed = 1;
 @effectsClass(spec.DataType.Material)
 export class Material extends Asset implements Disposable {
   shaderVariant: ShaderVariant;
-
-  // TODO: 待移除
-  shaderSource: ShaderWithSource;
   stringTags: Record<string, string> = {};
   readonly enabledMacros: Record<string, number | boolean> = {};
-  readonly renderType: MaterialRenderType;
   readonly name: string;
   readonly props: MaterialProps;
 
@@ -114,13 +93,10 @@ export class Material extends Asset implements Disposable {
     if (props) {
       const {
         name = 'Material' + seed++,
-        renderType = MaterialRenderType.normal,
         shader,
       } = props;
 
       this.name = name;
-      this.renderType = renderType; // TODO 没有地方用到
-      this.shaderSource = shader;
       this.props = props;
 
       this.ownedShader = new Shader(engine);
@@ -132,7 +108,6 @@ export class Material extends Asset implements Disposable {
       this.shader = this.ownedShader;
     } else {
       this.name = 'Material' + seed++;
-      this.renderType = MaterialRenderType.normal;
     }
   }
 
@@ -783,7 +758,6 @@ export class Material extends Asset implements Disposable {
 
       if (shader) {
         this.shader = shader;
-        this.shaderSource = shader.shaderData;
       }
     }
     this.stringTags = { ...data.stringTags };
@@ -864,8 +838,6 @@ export class Material extends Asset implements Disposable {
     this.ownedShader?.dispose();
     this.textures = {};
 
-    // @ts-expect-error
-    this.shaderSource = null;
     this.floats = {};
     this.ints = {};
     this.vector2s = {};

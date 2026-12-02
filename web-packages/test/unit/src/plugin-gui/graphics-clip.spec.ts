@@ -193,7 +193,7 @@ describe('plugin-gui/Graphics nine-patch command', () => {
 
     player.engine.renderer.drawGeometry = (geometry, worldMatrix, material) => {
       drawCounts.push(geometry.getDrawCount());
-      drawTypes.push(material.shaderSource.fragment.includes('mapNinePatchAxis')
+      drawTypes.push(material.shader.shaderData.fragment.includes('mapNinePatchAxis')
         ? 'ninePatch'
         : 'regular');
     };

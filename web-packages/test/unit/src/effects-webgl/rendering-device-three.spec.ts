@@ -151,8 +151,6 @@ describe('threejs/rendering-device', () => {
     expect(material.material.uniforms._MainTex.value).equals(gpu.texture);
     texture.initialize();
     expect(replacementDisposed).equals(0);
-    material.onSetUniformValue('_MainTex', texture);
-    expect(material.material.uniforms._MainTex.value).equals(gpu.texture);
     material.dispose();
     expect(replacementDisposed).equals(0);
     texture.dispose();
