@@ -160,7 +160,7 @@ export class MaskComponent extends Component {
 
   override fromData (data: spec.MaskComponentData): void {
     super.fromData({ ...data, enabled: data.enabled ?? true });
-    this.setMasks(data.masks);
+    this.setMasks(data.masks ?? []);
   }
 
   override toData (): void {

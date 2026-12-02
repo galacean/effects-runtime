@@ -80,19 +80,19 @@ void main() { gl_FragColor = uColor; }`,
       expect(gl.getParameter(gl.STENCIL_WRITEMASK)).equals(2);
       expect(gl.getParameter(gl.STENCIL_BACK_WRITEMASK)).equals(4);
 
-      state.setStencilReadMask([8, 8]);
+      state.setStencilReadMask([8, 16]);
       state.apply(engine);
       expect(gl.getParameter(gl.STENCIL_VALUE_MASK)).equals(8);
-      expect(gl.getParameter(gl.STENCIL_BACK_VALUE_MASK)).equals(8);
+      expect(gl.getParameter(gl.STENCIL_BACK_VALUE_MASK)).equals(16);
       expect(gl.getParameter(gl.STENCIL_WRITEMASK)).equals(2);
       expect(gl.getParameter(gl.STENCIL_BACK_WRITEMASK)).equals(4);
 
-      state.setStencilMask([8, 8]);
+      state.setStencilMask([3, 6]);
       state.apply(engine);
-      expect(gl.getParameter(gl.STENCIL_VALUE_MASK)).equals(8);
-      expect(gl.getParameter(gl.STENCIL_BACK_VALUE_MASK)).equals(8);
-      expect(gl.getParameter(gl.STENCIL_WRITEMASK)).equals(8);
-      expect(gl.getParameter(gl.STENCIL_BACK_WRITEMASK)).equals(8);
+      expect(gl.getParameter(gl.STENCIL_VALUE_MASK)).equals(3);
+      expect(gl.getParameter(gl.STENCIL_BACK_VALUE_MASK)).equals(6);
+      expect(gl.getParameter(gl.STENCIL_WRITEMASK)).equals(3);
+      expect(gl.getParameter(gl.STENCIL_BACK_WRITEMASK)).equals(6);
     });
 
     it('compares selected stencil bits without writing when the write mask is zero', () => {

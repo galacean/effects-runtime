@@ -312,6 +312,20 @@ for (const glType of ['webgl', 'webgl2'] as const) {
       expect(render()[5 * 8 + 4]).equals(true);
     });
 
+    it('defaults missing masks to an empty list in fromData', () => {
+      const restoredItem = new VFXItem(engine);
+      const restored = restoredItem.addComponent(MaskComponent);
+
+      resources.push(restoredItem);
+      restored.fromData({
+        id: restored.getInstanceId(),
+        item: { id: restoredItem.getInstanceId() },
+        dataType: spec.DataType.MaskComponent,
+      } as unknown as spec.MaskComponentData);
+      expect(restored.enabled).equals(true);
+      expect(restored.getMasks()).deep.equals([]);
+    });
+
     it('animates vertices through property tracks after reordering and updating the stack', () => {
       target = item.addComponent(ShapeComponent);
       target.materials = [material];

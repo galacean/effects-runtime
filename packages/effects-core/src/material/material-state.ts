@@ -158,6 +158,9 @@ export class MaterialState {
     this.stencilTest = value;
   }
 
+  /**
+   * @deprecated 2.11 起请分别使用 `setStencilReadMask` 与 `setStencilWriteMask`。
+   */
   setStencilMask (value: [front: number, back: number]): void {
     this.setStencilReadMask(value);
     this.setStencilWriteMask(value);
@@ -173,6 +176,10 @@ export class MaterialState {
   }
 
   setStencilWriteMask (value: [front: number, back: number]): void {
+    if (this.stencilWriteMask[0] === value[0] && this.stencilWriteMask[1] === value[1]) {
+      return;
+    }
+
     this.stencilWriteMask[0] = value[0];
     this.stencilWriteMask[1] = value[1];
   }
@@ -282,8 +289,8 @@ export class MaterialState {
     if (this.stencilTest) {
       device.stencilMaskSeparate(glContext.BACK, this.stencilWriteMask[1]);
       device.stencilMaskSeparate(glContext.FRONT, this.stencilWriteMask[0]);
-      device.stencilFuncSeparate(glContext.BACK, this.stencilFunc[0], this.stencilRef[0], this.stencilReadMask[0]);
-      device.stencilFuncSeparate(glContext.FRONT, this.stencilFunc[1], this.stencilRef[1], this.stencilReadMask[1]);
+      device.stencilFuncSeparate(glContext.BACK, this.stencilFunc[0], this.stencilRef[0], this.stencilReadMask[1]);
+      device.stencilFuncSeparate(glContext.FRONT, this.stencilFunc[1], this.stencilRef[1], this.stencilReadMask[0]);
       device.stencilOpSeparate(glContext.BACK, this.stencilOpFail[0], this.stencilOpZFail[0], this.stencilOpZPass[0]);
       device.stencilOpSeparate(glContext.FRONT, this.stencilOpFail[1], this.stencilOpZFail[1], this.stencilOpZPass[1]);
     }

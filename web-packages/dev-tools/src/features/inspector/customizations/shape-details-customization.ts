@@ -1,5 +1,5 @@
-import { ShapeComponent, RendererComponent, Texture, spec } from '@galacean/effects';
-import type { VFXItem } from '@galacean/effects';
+import { ShapeComponent, Texture, spec } from '@galacean/effects';
+import type { Component, Maskable, VFXItem } from '@galacean/effects';
 import { detailsCustomization } from '../../../framework/registry/editor-registry';
 import { DefaultObjectDetails } from '../../../ui/property-editor/default-object-details';
 import type { NumberOptions, PropertyGroup } from '../../../ui/property-editor/property-sheet';
@@ -232,13 +232,13 @@ export class ShapeDetailsCustomization extends DefaultObjectDetails {
     group.boolean('Source Visible', { read: () => read().sourceVisible, write: value => edit(matte => { matte.sourceVisible = value; }) });
     group.boolean('Alpha Mask', { read: () => read().alphaMaskEnabled, write: value => edit(matte => { matte.alphaMaskEnabled = value; }) });
     const references = group.group('References', 'References');
-    const candidates: { component: RendererComponent, label: string }[] = [];
+    const candidates: { component: Component & Maskable, label: string }[] = [];
     const visit = (item: VFXItem, path: string): void => {
       const label = path ? path + ' / ' + item.name : item.name;
 
-      for (const renderer of item.components) {
-        if (renderer instanceof RendererComponent && renderer !== component) {
-          candidates.push({ component: renderer, label: label + ' (' + renderer.constructor.name + ')' });
+      for (const candidate of item.components) {
+        if (candidate !== component && isMaskableComponent(candidate)) {
+          candidates.push({ component: candidate, label: label + ' (' + candidate.constructor.name + ')' });
         }
       }
       item.children.forEach(child => visit(child, label));
@@ -257,7 +257,10 @@ export class ShapeDetailsCustomization extends DefaultObjectDetails {
 
       reference.choice('Source', { read: () => choices.findIndex(candidate => candidate.component.getInstanceId() === value().source.id),
         write: selected => {
-          edit(matte => { matte.references[index].source = { id: choices[selected].component.getInstanceId() }; }); rebuild();
+          const choice = choices[selected];
+
+          if (!choice) { return; }
+          edit(matte => { matte.references[index].source = { id: choice.component.getInstanceId() }; }); rebuild();
         } }, choices.map(candidate => candidate.label));
       reference.boolean('Inverted', { read: () => value().inverted ?? false, write: value => edit(matte => { matte.references[index].inverted = value; }) });
       shapeCollectionActions(reference, [{ label: 'Remove Track Matte', action: () => edit(matte => matte.references.splice(index, 1)) }], rebuild);
@@ -268,4 +271,8 @@ export class ShapeDetailsCustomization extends DefaultObjectDetails {
       }), rebuild);
     }
   }
+}
+
+function isMaskableComponent (component: Component): component is Component & Maskable {
+  return 'drawStencilMask' in component && typeof (component as Partial<Maskable>).drawStencilMask === 'function';
 }

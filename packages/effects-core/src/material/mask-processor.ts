@@ -77,6 +77,10 @@ export class MaskProcessor {
         console.warn(`Mask reference not found: ${JSON.stringify(maskPath)}. Skipping.`);
         continue;
       }
+      if (typeof maskable.drawStencilMask !== 'function') {
+        console.warn(`Track matte reference does not implement Maskable: ${JSON.stringify(maskPath)}. Skipping.`);
+        continue;
+      }
 
       const inverted = ref.inverted ?? false;
       const existingInverted = seen.get(maskable);
@@ -145,11 +149,21 @@ export class MaskProcessor {
       appendMaskReference(references, frameClipMask, false);
     }
 
+    const forwardSources = new Set<Maskable>();
+
+    for (const reference of references) {
+      if (!reference.inverted) {
+        forwardSources.add(reference.maskable);
+      }
+    }
+
     const sources = references.map(reference => {
       const source = reference.maskable;
       // 来源未继承 RendererComponent 时，从同一图层的渲染组件读取 Frame 裁剪。
       const sourceRenderer = source instanceof RendererComponent ? source : source.item.getComponent(RendererComponent);
-      const frames = sourceRenderer?.frameClipMasks ?? [];
+      const rawFrames = sourceRenderer?.frameClipMasks ?? [];
+      // 正向来源的祖先 Frame 若已作为正向引用独立参与交集，无需重复绘制；反向来源必须先经祖先 Frame 裁剪再反转。
+      const frames = reference.inverted ? rawFrames : rawFrames.filter(frame => !forwardSources.has(frame));
       const paths = new Set(this.getPathMasks(source.item));
 
       for (const frame of frames) {
@@ -283,6 +297,7 @@ export class MaskProcessor {
    */
   drawStencilGeometry (renderer: Renderer, geometry: Geometry, worldMatrix: Matrix4, material: Material, maskRef: number, subMeshIndex = 0): void {
     const prevColorMask = material.colorMask;
+    const prevDepthTest = material.depthTest;
     const prevDepthMask = material.depthMask;
     const prevStencilTest = material.stencilTest;
 
@@ -296,10 +311,12 @@ export class MaskProcessor {
 
     try {
       this.setupMaskMaterial(material, maskRef);
+      material.depthTest = false;
       material.depthMask = false;
       renderer.drawGeometry(geometry, worldMatrix, material, subMeshIndex);
     } finally {
       material.colorMask = prevColorMask;
+      material.depthTest = prevDepthTest;
       material.depthMask = prevDepthMask;
       material.stencilTest = prevStencilTest;
       material.stencilFunc = this.prevStencilFunc;
@@ -355,6 +372,8 @@ export class MaskProcessor {
       material.stencilRef = [expectedStencilValue, expectedStencilValue];
       material.stencilReadMask = [0xFF, 0xFF];
       material.stencilFunc = [glContext.EQUAL, glContext.EQUAL];
+      material.stencilOpFail = [glContext.KEEP, glContext.KEEP];
+      material.stencilOpZFail = [glContext.KEEP, glContext.KEEP];
       material.stencilOpZPass = [glContext.KEEP, glContext.KEEP];
     } else {
       // 无轨道遮罩引用时关闭 stencil 测试

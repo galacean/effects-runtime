@@ -1,6 +1,6 @@
 import type { Renderer } from '@galacean/effects-core';
 import { Engine } from '@galacean/effects-core';
-import { Geometry, MaskProcessor, glContext, SpriteComponent, math, VFXItem, Material } from '@galacean/effects-core';
+import { Geometry, MaskProcessor, RendererComponent, glContext, SpriteComponent, math, VFXItem, Material } from '@galacean/effects-core';
 import type { RenderingDeviceWebGL } from '@galacean/effects-webgl';
 
 const { expect } = chai;
@@ -206,12 +206,17 @@ describe('core/material/mask-processor', () => {
       const component = createSpriteRendererComponent(engine, [material]);
 
       mp.addTrackMatteReference(sprite, false);
+      material.stencilOpFail = [glContext.REPLACE, glContext.REPLACE];
+      material.stencilOpZFail = [glContext.DECR, glContext.DECR];
+      material.stencilOpZPass = [glContext.INCR, glContext.INCR];
       mp.applyMasks(renderer, component);
 
       expect(material.stencilTest).to.eql(true);
       expect(material.stencilRef).to.deep.equals([1, 1]);
       expect(material.stencilReadMask).to.deep.equals([0xFF, 0xFF]);
       expect(material.stencilFunc).to.deep.equals([glContext.EQUAL, glContext.EQUAL]);
+      expect(material.stencilOpFail).to.deep.equals([glContext.KEEP, glContext.KEEP]);
+      expect(material.stencilOpZFail).to.deep.equals([glContext.KEEP, glContext.KEEP]);
       expect(material.stencilOpZPass).to.deep.equals([glContext.KEEP, glContext.KEEP]);
     });
 
@@ -297,6 +302,8 @@ describe('core/material/mask-processor', () => {
 
       // 设置初始值
       material.colorMask = true;
+      material.depthTest = true;
+      material.depthMask = true;
       material.stencilTest = false;
       material.stencilFunc = [glContext.ALWAYS, glContext.ALWAYS];
       material.stencilOpFail = [glContext.REPLACE, glContext.REPLACE];
@@ -311,6 +318,8 @@ describe('core/material/mask-processor', () => {
       mp.drawStencilGeometry(renderer, geometry, worldMatrix, material, 2);
 
       expect(material.colorMask).to.eql(true);
+      expect(material.depthTest).to.eql(true);
+      expect(material.depthMask).to.eql(true);
       expect(material.stencilTest).to.eql(false);
       expect(material.stencilFunc).to.deep.equals([glContext.ALWAYS, glContext.ALWAYS]);
       expect(material.stencilOpFail).to.deep.equals([glContext.REPLACE, glContext.REPLACE]);
@@ -366,6 +375,24 @@ describe('core/material/mask-processor', () => {
       expect(mp.getTrackMatteReferences()).to.deep.equal([
         { maskable: engine.effectsObjectServer.findObject(maskRef), inverted: true },
       ]);
+    });
+
+    it('should skip non-Maskable components referenced as track matte sources', () => {
+      const mp = new MaskProcessor();
+      const nonMaskableItem = new VFXItem(engine);
+      const nonMaskable = nonMaskableItem.addComponent(RendererComponent);
+
+      mp.loadTrackMatte(engine, {
+        trackMatte: {
+          references: [
+            { source: { id: nonMaskable.getInstanceId() } },
+            { source: maskRef, inverted: false },
+          ],
+        },
+      });
+
+      expect(mp.getTrackMatteReferences()).to.deep.equal([{ maskable: existingMask, inverted: false }]);
+      nonMaskableItem.dispose();
     });
 
     it('should warn and cap when mask references exceed the stencil limit', () => {

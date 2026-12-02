@@ -143,6 +143,103 @@ for (const glType of ['webgl', 'webgl2'] as const) {
       expect(source.material.depthMask).equals(true);
     });
 
+    it('renders a target in front of a visible occluding matte without self-occlusion', () => {
+      const source = sprite();
+      const target = sprite();
+
+      source.fromData({
+        id: source.getInstanceId(), item: { id: source.item.getInstanceId() }, dataType: spec.DataType.SpriteComponent,
+        renderer: { occlusion: true }, options: {},
+        trackMatte: { isTrackMatte: true, sourceVisible: true },
+      } as spec.SpriteComponentData);
+      source.transform.setSize(1, 2);
+      source.transform.setPosition(-0.5, 0, 0);
+      source.setColor([1, 0, 0, 1]);
+      source.priority = 0;
+      source.onUpdate(0);
+
+      target.transform.setPosition(0, 0, -0.5);
+      target.setColor([0, 1, 0, 1]);
+      target.priority = 1;
+      target.onUpdate(0);
+      target.maskProcessor.addTrackMatteReference(source);
+
+      expect(render([source, target])).deep.equals(Array.from({ length: 64 }, (_, index) => index % 8 < 4));
+
+      const gl = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;
+      const pixel = new Uint8Array(4);
+
+      gl.readPixels(2, 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      expect(Array.from(pixel)).deep.equals([0, 255, 0, 255]);
+      expect(source.material.depthTest).equals(true);
+      expect(source.material.depthMask).equals(true);
+    });
+
+    it('clips a foreground target with a hidden matte behind an earlier occluding layer', () => {
+      const blocker = sprite();
+      const source = sprite();
+      const target = sprite();
+
+      blocker.fromData({
+        id: blocker.getInstanceId(), item: { id: blocker.item.getInstanceId() }, dataType: spec.DataType.SpriteComponent,
+        renderer: { occlusion: true }, options: {},
+      } as spec.SpriteComponentData);
+      blocker.transform.setPosition(0, 0, -0.25);
+      blocker.setColor([1, 0, 0, 1]);
+      blocker.priority = 0;
+      blocker.onUpdate(0);
+
+      source.maskProcessor.isTrackMatte = true;
+      source.transform.setSize(1, 2);
+      source.transform.setPosition(-0.5, 0, 0);
+      source.priority = 1;
+      source.onUpdate(0);
+
+      target.transform.setPosition(0, 0, -0.5);
+      target.setColor([0, 1, 0, 1]);
+      target.priority = 2;
+      target.onUpdate(0);
+      target.maskProcessor.addTrackMatteReference(source);
+
+      expect(render([blocker, source, target]).filter(Boolean)).has.length(64);
+
+      const gl = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;
+      const leftPixel = new Uint8Array(4);
+      const rightPixel = new Uint8Array(4);
+
+      gl.readPixels(2, 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, leftPixel);
+      gl.readPixels(6, 4, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, rightPixel);
+      expect(Array.from(leftPixel)).deep.equals([0, 255, 0, 255]);
+      expect(Array.from(rightPixel)).deep.equals([255, 0, 0, 255]);
+      expect(source.material.depthTest).equals(true);
+    });
+
+    it('clips nested Frames without redrawing the outer Frame for the inner Frame', () => {
+      const outer = frame();
+      const inner = frame();
+      const target = sprite();
+
+      outer.transform.setSize(1.5, 2);
+      outer.transform.setPosition(-0.25, 0, 0);
+      inner.transform.setSize(2, 1);
+      inner.transform.setPosition(0, -0.5, 0);
+      inner.item.setParent(outer.item);
+      target.item.setParent(inner.item);
+      outer.onPreRender();
+      inner.onPreRender();
+
+      let outerStencilDraws = 0;
+      const drawOuter = outer.drawStencilMask.bind(outer);
+
+      outer.drawStencilMask = maskRef => {
+        outerStencilDraws++;
+        drawOuter(maskRef);
+      };
+
+      expect(render([target])).deep.equals(Array.from({ length: 64 }, (_, index) => index < 32 && index % 8 < 6));
+      expect(outerStencilDraws).equals(1);
+    });
+
     for (const withPaths of [false, true]) {
       for (const inverted of [false, true]) {
         it(`retains source Frame clipping before matte inversion, paths=${withPaths}, inverted=${inverted}`, () => {
