@@ -1,0 +1,26 @@
+plugin-packages/rich-text/src/rich-text-underline.ts
+  s_4d19e0305a7839::t_159a58063b0b61 8,10-11
+  s_4d19e0305a7839::t_7301036bf0fd65 27-28,55,96,101
+  s_4d19e0305a7839::t_5ae3ef366ff0f9 7,9,20
+packages/effects-core/src/plugins/text/text-style.ts
+  s_4d19e0305a7839::t_5ae3ef366ff0f9 17,89
+  s_4d19e0305a7839::t_159a58063b0b61 86,90
+plugin-packages/rich-text/src/rich-text-component.ts
+  s_4d19e0305a7839::t_5ae3ef366ff0f9 37,710
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "e8c72500fbbc260729941eadab1f04e9a5254c0b",
+  "prompts": {},
+  "sessions": {
+    "s_4d19e0305a7839": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22c9b-fab0-7041-acd7-f8c118782d84",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "linxi <guoshiquan.gsq@antgroup.com>"
+    }
+  }
+}
