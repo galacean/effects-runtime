@@ -77,17 +77,15 @@ export class TextStyle {
 
   fontOffset = 0;
 
-  constructor (options: spec.TextContentOptions) {
+  constructor (options: spec.TextContentOptions | spec.RichTextContentOptions) {
     this.update(options);
   }
 
-  update (options: spec.TextContentOptions): void {
+  update (options: spec.TextContentOptions | spec.RichTextContentOptions): void {
     const {
       textColor = [1, 1, 1, 1], fontSize = 40, outline, shadow,
       fontWeight = 'normal', fontStyle = 'normal', fontFamily = 'sans-serif',
     } = options;
-    // @ts-expect-error
-    const { underline = false, underlineStyle } = options;
 
     this.textColor = [...textColor];
     //@ts-expect-error
@@ -97,8 +95,8 @@ export class TextStyle {
     this.fontFamily = fontFamily;
     this.fontSize = fontSize; // 暂时取消字号限制 Math.min(fontSize, this.maxFontSize);
 
-    this.isUnderline = underline === true;
-    this.underlineStyle = underlineStyle;
+    this.isUnderline = 'underline' in options && options.underline === true;
+    this.underlineStyle = 'underlineStyle' in options ? options.underlineStyle : undefined;
 
     // 重置描边状态
     this.isOutlined = false;
