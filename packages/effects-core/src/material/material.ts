@@ -82,6 +82,7 @@ export class Material extends Asset implements Disposable {
   protected shaderDirty = true;
 
   private _shader: Shader;
+  private readonly ownedShader?: Shader;
 
   protected floats: Record<string, number> = {};
   protected ints: Record<string, number> = {};
@@ -122,14 +123,13 @@ export class Material extends Asset implements Disposable {
       this.shaderSource = shader;
       this.props = props;
 
-      const materialShader = new Shader(engine);
-
-      materialShader.shaderData = {
-        ...props.shader,
+      this.ownedShader = new Shader(engine);
+      this.ownedShader.shaderData = {
+        ...shader,
         id: generateGUID(),
         dataType: spec.DataType.Shader,
       };
-      this.shader = materialShader;
+      this.shader = this.ownedShader;
     } else {
       this.name = 'Material' + seed++;
       this.renderType = MaterialRenderType.normal;
@@ -861,6 +861,7 @@ export class Material extends Asset implements Disposable {
       return;
     }
     this._shader?.off('changed', this.onShaderChanged);
+    this.ownedShader?.dispose();
     this.textures = {};
 
     // @ts-expect-error

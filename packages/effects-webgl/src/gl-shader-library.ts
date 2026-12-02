@@ -65,7 +65,7 @@ export class GLShaderLibrary implements ShaderLibrary, Disposable, RestoreHandle
     let remaining = pending.length;
 
     pending.forEach((entry, index) => this.compileProgram(entry, result => {
-      results[index] = result;
+      results[index] = { ...result };
       if (--remaining === 0) { asyncCallback(results); }
     }));
   }
