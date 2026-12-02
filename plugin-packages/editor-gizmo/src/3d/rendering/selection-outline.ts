@@ -17,12 +17,14 @@ type SavedMaterial = { material: Material, state: SelectionMaterialState };
 class SelectionOutlineData extends ContextItem {
   draws: SelectionDraw[] = [];
   selection?: GPUFramebuffer;
+  sceneColor?: GPUFramebuffer;
   sceneDepthTarget?: GPUFramebuffer;
   sceneDepth?: Texture;
 
   override reset (): void {
     this.draws.length = 0;
     this.selection = undefined;
+    this.sceneColor = undefined;
     this.sceneDepthTarget = undefined;
     this.sceneDepth = undefined;
   }
@@ -39,7 +41,7 @@ export class SelectionOutlineRendererFeature extends RendererFeature {
   override create (renderer: Renderer): void {
     this.shaders = new SelectionShaders(renderer.engine);
     this.depthPass = new SelectionDepthPass(renderer, this.shaders);
-    this.compositePass = new SelectionOutlinePass(renderer, this.editor);
+    this.compositePass = new SelectionOutlinePass(renderer);
   }
 
   override addRenderPasses (renderer: Renderer, data: RenderingData): void {
@@ -175,7 +177,7 @@ class SelectionDepthPass extends RenderPass {
 class SelectionOutlinePass extends RenderPass {
   private readonly material: Material;
 
-  constructor (renderer: Renderer, private readonly editor: Editor3D) {
+  constructor (renderer: Renderer) {
     super(renderer);
     this.name = 'SelectionOutlinePass';
     this.renderPassEvent = RenderPassEvent.AfterRenderingPostProcessing;
@@ -185,20 +187,32 @@ class SelectionOutlinePass extends RenderPass {
   override execute (renderer: Renderer, data: RenderingData): void {
     const outline = data.frameData.get(SelectionOutlineData);
     const selection = outline.selection!;
-    const viewport = this.editor.viewportSize;
+    const selectionTexture = selection.getColorTextures()[0];
+    const { width, height } = selectionTexture;
+    const target = data.cameraData?.targetTexture ?? null;
+    const format = target?.getColorTextures()[0].source.type === glContext.HALF_FLOAT
+      ? RenderTextureFormat.RGBAHalf : RenderTextureFormat.RGBA32;
+
+    outline.sceneColor = renderer.getTemporaryRT('EditorOutlineSceneColor', width, height, 0, FilterMode.Nearest, format);
+    const sceneColor = outline.sceneColor.getColorTextures()[0];
+
+    renderer.copyTexture(target, sceneColor);
 
     this.material.setTexture('_SelectionDepth', selection.getDepthTexture()!);
     this.material.setTexture('_SceneDepth', outline.sceneDepth!);
-    this.material.setVector2('_PixelSize', new math.Vector2(1 / viewport.x, 1 / viewport.y));
-    renderer.blit(selection.getColorTextures()[0], data.cameraData?.targetTexture ?? null, this.material);
+    this.material.setTexture('_SceneColor', sceneColor);
+    this.material.setVector2('_PixelSize', new math.Vector2(1 / width, 1 / height));
+    renderer.blit(selectionTexture, target, this.material);
   }
 
-  override onCameraCleanup (renderer: Renderer): void {
+  override onCameraCleanup (renderer: Renderer, data: RenderingData): void {
     const texture = renderer.engine.assetServer.transparentTexture;
 
     this.material.setTexture('_MainTex', texture);
     this.material.setTexture('_SelectionDepth', texture);
     this.material.setTexture('_SceneDepth', texture);
+    this.material.setTexture('_SceneColor', texture);
+    renderer.releaseTemporaryRT(data.frameData.get(SelectionOutlineData).sceneColor!);
   }
 
   override dispose (): void {

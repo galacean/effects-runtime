@@ -1,5 +1,5 @@
 import type {
-  GPUBuffer, Engine, EngineOptions, IndicesArray, Nullable,
+  GPUBuffer, GPUFramebuffer, GPUTexture, Engine, EngineOptions, IndicesArray, Nullable,
   FramebufferProps, RenderPassClearAction, ShaderLibrary, ShaderVariant, Texture, VertexBuffer, math,
 } from '@galacean/effects-core';
 import {
@@ -638,6 +638,20 @@ export class RenderingDeviceWebGL extends RenderingDevice {
    */
   override bindSystemFramebuffer () {
     this.bindFramebuffer(this.gl.FRAMEBUFFER, null);
+  }
+
+  override copyTexture (source: GPUFramebuffer | null, destination: GPUTexture): void {
+    const gl = this.gl;
+    const target = isWebGL2(gl) ? gl.READ_FRAMEBUFFER : glContext.FRAMEBUFFER;
+    const previousFramebuffer = this.getFramebufferBinding(target);
+    const framebuffer = source as GPUFramebufferWebGL | null;
+    const texture = destination as GPUTextureWebGL;
+
+    this.bindFramebuffer(target, framebuffer?.fbo ?? null);
+    texture.bind();
+    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0,
+      source?.viewport[0] ?? 0, source?.viewport[1] ?? 0, texture.width, texture.height);
+    this.bindFramebuffer(target, previousFramebuffer);
   }
 
   /**

@@ -1,4 +1,4 @@
-import type { Engine, GPUFramebuffer } from '@galacean/effects';
+import type { Engine, GPUFramebuffer, GPUTexture } from '@galacean/effects';
 import { RenderPassAttachmentStorageType, Texture, TextureSourceType, TextureStoreAction, glContext } from '@galacean/effects';
 import { RenderingDeviceWebGL } from '@galacean/effects-webgl';
 
@@ -54,6 +54,14 @@ export class EditorRenderingDevice extends RenderingDeviceWebGL {
     }
     this.sceneTarget.resize(0, 0, width, height);
     this.sceneTarget.bind();
+  }
+
+  override copyTexture (source: GPUFramebuffer | null, destination: GPUTexture): void {
+    if (source === null && this.sceneTarget) {
+      source = this.sceneTarget;
+      source.resolve();
+    }
+    super.copyTexture(source, destination);
   }
 
   override dispose (): void {

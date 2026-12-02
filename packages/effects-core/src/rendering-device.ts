@@ -181,6 +181,11 @@ export class RenderingDevice implements Disposable {
     // OVERRIDE
   }
 
+  /** Copy color to an allocated 2D texture with matching dimensions and format. Null reads the screen. */
+  copyTexture (source: GPUFramebuffer | null, destination: GPUTexture): void {
+    throw new Error('The active rendering backend cannot copy framebuffer color.');
+  }
+
   /**
    * 用来设置视口，即指定从标准设备到窗口坐标的x、y仿射变换。
    * @param x

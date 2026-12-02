@@ -350,6 +350,12 @@ export class Renderer {
     this.engine.renderingServer.renderTargetPool.release(rt);
   }
 
+  /** Copy a framebuffer's color into a matching 2D texture without changing the render target. */
+  copyTexture (source: GPUFramebuffer | null, destination: Texture): void {
+    source?.resolve();
+    this.engine.displayServer.renderingDevice.copyTexture(source, destination.getGPUTexture());
+  }
+
   /**
    * 将源纹理复制到目标 GPUFramebuffer，可使用自定义材质进行处理
    * 结束后恢复原 framebuffer 和视口。
