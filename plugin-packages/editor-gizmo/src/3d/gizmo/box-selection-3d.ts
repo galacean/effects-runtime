@@ -16,7 +16,7 @@ function rectBetween (start: Point2, end: Point2): MarqueeRect {
   };
 }
 
-/** Selects projected item bounds inside a viewport drag rectangle. */
+/** Selects item bounds intersecting the clipped viewport drag frustum. */
 export class BoxSelection3D {
   constructor (private readonly viewport: Editor3D) {}
   private start?: math.Vector2;
@@ -61,8 +61,26 @@ export class BoxSelection3D {
 
   private itemsInRect (rect: MarqueeRect): VFXItem[] {
     const composition = this.viewport.composition;
+    const size = this.viewport.viewportSize;
 
-    if (!composition) { return []; }
+    if (!composition || size.x <= 0 || size.y <= 0) { return []; }
+    const left = 2 * Math.max(0, rect.left) / size.x - 1;
+    const right = 2 * Math.min(size.x, rect.right) / size.x - 1;
+    const top = 1 - 2 * Math.max(0, rect.top) / size.y;
+    const bottom = 1 - 2 * Math.min(size.y, rect.bottom) / size.y;
+
+    if (left > right || bottom > top) { return []; }
+    const { x, y, z, w } = composition.editorTransform;
+    // Keep homogeneous coordinates so the near/far planes reject geometry behind the camera.
+    const planes = [
+      new math.Vector4(x, 0, 0, z - left),
+      new math.Vector4(-x, 0, 0, right - z),
+      new math.Vector4(0, y, 0, w - bottom),
+      new math.Vector4(0, -y, 0, top - w),
+      new math.Vector4(0, 0, 1, 1),
+      new math.Vector4(0, 0, -1, 1),
+    ];
+    const viewProjection = composition.camera.getViewProjectionMatrix();
     const candidates = new Set(this.viewport.getSelectionCandidates());
     const hits = new Set<VFXItem>();
 
@@ -79,7 +97,7 @@ export class BoxSelection3D {
         candidate = candidate.parent;
       }
       if (!candidate || hits.has(candidate)) { continue; }
-      if (item.getComponents(RendererComponent).some(renderer => renderer.enabled && this.intersectsRect(renderer, rect))) {
+      if (item.getComponents(RendererComponent).some(renderer => renderer.enabled && this.intersectsFrustum(renderer, viewProjection, planes))) {
         hits.add(candidate);
       }
     }
@@ -87,28 +105,22 @@ export class BoxSelection3D {
     return Array.from(hits);
   }
 
-  private intersectsRect (renderer: RendererComponent, rect: MarqueeRect): boolean {
+  private intersectsFrustum (renderer: RendererComponent, viewProjection: math.Matrix4, planes: readonly math.Vector4[]): boolean {
     const bounds = renderer.getBoundingBox();
 
     if (bounds.isEmpty()) { return false; }
-    const matrix = renderer.transform.getWorldMatrix();
-    let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+    const matrix = new math.Matrix4().multiplyMatrices(viewProjection, renderer.transform.getWorldMatrix());
+    const corners: math.Vector4[] = [];
 
     for (const x of [bounds.min.x, bounds.max.x]) {
       for (const y of [bounds.min.y, bounds.max.y]) {
         for (const z of [bounds.min.z, bounds.max.z]) {
-          const point = this.viewport.project(new math.Vector3(x, y, z).applyMatrix(matrix));
-
-          if (!point) { continue; }
-          left = Math.min(left, point.x);
-          top = Math.min(top, point.y);
-          right = Math.max(right, point.x);
-          bottom = Math.max(bottom, point.y);
+          corners.push(new math.Vector4(x, y, z, 1).applyMatrix(matrix));
         }
       }
     }
 
-    return left <= rect.right && right >= rect.left && top <= rect.bottom && bottom >= rect.top;
+    return planes.every(plane => corners.some(point => plane.dot(point) >= 0));
   }
 
   cancel (): void {
