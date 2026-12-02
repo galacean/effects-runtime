@@ -4,7 +4,7 @@ import { RenderPass, RenderPassEvent, RendererFeature } from '@galacean/effects'
 export const SKYBOX_RENDER_GROUP = 'model-skybox';
 
 /** Schedules the current scene's skyboxes before ordinary objects. */
-export class SkyboxRenderer extends RendererFeature {
+export class SkyboxRendererFeature extends RendererFeature {
   private skyboxPass: SkyboxPass;
 
   override create (renderer: Renderer): void {

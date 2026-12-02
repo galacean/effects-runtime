@@ -10,7 +10,7 @@ import type {
 } from '../index';
 import type { PSceneManager, Euler, Ray, Vector2 } from '../runtime';
 import { PCamera, PLight, PMesh, PSkybox, Vector3 } from '../runtime';
-import { SKYBOX_RENDER_GROUP } from '../runtime/skybox-pass';
+import { SKYBOX_RENDER_GROUP } from '../runtime/skybox-renderer-feature';
 import { RayIntersectsBoxWithRotation } from '../utility';
 import { getSceneManager } from './model-plugin';
 

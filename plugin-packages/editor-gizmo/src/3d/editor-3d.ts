@@ -5,7 +5,7 @@ import type { Editor } from '../editor';
 import type { Point2, Point3, Ray3 } from '../math/types';
 import { rayPlanePoint } from '../math/plane';
 import type { Gizmo3D } from './gizmo/gizmo-3d';
-import { EditorPrimitives } from './gizmo/editor-primitives';
+import { EditorPrimitivesRendererFeature } from './gizmo/editor-primitives';
 import { GridGizmo } from './gizmo/grid-gizmo';
 import { BoxSelection3D } from './gizmo/box-selection-3d';
 import { TransformGizmo, type PivotType, type TransformSpace, type TransformActionEvent, type TransformMode } from './gizmo/transform-gizmo';
@@ -13,7 +13,7 @@ import { ViewportCamera } from './viewport/cameras/viewport-camera';
 import type { ViewportCameraEvent } from './viewport/cameras/viewport-camera-types';
 import { DirectionGizmo } from './gizmo/direction-gizmo';
 import { transformGizmoStyle } from './gizmo/gizmo-settings';
-import { SelectionOutline } from './rendering/selection-outline';
+import { SelectionOutlineRendererFeature } from './rendering/selection-outline';
 
 export type ViewportTool = TransformMode | 'camera';
 
@@ -65,8 +65,8 @@ export class Editor3D extends Control {
   readonly boxSelection: BoxSelection3D;
   readonly grid: GridGizmo;
   private _activeGizmo?: Gizmo3D;
-  private gizmoRenderer?: EditorPrimitives;
-  private selectionOutline?: SelectionOutline;
+  private editorPrimitivesFeature?: EditorPrimitivesRendererFeature;
+  private selectionOutlineFeature?: SelectionOutlineRendererFeature;
   private readonly offSelectionChange: () => void;
   private offCameraUpdate?: () => void;
   private capture?: PointerCapture;
@@ -164,13 +164,13 @@ export class Editor3D extends Control {
     }
     this.enabled = active;
     if (active) {
-      if (!this.selectionOutline) {
-        this.selectionOutline = new SelectionOutline(this);
-        this.engine.renderer.addRendererFeature(this.selectionOutline);
+      if (!this.selectionOutlineFeature) {
+        this.selectionOutlineFeature = new SelectionOutlineRendererFeature(this);
+        this.engine.renderer.addRendererFeature(this.selectionOutlineFeature);
       }
-      if (!this.gizmoRenderer) {
-        this.gizmoRenderer = new EditorPrimitives(this);
-        this.engine.renderer.addRendererFeature(this.gizmoRenderer);
+      if (!this.editorPrimitivesFeature) {
+        this.editorPrimitivesFeature = new EditorPrimitivesRendererFeature(this);
+        this.engine.renderer.addRendererFeature(this.editorPrimitivesFeature);
       }
       // Camera navigation must finish before scene components collect their render data.
       this.offCameraUpdate ??= this.engine.on('update', deltaTime => this.viewportCamera.update(deltaTime));
@@ -437,8 +437,8 @@ export class Editor3D extends Control {
     this.offSelectionChange();
     this.cancel('viewport-exit');
     this.viewportCamera.restoreSceneCamera();
-    this.gizmoRenderer?.dispose();
-    this.selectionOutline?.dispose();
+    this.editorPrimitivesFeature?.dispose();
+    this.selectionOutlineFeature?.dispose();
     this.activeGizmo = undefined;
     for (const gizmo of this.gizmos.slice()) { gizmo.dispose(); }
     this.gizmos.length = 0;

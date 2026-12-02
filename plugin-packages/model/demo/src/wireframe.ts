@@ -4,7 +4,7 @@ import type { GizmoMesh } from '../../../editor-gizmo/src/3d/gizmo/gizmo-drawing
 import { createWireframeMesh, updateWireframeMesh } from '../../../editor-gizmo/src/3d/gizmo/wireframe';
 
 /** Draw model wireframes directly without adding helper items to the scene. */
-export class ModelWireframeRenderer extends RendererFeature {
+export class ModelWireframeRendererFeature extends RendererFeature {
   private composition?: Composition;
   private readonly geometries = new Map<PSubMesh, GizmoMesh>();
   private pass: ModelWireframePass;
@@ -63,7 +63,7 @@ export class ModelWireframeRenderer extends RendererFeature {
 }
 
 class ModelWireframePass extends RenderPass {
-  constructor (renderer: Renderer, private readonly feature: ModelWireframeRenderer) {
+  constructor (renderer: Renderer, private readonly feature: ModelWireframeRendererFeature) {
     super(renderer);
     this.name = 'model-wireframe';
     this.renderPassEvent = RenderPassEvent.AfterRenderingTransparents;

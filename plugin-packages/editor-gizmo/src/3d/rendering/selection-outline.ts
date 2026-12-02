@@ -29,7 +29,7 @@ class SelectionOutlineData extends ContextItem {
 }
 
 /** Object identities and depth are rendered independently of manipulation handles. */
-export class SelectionOutline extends RendererFeature {
+export class SelectionOutlineRendererFeature extends RendererFeature {
   private depthPass: SelectionDepthPass;
   private compositePass: SelectionOutlinePass;
   private shaders: SelectionShaders;

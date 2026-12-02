@@ -6,7 +6,7 @@ import {
 import type { Editor3D } from '../editor-3d';
 
 /** Renderer-owned overlay pass reused by the active editor. */
-export class EditorPrimitives extends RendererFeature {
+export class EditorPrimitivesRendererFeature extends RendererFeature {
   private passes: RenderPass[] = [];
   editor?: Editor3D;
 
@@ -37,7 +37,7 @@ export class EditorPrimitives extends RendererFeature {
 class EditorPrimitivesPass extends RenderPass {
   private readonly depthCopyMaterial: Material;
 
-  constructor (renderer: Renderer, private readonly feature: EditorPrimitives) {
+  constructor (renderer: Renderer, private readonly feature: EditorPrimitivesRendererFeature) {
     super(renderer);
     this.name = 'EditorPrimitivesPass';
     this.renderPassEvent = RenderPassEvent.AfterRendering;
