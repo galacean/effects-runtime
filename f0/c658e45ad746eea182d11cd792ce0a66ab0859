@@ -1,0 +1,19 @@
+plugin-packages/editor-gizmo/src/3d/gizmo/box-selection-3d.ts
+  s_019820a1d51312::t_1a51ac9fa0f24a 19,64-83,100,108,112-113,118,123
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f0c658e45ad746eea182d11cd792ce0a66ab0859",
+  "prompts": {},
+  "sessions": {
+    "s_019820a1d51312": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2366c-ba0a-7840-8df3-5f26d97f74f1",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
