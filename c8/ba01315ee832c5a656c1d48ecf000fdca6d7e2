@@ -1,0 +1,23 @@
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline.ts
+  s_8f0c25e8d9a09b::t_5e1f18bdeab70f 46-193
+  s_8f0c25e8d9a09b::t_5338c7b075cf38 43-45
+  s_8f0c25e8d9a09b::t_e7e1fc4ded9004 194-196
+web-packages/dev-tools/src/features/scene/viewport/scene-viewport-panel.ts
+  s_8f0c25e8d9a09b::t_6558181f4f4764 184
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c8ba01315ee832c5a656c1d48ecf000fdca6d7e2",
+  "prompts": {},
+  "sessions": {
+    "s_8f0c25e8d9a09b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a234ce-44a1-7071-9a15-2560efa342c8",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
