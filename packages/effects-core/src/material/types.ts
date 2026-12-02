@@ -1,19 +1,4 @@
-import type * as spec from '@galacean/effects-specification';
-import type { Matrix3, Matrix4, Vector2, Vector3, Vector4 } from '@galacean/effects-math/es/core/index';
-import type { Texture } from '../texture';
-import type { DestroyOptions } from '../utils';
 import type { VFXItem } from '../vfx-item';
-
-export type UniformSemantic =
-  | 'VIEW'
-  | 'MODEL'
-  | 'MODELVIEW'
-  | 'PROJECTION'
-  | 'VIEWPROJECTION'
-  | 'VIEWINVERSE'
-  | 'EDITOR_TRANSFORM'
-  | 'MODELVIEWPROJECTION'
-  ;
 
 export interface MaterialBlendingStates {
   blending?: boolean,
@@ -48,19 +33,6 @@ export interface MaterialStates extends MaterialBlendingStates, MaterialStencilS
   polygonOffset?: [factor: number, units: number],
   polygonOffsetFill?: boolean,
 }
-
-export interface MaterialDataBlockDestroyOptions {
-  textures?: DestroyOptions,
-}
-
-export type UniformValueDataType = spec.TypedArray | number | number[] | Texture | Texture[] | number[][] | Vector2 | Vector3 | Vector4 | Matrix3 | Matrix4;
-export type UniformStruct = Record<string, UniformValueDataType>;
-
-// 支持结构体Uniform数据
-export type UniformValue =
-  | UniformValueDataType
-  | UniformStruct
-  | UniformStruct[];
 
 export enum ShaderType {
   vertex = 0,

@@ -301,7 +301,6 @@ export class ParticleMesh implements ParticleMeshData {
     uniformValues.uColorParams = new Float32Array([diffuse ? 1 : 0, +preMulAlpha, 0, +(!!occlusion && !transparentOcclusion)]);
     uniformValues.uParams = [0, 0, 0, 0];
     uniformValues.uAcceleration = [gravity?.[0] || 0, gravity?.[1] || 0, gravity?.[2] || 0, 0];
-    // mtlOptions.uniformValues = uniformValues;
 
     const material = Material.create(engine, mtlOptions);
 

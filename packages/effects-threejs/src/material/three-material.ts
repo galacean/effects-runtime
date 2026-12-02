@@ -1,12 +1,11 @@
 import type {
-  MaterialProps, Texture, UniformValue, UndefinedAble, Engine,
+  MaterialProps, Texture, UndefinedAble, Engine,
   GlobalUniforms, Renderer } from '@galacean/effects-core';
 import { effectsClass, math, Material, ShaderType, ShaderFactory, spec } from '@galacean/effects-core';
 import * as THREE from 'three';
 import type { GPUTextureThree } from '../gpu-texture-three';
 import {
   CONSTANT_MAP_BLEND, CONSTANT_MAP_DEPTH, CONSTANT_MAP_STENCIL_FUNC, CONSTANT_MAP_STENCIL_OP,
-  TEXTURE_UNIFORM_MAP,
 } from './three-material-util';
 import type { RenderingDeviceThree } from '../rendering-device-three';
 
@@ -85,29 +84,6 @@ export class ThreeMaterial extends Material {
     }
   }
 
-  /**
-   * 设置 uniform 变量值的回调函数
-   *
-   * @param name - uniform 变量名
-   * @param value - uniform 变量值
-   */
-  onSetUniformValue (name: string, value: UniformValue) {
-    let texture;
-
-    if (TEXTURE_UNIFORM_MAP.includes(name)) {
-      const asset = value as Texture;
-
-      asset.initialize();
-      texture = (asset.getGPUTexture() as GPUTextureThree).texture;
-    }
-
-    if (this.material.uniforms[name]) {
-      this.material.uniforms[name].value = texture ? texture : value;
-    } else {
-      this.material.uniforms[name] = new THREE.Uniform(texture ? texture : value);
-    }
-  }
-
   override use (render: Renderer, globalUniforms: GlobalUniforms): void {
     const device = this.engine.displayServer.renderingDevice as RenderingDeviceThree;
     const composition = device.composition;
@@ -136,17 +112,6 @@ export class ThreeMaterial extends Material {
       // this.setMatrix('effects_MatrixInvV', camera.getInverseProjectionMatrix());
       this.setMatrix('effects_MatrixVP', camera.getViewProjectionMatrix());
       this.setMatrix('effects_MatrixV', camera.getViewMatrix());
-    }
-  }
-
-  /**
-   * 移除 uniform 变量值的回调函数
-   *
-   * @param name - uniform 变量名
-   */
-  onRemoveUniformValue (name: string) {
-    if (this.material.uniforms[name]) {
-      this.material.uniforms[name].value = null;
     }
   }
 

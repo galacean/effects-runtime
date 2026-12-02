@@ -389,7 +389,7 @@ function translatePoint (x: number, y: number) {
 }
 
 function getMacrosValue (material: Material, name: string) {
-  const macros = material.shaderSource.macros;
+  const macros = material.props.shader.macros;
 
   if (macros) {
     const ret = macros.find(m => m[0] === name);
