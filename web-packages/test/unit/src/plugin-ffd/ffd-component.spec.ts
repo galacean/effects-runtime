@@ -31,13 +31,14 @@ describe('plugin-ffd/ffd-component', () => {
       boundMax: new Vector3(1, 1, 0),
       controlPoints: Array.from({ length: rows * columns }, (_, i) => new Vector3(i, i + 1, i + 2)),
     };
-    const uniforms = new Map<string, math.Vector3>();
+    const uniforms = new Map<string, math.Vector3[]>();
 
     component.fromData(data);
     component['currentSpriteComponent'] = {
       material: {
         setInt: () => {},
-        setVector3: (name: string, point: math.Vector3) => uniforms.set(name, point.clone()),
+        setVector3: () => {},
+        setVector3Array: (name: string, points: math.Vector3[]) => uniforms.set(name, points.map(point => point.clone())),
       },
     } as unknown as SpriteComponent;
 
@@ -78,7 +79,7 @@ describe('plugin-ffd/ffd-component', () => {
       const expected = [time * 10, time * 10 + 1, time * 10 + 2];
 
       expect(component.getLattice().points[0].toArray()).deep.equals(expected);
-      expect(uniforms.get('_ControlPoints[0]')?.toArray()).deep.equals(expected);
+      expect(uniforms.get('_ControlPoints')?.[0].toArray()).deep.equals(expected);
     };
 
     sample(0.25);
