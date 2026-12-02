@@ -1556,7 +1556,6 @@ function generateMesh (
   vs: string,
   fs: string,
   macros = [],
-  shared = true,
 ) {
   return new Mesh(
     engine,
@@ -1569,7 +1568,6 @@ function generateMesh (
             vertex: vs,
             fragment: fs,
             macros,
-            shared,
           },
         }),
       geometry: new Geometry(

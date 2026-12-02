@@ -11,6 +11,9 @@
   ],
   "references": [
     {
+      "path": "../model"
+    },
+    {
       "path": "../../packages/effects"
     },
     {

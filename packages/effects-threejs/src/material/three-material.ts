@@ -1,7 +1,7 @@
 import type {
   MaterialProps, Texture, UniformValue, UndefinedAble, Engine,
   GlobalUniforms, Renderer } from '@galacean/effects-core';
-import { effectsClass, math, Material, Shader, ShaderType, ShaderFactory, generateGUID, spec } from '@galacean/effects-core';
+import { effectsClass, math, Material, ShaderType, ShaderFactory, spec } from '@galacean/effects-core';
 import * as THREE from 'three';
 import type { GPUTextureThree } from '../gpu-texture-three';
 import {
@@ -42,20 +42,11 @@ export class ThreeMaterial extends Material {
    *
    * @param props - 材质属性
    */
-  constructor (engine: Engine, props?: MaterialProps) {
+  constructor (engine: Engine, props: MaterialProps = { shader: { vertex: '', fragment: '' } }) {
     super(engine, props);
 
-    const shader = props?.shader;
+    const { shader } = props;
     const level = engine.displayServer.renderingDevice.gpuCapability?.level ?? 1;
-
-    this.shader = new Shader(engine);
-    this.shader.shaderData = {
-      ...shader,
-      id: generateGUID(),
-      dataType: spec.DataType.Shader,
-      vertex: shader?.vertex ?? '',
-      fragment: shader?.fragment ?? '',
-    };
 
     this.threeUniforms['_MainTex'] = new THREE.Uniform(null);
     this.threeUniforms['effects_ObjectToWorld'] = new THREE.Uniform(new THREE.Matrix4().identity());
@@ -67,15 +58,15 @@ export class ThreeMaterial extends Material {
       vertexShader: ShaderFactory.genFinalShaderCode({
         level,
         shaderType: ShaderType.vertex,
-        shader: shader?.vertex ?? '',
-        macros: shader?.macros,
+        shader: shader.vertex,
+        macros: shader.macros,
         removeVersion: true,
       }),
       fragmentShader: ShaderFactory.genFinalShaderCode({
         level,
         shaderType: ShaderType.fragment,
-        shader: shader?.fragment ?? '',
-        macros: shader?.macros,
+        shader: shader.fragment,
+        macros: shader.macros,
         removeVersion: true,
       }),
       alphaToCoverage: false,
@@ -402,6 +393,11 @@ export class ThreeMaterial extends Material {
     this.textures[name] = texture;
   }
 
+  override setVector3Array (name: string, array: Vector3[]): void {
+    super.setVector3Array(name, array);
+    this.setUniform(name, this.getVector3Array(name));
+  }
+
   override getVector4Array (name: string): number[] {
     return this.threeUniforms[name].value as number[];
   }
@@ -546,9 +542,7 @@ export class ThreeMaterial extends Material {
       return;
     }
 
-    this.material.dispose();
-    this.destroyed = true;
-
     super.dispose();
+    this.material.dispose();
   }
 }

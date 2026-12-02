@@ -120,11 +120,9 @@ describe('webgl/gl-context-lost', () => {
       out vec4 outColor;
       void main(){ outColor = vec4(1.0,0.0,0.0,1.0); }`;
       const library = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).shaderLibrary;
-      const id = library.addShader({ vertex: vs, fragment: fs, name: 'restore-test' });
-      const variant = (library as any).cachedShaders[id] as ShaderVariant;
+      const variant = library.createShader({ vertex: vs, fragment: fs, name: 'restore-test' });
 
       variant.initialize();
-      variant.fillShaderInformation(['uOffset'], []);
       const beforeResource = variant.program as GPUProgramWebGL;
       const beforeProgram = beforeResource.program;
       const device = engine.displayServer.renderingDevice as RenderingDeviceWebGL;
@@ -136,9 +134,9 @@ describe('webgl/gl-context-lost', () => {
 
       expect(afterProgram).to.not.equal(beforeProgram);
       expect(afterProgram).to.be.instanceOf(WebGLProgram);
-      expect(beforeResource.program).to.equal(null);
-      expect(beforeResource.device).to.equal(null);
-      expect(device['resources']).to.not.include(beforeResource);
+      expect(variant.program).to.equal(beforeResource);
+      expect(beforeResource.device).to.equal(device);
+      expect(device['resources']).to.include(beforeResource);
       expect(device['resources'].length).to.equal(resourceCount);
       expect(variant.initialized).to.equal(true);
       variant.bind();

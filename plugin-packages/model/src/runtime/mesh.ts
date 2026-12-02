@@ -500,7 +500,6 @@ export class PSubMesh {
    * @param skybox - 天空盒
    */
   build (lightCount: number, skybox?: PSkybox) {
-    const globalState = PGlobalState.getInstance();
     const primitiveMacroList = this.getMacroList(lightCount, true, skybox);
     const materialMacroList = this.material.getMacroList(primitiveMacroList);
 
@@ -524,7 +523,6 @@ export class PSubMesh {
           shader: {
             vertex: this.material.vertexShaderCode,
             fragment: this.material.fragmentShaderCode,
-            shared: globalState.shaderShared,
             glslVersion: isWebGL2 ? GLSLVersion.GLSL3 : GLSLVersion.GLSL1,
           },
         }

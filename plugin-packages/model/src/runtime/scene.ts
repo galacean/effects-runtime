@@ -257,7 +257,6 @@ export class PSceneManager {
 
     globalState.reset();
     globalState.isWebGL2 = capbility.level === 2;
-    //globalState.shaderShared = composition.env === PLAYER_OPTIONS_ENV_EDITOR;
     globalState.runtimeEnv = opts.runtimeEnv ?? PLAYER_OPTIONS_ENV_EDITOR;
     globalState.compatibleMode = opts.compatibleMode ?? 'gltf';
     globalState.visBoundingBox = opts.visBoundingBox ?? false;

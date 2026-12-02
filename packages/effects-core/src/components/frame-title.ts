@@ -451,7 +451,6 @@ export class FrameTitle {
             gl_FragColor = vec4(rgb, alpha);
           }
         `,
-        shared: true,
       },
     });
 

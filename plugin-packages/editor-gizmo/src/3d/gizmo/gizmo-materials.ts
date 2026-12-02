@@ -12,7 +12,6 @@ export function createGizmoLineMaterial (
 ): Material {
   const material = Material.create(engine, {
     shader: {
-      shared: true,
       vertex: `
         precision highp float;
         attribute vec3 a_Position;
@@ -108,7 +107,6 @@ export function createGizmoMaterial (engine: Engine, color?: vec3, depthTest?: b
         void main(){
           gl_Position = _MatrixP * effects_MatrixV * u_model * vec4(a_Position,1.0);
         }`,
-        shared: true,
       },
     });
 
@@ -177,7 +175,6 @@ export function createRotationRingMaterial (engine: Engine, color?: vec3, depthT
           flag = u_showFull > 0.5 ? -1.0 : -dot(worldPosition - u_center, u_cameraPos - u_center);
           gl_Position = _MatrixP * effects_MatrixV * u_model * vec4(a_Position,1.0);
         }`,
-        shared: true,
       },
     });
 
@@ -216,7 +213,6 @@ export function createTransparentGizmoMaterial (engine: Engine, color?: vec3, de
         u_model: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
       },
       shader: {
-        shared: true,
         fragment: `
         precision mediump float;
 
@@ -266,7 +262,6 @@ export function createGizmoIconMaterial (engine: Engine, data?: vec3 | Texture, 
     {
       uniformValues,
       shader: {
-        shared: true,
         fragment: `
         precision highp float;
 

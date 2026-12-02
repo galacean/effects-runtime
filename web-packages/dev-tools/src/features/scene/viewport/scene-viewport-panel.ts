@@ -39,7 +39,6 @@ export class SceneViewportPanel extends EditorWindow {
   private editingAction = false;
   private releaseCanceledAction?: () => void;
   private transformTargets?: VFXItem[];
-  private stableViewportFrames = 0;
   private context?: EditorMenu;
   private readonly brushSettings = createBrushSettings();
   private brushSettingsBar?: SceneBrushSettingsBar;
@@ -158,14 +157,16 @@ export class SceneViewportPanel extends EditorWindow {
   }
   frameAll (): void { this.pendingFit = true; }
   frameSelection (): void { this.open(); this.pendingSelectionFit = true; }
-  resizeViewport (viewport: Control): void {
+  prepareViewport (): void {
+    const viewport = this.viewport;
     const player = EditorRuntimeSession.player, container = player.container;
 
-    this.brushSettingsBar?.layoutForViewport(viewport.width);
-    this.toolSettingsBar?.layoutForViewport(viewport.width);
-    if (!container || !viewport.visibleInHierarchy || viewport.width < 1 || viewport.height < 1) {
+    if (!container || !viewport?.visibleInHierarchy || viewport.width < 1 || viewport.height < 1) {
       return;
     }
+    viewport.updatePresentation();
+    this.brushSettingsBar?.layoutForViewport(viewport.width);
+    this.toolSettingsBar?.layoutForViewport(viewport.width);
     const origin = screenPosition(viewport), width = Math.floor(viewport.width), height = Math.floor(viewport.height);
 
     container.style.left = Math.floor(origin.x) + 'px'; container.style.top = Math.floor(origin.y) + 'px';
@@ -178,8 +179,7 @@ export class SceneViewportPanel extends EditorWindow {
       container.style.height = height + 'px';
       player.resize();
     }
-    this.stableViewportFrames = resized ? 0 : this.stableViewportFrames + 1;
-    if (this.gizmo && this.is2DMode && this.stableViewportFrames >= 2) {
+    if (this.gizmo && this.is2DMode) {
       if (this.pendingSelectionFit) {
         this.gizmo.frameSelection();
         this.pendingSelectionFit = this.pendingFit = false;
@@ -520,12 +520,8 @@ class SceneViewport extends Control {
     this.presentation = new TexturePresentation(engine);
     this.releaseCommands = sceneEditCommands.bind(this);
   }
-  override update (dt: number): void {
-    this.panel.resizeViewport(this);
-    if (this.visibleInHierarchy) {
-      this.presentation.update(imageTexturePreview({ texture: () => EditorRuntimeSession.device.sceneTexture, flipY: true }), undefined, Math.max(this.width, this.height) * window.devicePixelRatio);
-    }
-    super.update(dt);
+  updatePresentation (): void {
+    this.presentation.update(imageTexturePreview({ texture: () => EditorRuntimeSession.device.sceneTexture, flipY: true }), undefined, Math.max(this.width, this.height) * window.devicePixelRatio);
   }
   override draw (): void {
     const graphics = this.engine.renderingServer.graphics;

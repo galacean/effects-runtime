@@ -17,16 +17,6 @@ export interface ProgramAttributeInfo {
   readonly loc: number,
 }
 
-// TODO: 待移除？
-export interface ProgramUniformInfo {
-  readonly loc: WebGLUniformLocation,
-  readonly subInfos: ProgramUniformInfo[],
-  readonly name: string,
-  readonly size: number,
-  readonly type: number,
-  readonly textureIndex: number,
-  readonly isTexture: boolean,
-}
 export class GPUProgramWebGL extends GPUProgram {
   program: WebGLProgram | null = null;
 
@@ -44,6 +34,7 @@ export class GPUProgramWebGL extends GPUProgram {
     device.useProgram(program);
     this.attribInfoMap = this.createAttribMap();
     this.attributeNames = Object.keys(this.attribInfoMap);
+    this.initializeUniforms();
     device.useProgram(null);
     this.initialized = true;
   }
@@ -58,7 +49,11 @@ export class GPUProgramWebGL extends GPUProgram {
     (this.device as RenderingDeviceWebGL).setFloats(this.uniformLocations[name], value);
   }
   override setTexture (name: string, texture: Texture) {
-    (this.device as RenderingDeviceWebGL).setTexture(this.uniformLocations[name], this.samplerChannels[name], texture);
+    const channel = this.samplerChannels[name];
+
+    if (channel !== undefined) {
+      (this.device as RenderingDeviceWebGL).setTexture(channel, texture);
+    }
   }
   override setVector2 (name: string, value: Vector2) {
     (this.device as RenderingDeviceWebGL).setVector2(this.uniformLocations[name], value);
@@ -81,40 +76,14 @@ export class GPUProgramWebGL extends GPUProgram {
   override setMatrix3 (name: string, value: Matrix3) {
     (this.device as RenderingDeviceWebGL).setMatrix3(this.uniformLocations[name], value);
   }
+  override setVector3Array (name: string, array: number[]) {
+    (this.device as RenderingDeviceWebGL).setVector3Array(this.uniformLocations[name], array);
+  }
   override setVector4Array (name: string, array: number[]) {
     (this.device as RenderingDeviceWebGL).setVector4Array(this.uniformLocations[name], array);
   }
   override setMatrixArray (name: string, array: number[]) {
     (this.device as RenderingDeviceWebGL).setMatrixArray(this.uniformLocations[name], array);
-  }
-
-  override fillShaderInformation (uniformNames: string[], samplers: string[]) {
-    // 避免修改原数组。
-    const samplerList = samplers.slice();
-
-    uniformNames = uniformNames.concat(samplerList);
-    const avaliableUniforms = (this.device as RenderingDeviceWebGL).getUniforms(this.program!, uniformNames);
-
-    for (let i = 0; i < uniformNames.length; i++) {
-      this.uniformLocations[uniformNames[i]] = avaliableUniforms[i];
-    }
-
-    let index: number;
-
-    for (index = 0; index < samplerList.length; index++) {
-      const sampler = this.uniformLocations[(samplerList[index])];
-
-      if (sampler == null) {
-        samplerList.splice(index, 1);
-        index--;
-      }
-    }
-
-    for (index = 0; index < samplerList.length; index++) {
-      const samplerName = samplerList[index];
-
-      this.samplerChannels[samplerName] = index;
-    }
   }
 
   override bind (): void {
@@ -159,6 +128,38 @@ export class GPUProgramWebGL extends GPUProgram {
     return attribMap;
   }
 
+  private initializeUniforms (): void {
+    const { gl } = this.device as RenderingDeviceWebGL;
+    const program = this.program!;
+    const count = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) as number;
+    let channel = 0;
+
+    for (let index = 0; index < count; index++) {
+      const info = gl.getActiveUniform(program, index)!;
+      const location = gl.getUniformLocation(program, info.name);
+
+      if (location === null) { continue; }
+      const isArray = info.name.endsWith('[0]');
+      const name = isArray ? info.name.slice(0, -3) : info.name;
+
+      this.uniformLocations[info.name] = location;
+      this.uniformLocations[name] = location;
+      if (!isSamplerType(gl, info.type)) { continue; }
+      this.samplerChannels[name] = channel;
+      if (isArray) {
+        const channels = new Int32Array(info.size);
+
+        for (let element = 0; element < info.size; element++) {
+          channels[element] = channel;
+          this.samplerChannels[`${name}[${element}]`] = channel++;
+        }
+        gl.uniform1iv(location, channels);
+      } else {
+        gl.uniform1i(location, channel++);
+      }
+    }
+  }
+
   protected override onReleaseGPU (): void {
     const device = this.device as RenderingDeviceWebGL;
 
@@ -171,5 +172,28 @@ export class GPUProgramWebGL extends GPUProgram {
     this.attributeNames = [];
     this.uniformLocations = {};
     this.samplerChannels = {};
+  }
+}
+
+function isSamplerType (gl: WebGL2RenderingContext, type: number): boolean {
+  switch (type) {
+    case gl.SAMPLER_2D:
+    case gl.SAMPLER_CUBE:
+    case gl.SAMPLER_3D:
+    case gl.SAMPLER_2D_ARRAY:
+    case gl.SAMPLER_2D_SHADOW:
+    case gl.SAMPLER_CUBE_SHADOW:
+    case gl.SAMPLER_2D_ARRAY_SHADOW:
+    case gl.INT_SAMPLER_2D:
+    case gl.INT_SAMPLER_3D:
+    case gl.INT_SAMPLER_CUBE:
+    case gl.INT_SAMPLER_2D_ARRAY:
+    case gl.UNSIGNED_INT_SAMPLER_2D:
+    case gl.UNSIGNED_INT_SAMPLER_3D:
+    case gl.UNSIGNED_INT_SAMPLER_CUBE:
+    case gl.UNSIGNED_INT_SAMPLER_2D_ARRAY:
+      return true;
+    default:
+      return false;
   }
 }
