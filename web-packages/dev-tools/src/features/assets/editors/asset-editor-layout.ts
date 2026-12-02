@@ -8,6 +8,7 @@ import { EditorToolbar } from '../../../ui/controls/toolbar';
 import { EditorPanelTab } from '../../../ui/controls/panel-tab';
 import { EditorSplitContainer } from '../../../ui/controls/split-container';
 import { EditorIconButton } from '../../../ui/icons/control-icons';
+import { setTooltip } from '../../../ui/controls/tooltip';
 import { PropertySheet, type PropertyEditContext } from '../../../ui/property-editor/property-sheet';
 import { editorColors as C, editorBox, EDITOR_FONT, EDITOR_FONT_SIZE } from '../../../ui/theme/control-theme';
 import { math } from '@galacean/effects';
@@ -61,12 +62,13 @@ export class AssetEditorLayout extends VBoxContainer {
         { label: 'Compile', icon: 'check', enabled: !!a.compile && !a.busy, action: a.compile }];
     };
     windowMenu.actions = () => [{ label: 'Layout', heading: true }, { label: 'Reset Layout', action: () => { this.inspectorWidth = 340; this.resizeInspector(); this.search.text = ''; this.inspector.filter(''); } }];
-    this.toolbar = new EditorToolbar(engine, 32); this.toolbar.setThemeConstantOverride('separation', 6);
-    append(this, margin(engine, this.toolbar, 8, 5));
+    this.toolbar = new EditorToolbar(engine, 28); this.toolbar.setThemeConstantOverride('separation', 8);
+    append(this, margin(engine, this.toolbar, 8, 6));
     for (const [key, icon, title] of [['save', 'save', 'Save'], ['browse', 'browseContent', 'Browse'], ['reimport', 'import', 'Reimport'], ['compile', 'check', 'Compile'], ['revert', 'reset', 'Revert']] as const) {
-      const control = append(this.toolbar, new EditorIconButton(engine, icon, title));
+      const control = append(this.toolbar, new EditorIconButton(engine, icon));
 
-      control.iconSize = 20; control.setCustomMinimumSize(0, 32); control.on('pressed', () => this.actions()[key]?.()); this.actionButtons.push({ control, key });
+      control.themeTypeVariation = 'EditorMainToolbarButton'; control.iconSize = 20; control.setCustomMinimumSize(32, 28);
+      setTooltip(control, title); control.on('pressed', () => this.actions()[key]?.()); this.actionButtons.push({ control, key });
     }
     const viewportPanel = column(engine);
 

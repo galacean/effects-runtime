@@ -11,6 +11,7 @@ import { append, column, expand, label, margin, row, screenPosition } from '../.
 import { EditorMenu, EditorMenuButton, type MenuAction } from '../../ui/controls/menu';
 import { EditorPositiveActionButton } from '../../ui/controls/positive-action-button';
 import { EditorToolbar } from '../../ui/controls/toolbar';
+import { setTooltip } from '../../ui/controls/tooltip';
 import { EditorTextField } from '../../ui/controls/text-field';
 import { EditorDialog } from '../../ui/controls/dialog';
 import { EditorSplitContainer } from '../../ui/controls/split-container';
@@ -52,7 +53,7 @@ export class ContentBrowserPanel extends EditorWindow {
   private historyIndex = 0;
   private historyBack!: EditorIconButton;
   private historyForward!: EditorIconButton;
-  private expanded = new Set([ASSET_ROOT, 'favorites', 'collections', 'project']);
+  private expanded = new Set([ASSET_ROOT, 'project']);
   private clipboard?: { ids: string[], cut: boolean };
   private preferencesTimer?: number;
   private sourceList!: ContentSourcesView;
@@ -86,7 +87,7 @@ export class ContentBrowserPanel extends EditorWindow {
   @menuItem('Window/Content Browser')
   static showWindow (): void { EditorWindow.getWindow(ContentBrowserPanel).open(); }
   protected override createContent (engine: Engine): Control {
-    const root = column(engine), nav = new EditorToolbar(engine, 26);
+    const root = column(engine), assets = column(engine), nav = new EditorToolbar(engine, 26);
 
     this.context = new EditorMenu(engine); this.dialog = new EditorDialog(engine);
     const add = append(nav, new EditorPositiveActionButton(engine, 'Add'));
@@ -96,34 +97,38 @@ export class ContentBrowserPanel extends EditorWindow {
     const importButton = append(nav, new EditorIconButton(engine, 'import', 'Import'));
     const save = append(nav, new EditorIconButton(engine, 'save', 'Save All'));
 
+    importButton.themeTypeVariation = save.themeTypeVariation = 'EditorToolbarAction';
+    setTooltip(importButton, 'Import assets'); setTooltip(save, 'Save all modified assets');
     importButton.on('pressed', () => this.importer.choose(this.folder)); save.on('pressed', () => { void sceneWorkspace.saveAll().catch(error => library.report(error)); });
+    nav.separator();
     const back = this.historyBack = append(nav, new EditorIconButton(engine, 'historyBack'));
     const forward = this.historyForward = append(nav, new EditorIconButton(engine, 'historyForward'));
 
+    setTooltip(back, 'Back'); setTooltip(forward, 'Forward');
     back.on('pressed', () => { if (this.historyIndex > 0) { this.navigate(this.history[--this.historyIndex], false); } });
     forward.on('pressed', () => { if (this.historyIndex < this.history.length - 1) { this.navigate(this.history[++this.historyIndex], false); } });
-    this.breadcrumbs = append(nav, expand(new EditorBreadcrumbBar(engine), true, false));
-    this.breadcrumbs.rootActions = () => [{ label: 'Content', icon: 'folder', action: () => this.navigate(ASSET_ROOT) }, ...this.folderActions(ASSET_ROOT)];
+    this.breadcrumbs = append(nav, expand(new EditorBreadcrumbBar(engine, null), true, false));
+    this.breadcrumbs.showBackground = true;
     this.breadcrumbs.readPath = () => library.pathText(this.folder);
     this.breadcrumbs.navigatePath = path => {
       const id = [ASSET_ROOT, ...library.entries.filter(entry => entry.kind === 'folder' && !entry.deletedAt).map(entry => entry.id)].find(id => library.pathText(id).toLocaleLowerCase() === path.replace(/\/$/, '').toLocaleLowerCase());
 
       if (id) { this.navigate(id); }
     };
-    const settings = append(nav, new EditorMenuButton(engine, 'Settings'));
+    const settings = append(nav, new EditorMenuButton(engine, ''));
 
-    settings.iconName = 'settings'; settings.showArrow = true; settings.actions = () => this.settingsActions();
-    append(root, margin(engine, nav, 6, 3));
+    settings.iconName = 'settings'; settings.actions = () => this.settingsActions(); setTooltip(settings, 'Content browser settings');
+    append(assets, margin(engine, nav, 6, 3));
     const sources = this.sourceList = new ContentSourcesView(engine, this, (group, query) => { this.sourceQueries[group] = query; this.refreshSources(); }, () => this.newCollection());
-    const assets = column(engine), searchBar = row(engine), filters = append(searchBar, new EditorMenuButton(engine, 'Filters'));
+    const searchBar = row(engine), filters = append(searchBar, new EditorMenuButton(engine, ''));
 
     filters.iconName = 'filter'; filters.showArrow = true;
-    filters.actions = () => this.filterActions();
+    filters.actions = () => this.filterActions(); setTooltip(filters, 'Filter assets');
     this.searchEdit = append(searchBar, expand(new EditorSearchField(engine), true, false)); this.searchEdit.placeholderText = 'Search assets';
     this.searchEdit.on('textChanged', value => { this.search = value; this.refreshAssets(); });
     const sort = append(searchBar, new EditorMenuButton(engine, ''));
 
-    sort.iconName = 'sort'; sort.showArrow = true;
+    sort.iconName = 'sort'; sort.showArrow = true; setTooltip(sort, 'Sort assets');
     sort.actions = () => this.sortActions(); append(assets, margin(engine, searchBar, 6, 4));
     this.assetView = append(assets, expand(new AssetView(engine, {
       selected: id => this.selected.has(id),
@@ -151,7 +156,7 @@ export class ContentBrowserPanel extends EditorWindow {
     this.assetView.parent = null; append(assets, this.headers); append(assets, this.assetView);
     const sourcePanel = new PanelContainer(engine), assetPanel = new PanelContainer(engine);
 
-    sourcePanel.setThemeStyleBoxOverride('panel', editorBox(editorColors.recessed)); assetPanel.setThemeStyleBoxOverride('panel', editorBox(editorColors.panel));
+    sourcePanel.setThemeStyleBoxOverride('panel', editorBox(editorColors.panel, 4)); assetPanel.setThemeStyleBoxOverride('panel', editorBox(editorColors.panel));
     append(sourcePanel, sources); append(assetPanel, assets);
     this.split = append(root, expand(new EditorSplitContainer(engine, sourcePanel, assetPanel, false, .2)));
     this.split.on('sizeChanged', () => this.layoutSources());
@@ -200,7 +205,7 @@ export class ContentBrowserPanel extends EditorWindow {
     this.projectId = library.projectId; this.folder = library.preferences.folder; this.collection = undefined;
     this.history = [this.folder]; this.historyIndex = 0; this.selected.clear(); this.selection.anchor = undefined;
     this.search = this.assetType = this.extension = ''; this.sourceQueries = { favorites: '', project: '', collections: '' }; this.showTrash = false; this.clipboard = undefined;
-    this.expanded = new Set([ASSET_ROOT, 'project', 'favorites', 'collections', ...library.path(this.folder).map(entry => entry.id)]);
+    this.expanded = new Set([ASSET_ROOT, 'project', ...library.path(this.folder).map(entry => entry.id)]);
     this.thumbnails.clear();
     if (this.searchEdit) { this.searchEdit.text = ''; }
     this.sourceList?.resetFilters();
@@ -277,6 +282,7 @@ export class ContentBrowserPanel extends EditorWindow {
   private refreshSources (): void {
     if (!this.sourceList) { return; }
     const values: SourceItem[] = []; let query = this.sourceQueries.favorites.toLocaleLowerCase();
+    const selectionPath = new Set([ASSET_ROOT, ...library.path(this.folder).map(entry => entry.id)]);
     const toggle = (id: string): void => { if (this.expanded.has(id)) { this.expanded.delete(id); } else { this.expanded.add(id); } this.refreshSources(); };
     const heading = (id: string, name: string): boolean => {
       values.push({ id, name, icon: 'sources', depth: 0, selected: false, expanded: this.expanded.has(id), toggle: () => toggle(id), action: () => toggle(id) });
@@ -291,6 +297,7 @@ export class ContentBrowserPanel extends EditorWindow {
 
       if (!shown) { return; }
       values.push({ id: prefix + entry.id, name: entry.name, icon: 'folder', depth, folder: entry.id, selected: !this.collection && !this.showTrash && this.folder === entry.id,
+        selectionAncestor: tree && !this.collection && !this.showTrash && this.folder !== entry.id && selectionPath.has(entry.id),
         expanded: this.expanded.has(entry.id), toggle: tree && children.length ? () => toggle(entry.id) : undefined, action: () => this.navigate(entry.id),
         context: position => { this.navigate(entry.id); if (entry.id !== ASSET_ROOT) { this.selected = new Set([entry.id]); this.showContext(entry.id, position); } else { this.showContext(undefined, position); } },
       });

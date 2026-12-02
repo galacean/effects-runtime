@@ -183,6 +183,7 @@ export class ContentObjectAssetEditor extends EditorWindow {
       for (const [key, title] of [['vertex', 'Vertex'], ['fragment', 'Fragment'], ['properties', 'Properties']] as const) {
         const source = new EditorTextArea(engine);
 
+        source.setThemeFontOverride('font', { family: 'monospace', weight: 'normal', style: 'normal' });
         source.text = data[key] ?? '';
         source.on('textChanged', value => { data[key] = value; if (key === 'properties') { refreshProperties(); } });
         tabs.addTab(title, source, key === 'properties' ? 'details' : 'shader');

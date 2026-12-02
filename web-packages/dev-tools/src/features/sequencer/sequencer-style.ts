@@ -11,7 +11,7 @@ export const SEQUENCE_COLORS = {
   line: color('181818'), grid: color('343434'), minorGrid: color('2A2A2A'), text: color('C0C0C0'), muted: color('787878'),
   input: I.input, inputBorder: I.outline, hover: I.hover, rowHover: I.panel,
   selectedText: color('FFFFFF'), curveBackground: color('181818'),
-  selection: I.primary, selectionTint: color('18A0FB', 0.2), selectedKey: color('FFAF39'),
+  selection: I.primary, selectionTint: color('0070E0', 0.2), selectedKey: color('FFAF39'),
   highlightTint: color('FFFFFF', 0.15), hoverTint: color('FFFFFF', 0.05),
   selectionHovered: I.primaryHover, selectionPressed: I.primaryPress,
   keyAuto: color('FC7C7C'), keyUser: color('E7B7BC', 0.65), keyBreak: color('9DDABC', 0.91),

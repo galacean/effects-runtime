@@ -5,7 +5,7 @@ export type SceneTool = 'transform' | 'hand' | 'brush' | 'pen' | ShapePrimitive 
 
 export const SCENE_TOOLS: Record<SceneTool, { label: string, icon: EditorIcon, shortcut?: string }> = {
   transform: { label: 'Select', icon: 'toolSelect', shortcut: 'V / W' },
-  hand: { label: 'Pan', icon: 'toolHand', shortcut: 'H' },
+  hand: { label: 'Pan', icon: 'hand', shortcut: 'H' },
   pen: { label: 'Pen', icon: 'toolPen', shortcut: 'P' },
   brush: { label: 'Brush', icon: 'toolBrush', shortcut: 'B' },
   rect: { label: 'Rectangle', icon: 'toolRectangle', shortcut: 'R' },
@@ -22,8 +22,8 @@ export const SCENE_DRAWING_TOOLS = (['pen', ...SCENE_SHAPE_TOOLS, 'text', 'frame
   .map(tool => ({ tool, ...SCENE_TOOLS[tool] }));
 
 export const SCENE_3D_TOOLS: Record<ViewportTool, { label: string, icon: EditorIcon, shortcut: string }> = {
-  translate: { label: 'Move', icon: 'toolMove', shortcut: 'W' },
+  translate: { label: 'Move', icon: 'transform', shortcut: 'W' },
   rotate: { label: 'Rotate', icon: 'toolRotate', shortcut: 'E' },
   scale: { label: 'Scale', icon: 'toolScale', shortcut: 'R' },
-  camera: { label: 'Pan', icon: 'toolHand', shortcut: 'Q' },
+  camera: { label: 'Pan', icon: 'hand', shortcut: 'Q' },
 };

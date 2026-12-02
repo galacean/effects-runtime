@@ -1,23 +1,27 @@
 import { math } from '@galacean/effects';
+import { color, editorColors } from '../theme/control-theme';
 
 export class GraphStyle {
-  static readonly titleFontScale = 1.1;
-  static readonly contentFontScale = .82;
-  static readonly titleMarkerWidth = 8;
+  static readonly titleFontScale = 1;
+  static readonly contentFontScale = .9;
   static readonly titleSpacing = 6;
-  static readonly pinRadius = 6;
+  static readonly pinRadius = 5.5;
   static readonly pinColumnSpacing = 16;
   static readonly nodeBorderThickness = 2;
   static readonly transitionWidth = 3;
   static readonly transitionOffset = 8;
   static readonly arrowHeadWidth = 5;
-  static readonly gridBackground = new math.Color(.157, .157, .157, .784);
-  static readonly gridLine = new math.Color(.784, .784, .784, .157);
-  static readonly selectionFill = new math.Color(.239, .878, .522, .118);
-  static readonly selectionOutline = new math.Color(.239, .878, .522, .588);
-  static readonly s_defaultTitleColor = new math.Color(0.373, 0.373, 0.373, 1);
-  static readonly s_nodeBackgroundColor = new math.Color(0.208, 0.208, 0.208, 1);
-  static readonly s_nodeSelectedBorderColor = new math.Color(0.784, 0.784, 0, 1);
+  static readonly gridSize = 16;
+  static readonly gridRulePeriod = 8;
+  static readonly gridBackground = color('262626');
+  static readonly gridLine = color('2B2B2B');
+  static readonly gridRule = color('191919');
+  static readonly gridCenter = color('101010');
+  static readonly selectionFill = editorColors.clear;
+  static readonly selectionOutline = editorColors.foreground;
+  static readonly s_defaultTitleColor = editorColors.header;
+  static readonly s_nodeBackgroundColor = color('101010');
+  static readonly s_nodeSelectedBorderColor = color('FF9C00');
   static readonly s_activeIndicatorBorderColor = new math.Color(0.196, 0.804, 0.196, 1);
 
   static readonly s_connectionColor = new math.Color(0.725, 0.725, 0.725, 1);

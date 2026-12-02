@@ -533,15 +533,15 @@ export class AnimationClipEditor extends EditorWindow {
     }));
     this.time = append(toolbar, new NumberEdit(engine)); this.time.minimum = 0; this.time.step = .01; this.time.suffix = ' s'; this.time.setCustomMinimumSize(95, 24); this.time.changed = value => { this.state.current = Math.min(value, this.state.duration); };
     this.duration = toolbar.label('');
-    const fit = append(toolbar, new EditorIconButton(engine, 'fit', 'Fit'));
+    const fit = append(toolbar, new EditorIconButton(engine, 'fit'));
 
-    fit.on('pressed', () => this.fit());
-    const expandAll = append(toolbar, new EditorIconButton(engine, 'caretDown', 'Expand All'));
+    setTooltip(fit, 'Fit'); fit.on('pressed', () => this.fit());
+    const expandAll = append(toolbar, new EditorIconButton(engine, 'caretDown'));
 
-    expandAll.on('pressed', () => { this.expandAll(); this.refreshRows(); });
-    const collapse = append(toolbar, new EditorIconButton(engine, 'caretRight', 'Collapse All'));
+    setTooltip(expandAll, 'Expand All'); expandAll.on('pressed', () => { this.expandAll(); this.refreshRows(); });
+    const collapse = append(toolbar, new EditorIconButton(engine, 'caretRight'));
 
-    collapse.on('pressed', () => { this.state.expanded.clear(); this.refreshRows(); });
+    setTooltip(collapse, 'Collapse All'); collapse.on('pressed', () => { this.state.expanded.clear(); this.refreshRows(); });
     this.caption = expand(toolbar.label('Select an Animation Clip'), true, false); this.caption.textOverflow = TextOverflow.Ellipsis;
     append(body, new ClipRuler(engine, this.state));
     this.list = append(body, expand(new VirtualList<ClipRow>(engine, LAYOUT.channelHeight, value => value.id, () => new ClipTimelineRow(engine, this.state))));

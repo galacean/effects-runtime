@@ -1,15 +1,14 @@
 import type { Engine } from '@galacean/effects';
 import { math } from '@galacean/effects';
-import type { ContentInsets, Control } from '@galacean/effects-plugin-gui';
-import { ButtonDrawMode, HBoxContainer, VSeparator } from '@galacean/effects-plugin-gui';
+import type { Control } from '@galacean/effects-plugin-gui';
+import { VSeparator } from '@galacean/effects-plugin-gui';
 import { rulerConfig, selectionSnapConfig } from '@galacean/effects-plugin-editor-gizmo';
 import type { PivotType, ShapePrimitive, ViewportTool } from '@galacean/effects-plugin-editor-gizmo';
 import type { EditorIcon } from '../../../ui/icons/control-icons';
-import { paintIcon } from '../../../ui/icons/control-icons';
-import { EditorToolbar, EditorViewportToggleButton } from '../../../ui/controls/toolbar';
+import { EditorToolbar, EditorViewportSplitButton, EditorViewportToggleButton } from '../../../ui/controls/toolbar';
 import { EditorMenuButton, type MenuAction } from '../../../ui/controls/menu';
 import { append, place } from '../../../ui/controls/layout';
-import { editorColors } from '../../../ui/theme/control-theme';
+import { editorBox, editorColors } from '../../../ui/theme/control-theme';
 import { setTooltip } from '../../../ui/controls/tooltip';
 import { createItemActions } from '../ui/create-item-menu';
 import type { SceneGizmo } from './scene-gizmo';
@@ -27,39 +26,19 @@ export interface SceneToolbarOptions {
   resetView(): void,
 }
 
-/** The arrow chooses a shape; the adjacent button repeats the last shape tool. */
-class ShapeMenuButton extends EditorMenuButton {
-  override getMinimumSize (): math.Vector2 { return new math.Vector2(16, 28); }
-  protected override getContentInsets (): ContentInsets { return { left: 0, right: 0, top: 0, bottom: 0 }; }
-  protected override drawDecoration (mode: ButtonDrawMode): void {
-    const tint = mode === ButtonDrawMode.Disabled ? editorColors.disabled : mode === ButtonDrawMode.Normal ? editorColors.muted : editorColors.foregroundHover;
-
-    paintIcon(this, 'chevronDown', (this.width - 10) / 2, (this.height - 10) / 2, 10, tint);
-  }
-}
-
-class SceneShapeToolButton extends HBoxContainer {
-  readonly primary: EditorViewportToggleButton;
-  readonly dropdown: EditorMenuButton;
+class SceneShapeToolButton extends EditorViewportSplitButton {
   shape: ShapePrimitive = 'rect';
 
   constructor (engine: Engine, options: () => SceneToolbarOptions, actions: () => MenuAction[]) {
-    super(engine);
-    this.primary = append(this, new EditorViewportToggleButton(engine, SCENE_TOOLS.rect.icon,
+    super(engine, SCENE_TOOLS.rect.icon,
       () => SCENE_SHAPE_TOOLS.includes(options().gizmo?.tool as ShapePrimitive),
-      value => { if (value) { options().gizmo?.setTool(this.shape); } }));
-    this.dropdown = append(this, new ShapeMenuButton(engine, '', actions));
-    this.dropdown.themeTypeVariation = 'EditorViewportMenu';
+      value => { if (value) { options().gizmo?.setTool(this.shape); } }, actions);
     setTooltip(this.primary, () => {
       const tool = SCENE_TOOLS[this.shape];
 
       return tool.label + (tool.shortcut ? ` (${tool.shortcut})` : '');
     });
     setTooltip(this.dropdown, 'Shape tools');
-  }
-  override getMinimumSize (): math.Vector2 { return new math.Vector2(42, 28); }
-  protected override sortChildren (): void {
-    place(this.primary, 0, 0, 26, 28); place(this.dropdown, 26, 0, 16, 28);
   }
 }
 
@@ -72,8 +51,9 @@ export class SceneToolbar extends EditorToolbar {
   private readonly space: EditorMenuButton;
   private readonly pivotMenu: EditorMenuButton;
   private readonly shapes: SceneShapeToolButton;
-  private readonly snap: EditorViewportToggleButton;
-  private readonly distance: EditorMenuButton;
+  private readonly snap: EditorViewportSplitButton;
+  private readonly rotationSnap: EditorViewportSplitButton;
+  private readonly scaleSnap: EditorViewportSplitButton;
   private readonly camera: EditorMenuButton;
   private readonly zoom: EditorMenuButton;
   private readonly show: EditorMenuButton;
@@ -82,39 +62,48 @@ export class SceneToolbar extends EditorToolbar {
   private layoutState = '';
 
   constructor (engine: Engine, private readonly options: () => SceneToolbarOptions) {
-    super(engine);
+    super(engine, 32);
     this.add = this.menu('', 'plus', () => createItemActions());
     const move = this.tool('transform'), hand = this.tool('hand'), pen = this.tool('pen'), brush = this.tool('brush');
     const spatial = (Object.keys(SCENE_3D_TOOLS) as ViewportTool[]).map(tool => this.tool3D(tool));
 
-    this.space = this.menu('World', 'cube', () => this.spaceActions());
-    this.pivotMenu = this.menu('Center', 'viewportSelection', () => this.pivotActions());
+    this.space = this.menu('', 'transformWorld', () => this.spaceActions());
+    this.pivotMenu = this.menu('', 'transformPivot', () => this.pivotActions());
 
     this.shapes = append(this, new SceneShapeToolButton(engine, options, () => this.shapeActions()));
     const text = this.tool('text'), frame = this.tool('frame');
 
-    this.snap = append(this, new EditorViewportToggleButton(engine, 'magnet', () => !!this.options().gizmo?.snapping, value => {
+    this.snap = append(this, new EditorViewportSplitButton(engine, 'magnet', () => !!this.options().gizmo?.snapping, value => {
       const gizmo = this.options().gizmo;
 
       if (gizmo) { gizmo.snapping = value; }
-    }));
-    this.distance = this.menu('5 px', undefined, () => this.snapActions());
-    this.camera = this.menu('2D', 'camera', () => this.cameraActions());
-    this.zoom = this.menu('100%', undefined, () => this.zoomActions());
+    }, () => this.snapActions()));
+    this.rotationSnap = this.snapControl('rotation', 'snapRotation', 'Rotation snapping');
+    this.scaleSnap = this.snapControl('scale', 'snapScale', 'Scale snapping');
+    this.camera = this.menu('2D', 'cameraActor', () => this.cameraActions());
+    this.zoom = this.menu('100%', 'viewportZoom', () => this.zoomActions());
     this.show = this.menu('', 'view', () => this.showActions());
     this.more = this.menu('', 'more', () => this.moreActions()); this.more.showArrow = false;
-    this.groups = [[this.add], [move, hand], spatial, [this.space, this.pivotMenu], [pen, brush], [this.shapes, text, frame], [this.snap, this.distance]].map(controls => ({
-      controls, separator: append(this, new VSeparator(engine)),
-    }));
+    this.groups = [[this.add], [move, hand], spatial, [this.space, this.pivotMenu], [pen, brush], [this.shapes, text, frame], [this.snap, this.rotationSnap, this.scaleSnap]].map(controls => {
+      const separator = append(this, new VSeparator(engine));
+
+      separator.setThemeStyleBoxOverride('separator', editorBox(editorColors.hover));
+
+      return { controls, separator };
+    });
     setTooltip(this.add, 'Add scene item');
-    setTooltip(this.snap, () => this.options().is2DMode ? 'Snap to items and guides' : 'Snap rotation and scale');
-    setTooltip(this.distance, () => this.options().is2DMode ? 'Snap distance' : 'Rotation and scale snap increments');
-    setTooltip(this.space, 'Transform space (X)'); setTooltip(this.pivotMenu, 'Transform pivot (Z)');
+    setTooltip(this.snap.primary, 'Snap to items and guides'); setTooltip(this.snap.dropdown, 'Snap distance');
+    setTooltip(this.space, () => (this.options().gizmo?.handler3D.space === 'local' ? 'Local' : 'World') + ' transform space (X)');
+    setTooltip(this.pivotMenu, () => {
+      const pivot = this.options().gizmo?.handler3D.pivotType;
+
+      return (pivot === 'object-center' ? 'Active object' : pivot === 'world-origin' ? 'World origin' : 'Selection center') + ' pivot (Z)';
+    });
     setTooltip(this.camera, 'Camera and framing'); setTooltip(this.zoom, 'Canvas zoom');
     setTooltip(this.show, 'View options'); setTooltip(this.more, 'More tools and shortcuts');
   }
 
-  override getMinimumSize (): math.Vector2 { return new math.Vector2(150, 34); }
+  override getMinimumSize (): math.Vector2 { return new math.Vector2(150, 32); }
 
   override update (dt: number): void {
     const o = this.options(), gizmo = o.gizmo, disabled = !gizmo || !o.is2DMode;
@@ -122,16 +111,18 @@ export class SceneToolbar extends EditorToolbar {
     this.tools.forEach(button => { button.disabled = disabled; });
     this.tools3D.forEach(button => { button.disabled = !gizmo || o.is2DMode; });
     this.space.disabled = this.pivotMenu.disabled = !gizmo || o.is2DMode;
-    this.snap.disabled = this.distance.disabled = !gizmo;
+    for (const control of [this.snap, this.rotationSnap, this.scaleSnap]) { control.primary.disabled = control.dropdown.disabled = !gizmo; }
     this.shapes.primary.disabled = this.shapes.dropdown.disabled = this.zoom.disabled = disabled;
     if (gizmo && SCENE_SHAPE_TOOLS.includes(gizmo.tool as ShapePrimitive)) { this.shapes.shape = gizmo.tool as ShapePrimitive; }
     this.shapes.primary.iconName = SCENE_TOOLS[this.shapes.shape].icon;
     this.camera.text = o.is2DMode ? '2D' : '3D';
-    this.distance.text = o.is2DMode ? (gizmo?.handler.getConfigManager().get(selectionSnapConfig).distance ?? 5) + ' px' : 'Snap';
-    this.space.text = gizmo?.handler3D.space === 'local' ? 'Local' : 'World';
-    this.pivotMenu.text = gizmo?.handler3D.pivotType === 'object-center' ? 'Pivot' : gizmo?.handler3D.pivotType === 'world-origin' ? 'Origin' : 'Center';
+    this.snap.dropdown.text = (gizmo?.handler.getConfigManager().get(selectionSnapConfig).distance ?? 5) + ' px';
+    this.rotationSnap.dropdown.text = gizmo ? gizmo.handler3D.snapSettings.rotation + '°' : '';
+    this.scaleSnap.dropdown.text = gizmo ? String(gizmo.handler3D.snapSettings.scale) : '';
+    this.space.iconName = gizmo?.handler3D.space === 'local' ? 'transformLocal' : 'transformWorld';
+    this.pivotMenu.iconName = gizmo?.handler3D.pivotType === 'object-center' ? 'object' : gizmo?.handler3D.pivotType === 'world-origin' ? 'transformLocal' : 'transformPivot';
     this.zoom.text = Math.round((gizmo?.scale ?? 1) * 100) + '%';
-    const state = [o.is2DMode, gizmo?.tool, gizmo?.handler3D.tool, this.space.text, this.pivotMenu.text].join(':');
+    const state = [o.is2DMode, gizmo?.tool, gizmo?.handler3D.tool, this.snap.dropdown.text, this.rotationSnap.dropdown.text, this.scaleSnap.dropdown.text, this.zoom.text].join(':');
 
     if (state !== this.layoutState) { this.layoutState = state; this.queueSort(); }
     super.update(dt);
@@ -151,18 +142,18 @@ export class SceneToolbar extends EditorToolbar {
     const controls = [...this.groups.flatMap(group => group.controls), ...right];
     const visible = new Set(controls);
 
-    for (const control of is2DMode ? [...this.tools3D.values(), this.space, this.pivotMenu] : [...this.tools.values(), this.shapes, this.zoom]) {
+    for (const control of is2DMode ? [...this.tools3D.values(), this.space, this.pivotMenu, this.rotationSnap, this.scaleSnap] : [...this.tools.values(), this.shapes, this.zoom, this.snap]) {
       visible.delete(control);
     }
 
-    const groupWidth = (items: Control[]): number => items.filter(control => visible.has(control)).reduce((width, control) => width + this.controlWidth(control) + 2, -2);
+    const groupWidth = (items: Control[]): number => items.filter(control => visible.has(control)).reduce((width, control) => width + this.controlWidth(control) + 4, -4);
     const totalWidth = (): number => {
       const left = this.groups.map(group => groupWidth(group.controls)).filter(width => width >= 0);
 
-      return left.reduce((sum, width) => sum + width, 0) + Math.max(0, left.length - 1) * 12 + Math.max(0, groupWidth(right)) + 16;
+      return left.reduce((sum, width) => sum + width, 0) + Math.max(0, left.length - 1) * 12 + Math.max(0, groupWidth(right)) + 24;
     };
     // Collapse secondary actions first. Keep the active tool available at smaller widths.
-    const collapse = [this.distance, this.zoom, this.snap, this.tools.get('frame')!, this.tools.get('text')!,
+    const collapse = [this.scaleSnap, this.rotationSnap, this.zoom, this.snap, this.tools.get('frame')!, this.tools.get('text')!,
       this.tools.get('brush')!, this.tools.get('pen')!, this.shapes, this.tools.get('hand')!, this.pivotMenu, this.space,
       ...Array.from(this.tools3D.values()).reverse(), this.add, this.show];
 
@@ -172,30 +163,30 @@ export class SceneToolbar extends EditorToolbar {
     }
     controls.forEach(control => { control.visible = visible.has(control); });
     this.groups.forEach(group => { group.separator.visible = false; });
-    let x = 4, hasPreviousGroup = false;
+    let x = 8, hasPreviousGroup = false;
 
     for (const group of this.groups) {
       const items = group.controls.filter(control => control.visible);
 
       if (!items.length) { continue; }
-      if (hasPreviousGroup) { group.separator.visible = true; place(group.separator, x + 4, 8, 1, 18); x += 12; }
+      if (hasPreviousGroup) { group.separator.visible = true; place(group.separator, x + 5, 8, 1, 16); x += 12; }
       for (const control of items) {
         const width = this.controlWidth(control);
 
-        place(control, x, 3, width, 28); x += width + 2;
+        place(control, x, 4, width, 24); x += width + 4;
       }
-      x -= 2; hasPreviousGroup = true;
+      x -= 4; hasPreviousGroup = true;
     }
-    x = this.width - 4;
+    x = this.width - 8;
     for (const control of right.slice().reverse()) {
       if (!control.visible) { continue; }
       const width = this.controlWidth(control);
 
-      x -= width; place(control, x, 3, width, 28); x -= 2;
+      x -= width; place(control, x, 4, width, 24); x -= 4;
     }
   }
 
-  private controlWidth (control: Control): number { return Math.max(26, control.getCombinedMinimumSize().x); }
+  private controlWidth (control: Control): number { return Math.max(24, Math.ceil(control.getCombinedMinimumSize().x)); }
 
   private tool (tool: SceneTool): EditorViewportToggleButton {
     const entry = SCENE_TOOLS[tool];
@@ -234,18 +225,32 @@ export class SceneToolbar extends EditorToolbar {
       action: () => o.gizmo?.handler3D.setTool(tool) };
   }
 
+  private snapControl (kind: 'rotation' | 'scale', icon: EditorIcon, title: string): EditorViewportSplitButton {
+    const key = kind === 'rotation' ? 'rotationEnabled' : 'scaleEnabled';
+    const button = append(this, new EditorViewportSplitButton(this.engine, icon,
+      () => !!this.options().gizmo?.handler3D.snapSettings[key], value => {
+        const settings = this.options().gizmo?.handler3D.snapSettings;
+
+        if (settings) { settings[key] = value; }
+      }, () => this.transformSnapActions(kind)));
+
+    setTooltip(button.primary, title); setTooltip(button.dropdown, title + ' increment');
+
+    return button;
+  }
+
   private spaceActions (): MenuAction[] {
     const viewport = this.options().gizmo?.handler3D;
 
-    return (['world', 'local'] as const).map(space => ({ label: space === 'world' ? 'World' : 'Local', checked: viewport?.space === space,
+    return (['world', 'local'] as const).map(space => ({ label: space === 'world' ? 'World' : 'Local', icon: space === 'world' ? 'transformWorld' : 'transformLocal', checked: viewport?.space === space,
       action: () => viewport?.setTool(viewport.tool, space) }));
   }
 
   private pivotActions (): MenuAction[] {
     const viewport = this.options().gizmo?.handler3D;
 
-    return ([['selection-center', 'Selection Center'], ['object-center', 'Active Object'], ['world-origin', 'World Origin']] as [PivotType, string][])
-      .map(([pivot, label]) => ({ label, checked: viewport?.pivotType === pivot, action: () => viewport?.setPivotType(pivot) }));
+    return ([['selection-center', 'Selection Center', 'transformPivot'], ['object-center', 'Active Object', 'object'], ['world-origin', 'World Origin', 'transformLocal']] as [PivotType, string, EditorIcon][])
+      .map(([pivot, label, icon]) => ({ label, icon, checked: viewport?.pivotType === pivot, action: () => viewport?.setPivotType(pivot) }));
   }
 
   private toolAction (tool: SceneTool): MenuAction {
@@ -259,18 +264,23 @@ export class SceneToolbar extends EditorToolbar {
   }
 
   private snapActions (): MenuAction[] {
-    if (!this.options().is2DMode) {
-      const settings = this.options().gizmo?.handler3D.snapSettings;
-
-      return [{ label: 'Rotation increment', heading: true }, ...[5, 15, 30, 45, 90].map(rotation => ({ label: rotation + '°', checked: settings?.rotation === rotation,
-        action: () => { if (settings) { settings.rotation = rotation; } } })),
-      { label: 'Scale increment', heading: true }, ...[.1, .25, .5, 1].map(scale => ({ label: String(scale), checked: settings?.scale === scale,
-        action: () => { if (settings) { settings.scale = scale; } } }))];
-    }
     const configs = this.options().gizmo?.handler.getConfigManager();
 
     return [{ label: 'Snap distance', heading: true }, ...[2, 5, 10, 20].map(distance => ({ label: distance + ' px', checked: configs?.get(selectionSnapConfig).distance === distance,
       action: () => configs?.set(selectionSnapConfig, { distance }) }))];
+  }
+
+  private transformSnapActions (kind: 'rotation' | 'scale'): MenuAction[] {
+    const settings = this.options().gizmo?.handler3D.snapSettings;
+    const rotation = kind === 'rotation', key = rotation ? 'rotationEnabled' : 'scaleEnabled';
+
+    return [
+      { label: rotation ? 'Rotation Snapping' : 'Scale Snapping', icon: rotation ? 'snapRotation' : 'snapScale', checked: !!settings?.[key], enabled: !!settings,
+        action: () => { if (settings) { settings[key] = !settings[key]; } } },
+      { label: 'Increment', heading: true },
+      ...(rotation ? [5, 10, 15, 30, 45, 90] : [.1, .25, .5, 1]).map(value => ({ label: value + (rotation ? '°' : ''), checked: settings?.[kind] === value, enabled: !!settings,
+        action: () => { if (settings) { settings[kind] = value; } } })),
+    ];
   }
 
   private zoomActions (): MenuAction[] {
@@ -329,12 +339,16 @@ export class SceneToolbar extends EditorToolbar {
     section('Create', content);
     const view: MenuAction[] = [];
 
-    if (!this.snap.visible) { view.push({ label: 'Snapping', icon: 'magnet', checked: g?.snapping, enabled, action: () => { if (g) { g.snapping = !g.snapping; } } }); }
-    if (!this.distance.visible) { view.push({ label: o.is2DMode ? 'Snap Distance' : 'Snap Increments', icon: 'viewportRuler', enabled, children: () => this.snapActions() }); }
+    if (o.is2DMode && !this.snap.visible) {
+      view.push({ label: 'Snapping', icon: 'magnet', checked: g?.snapping, enabled, action: () => { if (g) { g.snapping = !g.snapping; } } });
+      view.push({ label: 'Snap Distance', icon: 'viewportRuler', enabled, children: () => this.snapActions() });
+    }
     if (o.is2DMode && !this.zoom.visible) { view.push({ label: 'Zoom', icon: 'viewportZoom', enabled, children: () => this.zoomActions() }); }
     if (!o.is2DMode) {
-      if (!this.space.visible) { view.push({ label: 'Transform Space', icon: 'cube', enabled, children: () => this.spaceActions() }); }
-      if (!this.pivotMenu.visible) { view.push({ label: 'Transform Pivot', icon: 'viewportSelection', enabled, children: () => this.pivotActions() }); }
+      if (!this.rotationSnap.visible) { view.push({ label: 'Rotation Snapping', icon: 'snapRotation', enabled, children: () => this.transformSnapActions('rotation') }); }
+      if (!this.scaleSnap.visible) { view.push({ label: 'Scale Snapping', icon: 'snapScale', enabled, children: () => this.transformSnapActions('scale') }); }
+      if (!this.space.visible) { view.push({ label: 'Transform Space', icon: this.space.iconName, enabled, children: () => this.spaceActions() }); }
+      if (!this.pivotMenu.visible) { view.push({ label: 'Transform Pivot', icon: this.pivotMenu.iconName, enabled, children: () => this.pivotActions() }); }
     }
     if (!this.show.visible) { view.push({ label: 'View Options', icon: 'view', children: () => this.showActions() }); }
     section('View', view);
@@ -343,7 +357,7 @@ export class SceneToolbar extends EditorToolbar {
       ...(['transform', 'hand', 'brush'] as SceneTool[]).map(tool => ({ ...SCENE_TOOLS[tool], enabled: false })),
       ...SCENE_DRAWING_TOOLS.filter(entry => entry.shortcut).map(entry => ({ ...entry, enabled: false })),
       { label: 'Frame Selection / All', icon: 'viewportBounds', shortcut: 'F / Home', enabled: false },
-      { label: 'Pan', icon: 'toolHand', shortcut: 'Space + drag', enabled: false },
+      { label: 'Pan', icon: 'hand', shortcut: 'Space + drag', enabled: false },
       { label: 'Multi-select', icon: 'viewportSelection', shortcut: 'Shift + click', enabled: false },
       { label: 'Delete Selected Guide', icon: 'viewportRuler', shortcut: 'Delete / Backspace', enabled: false },
       { label: 'Edit Nodes / Text', icon: 'toolEditNodes', shortcut: 'Enter / Double-click', enabled: false },

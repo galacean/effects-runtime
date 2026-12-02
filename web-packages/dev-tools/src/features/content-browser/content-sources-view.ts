@@ -1,6 +1,6 @@
 import type { Engine, InputEventKey, InputEventMouseButton, math } from '@galacean/effects';
 import { MouseButton } from '@galacean/effects';
-import { VBoxContainer, ButtonDrawMode } from '@galacean/effects-plugin-gui';
+import { VBoxContainer, ButtonDrawMode, SizeFlags } from '@galacean/effects-plugin-gui';
 import type { ContentInsets, Control } from '@galacean/effects-plugin-gui';
 import { EditorCollapsiblePanel } from '../../ui/controls/section-header';
 import { withDragPresentation } from '../../ui/controls/drag-feedback';
@@ -17,6 +17,7 @@ import type { ContentBrowserPanel } from './content-browser-panel';
 
 export interface SourceItem {
   id: string, name: string, icon: EditorIcon, depth: number, selected: boolean,
+  selectionAncestor?: boolean,
   folder?: string, expanded?: boolean, toggle?: () => void, action: () => void, context?: (position: math.Vector2) => void,
 }
 export function navigateContentSources (rows: readonly SourceItem[], source: SourceItem, event: InputEventKey, focus: (target: SourceItem) => void): boolean {
@@ -55,16 +56,20 @@ export class ContentSourceRow extends EditorSelectableRow {
     this.entry = value; this.text = value.name;
     this.iconName = value.icon; this.selected = value.selected;
   }
-  protected override getContentInsets (): ContentInsets { return { left: 38 + (this.entry?.depth ?? 0) * 12, top: 0, right: 6, bottom: 0 }; }
+  protected override getContentInsets (): ContentInsets { return { left: 34 + (this.entry?.depth ?? 0) * 10, top: 0, right: 6, bottom: 0 }; }
+  override draw (): void {
+    if (this.entry?.selectionAncestor) { this.fillRect(0, 0, this.width, this.height, editorColors.selectedParent); }
+    super.draw();
+  }
   protected override drawDecoration (mode: ButtonDrawMode): void {
     if (!this.entry) { return; }
-    const x = 4 + this.entry.depth * 12, tint = this.selected || mode === ButtonDrawMode.Hover ? editorColors.foregroundHover : editorColors.foreground;
+    const x = this.entry.depth * 10, tint = this.selected || mode === ButtonDrawMode.Hover ? editorColors.foregroundHover : editorColors.foreground;
 
     if (this.entry.toggle) { paintIcon(this, this.entry.expanded ? 'caretDown' : 'caretRight', x, (this.height - 16) / 2, 16, tint); }
     paintIcon(this, this.entry.expanded && this.iconName === 'folder' ? 'folderOpen' : this.iconName, x + 16, (this.height - 16) / 2, 16, this.entry.folder ? ASSET_ICON_COLORS.folder : tint);
   }
   override onMouseDown (event: InputEventMouseButton): void {
-    if (event.buttonIndex === MouseButton.Right) { this.entry?.context?.(event.globalPosition); event.accept(); } else if (event.buttonIndex === MouseButton.Left && event.doubleClick && this.entry?.toggle) { this.entry.action(); this.entry.toggle(); event.accept(); } else if (event.buttonIndex === MouseButton.Left && this.entry?.toggle && event.position.x < 20 + this.entry.depth * 12) { this.entry.toggle(); event.accept(); } else { super.onMouseDown(event); }
+    if (event.buttonIndex === MouseButton.Right) { this.entry?.context?.(event.globalPosition); event.accept(); } else if (event.buttonIndex === MouseButton.Left && event.doubleClick && this.entry?.toggle) { this.entry.action(); this.entry.toggle(); event.accept(); } else if (event.buttonIndex === MouseButton.Left && this.entry?.toggle && event.position.x < 16 + this.entry.depth * 10) { this.entry.toggle(); event.accept(); } else { super.onMouseDown(event); }
   }
   override onKeyDown (event: InputEventKey): void { if (this.entry && this.panel.sourceKey?.(this.entry, event)) { event.accept(); } else { super.onKeyDown(event); } }
   protected override getDragData (): unknown { return this.entry?.folder && this.entry.folder !== ASSET_ROOT ? withDragPresentation({ type: CONTENT_ASSET_PAYLOAD, data: { ids: [this.entry.folder] } }, { label: this.entry.name, icon: 'folder' }) : undefined; }
@@ -81,31 +86,47 @@ export class ContentSourcesView extends VBoxContainer {
   private headings = new Map<string, SourceItem>();
   private rows: Record<ContentSourceGroup, SourceItem[]> = { favorites: [], project: [], collections: [] };
   constructor (engine: Engine, panel: ContentBrowserPanel, filter: (group: ContentSourceGroup, query: string) => void, createCollection: () => void) {
-    super(engine); this.clipContents = true; this.setThemeConstantOverride('separation', 1);
+    super(engine); this.clipContents = true; this.setThemeConstantOverride('separation', 2);
     for (const id of ['favorites', 'project', 'collections'] as const) {
       const group = append(this, new EditorCollapsiblePanel(engine, id));
       const heading = group.heading, search = new EditorSearchField(engine, id === 'collections' ? 'Search collections' : 'Search folders');
-      const searchContainer = append(group.body, margin(engine, search, 6, 3));
+      const searchContainer = append(group.body, margin(engine, search, 4, 2));
       const list = append(group.body, expand(new VirtualList(engine, 20, entry => entry.id, () => new ContentSourceRow(engine, panel))));
       const searchButton = append(heading, new EditorIconButton(engine, 'search'));
       const add = id === 'collections' ? append(heading, new EditorIconButton(engine, 'addCollection')) : undefined;
 
-      heading.rowHeight = 24; heading.trailingWidth = add ? 46 : 24; setEditorFont(heading, EDITOR_FONT_SIZE);
-      for (const state of ['normal', 'hover', 'pressed', 'hoverPressed']) { heading.setThemeStyleBoxOverride(state, editorBox(state === 'normal' ? editorColors.panel : editorColors.header)); }
+      heading.rowHeight = 29; heading.trailingWidth = add ? 56 : 28; setEditorFont(heading, EDITOR_FONT_SIZE, 'bold');
+      heading.setThemeColorOverride('fontColor', editorColors.foreground);
+      for (const state of ['normal', 'hover', 'pressed', 'hoverPressed']) { heading.setThemeStyleBoxOverride(state, editorBox(editorColors.header)); }
       searchContainer.visible = false;
       search.on('textChanged', query => filter(id, query));
       searchButton.on('pressed', () => {
         searchContainer.visible = !searchContainer.visible;
-        if (searchContainer.visible) { group.expanded = true; search.grabFocus(); } else { search.text = ''; filter(id, ''); }
+        if (searchContainer.visible) {
+          if (!group.expanded) { this.headings.get(id)?.toggle?.(); }
+          search.grabFocus();
+        } else { search.text = ''; }
       });
-      searchButton.iconSize = 14; searchButton.setCustomMaximumSize(22, 22);
-      if (add) { add.iconSize = 14; add.setCustomMaximumSize(22, 22); add.on('pressed', createCollection); }
+      for (const button of add ? [searchButton, add] : [searchButton]) {
+        button.themeTypeVariation = 'EditorSimpleButton'; button.iconSize = 16;
+        button.setCustomMinimumSize(24, 24); button.setCustomMaximumSize(24, 24);
+      }
+      add?.on('pressed', () => {
+        if (!group.expanded) { this.headings.get(id)?.toggle?.(); }
+        createCollection();
+      });
       heading.on('sizeChanged', () => {
-        place(searchButton, heading.width - 24, 1, 22, 22);
-        if (add) { place(add, heading.width - 46, 1, 22, 22); }
+        const top = (heading.height - 24) / 2;
+
+        place(searchButton, heading.width - 28, top, 24, 24);
+        if (add) { place(add, heading.width - 56, top, 24, 24); }
       });
-      heading.on('pressed', () => this.headings.get(id)?.toggle?.());
-      if (id === 'project') { expand(group); expand(group.body); }
+      heading.on('pressed', () => {
+        if (!group.expanded) { searchContainer.visible = false; search.text = ''; }
+        this.headings.get(id)?.toggle?.();
+      });
+      group.stretchRatio = id === 'favorites' ? .2 : id === 'project' ? .8 : .4;
+      expand(group.body);
       this.groups.set(id, { panel: group, list, search });
     }
   }
@@ -122,10 +143,12 @@ export class ContentSourcesView extends VBoxContainer {
       const heading = this.headings.get(id);
 
       view.panel.heading.text = heading?.name ?? id; view.panel.expanded = !!heading?.expanded || !!view.search.text;
+      view.panel.verticalSizeFlags = view.panel.expanded ? SizeFlags.ExpandFill : SizeFlags.Fill;
       view.list.setRows(rows[id]);
-      if (id !== 'project') { view.list.setCustomMinimumSize(0, id === 'collections' ? 60 : Math.max(20, Math.min(3, rows[id].length) * 20)); }
+      view.list.setCustomMinimumSize(0, rows[id].length ? 20 : 0);
     }
   }
+  override draw (): void { this.fillRect(0, 0, this.width, this.height, editorColors.recessed); }
   rowsFor (id: string): readonly SourceItem[] { return Object.values(this.rows).find(rows => rows.some(entry => entry.id === id)) ?? []; }
   resetFilters (): void { for (const group of this.groups.values()) { group.search.text = ''; } }
   row (id: string): Control | undefined {

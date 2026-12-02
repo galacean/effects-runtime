@@ -275,7 +275,7 @@ export class AssetView extends VirtualList<AssetViewItem[]> {
     return false;
   }
   get nameLines (): number { return this.tileSize < 72 ? 1 : this.tileSize < 144 ? 2 : this.tileSize < 192 ? 3 : 4; }
-  get nameFontSize (): number { return this.mode === 'tiles' ? this.tileSize < 50 ? EDITOR_TINY_FONT_SIZE : this.tileSize < 85 ? EDITOR_SMALL_FONT_SIZE : EDITOR_COMPACT_FONT_SIZE : this.mode === 'list' ? EDITOR_COMPACT_FONT_SIZE : EDITOR_FONT_SIZE; }
+  get nameFontSize (): number { return this.mode === 'tiles' ? this.tileSize < 50 ? EDITOR_TINY_FONT_SIZE : this.tileSize < 85 ? EDITOR_SMALL_FONT_SIZE : EDITOR_COMPACT_FONT_SIZE : this.mode === 'list' ? 16 : EDITOR_FONT_SIZE; }
   get textLineHeight (): number {
     const font = this.getThemeFont('font');
 

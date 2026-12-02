@@ -48,7 +48,7 @@ export class EditorTooltips extends Control {
   }
   override draw (): void {
     if (!this.message) { return; }
-    this.drawStyleBox(editorBox(C.header, 0, 3, C.outline), 0, 0, this.width, this.height);
+    this.drawStyleBox(editorBox(C.dropdown, 0, 0, C.dropdownOutline), 0, 0, this.width, this.height);
     this.message.split('\n').forEach((line, index) => this.drawText(8, 5 + index * 20, line, 12, C.foreground, getEditorFont(this.engine, 12)));
   }
 }

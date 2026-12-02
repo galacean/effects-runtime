@@ -10,25 +10,25 @@ export const COLORS = {
   selectedHighlight: new math.Color(1.0, 1.0, 1.0, 0.2),
 
   timelineBg: editorColors.recessed,
-  timelineLine: new math.Color(0.4, 0.4, 0.4, 1.0),
+  timelineLine: editorColors.outline,
   timelineText: editorColors.foreground,
 
   trackLabelBg: editorColors.panel,
   trackLabelBgAlt: editorColors.header,
   trackText: editorColors.foreground,
   trackTextSelected: editorColors.foregroundHover,
-  trackSeparator: new math.Color(0.08, 0.08, 0.08, 1.0),
-  trackRowDivider: new math.Color(0.18, 0.18, 0.18, 1.0),
+  trackSeparator: editorColors.background,
+  trackRowDivider: editorColors.header,
 
-  cursor: new math.Color(1.00, 0.20, 0.20, 0.9),
+  cursor: color('FF4040'),
 
   extensionDivider: new math.Color(0.7, 0.7, 0.7, 0.7),
   extensionIcon: new math.Color(0.85, 0.85, 0.85, 0.9),
 
-  channelX: new math.Color(0.9, 0.3, 0.3, 1.0),
-  channelY: new math.Color(0.4, 0.8, 0.3, 1.0),
-  channelZ: new math.Color(0.3, 0.5, 0.9, 1.0),
-  channelDefault: new math.Color(0.8, 0.8, 0.8, 1.0),
+  channelX: editorColors.axes[0],
+  channelY: editorColors.axes[1],
+  channelZ: editorColors.axes[2],
+  channelDefault: editorColors.foreground,
 
   keyBorder: new math.Color(0.05, 0.05, 0.05, 1.0),
   gridLine: new math.Color(0.2, 0.2, 0.2, 0.3),
@@ -41,7 +41,7 @@ export const COLORS = {
   curveValueLabel: new math.Color(0.5, 0.5, 0.5, 0.8),
   curveTangentLine: new math.Color(0.6, 0.6, 0.6, 0.6),
   curveTangentHandle: new math.Color(1.0, 1.0, 1.0, 0.9),
-  curveCanvasBg: new math.Color(0.08, 0.08, 0.09, 1.0),
+  curveCanvasBg: color('181818'),
 
   trackCategory: {
     TransformTrack: new math.Color(0.95, 0.45, 0.15, 1.0), // Vibrant Orange
