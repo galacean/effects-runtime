@@ -1,5 +1,5 @@
-import type { Mesh, Material, Renderer, SphericalPolynomial } from '@galacean/effects';
-import { glContext, Texture, TextureSourceType, generateGUID } from '@galacean/effects';
+import type { Mesh, Material, Renderer, SphericalPolynomial, Texture } from '@galacean/effects';
+import { glContext } from '@galacean/effects';
 import type { ModelSkyboxComponentData } from '../index';
 import { PObjectType, PMaterialType } from './common';
 import { PEntity } from './object';
@@ -34,7 +34,6 @@ export class PSkybox extends PEntity {
   sphericalPolynomial?: SphericalPolynomial;
   lodGenerationScale = 0.8;
   lodGenerationOffset = 0;
-  reflectionMipmaps?: Texture[];
   /**
    * BRDF 查询纹理
    */
@@ -80,7 +79,6 @@ export class PSkybox extends PEntity {
     this.renderable = data.renderable;
     this.intensity = data.intensity;
     this.reflectionsIntensity = data.reflectionsIntensity;
-    const previousTexture = this.environmentTexture;
     const environment = data.environmentTexture as Texture;
     const metadata = environment.environment!;
 
@@ -89,24 +87,6 @@ export class PSkybox extends PEntity {
     this.sphericalPolynomial = metadata.sphericalPolynomial;
     this.lodGenerationScale = metadata.lodGenerationScale;
     this.lodGenerationOffset = metadata.lodGenerationOffset;
-    if (environment !== previousTexture) {
-      this.reflectionMipmaps?.forEach(texture => texture.dispose());
-      this.reflectionMipmaps = undefined;
-      if (!environment.engine.displayServer.renderingDevice.gpuCapability.detail.shaderTextureLod
-        && environment.source.target === glContext.TEXTURE_CUBE_MAP && environment.source.sourceType === TextureSourceType.mipmaps) {
-        const source = environment.source;
-        const maxLod = (this.mipCount - 1) * this.lodGenerationScale + this.lodGenerationOffset;
-
-        this.reflectionMipmaps = [0, 0.5, 1].map(roughness => {
-          const lod = Math.round(Math.max(0, Math.min(maxLod, this.lodGenerationOffset + (maxLod - this.lodGenerationOffset) * roughness)));
-
-          return Texture.create(environment.engine, {
-            ...source, id: generateGUID(), sourceFrom: undefined,
-            mipmaps: [source.mipmaps[lod]], minFilter: glContext.LINEAR,
-          });
-        });
-      }
-    }
   }
 
   /**
@@ -153,8 +133,6 @@ export class PSkybox extends PEntity {
    */
   override dispose () {
     super.dispose();
-    this.reflectionMipmaps?.forEach(texture => texture.dispose());
-    this.reflectionMipmaps = undefined;
     this.owner = undefined;
     this.environmentTexture = undefined;
     this.brdfLUT = undefined;

@@ -1,4 +1,4 @@
-import { generateGUID } from '@galacean/effects';
+import { generateGUID, type Engine } from '@galacean/effects';
 import type { AssetEntry, AssetScene } from '../features/assets/model/asset-types';
 import { ASSET_ROOT } from '../features/assets/model/asset-types';
 import { validateAssetWrite } from '../features/assets/storage/asset-write-validation';
@@ -8,13 +8,13 @@ import { requestResult } from '../platform/browser-storage/indexeddb';
 import { createDefaultDemoScene } from './scenes/default-scene';
 
 const EXAMPLE_SCENES = [
-  { key: 'vector-stroke', revision: 9, name: 'Vector Strokes', create: createDefaultDemoScene },
+  { key: 'vector-stroke', revision: 12, name: 'PBR Material Grid', create: createDefaultDemoScene },
 ];
 
 interface ExampleSetting { value: string | { id: string, revision: number, updatedAt?: number } }
 
 /** Seed the starter project once per example, retaining user edits and deletions. */
-export async function initializeExampleAssets (storage: WorkspaceRepository): Promise<void> {
+export async function initializeExampleAssets (storage: WorkspaceRepository, engine: Engine): Promise<void> {
   const project = await storage.getProject(DEFAULT_PROJECT_ID);
 
   if (!project || project.deletedAt) { return; }
@@ -50,7 +50,7 @@ export async function initializeExampleAssets (storage: WorkspaceRepository): Pr
 
           if (entry?.kind === 'scene' && !entry.deletedAt && untouched) {
             entries.push({ ...entry, name: uniqueName(example.name, entry.parentId, id), updatedAt: now });
-            payloads.push({ id, kind: 'scene', scene: example.create(), editor: { objects: {} } });
+            payloads.push({ id, kind: 'scene', scene: example.create(engine), editor: { objects: {} } });
           }
           stores.workspace.put({ key, value: { id, revision: example.revision, updatedAt: payloads.some(payload => payload.id === id) ? now : updatedAt } });
         }
@@ -64,7 +64,7 @@ export async function initializeExampleAssets (storage: WorkspaceRepository): Pr
       const id = generateGUID();
 
       entries.push({ id, projectId: DEFAULT_PROJECT_ID, parentId: folder.id, name: uniqueName(example.name, folder.id), kind: 'scene', createdAt: now, updatedAt: now });
-      payloads.push({ id, kind: 'scene', scene: example.create(), editor: { objects: {} } });
+      payloads.push({ id, kind: 'scene', scene: example.create(engine), editor: { objects: {} } });
       stores.workspace.put({ key, value: { id, revision: example.revision, updatedAt: now } });
     }
     await validateAssetWrite(stores, entries, payloads);

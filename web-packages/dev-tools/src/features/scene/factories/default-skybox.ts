@@ -38,7 +38,11 @@ export function addDefaultSkyboxResources (scene: spec.JSONScene): void {
 let pendingResources: ReturnType<typeof loadResources> | undefined;
 
 export function loadDefaultSkyboxResources (): ReturnType<typeof loadResources> {
-  return pendingResources ??= loadResources();
+  return pendingResources ??= loadResources().catch(error => {
+    pendingResources = undefined;
+
+    throw error;
+  });
 }
 
 async function loadResources () {
