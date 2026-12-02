@@ -1,0 +1,22 @@
+packages/effects-core/README-zh_CN.md
+  h_f2571758b99ad7 234
+packages/effects-core/README.md
+  h_f2571758b99ad7 235
+packages/effects-threejs/src/material/three-material.ts
+  h_f2571758b99ad7 2
+web-packages/test/unit/src/effects-core/plugins/particle/particle.spec.ts
+  h_f2571758b99ad7 392
+web-packages/test/unit/src/plugin-gui/graphics-clip.spec.ts
+  h_f2571758b99ad7 196
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f2110ff1fad81e1c44e5a4db11486b5c598af831",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
