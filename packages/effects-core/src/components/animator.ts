@@ -16,9 +16,9 @@ export class Animator extends Component {
   private graphAsset: AnimationGraphAsset | null = null;
 
   /**
-   * @hide
    * 获取动画图实例
    * @returns 动画图实例，尚未初始化时返回 null
+   * @hidden
    */
   getGraphInstance (): GraphInstance | null {
     return this.graphInstance;

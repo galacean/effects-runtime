@@ -41,7 +41,7 @@ export enum ShaderType {
 }
 
 /**
- *
+ * 可绘制模板遮罩的对象。
  */
 export interface Maskable {
   item: VFXItem,

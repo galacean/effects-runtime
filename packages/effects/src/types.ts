@@ -67,10 +67,11 @@ export interface PlayerConfig {
    */
   notifyTouch?: boolean,
   /**
-   * @since 2.10.0
    * 是否不处理 WebGL 上下文丢失恢复。
    * - `true`（默认）：上传 GPU 后释放 CPU 端源数据以节省内存；上下文 lost 后无法 restore 恢复渲染
    * - `false`：保留 CPU 端源数据，上下文 lost 后引擎会自动监听 restore 事件就地重建 GPU 资源并恢复渲染
+   *
+   * @since 2.10.0
    */
   doNotHandleContextLost?: boolean,
   /**
@@ -92,6 +93,8 @@ export interface PlayerConfig {
    * - 如果不使用 `onError` 回调，则以上两种时机务必需要自行用 `try/catch` 捕获异常
    * ```
    *
+   * @param e
+   * @param args
    * @example
    * ``` ts
    * // 可以直接补充降级逻辑
@@ -131,10 +134,8 @@ export interface PlayerConfig {
    *   },
    * });
    * ```
-   * @since 2.3.0
-   * @param e
-   * @param args
    * @returns
+   * @since 2.3.0
    */
   onError?: (e: Error, ...args: any) => void,
 }

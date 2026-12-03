@@ -65,21 +65,19 @@ export interface MessageItem {
 }
 
 /**
- *
+ * 合成命中测试选项。
  */
 export interface CompositionHitTestOptions {
   /**
-   *
+   * 命中测试返回结果的最大数量。
    */
   maxCount?: number,
   /**
-   *
    * @param region
    * @returns
    */
   stop?: (region: Region) => boolean,
   /**
-   *
    * @param item
    * @returns
    */
@@ -87,23 +85,22 @@ export interface CompositionHitTestOptions {
 }
 
 /**
- *
+ * 创建合成时的配置。
  */
 export interface CompositionProps {
   /**
-   *
+   * 合成播放完成后是否保留以便再次使用。
    */
   reusable?: boolean,
   /**
-   *
+   * 合成的基础渲染顺序。
    */
   baseRenderOrder?: number,
   /**
-   *
+   * 合成的初始播放速度。
    */
   speed?: number,
   /**
-   *
    * @param message
    * @returns
    */
@@ -117,7 +114,7 @@ export interface CompositionProps {
  */
 export class Composition extends EventEmitter<CompositionEvent<Composition>> implements Disposable, LostHandler {
   /**
-   *
+   * 合成中组件的生命周期调度器。
    */
   sceneTicking = new SceneTicking();
   /**
@@ -487,7 +484,7 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
   }
 
   /**
-   *
+   * 开始或恢复合成播放，并更新到当前播放位置。
    */
   play () {
     this.resume();
@@ -504,7 +501,6 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
   }
 
   /**
-   *
    * @returns
    */
   getPaused () {
@@ -605,8 +601,8 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
 
   /**
    * 获取 engine 对象
-   * @deprecated 2.9.0 Please use composition.engine instead.
    * @returns
+   * @deprecated 2.9.0 Please use composition.engine instead.
    */
   getEngine () {
     return this.renderer?.engine;

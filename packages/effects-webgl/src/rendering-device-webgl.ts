@@ -242,7 +242,7 @@ export class RenderingDeviceWebGL extends RenderingDevice {
     this.bindIndexBuffer(null);
   }
 
-  /** @hide */
+  /** @hidden */
   releaseVertexArrayObject (vertexArrayObject: WebGLVertexArrayObject): void {
     if (this.currentVertexArrayObject === vertexArrayObject) {
       this.unbindVertexArrayObject();
@@ -252,7 +252,7 @@ export class RenderingDeviceWebGL extends RenderingDevice {
     }
   }
 
-  /** @hide */
+  /** @hidden */
   recordVertexArrayObject (
     vertexBuffers: Readonly<Record<string, VertexBuffer>>,
     indexBuffer: GPUBuffer | null,
@@ -273,7 +273,7 @@ export class RenderingDeviceWebGL extends RenderingDevice {
     return vertexArrayObject;
   }
 
-  /** @hide */
+  /** @hidden */
   override bindBuffers (
     vertexBuffers: Readonly<Record<string, VertexBuffer>>,
     indexBuffer: GPUBuffer | null,
@@ -339,7 +339,7 @@ export class RenderingDeviceWebGL extends RenderingDevice {
     );
   }
 
-  /** @hide */
+  /** @hidden */
   bindVertexArrayObject (
     vertexArrayObject: WebGLVertexArrayObject | null,
     indexBuffer: GPUBuffer | null,
@@ -556,8 +556,10 @@ export class RenderingDeviceWebGL extends RenderingDevice {
   /**
    * 对于该上下文开启某种特性
    * @param capability
-   * example:
+   * @example
+   * ```ts
    * gl.enable(gl.DITHER);
+   * ```
    */
   enable (capability: GLenum) {
     const value = this.glCapabilityCache[capability];
@@ -571,8 +573,10 @@ export class RenderingDeviceWebGL extends RenderingDevice {
   /**
    * 基于某种上下文关闭特性
    * @param capability
-   * example:
+   * @example
+   * ```ts
    * gl.disable(gl.DITHER);
+   * ```
    */
   disable (capability: GLenum) {
     const value = this.glCapabilityCache[capability];
@@ -591,9 +595,11 @@ export class RenderingDeviceWebGL extends RenderingDevice {
    * 绑定framebuffer webgl2新增: gl.DRAW_FRAMEBUFFER 和 gl.READ_FRAMEBUFFER
    * @param target
    * @param framebuffer
-   * example:
+   * @example
+   * ```ts
    * const framebuffer = gl.createFramebuffer();
    * gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+   * ```
    */
   bindFramebuffer (target: GLenum, framebuffer: WebGLFramebuffer | null) {
     const gl = this.gl;
@@ -657,9 +663,11 @@ export class RenderingDeviceWebGL extends RenderingDevice {
   /**
    * 将定义好的 WebGLProgram 对象添加到当前的渲染状态中。
    * @param program
-   * example:
+   * @example
+   * ```ts
    * gl.useProgram(program);
    * gl.useProgram(null);
+   * ```
    */
   useProgram (program: WebGLProgram | null) {
     this.set1('useProgram', program);
@@ -672,13 +680,15 @@ export class RenderingDeviceWebGL extends RenderingDevice {
     }
   }
 
-  /*** depth start ***/
+  /* depth start */
 
   /**
    * 设置深度缓冲区的深度清除值
    * @param depth
-   * example:
+   * @example
+   * ```ts
    * gl.clearDepth(0.5);
+   * ```
    */
   clearDepth (depth: GLclampf) {
     this.set1('clearDepth', depth);
@@ -687,9 +697,11 @@ export class RenderingDeviceWebGL extends RenderingDevice {
   /**
    * 指定将输入像素深度与当前深度缓冲区值进行比较的函数。
    * @param func
-   * example:
+   * @example
+   * ```ts
    * gl.enable(gl.DEPTH_TEST);
    * gl.depthFunc(gl.NEVER);
+   * ```
    */
   override depthFunc (func: GLenum) {
     this.set1('depthFunc', func);
@@ -698,8 +710,10 @@ export class RenderingDeviceWebGL extends RenderingDevice {
   /**
    * 设置是否启用写入深度缓冲。
    * @param flag
-   * example:
+   * @example
+   * ```ts
    * gl.depthMask(false);
+   * ```
    */
   override depthMask (flag: boolean) {
     this.set1('depthMask', flag);
@@ -713,25 +727,26 @@ export class RenderingDeviceWebGL extends RenderingDevice {
    * 将 z 值从规范化设备坐标映射到窗口坐标
    * @param zNear
    * @param zFar
-   * example:
+   * @example
+   * ```ts
    * gl.depthRange(0.2, 0.6);
+   * ```
    */
   override depthRange (zNear: number, zFar: number) {
     this.set2('depthRange', zNear, zFar);
   }
 
-  /*** depth end ***/
+  /* depth end */
 
-  /*** stencil start ***/
+  /* stencil start */
 
   /**
-   * 模版测试设置函数和引用值。
-   * @param func
-   * @param ref
-   * @param mask
-   * example:
-   * gl.enable(gl.STENCIL_TEST);
-   * gl.stencilFunc(gl.LESS, 0, 0b1110011);
+   * 设置模板缓冲区的清除值。
+   * @param s - 模板清除值
+   * @example
+   * ```ts
+   * gl.clearStencil(0);
+   * ```
    */
   clearStencil (s: GLint) {
     this.set1('clearStencil', s);
@@ -740,8 +755,10 @@ export class RenderingDeviceWebGL extends RenderingDevice {
   /**
    * 控制启用和禁用模板平面中单个位的正面和背面写入
    * @param mask
-   * example:
+   * @example
+   * ```ts
    * gl.stencilMask(0xff);
+   * ```
    */
   stencilMask (mask: number) {
     this.stencilMaskSeparate(this.gl.FRONT, mask);
@@ -753,9 +770,11 @@ export class RenderingDeviceWebGL extends RenderingDevice {
    * @param func
    * @param ref
    * @param mask
-   * example:
+   * @example
+   * ```ts
    * gl.enable(gl.STENCIL_TEST);
    * gl.stencilFunc(gl.LESS, 0, 0b1110011);
+   * ```
    */
   stencilFunc (func: GLenum, ref: GLint, mask: GLuint) {
     this.stencilFuncSeparate(this.gl.FRONT, func, ref, mask);
@@ -768,9 +787,11 @@ export class RenderingDeviceWebGL extends RenderingDevice {
    * @param func
    * @param ref
    * @param mask
-   * example:
+   * @example
+   * ```ts
    * gl.enable(gl.STENCIL_TEST);
    * gl.stencilFuncSeparate(gl.FRONT, gl.LESS, 0.2, 1110011);
+   * ```
    */
   override stencilFuncSeparate (face: GLenum, func: GLenum, ref: GLint, mask: GLuint) {
     this.set4('stencilFuncSeparate', face, func, ref, mask);
@@ -780,8 +801,10 @@ export class RenderingDeviceWebGL extends RenderingDevice {
    * 单面的mask写入
    * @param face
    * @param mask
-   * example:
+   * @example
+   * ```ts
    * gl.stencilMaskSeparate(gl.FRONT, 110101);
+   * ```
    */
   override stencilMaskSeparate (face: GLenum, mask: GLuint) {
     this.set2('stencilMaskSeparate', face, mask);
@@ -792,9 +815,11 @@ export class RenderingDeviceWebGL extends RenderingDevice {
    * @param fail
    * @param zfail
    * @param zpass
-   * example:
+   * @example
+   * ```ts
    * gl.enable(gl.STENCIL_TEST);
    * gl.stencilOp(gl.INCR, gl.DECR, gl.INVERT);
+   * ```
    */
   stencilOp (fail: GLenum, zfail: GLenum, zpass: GLenum) {
     this.stencilOpSeparate(this.gl.FRONT, fail, zfail, zpass);
@@ -807,23 +832,27 @@ export class RenderingDeviceWebGL extends RenderingDevice {
    * @param fail
    * @param zfail
    * @param zpass
-   * example:
+   * @example
+   * ```ts
    * gl.enable(gl.STENCIL_TEST);
    * gl.stencilOpSeparate(gl.FRONT, gl.INCR, gl.DECR, gl.INVERT);
+   * ```
    */
   override stencilOpSeparate (face: GLenum, fail: GLenum, zfail: GLenum, zpass: GLenum) {
     this.set4('stencilOpSeparate', face, fail, zfail, zpass);
   }
 
-  /*** stencil end ***/
+  /* stencil end */
 
-  /*** face start ***/
+  /* face start */
   /**
    * 剔除方式
    * @param mode
-   * example:
+   * @example
+   * ```ts
    * gl.enable(gl.CULL_FACE);
    * gl.cullFace(gl.FRONT_AND_BACK);
+   * ```
    */
   override cullFace (mode: GLenum) {
     this.set1('cullFace', mode);
@@ -832,24 +861,28 @@ export class RenderingDeviceWebGL extends RenderingDevice {
   /**
    * 设置卷绕方向
    * @param mode
-   * example:
+   * @example
+   * ```ts
    * gl.frontFace(gl.CW);
+   * ```
    */
   override frontFace (mode: GLenum) {
     this.set1('frontFace', mode);
   }
 
-  /*** face end ***/
+  /* face end */
 
-  /*** color start ***/
+  /* color start */
   /**
-   * 设置颜色写入
-   * @param red
-   * @param green
-   * @param blue
-   * @param alpha
-   * example:
-   * gl.colorMask(true, true, true, false);
+   * 设置颜色缓冲区的清除值
+   * @param red - 红色清除值
+   * @param green - 绿色清除值
+   * @param blue - 蓝色清除值
+   * @param alpha - Alpha 清除值
+   * @example
+   * ```ts
+   * gl.clearColor(0, 0, 0, 1);
+   * ```
    */
   clearColor (red: GLclampf, green: GLclampf, blue: GLclampf, alpha: GLclampf) {
     this.set4('clearColor', red, green, blue, alpha);
@@ -861,21 +894,25 @@ export class RenderingDeviceWebGL extends RenderingDevice {
    * @param green
    * @param blue
    * @param alpha
-   * example:
+   * @example
+   * ```ts
    * gl.colorMask(true, true, true, false);
+   * ```
    */
   override colorMask (red: boolean, green: boolean, blue: boolean, alpha: boolean) {
     this.set4('colorMask', red, green, blue, alpha);
   }
 
   /**
-   * 设置源和目标混合因子
+   * 设置混合颜色常量
    * @param red
    * @param green
    * @param blue
    * @param alpha
-   * example:
+   * @example
+   * ```ts
    * gl.blendColor(0, 0.5, 1, 1);
+   * ```
    */
   override blendColor (red: GLclampf, green: GLclampf, blue: GLclampf, alpha: GLclampf) {
     this.set4('blendColor', red, green, blue, alpha);
@@ -885,9 +922,11 @@ export class RenderingDeviceWebGL extends RenderingDevice {
    * 用于混合像素算法
    * @param sfactor
    * @param dfactor
-   * example:
+   * @example
+   * ```ts
    * gl.enable(gl.BLEND);
    * gl.blendFunc(gl.SRC_COLOR, gl.DST_COLOR);
+   * ```
    */
   blendFunc (sfactor: GLenum, dfactor: GLenum) {
     this.blendFuncSeparate(sfactor, dfactor, sfactor, dfactor);
@@ -899,9 +938,11 @@ export class RenderingDeviceWebGL extends RenderingDevice {
    * @param dstRGB
    * @param srcAlpha
    * @param dstAlpha
-   * example:
+   * @example
+   * ```ts
    * gl.enable(gl.BLEND);
    * gl.blendFuncSeparate(gl.SRC_COLOR, gl.DST_COLOR, gl.ONE, gl.ZERO);
+   * ```
    */
   override blendFuncSeparate (srcRGB: GLenum, dstRGB: GLenum, srcAlpha: GLenum, dstAlpha: GLenum) {
     this.set4('blendFuncSeparate', srcRGB, dstRGB, srcAlpha, dstAlpha);
@@ -910,10 +951,12 @@ export class RenderingDeviceWebGL extends RenderingDevice {
   /**
    * 设置混合模式
    * @param mode
-   * example:
+   * @example
+   * ```ts
    * gl.blendEquation(gl.FUNC_ADD);
    * gl.blendEquation(gl.FUNC_SUBTRACT);
    * gl.blendEquation(gl.FUNC_REVERSE_SUBTRACT);
+   * ```
    */
   blendEquation (mode: GLenum) {
     this.set1('blendEquation', mode);
@@ -923,23 +966,27 @@ export class RenderingDeviceWebGL extends RenderingDevice {
    * 可以分别对 RGB 和 Alpha 做不同的操作处理
    * @param modeRGB
    * @param modeAlpha
-   * example:
+   * @example
+   * ```ts
    * gl.blendEquationSeparate(gl.FUNC_ADD, gl.FUNC_SUBTRACT);
+   * ```
    */
   override blendEquationSeparate (modeRGB: GLenum, modeAlpha: GLenum) {
     this.set2('blendEquationSeparate', modeRGB, modeAlpha);
   }
 
-  /*** color end ***/
+  /* color end */
 
   /**
    * 图像预处理
    * @param pname
    * @param param
-   * example:
+   * @example
+   * ```ts
    * var tex = gl.createTexture();
    * gl.bindTexture(gl.TEXTURE_2D, tex);
    * gl.pixelStorei(gl.PACK_ALIGNMENT, 4);
+   * ```
    */
   setPixelStorei (pname: GLenum, param: GLenum) {
     const currentParam = this.pixelStorei[pname];
@@ -956,8 +1003,10 @@ export class RenderingDeviceWebGL extends RenderingDevice {
    * @param y
    * @param width
    * @param height
-   * example:
+   * @example
+   * ```ts
    * gl.viewport(0, 0, width, height);
+   * ```
    */
   protected override setViewportInternal (x: number, y: number, width: number, height: number) {
     this.set4('viewport', x, y, width, height);
@@ -966,8 +1015,10 @@ export class RenderingDeviceWebGL extends RenderingDevice {
   /**
    * 激活指定的纹理单元
    * @param texture
-   * example:
+   * @example
+   * ```ts
    * gl.activeTexture(gl.TEXTURE1);
+   * ```
    */
   activeTexture (texture: GLenum) {
     texture = Math.min(texture, this.maxTextureCount);
@@ -982,9 +1033,11 @@ export class RenderingDeviceWebGL extends RenderingDevice {
    * @param target
    * @param texture
    * @param force
-   * example:
+   * @example
+   * ```ts
    * const texture = gl.createTexture();
    * gl.bindTexture(gl.TEXTURE_2D, texture)
+   * ```
    */
   // TODO: texture.bind 替换时对于这段逻辑的处理
   bindTexture (target: GLenum, texture: WebGLTexture | null, force?: boolean) {

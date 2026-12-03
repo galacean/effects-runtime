@@ -29,8 +29,8 @@ export abstract class GPUProgram extends GPUResource {
   abstract setVector4Array (name: string, array: number[]): void;
   abstract setMatrixArray (name: string, array: number[]): void;
   abstract bind (): void;
-  /** @hide */
+  /** @hidden */
   abstract getAttributesNames (): readonly string[];
-  /** @hide */
+  /** @hidden */
   abstract getAttributeLocation (index: number): number;
 }

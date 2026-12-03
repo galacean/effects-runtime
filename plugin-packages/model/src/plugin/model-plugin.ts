@@ -128,7 +128,6 @@ export class ModelPluginComponent extends Behaviour {
   /**
    * 构造函数，创建场景管理器
    * @param engine - 引擎
-   * @param options - Mesh 参数
    */
   constructor (engine: Engine) {
     super(engine);
@@ -225,7 +224,6 @@ export class ModelPluginComponent extends Behaviour {
    * 更新 SceneManager 中渲染用的相机，相机参数来自 composition.camera
    *
    * @param composition - 当前合成对象
-   * @param sceneManager - 当前合成对象绑定的 SceneManager
    */
   private updateSceneCamera (composition: Composition) {
     this.scene.updateDefaultCamera(composition.camera.getOptions(), composition.camera.getViewportMatrix());

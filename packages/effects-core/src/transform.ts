@@ -121,7 +121,6 @@ export class Transform implements Disposable {
   private readonly eventEmitter = new EventEmitter<TransformEvent>();
 
   /**
-   *
    * @param props
    * @param parent
    */

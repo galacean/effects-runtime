@@ -88,7 +88,7 @@ export class Engine extends EventEmitter<EngineEvent> implements Disposable {
   readonly time: Time;
 
   /**
-   *
+   * 创建引擎。
    */
   constructor (canvas: HTMLCanvasElement, options?: EngineOptions) {
     super();

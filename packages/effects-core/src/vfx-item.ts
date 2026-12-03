@@ -108,7 +108,6 @@ export class VFXItem extends EffectsObject implements Disposable {
   private disposed = false;
 
   /**
-   *
    * @param item
    * @returns
    */
@@ -117,7 +116,6 @@ export class VFXItem extends EffectsObject implements Disposable {
   }
 
   /**
-   *
    * @param item
    * @returns
    */
@@ -126,7 +124,6 @@ export class VFXItem extends EffectsObject implements Disposable {
   }
 
   /**
-   *
    * @param item
    * @returns
    */
@@ -135,7 +132,6 @@ export class VFXItem extends EffectsObject implements Disposable {
   }
 
   /**
-   *
    * @param item
    * @returns
    */
@@ -144,7 +140,6 @@ export class VFXItem extends EffectsObject implements Disposable {
   }
 
   /**
-   *
    * @param item
    * @returns
    */
@@ -153,7 +148,6 @@ export class VFXItem extends EffectsObject implements Disposable {
   }
 
   /**
-   *
    * @param item
    * @returns
    */
@@ -162,7 +156,6 @@ export class VFXItem extends EffectsObject implements Disposable {
   }
 
   /**
-   *
    * @param ancestorCandidate
    * @param descendantCandidate
    * @returns
@@ -184,7 +177,6 @@ export class VFXItem extends EffectsObject implements Disposable {
   }
 
   /**
-   *
    * @param engine
    * @param props
    */
@@ -439,10 +431,10 @@ export class VFXItem extends EffectsObject implements Disposable {
 
   /**
    * 通过指定 r、g、b、a 值设置元素的颜色
-   * @param {number} r
-   * @param {number} g
-   * @param {number} b
-   * @param {number} a
+   * @param r - 红色分量
+   * @param g - 绿色分量
+   * @param b - 蓝色分量
+   * @param a - Alpha 分量
    * @internal
    * @deprecated 2.6.0 Please use `Component.setColor` instead
    */

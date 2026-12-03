@@ -101,7 +101,6 @@ export class ThreeMesh extends Mesh implements Sortable {
    * 设置 material
    *
    * @param mtl - material 对象
-   * @param destroy 销毁参数
    */
   override setMaterial (mtl: Material): void {
     this.material.dispose();

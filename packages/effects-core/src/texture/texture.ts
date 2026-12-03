@@ -93,8 +93,8 @@ export class Texture extends Asset {
    * @param url - 要创建的 Texture URL
    * @param engine - 引擎对象
    * @param options - 可选的 Texture 选项
-   * @since 2.1.0
    * @returns
+   * @since 2.1.0
    */
   static async fromVideo (
     url: string,

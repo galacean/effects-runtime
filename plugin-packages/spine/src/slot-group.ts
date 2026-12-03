@@ -80,7 +80,6 @@ export class SlotGroup {
   static MAX_VERTICES = 10920;
 
   /**
-   *
    * @param drawOrder
    * @param props
    */
@@ -263,9 +262,9 @@ export class SlotGroup {
   }
 
   /**
+   * @param renderer
    * @since 2.0.0
    * @internal
-   * @param renderer
    */
   render (renderer: Renderer) {
     const worldMatrix = this.transform.getWorldMatrix();
