@@ -1,0 +1,67 @@
+web-packages/dev-tools/src/features/scene/viewport/scene-gizmo.ts
+  s_94cf56364d750c::t_3c66c48722e6b8 90-94
+web-packages/dev-tools/src/examples/scenes/default-scene.ts
+  s_a8f0cd75371e11::t_6a5e5a335b2252 20-21
+  s_a8f0cd75371e11::t_28443707f3dc00 14-19,22-23
+  s_a8f0cd75371e11::t_b17556d0a4eed1 24
+plugin-packages/model/src/plugin/model-item.ts
+  s_a8f0cd75371e11::t_38ac4284b201c0 270-271,308-312,338-339,412,435
+  s_adda99fd9f4d15::t_aa9df4c4b47c82 413,415-420,425-429
+  s_a8f0cd75371e11::t_7007e3dfcd959e 436-438,449,492
+  s_adda99fd9f4d15::t_165c98d582aabd 414
+web-packages/dev-tools/src/examples/scenes/gizmo-showcase.ts
+  s_a8f0cd75371e11::t_28443707f3dc00 48,63,65-66
+  s_a8f0cd75371e11::t_c15c3b4df0f706 2,8,17-24,26-30,33-34,36-37,39-40,43-44,46-47,49-62,67-68
+web-packages/dev-tools/src/examples/initialize-example-assets.ts
+  s_a8f0cd75371e11::t_c15c3b4df0f706 11
+plugin-packages/multimedia/src/audio/audio-component.ts
+  s_a8f0cd75371e11::t_38ac4284b201c0 2,9-10,14-19,129-131
+  s_a8f0cd75371e11::t_fd2a202f48635a 132-133
+plugin-packages/editor-gizmo/src/3d/assets/gizmo-icons.ts
+  s_a8f0cd75371e11::t_95620aadf9e878 36-42
+  s_a8f0cd75371e11::t_38ac4284b201c0 1,5,10-35,43-62
+plugin-packages/editor-gizmo/src/3d/editor-3d.ts
+  s_a8f0cd75371e11::t_38ac4284b201c0 150
+  s_a8f0cd75371e11::t_28443707f3dc00 1
+plugin-packages/editor-gizmo/src/3d/visualizers/light-component-visualizer.ts
+  s_adda99fd9f4d15::t_aa9df4c4b47c82 8,41,46,48
+packages/effects-core/src/components/post-process-volume.ts
+  s_a8f0cd75371e11::t_38ac4284b201c0 5-6,13,51-61
+  s_a8f0cd75371e11::t_1b88a594aa8eb8 62
+plugin-packages/editor-gizmo/src/editor.ts
+  s_a8f0cd75371e11::t_a0879530f7ea04 1,18,53-54,58,60-61,64
+packages/effects-core/src/plugins/particle/particle-system.ts
+  s_a8f0cd75371e11::t_38ac4284b201c0 6-7,149,167-173,447-448
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "34283b8eb6febe49d11887e1b0d1e79fb768c2d3",
+  "prompts": {},
+  "sessions": {
+    "s_94cf56364d750c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23abe-0a04-7873-9da9-52b5d5afa423",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_a8f0cd75371e11": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a236c6-a644-7ae0-8d5e-df7d4ad7b773",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_adda99fd9f4d15": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23a87-0db2-79f3-aa68-14f84fe4c74f",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
