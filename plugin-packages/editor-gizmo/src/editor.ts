@@ -1,4 +1,4 @@
-import { Component, VFXItem, type Engine, type AbstractConstructor } from '@galacean/effects';
+import { VFXItem, type Component, type Engine, type AbstractConstructor } from '@galacean/effects';
 import { Control, MouseFilter, UIControl } from '@galacean/effects-plugin-gui';
 import { ModelLightComponent } from '@galacean/effects-plugin-model';
 import { Editor2D } from './2d/editor-2d';
@@ -15,7 +15,7 @@ export class Editor {
   readonly selection: Selection;
   readonly editor2D: Editor2D;
   readonly editor3D: Editor3D;
-  private readonly componentVisualizers = new Map<AbstractConstructor<Component>, ComponentVisualizer>();
+  private readonly componentVisualizers = new Map<object, ComponentVisualizer>();
   private activeEditor: Editor2D | Editor3D;
 
   constructor (readonly engine: Engine) {
@@ -50,18 +50,18 @@ export class Editor {
   }
 
   registerComponentVisualizer<T extends Component> (type: AbstractConstructor<T>, visualizer: ComponentVisualizer<T>): void {
-    this.componentVisualizers.get(type)?.dispose();
-    this.componentVisualizers.set(type, visualizer);
+    this.componentVisualizers.get(type.prototype)?.dispose();
+    this.componentVisualizers.set(type.prototype, visualizer);
   }
 
   getComponentVisualizer (component: Component): ComponentVisualizer | undefined {
-    let type = component.constructor as AbstractConstructor<Component>;
+    let prototype: object | null = Object.getPrototypeOf(component);
 
-    while (type !== Component) {
-      const visualizer = this.componentVisualizers.get(type);
+    while (prototype) {
+      const visualizer = this.componentVisualizers.get(prototype);
 
       if (visualizer) { return visualizer; }
-      type = Object.getPrototypeOf(type) as AbstractConstructor<Component>;
+      prototype = Object.getPrototypeOf(prototype);
     }
   }
 

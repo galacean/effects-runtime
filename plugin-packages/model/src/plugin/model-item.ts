@@ -267,6 +267,8 @@ export class ModelMeshComponent extends RendererComponent {
  */
 @effectsClass(spec.DataType.SkyboxComponent)
 export class ModelSkyboxComponent extends RendererComponent {
+  private billboard?: BillboardComponent;
+
   /**
    * 内部天空盒对象
    */
@@ -303,6 +305,11 @@ export class ModelSkyboxComponent extends RendererComponent {
     this.createContent();
     this.priority = this.item.renderOrder;
     this.setVisible(true);
+    if (this.engine.env === PLAYER_OPTIONS_ENV_EDITOR) {
+      this.billboard = this.item.addComponent(BillboardComponent);
+      this.billboard.isVisualizationComponent = true;
+      this.billboard.icon = 'skybox';
+    }
   }
 
   override onEnable (): void {
@@ -328,6 +335,8 @@ export class ModelSkyboxComponent extends RendererComponent {
   }
 
   override onDestroy (): void {
+    this.billboard?.dispose();
+    this.billboard = undefined;
     this.content?.dispose();
   }
 
@@ -400,19 +409,33 @@ export class ModelLightComponent extends Behaviour {
     if (this.engine.env !== PLAYER_OPTIONS_ENV_EDITOR) { return; }
     this.billboard = this.item.addComponent(BillboardComponent);
     this.billboard.isVisualizationComponent = true;
-    this.billboard.icon = 'light';
-    this.updateArrowComponent();
+    this.updateVisualization();
+  }
+
+  override onEnable (): void {
+    this.updateArrowColor();
+  }
+
+  override onDisable (): void {
+    this.updateArrowColor();
   }
 
   private updateArrowColor (): void {
     if (!this.arrow || !this.data) { return; }
+    if (!this.enabled) {
+      this.arrow.color.set(135 / 255, 116 / 255, 50 / 255);
+
+      return;
+    }
     const color = this.content?.color ?? new math.Vector3(this.data.color.r, this.data.color.g, this.data.color.b);
 
     this.arrow.color.set(math.Color.linearToGamma(color.x), math.Color.linearToGamma(color.y), math.Color.linearToGamma(color.z));
   }
 
-  private updateArrowComponent (): void {
-    if (this.data?.lightType === spec.LightType.directional || this.data?.lightType === spec.LightType.spot) {
+  private updateVisualization (): void {
+    if (!this.billboard || !this.data) { return; }
+    this.billboard.icon = 'light-' + this.data.lightType;
+    if (this.data.lightType === spec.LightType.directional || this.data.lightType === spec.LightType.spot) {
       this.arrow ??= this.item.addComponent(ArrowComponent);
       this.arrow.isVisualizationComponent = true;
       this.updateArrowColor();
@@ -423,7 +446,7 @@ export class ModelLightComponent extends Behaviour {
   }
 
   override onApplyAnimationProperties (): void {
-    if (this.billboard) { this.updateArrowComponent(); }
+    this.updateVisualization();
   }
 
   /** 组件开始时创建运行时对象并添加到场景管理器。 */
@@ -466,7 +489,7 @@ export class ModelLightComponent extends Behaviour {
     super.fromData(data);
 
     this.data = data;
-    if (this.billboard) { this.updateArrowComponent(); }
+    this.updateVisualization();
   }
 
   /**

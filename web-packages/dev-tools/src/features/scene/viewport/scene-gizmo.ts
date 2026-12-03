@@ -87,7 +87,11 @@ export class SceneGizmo {
     this.editor.rootItem.setParent(canvas.item);
     this.handler = this.editor.editor2D;
     this.handler3D = this.editor.editor3D;
-    this.initial3DView = this.handler3D.viewportCamera.state!;
+    this.initial3DView = {
+      ...this.handler3D.viewportCamera.state!,
+      target: { x: 0, y: 0, z: 0 },
+      up: { x: 0, y: 1, z: 0 },
+    };
     this.handler3D.viewportCamera.setState(this.initial3DView);
     this.brush = new SceneBrushTool(this.handler, brushSettings);
     this.geometry = new SceneGeometryTools(composition, this.handler, (kind, continueCreate, finish = true) => {

@@ -112,12 +112,4 @@ export function addMaterialShowcase (scene: spec.JSONScene, engine: Engine): voi
       scene.components.push(component);
     }
   }
-  composition.name = 'PBR Material Grid';
-  composition.previewSize = [1280, 960];
-  composition.camera.position = [galleryOffsetX + 20, 12, 18];
-  composition.camera.rotation = [-24, 48, 0];
-  composition.camera.fov = 90;
-  composition.camera.clipMode = spec.CameraClipMode.portrait;
-  composition.camera.near = 0.1;
-  composition.camera.far = 10000;
 }

@@ -5,6 +5,7 @@ import type { ComponentVisualizer } from './component-visualizer';
 
 const radiusColor = new math.Vector3(200 / 255, 1, 1);
 const innerConeColor = new math.Vector3(150 / 255, 200 / 255, 1);
+const disabledColor = new math.Vector3(135 / 255, 116 / 255, 50 / 255);
 const maxSphereSegments = 64;
 
 /** Selected light bounds, submitted immediately through one reusable wire mesh. */
@@ -37,14 +38,14 @@ export class LightComponentVisualizer implements ComponentVisualizer<ModelLightC
     if (data.lightType === spec.LightType.point) {
       const segments = Math.min(maxSphereSegments, Math.max(16, Math.floor(range / 0.04)));
 
-      this.draw(renderer, getWirePointLightData(range, segments), radiusColor);
+      this.draw(renderer, getWirePointLightData(range, segments), component.enabled ? radiusColor : disabledColor);
     } else if (data.lightType === spec.LightType.spot) {
       const outerAngle = content?.outerConeAngle ?? data.outerConeAngle ?? Math.PI;
       const innerAngle = content?.innerConeAngle ?? data.innerConeAngle ?? 0;
 
-      this.draw(renderer, getWireSpotLightData(range, outerAngle * 360 / Math.PI), radiusColor);
+      this.draw(renderer, getWireSpotLightData(range, outerAngle * 360 / Math.PI), component.enabled ? radiusColor : disabledColor);
       if (innerAngle > 0) {
-        this.draw(renderer, getWireSpotLightData(range, innerAngle * 360 / Math.PI), innerConeColor);
+        this.draw(renderer, getWireSpotLightData(range, innerAngle * 360 / Math.PI), component.enabled ? innerConeColor : disabledColor);
       }
     }
   }

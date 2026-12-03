@@ -1,13 +1,21 @@
 import type { DataAsset } from '@galacean/effects';
-import { effectsClass, RendererComponent, spec } from '@galacean/effects';
+import { BillboardComponent, effectsClass, PLAYER_OPTIONS_ENV_EDITOR, RendererComponent, spec } from '@galacean/effects';
 import { AudioPlayer } from './audio-player';
 
 @effectsClass(spec.DataType.AudioComponent)
 export class AudioComponent extends RendererComponent {
   audioPlayer: AudioPlayer;
   private isPlaying = false;
+  private billboard?: BillboardComponent;
+
   override onAwake (): void {
     super.onAwake();
+
+    if (this.engine.env === PLAYER_OPTIONS_ENV_EDITOR) {
+      this.billboard = this.item.addComponent(BillboardComponent);
+      this.billboard.isVisualizationComponent = true;
+      this.billboard.icon = 'audio';
+    }
 
     this.item.composition?.on('play', (option: { time: number }) => {
       this.audioPlayer.setMuted(false);
@@ -116,6 +124,11 @@ export class AudioComponent extends RendererComponent {
     super.onDisable();
 
     this.audioPlayer.pause();
+  }
+
+  override onDestroy (): void {
+    this.billboard?.dispose();
+    this.billboard = undefined;
   }
 
   override dispose (): void {

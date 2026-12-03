@@ -1,4 +1,4 @@
-import { BillboardComponent, EventEmitter, PluginSystem, math, spec, type Renderer, type VFXItem, type Composition, type EventEmitterListener, type InputEventKey, type InputEventMouse, type InputEventMouseButton, type InputEventMouseMotion, type MouseButton } from '@galacean/effects';
+import { BillboardComponent, EventEmitter, PluginSystem, math, type Renderer, type VFXItem, type Composition, type EventEmitterListener, type InputEventKey, type InputEventMouse, type InputEventMouseButton, type InputEventMouseMotion, type MouseButton } from '@galacean/effects';
 import { Control, FocusMode, MouseFilter, type ControlEvent } from '@galacean/effects-plugin-gui';
 import type { Selection } from '../2d/selection/selection';
 import type { Editor } from '../editor';
@@ -147,7 +147,7 @@ export class Editor3D extends Control {
     if (!composition) { return []; }
 
     return Array.from(this.selectableItems ?? composition.items).filter(item => {
-      if (item.composition !== composition || item.type === spec.ItemType.skybox) { return false; }
+      if (item.composition !== composition) { return false; }
       for (let node: VFXItem | undefined = item; node; node = node.parent) {
         if (!node.isActive || !node.isVisible) { return false; }
       }
