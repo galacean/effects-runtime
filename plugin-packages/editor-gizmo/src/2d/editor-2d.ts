@@ -199,7 +199,7 @@ export class Editor2D extends Control implements GizmoOwner {
 
   /** 发出 Gizmo 业务事件。 */
   emit<E extends keyof GizmoOwnerEvents> (eventName: E, ...args: GizmoOwnerEvents[E]): void {
-    if (eventName === 'editmodechange' && (this.isDisposed || args[0] !== this.editMode)) {
+    if (eventName === 'editmodechange' && args[0] !== this.editMode) {
       return;
     }
     // Control does not expose emit yet; use its existing event storage.
@@ -480,9 +480,6 @@ export class Editor2D extends Control implements GizmoOwner {
    * @param nextMode 新编辑模式。
    */
   private commitEditMode (nextMode: EditMode): void {
-    if (this.isDisposed) {
-      return;
-    }
     const previousMode = this.editMode;
     const modeChanged = previousMode !== nextMode;
 
