@@ -4,9 +4,7 @@ import { toRGBA } from './color-utils';
 import type { RichTextDrawRun } from './rich-text-layout-result';
 import type { HorizontalAlignResult, VerticalAlignResult, RichLine, RichTextTextureInfo, VerticalBounds } from './strategies/rich-text-interfaces';
 
-/** @ts-expect-error */
 type RichTextUnderlineStyle = spec.RichTextUnderlineStyle;
-/** @ts-expect-error */
 type RichTextUnderlineMeasure = spec.RichTextUnderlineMeasure;
 
 /** 已对齐的下划线绘制数据，尺寸为逻辑像素。 */
@@ -17,7 +15,6 @@ export interface RichTextUnderline {
   width: number,
   height: number,
   color: TextStyle['textColor'],
-  /** @ts-expect-error */
   style: spec.RichTextUnderlineLineStyle,
   skipInk: boolean,
 }

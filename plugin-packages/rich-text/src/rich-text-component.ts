@@ -35,7 +35,6 @@ export interface RichTextOptions {
   fontStyle?: spec.FontStyle,
   fontColor?: spec.vec4,
   /** 片段启用下划线时的样式；解析时已填入显式线色或继承的文字颜色。 */
-  /** @ts-expect-error */
   underlineStyle?: spec.RichTextUnderlineStyle,
   isNewLine: boolean,
 }
@@ -711,7 +710,6 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
    * @param enabled - 全文下划线开关。关闭时，带 `<u>` 的片段仍可显示下划线。
    * @param style - 替换当前的全文默认样式。省略时清除先前设置，恢复实线、自动线粗与偏移、跟随字色，并关闭字形避让。
    */
-  /** @ts-expect-error */
   setUnderline (enabled: boolean, style?: spec.RichTextUnderlineStyle): void {
     if (!this.richTextStyle || this.textLayout.useLegacyRichText) { return; }
     this.richTextStyle.underline = enabled;
