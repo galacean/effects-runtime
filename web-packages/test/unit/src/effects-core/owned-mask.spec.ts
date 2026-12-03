@@ -410,14 +410,14 @@ for (const glType of ['webgl', 'webgl2'] as const) {
             components: [{ id: 'matte-renderer' }],
           }],
           components: [{
-            id: 'shape', item: { id: 'layer' }, dataType: 'ShapeComponent', type: 1, width: 2, height: 2,
+            id: 'shape', item: { id: 'layer' }, dataType: 'ShapeComponent', type: 1, width: 2, height: 2, roundness: 0,
             fill: { color: { r: 1, g: 1, b: 1, a: 1 } }, renderer: { renderMode: 1 },
             ...(legacy ? { mask: { references: [{ mask: { id: 'matte-renderer' } }] } } : { trackMatte: { references: [{ source: { id: 'matte-renderer' } }] } }),
           }, {
             id: 'layer-mask', item: { id: 'layer' }, dataType: 'MaskComponent',
             masks: [entry('left', rectangle(-1, -1, 0, 1))],
           }, {
-            id: 'matte-renderer', item: { id: 'matte' }, dataType: 'ShapeComponent', type: 1, width: 2, height: 1,
+            id: 'matte-renderer', item: { id: 'matte' }, dataType: 'ShapeComponent', type: 1, width: 2, height: 1, roundness: 0,
             fill: { color: { r: 0, g: 1, b: 0, a: 1 } }, renderer: { renderMode: 1 },
             ...(legacy ? { mask: { isMask: true } } : { trackMatte: { isTrackMatte: true } }),
           }],

@@ -780,7 +780,7 @@ export class ShapeComponent extends RendererComponent implements Maskable {
           type: spec.ShapePrimitiveType.Rectangle,
           width: rectangleData.width,
           height: rectangleData.height,
-          roundness: rectangleData.roundness,
+          roundness: rectangleData.roundness ?? 0,
         };
 
         this.shapeAttributes = rectangleAttribute;

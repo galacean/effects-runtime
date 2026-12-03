@@ -48,7 +48,7 @@ export class MaskProcessor {
   }
 
   /**
-   * @internal
+   * 仅作为轨道遮罩来源参与裁剪，不绘制来源颜色。
    */
   get isTrackMatteSourceOnly (): boolean { return this.isTrackMatte && !this.sourceVisible; }
 
