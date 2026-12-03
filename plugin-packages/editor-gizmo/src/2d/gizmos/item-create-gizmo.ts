@@ -1,6 +1,7 @@
 import { MouseButton, type InputEventMouseButton, type InputEventMouseMotion, FrameComponent, generateGUID, spec } from '@galacean/effects';
 import type { Control } from '@galacean/effects-plugin-gui';
 import { Gizmo } from '../gizmo';
+import { GizmoType } from '../gizmo-type';
 import { GizmoViewportUtils } from '../viewport/viewport-utils';
 import { GestureCursorType, type GestureCursorResult } from '../cursor';
 import { Box2 } from '@galacean/effects-math/es/extension/index';
@@ -64,7 +65,7 @@ const TEXT_FIXED_WIDTH_DRAG_DISTANCE_PX = DRAG_THRESHOLD_PX * 6;
 
 /** 通过点击或拖拽创建文本、生成器和画板元素。 */
 export class ItemCreateGizmo extends Gizmo {
-  readonly type = 'item-create';
+  readonly type = GizmoType.ITEM_CREATE;
 
   _createType = ItemCreateType.NONE;
   /** 光标结果（GestureCursorResult） */

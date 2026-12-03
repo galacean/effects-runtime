@@ -2,6 +2,7 @@ import { MouseButton, ShapeComponent, spec, type InputEventMouseButton } from '@
 import { GestureCursorType } from '../cursor';
 import { effectsEditModeConfig } from '../configs/builtin-configs';
 import { Gizmo } from '../gizmo';
+import { GizmoType } from '../gizmo-type';
 import { isEditableTextItem, isEffectsPlayerItem } from '../items';
 import { Vector2 } from '../../math';
 import { EffectsEditMode } from '../modes/effects-edit-mode';
@@ -9,7 +10,7 @@ import { createTextEditMode } from '../modes/create-text-edit-mode';
 
 /** 识别可编辑元素的双击，并进入对应的编辑模式。 */
 export class EnterEditModeGizmo extends Gizmo {
-  readonly type = 'enter-edit-mode';
+  readonly type = GizmoType.ENTER_EDIT_MODE;
 
   /**
    * 双击当前选中的文本或动效元素时进入对应编辑模式。

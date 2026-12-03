@@ -1,12 +1,13 @@
 import type { InputEventMouseButton, VFXItem } from '@galacean/effects';
 import type { GizmoOwner } from '../gizmo-owner';
+import { GizmoType } from '../gizmo-type';
 import { isEditableTextItem, isRichTextPlayerItem } from '../items';
 import type { RichTextEditSession } from '../rich-text/rich-text-edit-session';
 import { SelectTextGizmoBase } from './select-text-gizmo-base';
 
 /** 富文本选择保留扩选、选词语义，并只在富文本目标之间切换。 */
 export class SelectRichTextGizmo extends SelectTextGizmoBase {
-  readonly type = 'select-rich-text';
+  readonly type = GizmoType.SELECT_RICH_TEXT;
 
   constructor (owner: GizmoOwner, private readonly richSession: RichTextEditSession) {
     super(owner, richSession);

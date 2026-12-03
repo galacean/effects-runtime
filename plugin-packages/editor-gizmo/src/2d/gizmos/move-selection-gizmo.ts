@@ -7,6 +7,7 @@ import {
 } from '@galacean/effects';
 import type { Control } from '@galacean/effects-plugin-gui';
 import { Gizmo } from '../gizmo';
+import { GizmoType } from '../gizmo-type';
 import type { Plane } from '@galacean/effects-math/es/extension/index';
 import { Box2, roundNumber } from '@galacean/effects-math/es/extension/index';
 import type { Quaternion } from '../../math';
@@ -28,7 +29,7 @@ import {
 
 /** 拖动选中对象，并处理吸附、重挂载和自动布局。 */
 export class MoveSelectionGizmo extends Gizmo {
-  readonly type = 'move-selection';
+  readonly type = GizmoType.MOVE_SELECTION;
   /** External document hosts can retain ownership of hierarchy and layout. */
   assistedLayoutEnabled = true;
 

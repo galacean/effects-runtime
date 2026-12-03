@@ -12,11 +12,12 @@ import { appendPenHandle, cloneGeometry, deletePenPoint, disconnectPenSegment, h
   type GeometryGizmoHost, type HandleMirrorMode,
   type PenNodeSelection, type PenPathData, type PenToolState, type PathIndex, type PathPoint, type ShapeDrawingActionEvent } from './geometry';
 import { createPenEditContext, type PenEditContext, type PenHit } from './pen-edit-context';
+import { GizmoType } from '../../gizmo-type';
 
 /** Shared pen interaction. Hosts own coordinates, document writes and history. */
 export class PenGizmo extends Gizmo {
   private dataEdit?: DataEditState;
-  readonly type = 'pen';
+  readonly type = GizmoType.PEN;
   private readonly editContext: PenEditContext;
   private hover?: PenHit;
   private hoverPosition?: Vector2;
@@ -52,15 +53,30 @@ export class PenGizmo extends Gizmo {
 
   get handleMirrorMode (): HandleMirrorMode { return this.editContext.mirrorMode; }
 
-  setHandleMirrorMode (mode: HandleMirrorMode): void { this.editContext.mirrorMode = mode; }
+  setHandleMirrorMode (mode: HandleMirrorMode): void {
+    if (this.editContext.mirrorMode === mode) {
+      return;
+    }
+    this.editContext.mirrorMode = mode;
+    this.emitEditModeChange();
+  }
 
   setLassoMode (enabled: boolean): void {
+    const changed = this.editContext.lassoMode !== enabled;
+
     this.editContext.lassoMode = enabled;
     if (!enabled) {
       this.editContext.lassoing = false;
       this.editContext.lassoPoints = [];
       this.editContext.lassoAdditive = false;
     }
+    if (changed) {
+      this.emitEditModeChange();
+    }
+  }
+
+  private emitEditModeChange (): void {
+    this._owner.emit('editmodechange', this._owner.getActiveEditMode());
   }
 
   setSelectedPoint (selection?: { shape: number, point: number }): void {

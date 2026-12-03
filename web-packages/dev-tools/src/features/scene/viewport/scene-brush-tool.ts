@@ -1,6 +1,6 @@
 import { math, MouseButton, ShapeComponent, spec } from '@galacean/effects';
 import type { InputEventMouseButton, InputEventMouseMotion } from '@galacean/effects';
-import { Gizmo, GizmoTool, GestureCursorType, GizmoViewportUtils, createInteractionPlane, viewPositionToWorld } from '@galacean/effects-plugin-editor-gizmo';
+import { Gizmo, GizmoTool, GizmoType, GestureCursorType, GizmoViewportUtils, createInteractionPlane, viewPositionToWorld } from '@galacean/effects-plugin-editor-gizmo';
 import type { GizmoOwner } from '@galacean/effects-plugin-editor-gizmo';
 import type { Control } from '@galacean/effects-plugin-gui';
 import { expandStrokePath, flattenStrokePath } from '../../../../../../packages/effects-core/src/math/shape/stroke-expansion';
@@ -143,7 +143,7 @@ export class SceneBrushTool extends GizmoTool {
 }
 
 class SceneBrushGizmo extends Gizmo {
-  readonly type = 'scene-brush';
+  readonly type = GizmoType.SCENE_BRUSH;
   constructor (owner: GizmoOwner, private readonly tool: SceneBrushTool) { super(owner); }
   override requiresDragThreshold (): boolean { return false; }
   override onMouseDown (event: InputEventMouseButton): void {

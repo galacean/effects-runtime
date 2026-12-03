@@ -9,10 +9,11 @@ import { Vector2 } from '../../../math';
 import { drawCorners, toColor } from '../../drawing';
 import { nextGeometrySession, type GeometryGizmoHost, type ShapeDrawingActionEvent, type ShapeGeometry, type ShapePrimitive } from './geometry';
 import { isDragThresholdReached } from '../../drag-threshold';
+import { GizmoType } from '../../gizmo-type';
 
 /** primitive drawing in the local plane supplied by the host. */
 export class ShapeModelGizmo extends Gizmo {
-  readonly type = 'shape-model';
+  readonly type = GizmoType.SHAPE_MODEL;
   createType: ShapePrimitive = 'rect';
   private start?: Vector2;
   private current?: Vector2;
@@ -89,6 +90,7 @@ export class ShapeModelGizmo extends Gizmo {
   override onKeyDown (event: InputEventKey): void {
     if (event.keycode.toLowerCase() === 'escape') {
       this.cancel(true);
+      this._owner.resetEditMode();
       event.accept();
     } else if (event.keycode.toLowerCase() === 'shift') {
       this.shift = true;

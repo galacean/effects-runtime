@@ -1,4 +1,5 @@
 import { Gizmo } from '../gizmo';
+import { GizmoType } from '../gizmo-type';
 import {
   MouseButton,
   type InputEventMouseButton,
@@ -29,7 +30,7 @@ type SelectionPressSession = {
 
 /** 处理单击、双击和右键选择，并协调与拖拽候选的选择时机。 */
 export class ChangeSelectionGizmo extends Gizmo {
-  readonly type = 'change-selection';
+  readonly type = GizmoType.CHANGE_SELECTION;
   private session: SelectionPressSession | undefined;
   private hoverItemId: string | undefined;
 

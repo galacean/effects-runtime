@@ -1,5 +1,6 @@
 import type { RichTextInputPayload } from './rich-text/rich-text-edit-session';
 import type { Gizmo } from './gizmo';
+import type { EditMode } from './modes/edit-mode';
 import type { ShapeDrawingActionEvent } from './gizmos/shape/geometry';
 import type { FrameCreateData, ItemCreateType, TextCreateData } from './gizmos/item-create-gizmo';
 import type { AutoLayoutChangeInfo } from './frame/frame-assisted-layout';
@@ -221,6 +222,8 @@ export type GizmoActionLifecycleEvent =
 
 /** GizmoOwner 发出的事件及其参数。 */
 export type GizmoOwnerEvents = {
+  /** 模式切换完成或活动模式的选项变化。 */
+  editmodechange: [mode: EditMode],
   /** 键盘按下事件。 */
   keyDown: [InputEventKey],
   /** 键盘抬起事件。 */
