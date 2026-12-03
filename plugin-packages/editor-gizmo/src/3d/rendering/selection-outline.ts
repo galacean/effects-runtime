@@ -49,7 +49,7 @@ export class SelectionOutline extends RendererFeature {
 
     if (selected.size) {
       for (const component of data.renderList.objects) {
-        if (!component.materials.length || component.maskManager.isMask) { continue; }
+        if (!component.materials.length || component.maskProcessor.isTrackMatteSourceOnly) { continue; }
         let id = 0;
 
         for (let item: VFXItem | undefined = component.item; item; item = item.parent) {

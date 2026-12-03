@@ -104,7 +104,7 @@ export class ModelMeshComponent extends RendererComponent {
       return;
     }
 
-    this.maskManager.drawStencilMask(renderer, this);
+    this.maskProcessor.applyMasks(renderer, this);
 
     this.content.render(this.sceneManager, renderer);
   }
@@ -319,7 +319,7 @@ export class ModelSkyboxComponent extends RendererComponent {
     if (!scene || scene.skybox !== this.content || !this.getVisible() || !this.content.renderable) { return; }
 
     this.material = this.content.build(scene).material;
-    this.maskManager.drawStencilMask(renderer, this);
+    this.maskProcessor.applyMasks(renderer, this);
     this.content.render(scene, renderer);
   }
 
