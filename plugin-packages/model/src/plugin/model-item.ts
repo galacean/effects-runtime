@@ -415,6 +415,7 @@ export class ModelLightComponent extends Behaviour {
    * 组件销毁
    */
   override onDestroy (): void {
+    getSceneManager(this)?.removeItem(this.content);
     this.content.dispose();
   }
 

@@ -112,17 +112,6 @@ export function addMaterialShowcase (scene: spec.JSONScene, engine: Engine): voi
       scene.components.push(component);
     }
   }
-  const light = addItem(scene, 'Key Light', spec.ItemType.light, composition.children!);
-  const component: spec.ModelLightComponentData = {
-    id: generateGUID(), dataType: spec.DataType.LightComponent, item: { id: light.id },
-    lightType: spec.LightType.directional, color: { r: 1, g: 1, b: 1, a: 1 }, intensity: 1.5,
-  };
-
-  light.transform = {
-    position: { x: galleryOffsetX, y: 4, z: 0 }, eulerHint: { x: -35, y: -35, z: 0 }, scale: { x: 1, y: 1, z: 1 },
-  };
-  light.components.push({ id: component.id });
-  scene.components.push(component);
   composition.name = 'PBR Material Grid';
   composition.previewSize = [1280, 960];
   composition.camera.position = [galleryOffsetX + 20, 12, 18];

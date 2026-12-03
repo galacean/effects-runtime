@@ -9,17 +9,17 @@ function addSvgIcon (name: string, size: number, content: string): void {
 }
 
 addSvgIcon('light', 76, `
-  <g fill="none" stroke="#8e8e8e" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+  <g fill="none" stroke="white" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
     <path d="M18 25a20 20 0 0 1 40 0v13a7 7 0 0 1-7 7H25a7 7 0 0 1-7-7Z"/>
     <path d="M38 60v12M14 60 4 70M62 60l10 10"/>
   </g>
 `);
 addSvgIcon('camera', 188, `
-  <g fill="none" stroke="#8e8e8e" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+  <g fill="none" stroke="white" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
     <rect x="8" y="36" width="126" height="118" rx="22"/>
     <path d="m134 72 32-15q14-6 14 11v57q0 17-14 11l-32-14"/>
   </g>
-  <circle cx="45" cy="71" r="15" fill="#8e8e8e"/>
+  <circle cx="45" cy="71" r="15" fill="white"/>
 `);
 
 // Monochrome labels receive their axis tint from the material.

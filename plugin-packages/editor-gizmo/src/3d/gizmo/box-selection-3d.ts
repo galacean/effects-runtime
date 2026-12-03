@@ -97,7 +97,15 @@ export class BoxSelection3D {
         candidate = candidate.parent;
       }
       if (!candidate || hits.has(candidate)) { continue; }
-      if (item.getComponents(RendererComponent).some(renderer => renderer.enabled && this.intersectsFrustum(renderer, viewProjection, planes))) {
+      const geometryHit = item.getComponents(RendererComponent).some(renderer => renderer.enabled
+        && this.intersectsFrustum(renderer.getBoundingBox(), renderer.transform.getWorldMatrix(), viewProjection, planes));
+      const iconHit = item.components.some(component => {
+        const gizmo = this.viewport.componentGizmos.get(component);
+
+        return gizmo?.visible && this.intersectsFrustum(gizmo.iconBounds, gizmo.iconMatrix, viewProjection, planes);
+      });
+
+      if (geometryHit || iconHit) {
         hits.add(candidate);
       }
     }
@@ -105,11 +113,9 @@ export class BoxSelection3D {
     return Array.from(hits);
   }
 
-  private intersectsFrustum (renderer: RendererComponent, viewProjection: math.Matrix4, planes: readonly math.Vector4[]): boolean {
-    const bounds = renderer.getBoundingBox();
-
+  private intersectsFrustum (bounds: math.Box3, worldMatrix: math.Matrix4, viewProjection: math.Matrix4, planes: readonly math.Vector4[]): boolean {
     if (bounds.isEmpty()) { return false; }
-    const matrix = new math.Matrix4().multiplyMatrices(viewProjection, renderer.transform.getWorldMatrix());
+    const matrix = new math.Matrix4().multiplyMatrices(viewProjection, worldMatrix);
     const corners: math.Vector4[] = [];
 
     for (const x of [bounds.min.x, bounds.max.x]) {

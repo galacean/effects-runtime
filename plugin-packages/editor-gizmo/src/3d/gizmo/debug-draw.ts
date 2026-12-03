@@ -336,47 +336,100 @@ export function createWirePointLightGeometry (engine: Engine, range = 10, segmen
   return createWireGeometry(engine, data.points, data.indices);
 }
 
-export function createWireSpotLightGeometry (engine: Engine, range = 10, spotAngle = 30, segments = 64, thetaStart = 0, thetaLength = Math.PI * 2): Geometry {
+export function createWireSpotLightGeometry (engine: Engine, range = 10, spotAngle = 30, segments = 32, thetaStart = 0, thetaLength = Math.PI * 2): Geometry {
   const data: GeometryData = { points: [], normals: [], uvs: [], indices: [] };
+  const angle = Math.min(89 * DEG2RAD + 0.001, Math.max(0.001, spotAngle * DEG2RAD / 2));
+  const radius = range * Math.sin(angle);
+  const capSegments = 10;
 
-  const angle = spotAngle / 2 / 180 * Math.PI;
-  const radius = range * Math.tan(angle);
-
-  createXYPlaneCircle(radius, -range, segments, thetaStart, thetaLength, 0, data.points, data.indices);
+  createXYPlaneCircle(radius, -range * Math.cos(angle), segments, thetaStart, thetaLength, 0, data.points, data.indices);
   data.points.push(0, 0, 0);
-  const step = segments / 4;
-  const start = segments % 4 / 2;
+  for (let i = 0; i < segments; i++) {
+    data.indices.push(segments, i);
+  }
+  // The attenuation boundary is spherical, including the cap of each cone.
+  for (const plane of ['xz', 'yz']) {
+    const base = data.points.length / 3;
 
-  for (let i = 0; i < 4; i++) {
-    data.indices.push(segments, start + i * step);
+    for (let i = 0; i <= capSegments; i++) {
+      const theta = -angle + 2 * angle * i / capSegments;
+      const offset = range * Math.sin(theta);
+
+      data.points.push(plane === 'xz' ? offset : 0, plane === 'yz' ? offset : 0, -range * Math.cos(theta));
+      if (i > 0) { data.indices.push(base + i - 1, base + i); }
+    }
   }
 
   return createWireGeometry(engine, data.points, data.indices);
 }
 
-export function createWireFrustumGeometry (engine: Engine, position: spec.vec3, rotation: spec.vec3, fov: number, aspect: number, near: number, far: number): Geometry {
+export function createLightArrowGeometry (engine: Engine): Geometry {
+  const length = 0.8;
+  const headLength = length * 0.2;
+  const headAngle = 20 * DEG2RAD;
+  const headRadius = headLength * Math.sin(headAngle);
+  const headBase = -length + headLength * Math.cos(headAngle);
+  const headSegments = 32;
+  const shaftRadius = length * 0.03;
+  const shaftLength = length - headLength * 0.5;
+  const shaftSegments = 16;
+  const points = [0, 0, -length];
+  const indices: number[] = [];
+
+  for (let i = 0; i < headSegments; i++) {
+    const angle = i * Math.PI * 2 / headSegments;
+
+    points.push(headRadius * Math.cos(angle), headRadius * Math.sin(angle), headBase);
+    indices.push(0, i + 1, (i + 1) % headSegments + 1);
+  }
+  const shaftStart = points.length / 3;
+
+  for (const z of [0, -shaftLength]) {
+    for (let i = 0; i < shaftSegments; i++) {
+      const angle = i * Math.PI * 2 / shaftSegments;
+
+      points.push(shaftRadius * Math.cos(angle), shaftRadius * Math.sin(angle), z);
+    }
+  }
+  const startCap = points.length / 3;
+  const endCap = startCap + 1;
+
+  points.push(0, 0, 0, 0, 0, -shaftLength);
+  for (let i = 0; i < shaftSegments; i++) {
+    const a = shaftStart + i;
+    const b = shaftStart + (i + 1) % shaftSegments;
+    const c = a + shaftSegments;
+    const d = b + shaftSegments;
+
+    indices.push(a, c, b, b, c, d, startCap, a, b, endCap, d, c);
+  }
+
+  return Geometry.create(engine, {
+    attributes: { a_Position: { size: 3, data: new Float32Array(points) } },
+    indices: { data: new Uint16Array(indices) }, mode: glContext.TRIANGLES, drawCount: indices.length,
+  });
+}
+
+export function createWireFrustumGeometry (engine: Engine, position: spec.vec3, rotation: spec.vec3, fov: number, aspect: number, near: number, far: number, horizontalFov = false): Geometry {
   const data: GeometryData = { points: [], normals: [], uvs: [], indices: [] };
-
-  const fovY = fov / 180 * Math.PI;
-  const ratio = aspect;
-  const halfY = far * Math.tan(fovY / 2);
-  const halfX = halfY * ratio;
-  const point1 = new Vector3(halfX, halfY, far);
-  const point2 = new Vector3(-halfX, halfY, far);
-  const point3 = new Vector3(-halfX, -halfY, far);
-  const point4 = new Vector3(halfX, -halfY, far);
   const matrix = Euler.fromArray(rotation).toMatrix4(new Matrix4());
-  const result1 = matrix.transformPoint(point1).add(position);
-  const result2 = matrix.transformPoint(point2).add(position);
-  const result3 = matrix.transformPoint(point3).add(position);
-  const result4 = matrix.transformPoint(point4).add(position);
 
-  data.points.push(
-    ...position,
-    ...result1.toArray(), ...result2.toArray(),
-    ...result3.toArray(), ...result4.toArray()
-  );
-  data.indices.push(0, 1, 0, 2, 0, 3, 0, 4, 1, 2, 2, 3, 3, 4, 4, 1);
+  for (const distance of [near, far]) {
+    const half = distance * Math.tan(fov * DEG2RAD / 2);
+    const halfX = horizontalFov ? half : half * aspect;
+    const halfY = horizontalFov ? half / aspect : half;
+
+    for (const [x, y] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) {
+      const point = matrix.transformPoint(new Vector3(x * halfX, y * halfY, -distance)).add(position);
+
+      data.points.push(...point.toArray());
+    }
+  }
+  for (let i = 0; i < 4; i++) {
+    const next = (i + 1) % 4;
+
+    data.indices.push(i, next, i + 4, next + 4, i, i + 4);
+  }
 
   return createWireGeometry(engine, data.points, data.indices);
 }

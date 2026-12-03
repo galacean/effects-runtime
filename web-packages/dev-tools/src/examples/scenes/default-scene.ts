@@ -3,6 +3,7 @@ import { addDefaultSkyboxResources } from '../../features/scene/factories/defaul
 import { createSceneItemData } from '../../features/scene/factories/scene-item-factory';
 import { createVectorStrokeScene } from './vector-stroke-scene';
 import { addMaterialShowcase } from './material-showcase';
+import { addGizmoShowcase } from './gizmo-showcase';
 
 export function createDefaultDemoScene (engine: Engine): spec.JSONScene {
   const scene = createVectorStrokeScene();
@@ -14,6 +15,7 @@ export function createDefaultDemoScene (engine: Engine): spec.JSONScene {
   scene.components.push(...objects as spec.ComponentData[]);
   composition.children!.push({ id: item.id });
   addMaterialShowcase(scene, engine);
+  addGizmoShowcase(scene);
 
   return scene;
 }
