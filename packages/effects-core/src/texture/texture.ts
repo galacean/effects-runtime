@@ -12,7 +12,7 @@ import { loadImage, loadVideo } from '../downloader';
 import { generateGUID, throwDestroyedError } from '../utils';
 import { logger } from '../utils/logger';
 import { VideoFrameTracker } from './video-frame-tracker';
-import { expandRGBDCubemap } from './rgbd-texture';
+import { expandRGBDTexture } from './rgbd-texture';
 
 let seed = 1;
 
@@ -265,9 +265,9 @@ export class Texture extends Asset {
     const source = this.source;
     const isRGBD = source.isRGBD === true;
     const expanded = isRGBD
-      && source.target === glContext.TEXTURE_CUBE_MAP
-      && source.sourceType === TextureSourceType.mipmaps
-      && expandRGBDCubemap(this, source);
+      && (source.target === glContext.TEXTURE_CUBE_MAP && source.sourceType === TextureSourceType.mipmaps
+        || source.target === glContext.TEXTURE_2D && source.sourceType === TextureSourceType.image)
+      && expandRGBDTexture(this, source);
 
     this.rgbd = isRGBD && !expanded;
 

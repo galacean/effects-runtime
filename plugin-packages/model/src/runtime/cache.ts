@@ -2,6 +2,7 @@ import type { Mesh, Geometry, TextureSourceOptions, RenderPass, spec, Engine } f
 import { Texture, glContext, TextureSourceType, loadImage } from '@galacean/effects';
 import type { PMaterialBase } from './material';
 import { WebGLHelper, MeshHelper, PluginHelper } from '../utility/plugin-helper';
+import { brdfLutDataURL } from './brdf-lut';
 
 /**
  * 合成缓存类，负责管理插件 WebGL 相关资源加载和创建
@@ -27,8 +28,7 @@ export class CompositionCache {
       return;
     }
 
-    const brdfURL = 'https://gw.alipayobjects.com/zos/gltf-asset/61420044606400/lut-ggx.png';
-    const brdfLutImage = await loadImage(brdfURL);
+    const brdfLutImage = await loadImage(brdfLutDataURL);
 
     this.brdfLutTexOptions = {
       name: 'brdfLut',
@@ -39,6 +39,7 @@ export class CompositionCache {
       anisotropic: 1,
       sourceType: TextureSourceType.image,
       image: brdfLutImage,
+      isRGBD: true,
       generateMipmap: false,
       flipY: false,
       premultiplyAlpha: false,

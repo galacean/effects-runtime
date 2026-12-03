@@ -180,8 +180,12 @@ vec3 getIBLContribution(MaterialInfo materialInfo, vec3 n, vec3 v)
     vec3 reflection = normalize(reflect(-v, n));
 
     vec2 brdfSamplePoint = clamp(vec2(NdotV, materialInfo.perceptualRoughness), vec2(0.0, 0.0), vec2(1.0, 1.0));
-    // retrieve a scale and bias to F0. See [1], Figure 3
-    vec2 brdf = texture2D(_brdfLUT, brdfSamplePoint).rg;
+    vec4 brdfSample = texture2D(_brdfLUT, brdfSamplePoint);
+    vec2 brdf = brdfSample.rg;
+
+#ifdef BRDF_RGBD
+    brdf = pow(brdf, vec2(2.2)) / brdfSample.a;
+#endif
 
     vec3 diffuseLight = getEnvironmentIrradiance(n);
     vec4 specularSample = sampleEnvironment(reflection, lod);
@@ -193,7 +197,10 @@ vec3 getIBLContribution(MaterialInfo materialInfo, vec3 n, vec3 v)
 #endif
 
     vec3 diffuse = diffuseLight * materialInfo.diffuseColor;
-    vec3 specular = specularLight * (materialInfo.specularColor * brdf.x + brdf.y);
+    // The lookup stores the Fresnel-weighted integral and total visibility.
+    vec3 reflectance = (materialInfo.reflectance90 - materialInfo.specularColor) * brdf.x
+        + materialInfo.specularColor * brdf.y;
+    vec3 specular = specularLight * reflectance;
 
     return diffuse * _IblIntensity[0] + specular * _IblIntensity[1];
 }

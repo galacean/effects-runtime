@@ -896,6 +896,7 @@ export class PSubMesh {
         material.enableMacro('USE_TEX_LOD', !environment.lodTextureMid);
         material.enableMacro('ENVIRONMENT_LOD_FALLBACK', !!environment.lodTextureMid);
         material.enableMacro('REFLECTION_RGBD', environment.isRGBD);
+        material.enableMacro('BRDF_RGBD', skybox.brdfLUT!.isRGBD);
         material.setVector3('_EnvironmentLod', new Vector3(environment.width, skybox.lodGenerationScale, skybox.lodGenerationOffset));
         material.setVector2('_IblIntensity', new Vector2(skybox.currentIntensity, skybox.currentReflectionsIntensity));
         material.setTexture('_brdfLUT', skybox.brdfLUT as Texture);
