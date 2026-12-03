@@ -89,7 +89,7 @@ void main() {
   }
 
   vec3 emission = emissionColor * pow(2.0, emissionIntensity);
-#ifdef OUTPUT_GAMMA_SPACE
+#ifndef OUTPUT_LINEAR_SPACE
   color.rgb = sRGBToLinear(color.rgb);
 #endif
   color.rgb = linearToOutput(color.rgb + emission);

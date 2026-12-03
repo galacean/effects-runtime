@@ -207,9 +207,12 @@ export class UIControl extends Component {
     super.fromData(data);
     const uiControlData = data as spec.UIControlData;
     const Constructor = getClass(uiControlData.control) as Constructor<Control>;
-    const control = new Constructor(this.engine);
+    let control = this.controlNode;
 
-    this.attachControl(control);
+    if (!control || control.constructor !== Constructor) {
+      control = new Constructor(this.engine);
+      this.attachControl(control);
+    }
     this.syncingLocation = true;
     control.fromData(uiControlData.data);
     this.syncingLocation = false;

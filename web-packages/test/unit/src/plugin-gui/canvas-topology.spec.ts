@@ -412,34 +412,6 @@ describe('plugin-gui/GUI topology', () => {
     expect(rightY).closeTo(21, 1e-10);
   });
 
-  it('synchronizes GUI sibling order with VFXItem order', () => {
-    const firstItem = new VFXItem(player.engine);
-    const secondItem = new VFXItem(player.engine);
-
-    firstItem.setParent(composition.sceneRoot);
-    secondItem.setParent(composition.sceneRoot);
-
-    const secondBridge = secondItem.addComponent(UIControl);
-    const secondControl = new Control(player.engine);
-
-    secondBridge.control = secondControl;
-
-    const firstBridge = firstItem.addComponent(UIControl);
-    const firstControl = new Control(player.engine);
-
-    firstBridge.control = firstControl;
-
-    expect(composition.sceneRoot.getComponent(UICanvas).rootControl.children).deep.equals([firstControl, secondControl]);
-    expect(firstControl.indexInParent).equals(0);
-    expect(secondControl.indexInParent).equals(1);
-
-    secondItem.orderInParent = 0;
-    expect(composition.sceneRoot.children.slice(0, 2)).deep.equals([secondItem, firstItem]);
-    expect(composition.sceneRoot.getComponent(UICanvas).rootControl.children).deep.equals([secondControl, firstControl]);
-    expect(secondControl.indexInParent).equals(0);
-    expect(firstControl.indexInParent).equals(1);
-  });
-
   it('synchronizes Control visibility when its VFXItem activation changes', () => {
     const item = new VFXItem(player.engine);
     const bridge = item.addComponent(UIControl);

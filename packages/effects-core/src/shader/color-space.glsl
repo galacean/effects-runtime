@@ -11,17 +11,17 @@ vec4 sRGBToLinear(vec4 color) {
 }
 
 vec3 linearToOutput(vec3 color) {
-#ifdef OUTPUT_GAMMA_SPACE
-    return linearToSRGB(color);
-#else
+#ifdef OUTPUT_LINEAR_SPACE
     return color;
+#else
+    return linearToSRGB(color);
 #endif
 }
 
 vec3 sRGBToOutput(vec3 color) {
-#ifdef OUTPUT_GAMMA_SPACE
-    return color;
-#else
+#ifdef OUTPUT_LINEAR_SPACE
     return sRGBToLinear(color);
+#else
+    return color;
 #endif
 }

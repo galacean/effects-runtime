@@ -693,12 +693,15 @@ export class SceneSerializer {
       object.transform.fromData(data.transform);
     } else if (object instanceof Component && object.definition.id) {
       const enabled = object.enabled;
+      const dataChanged = !other || !sameData({ ...state.data, enabled: other.data.enabled }, other.data);
 
-      if (object instanceof RendererComponent && !data.materials) {
-        this.restoreMaterials(object, extras.materials ?? []);
-      }
       object.definition = jsonData(state.data);
-      object.fromData({ ...data, enabled });
+      if (dataChanged) {
+        if (object instanceof RendererComponent && !data.materials) {
+          this.restoreMaterials(object, extras.materials ?? []);
+        }
+        object.fromData({ ...data, enabled });
+      }
       object.enabled = data.enabled;
     } else if (data.dataType && !(object instanceof Material && !object.definition.id)) {
       object.definition = jsonData(state.data);

@@ -47,7 +47,7 @@ describe('core/composition/plugin', () => {
         expect(composition.pluginRoot.parent).equals(composition.root);
         expect(composition.sceneRoot.parent).equals(composition.root);
         expect(composition.sceneRoot.definition.id).equals(sourceContent?.id);
-        expect(composition.items).deep.equals([]);
+        expect(composition.items.filter(item => item.sourceScene === scene)).deep.equals([]);
         expect(composition.sceneRoot.getComponent(CompositionComponent)).not.exist;
         creatingSpy();
       }
@@ -55,7 +55,7 @@ describe('core/composition/plugin', () => {
       override onCompositionCreated (composition: Composition, scene: Scene) {
         lifecycle.push('created');
         expect(scene.options.pluginData).equals(pluginData);
-        expect(composition.items.length).to.eql(1);
+        expect(composition.items.filter(item => item.sourceScene === scene)).to.have.length(1);
         expect(composition.sceneRoot.getComponent(CompositionComponent)).instanceOf(CompositionComponent);
         // @ts-expect-error
         constructSpy(ipp());

@@ -4,8 +4,9 @@ import { createCompositionFixture } from '../helpers/items';
 import { VideoComponent } from '@galacean/effects-plugin-multimedia';
 
 import { CompositionComponent, Downloader, FrameComponent, InputEventMouseMotion, spec, TextComponent, type Composition, type Engine, type VFXItem } from '@galacean/effects';
-import type { Editor2D } from '../../../../../../plugin-packages/editor-gizmo/src/2d/editor-2d';
-import { Editor } from '../../../../../../plugin-packages/editor-gizmo/src/editor';
+import { Editor2D } from '../../../../../../plugin-packages/editor-gizmo/src/2d/editor-2d';
+import { Selection } from '../../../../../../plugin-packages/editor-gizmo/src/2d/selection/selection';
+import type { Editor } from '../../../../../../plugin-packages/editor-gizmo/src/editor';
 import { Control, MouseFilter } from '@galacean/effects-plugin-gui';
 
 import { GestureCursorType } from '../../../../../../plugin-packages/editor-gizmo/src/2d/cursor';
@@ -74,7 +75,7 @@ describe('plugin-editor-gizmo/gesture-handler', () => {
     } as unknown as Engine;
 
     engine.effectsObjectServer = new EffectsObjectServer(engine);
-    const handler = new Editor(engine).editor2D;
+    const handler = new Editor2D({ engine, selection: new Selection(engine) } as Editor);
 
     // 标尺默认作为公共 Gizmo 装配；通用手势用例关闭其命中，避免影响非标尺输入断言。
     handler.getConfigManager().set(rulerConfig, { enabled: false });

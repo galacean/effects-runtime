@@ -440,14 +440,18 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
 
     it('provides the same isolated inputs to the Three.js backend without native passes', () => {
       const createDevice = RenderingDevice.create;
+      const context = (player.engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;
       let engine: Engine;
 
       try {
         RenderingDevice.create = owner => new RenderingDeviceThree(owner);
-        engine = new Engine(document.createElement('canvas'), { manualRender: true, ownsCanvas: false });
+        engine = new Engine(player.canvas, { manualRender: true, ownsCanvas: false });
       } finally {
         RenderingDevice.create = createDevice;
       }
+      const device = engine.displayServer.renderingDevice as RenderingDeviceThree;
+
+      device.setContext(context);
       const composition = new ThreeComposition(engine);
       const renderer = engine.renderer;
       let calls = 0;
@@ -459,7 +463,6 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
         calls++;
       });
       const previousData = engine.renderer.renderingData;
-      const device = engine.displayServer.renderingDevice as RenderingDeviceThree;
 
       device.drawComposition(composition);
       expect(engine.renderer.renderingData).equals(previousData);

@@ -193,7 +193,7 @@ export class Renderer {
 
     this.customRenderPassQueue.length = 0;
     this.renderingData = data;
-    data.outputGammaSpace = !cameraData.postProcessEnabled;
+    data.outputLinearSpace = !!cameraData.postProcessEnabled;
     this.setupCameraProperties(cameraData.camera);
 
     for (const feature of this.features) {
@@ -234,7 +234,7 @@ export class Renderer {
       this.executeRenderPass(this.toneMappingPass);
     }
 
-    data.outputGammaSpace = true;
+    data.outputLinearSpace = false;
     this.executeCustomPasses(RenderPassEvent.AfterRenderingPostProcessing);
 
     for (const pass of this.customRenderPassQueue) {
@@ -298,7 +298,7 @@ export class Renderer {
       return;
     }
 
-    material.enableMacro('OUTPUT_GAMMA_SPACE', this.renderingData.outputGammaSpace);
+    material.enableMacro('OUTPUT_LINEAR_SPACE', this.renderingData.outputLinearSpace);
     material.initialize();
     geometry.initialize();
     geometry.flush();
