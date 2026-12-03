@@ -231,10 +231,8 @@ Abstract class for managing shaders and render states:
 ```typescript
 const material = Material.create(engine, {
   shader: shaderSource,
-  uniformValues: {
-    uColor: [1, 0, 0, 1],
-  },
 });
+material.setVector4('_Color', new math.Vector4(1, 0, 0, 1));
 
 // Set render states
 material.blending = true;

@@ -22,7 +22,7 @@ export class EditorPrimitives extends RendererFeature {
   override addRenderPasses (renderer: Renderer, data: RenderingData): void {
     const editor = this.editor;
 
-    if (!editor?.enabled || editor.isDisposed || !editor.visible || data.options?.camera !== editor.composition?.camera) { return; }
+    if (!editor?.enabled || editor.isDisposed || !editor.visible || data.cameraData?.camera !== editor.composition?.camera) { return; }
     for (const pass of this.passes) { renderer.enqueuePass(pass); }
   }
 
@@ -69,7 +69,7 @@ class EditorPrimitivesPass extends RenderPass {
 
     renderer.setGlobalVector4('effects_GizmoViewportSize', new math.Vector4(viewport.x, viewport.y, 0, 0));
     const sceneDepth = data.frameData.get(ResourceData).cameraDepth;
-    const target = data.options?.target ?? null;
+    const target = data.cameraData?.targetTexture ?? null;
 
     if (sceneDepth && sceneDepth !== target?.getDepthTexture()) {
       renderer.blit(sceneDepth, target, this.depthCopyMaterial);

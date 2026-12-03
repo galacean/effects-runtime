@@ -168,7 +168,6 @@ export class ParticleMesh implements ParticleMeshData {
     const enableVertexTexture = maxVertexUniforms > 0;
     const uniformValues: Record<string, any> = {};
     let vertex_lookup_texture = 0;
-    let shaderCacheId = 0;
     let useOrbitalVel;
 
     this.useSprite = useSprite;
@@ -177,18 +176,15 @@ export class ParticleMesh implements ParticleMeshData {
     }
     if (speedOverLifetime) {
       macros.push(['SPEED_OVER_LIFETIME', true]);
-      shaderCacheId |= 1 << 1;
       uniformValues.uSpeedLifetimeValue = speedOverLifetime.toUniform(vertexKeyFrameMeta);
     }
     if (sprite?.animate) {
       macros.push(['USE_SPRITE', true]);
-      shaderCacheId |= 1 << 2;
       uniformValues.uFSprite = uniformValues.uSprite = new Float32Array([sprite.col, sprite.row, sprite.total, sprite.blend ? 1 : 0]);
       this.useSprite = true;
     }
     if (colorOverLifetime?.color) {
       macros.push(['COLOR_OVER_LIFETIME', true]);
-      shaderCacheId |= 1 << 4;
       const color = colorOverLifetime.color;
 
       uniformValues.uColorOverLifetime = color instanceof Texture ? color : this.ownTexture(Texture.createWithData(
@@ -203,21 +199,19 @@ export class ParticleMesh implements ParticleMeshData {
       uniformValues.uOpacityOverLifetimeValue = createValueGetter(1).toUniform(vertexKeyFrameMeta);
     }
 
-    ['x', 'y', 'z'].forEach((pro, i) => {
+    ['x', 'y', 'z'].forEach(pro => {
       let defL = 0;
       let defO = 0;
 
       if (linearVelOverLifetime?.[pro]) {
         uniformValues[`uLinear${pro.toUpperCase()}ByLifetimeValue`] = linearVelOverLifetime[pro].toUniform(vertexKeyFrameMeta);
         defL = 1;
-        shaderCacheId |= 1 << (7 + i);
         linearVelOverLifetime.enabled = true;
       }
       macros.push([`LINEAR_VEL_${pro.toUpperCase()}`, defL]);
       if (orbitalVelOverLifetime?.[pro]) {
         uniformValues[`uOrb${pro.toUpperCase()}ByLifetimeValue`] = orbitalVelOverLifetime[pro].toUniform(vertexKeyFrameMeta);
         defO = 1;
-        shaderCacheId |= 1 << (10 + i);
         useOrbitalVel = true;
         orbitalVelOverLifetime.enabled = true;
       }
@@ -225,13 +219,11 @@ export class ParticleMesh implements ParticleMeshData {
     });
     if (linearVelOverLifetime?.asMovement) {
       macros.push(['AS_LINEAR_MOVEMENT', true]);
-      shaderCacheId |= 1 << 5;
     }
 
     if (useOrbitalVel) {
       if (orbitalVelOverLifetime?.asRotation) {
         macros.push(['AS_ORBITAL_MOVEMENT', true]);
-        shaderCacheId |= 1 << 6;
       }
       uniformValues.uOrbCenter = new Float32Array(orbitalVelOverLifetime?.center || [0, 0, 0]);
     }
@@ -239,39 +231,32 @@ export class ParticleMesh implements ParticleMeshData {
     uniformValues.uSizeByLifetimeValue = sizeOverLifetime?.x.toUniform(vertexKeyFrameMeta);
     if (sizeOverLifetime?.separateAxes) {
       macros.push(['SIZE_Y_BY_LIFE', 1]);
-      shaderCacheId |= 1 << 14;
       uniformValues.uSizeYByLifetimeValue = sizeOverLifetime?.y?.toUniform(vertexKeyFrameMeta);
     }
     if (rotationOverLifetime?.z) {
       uniformValues.uRZByLifeTimeValue = rotationOverLifetime.z.toUniform(vertexKeyFrameMeta);
-      shaderCacheId |= 1 << 15;
       macros.push(['ROT_Z_LIFETIME', 1]);
     }
     if (rotationOverLifetime?.x) {
       uniformValues.uRXByLifeTimeValue = rotationOverLifetime.x.toUniform(vertexKeyFrameMeta);
-      shaderCacheId |= 1 << 16;
       macros.push(['ROT_X_LIFETIME', 1]);
     }
     if (rotationOverLifetime?.y) {
       uniformValues.uRYByLifeTimeValue = rotationOverLifetime.y.toUniform(vertexKeyFrameMeta);
-      shaderCacheId |= 1 << 17;
       macros.push(['ROT_Y_LIFETIME', 1]);
     }
     if (rotationOverLifetime?.asRotation) {
       macros.push(['ROT_LIFETIME_AS_MOVEMENT', 1]);
-      shaderCacheId |= 1 << 18;
     }
     uniformValues.uGravityModifierValue = gravityModifier.toUniform(vertexKeyFrameMeta);
 
     if (forceTarget) {
       macros.push(['FINAL_TARGET', true]);
-      shaderCacheId |= 1 << 19;
       uniformValues.uFinalTarget = new Float32Array(forceTarget.target || [0, 0, 0]);
       uniformValues.uForceCurve = forceTarget.curve.toUniform(vertexKeyFrameMeta);
     }
 
     if (halfFloatTexture && fragmentKeyFrameMeta.max) {
-      shaderCacheId |= 1 << 20;
       uniformValues.uFCurveValueTexture = this.ownTexture(generateHalfFloatTexture(engine, ValueGetter.getAllData(fragmentKeyFrameMeta, true) as Uint16Array, fragmentKeyFrameMeta.index, 1));
     } else {
       uniformValues.uFCurveValues = ValueGetter.getAllData(fragmentKeyFrameMeta);
@@ -286,7 +271,6 @@ export class ParticleMesh implements ParticleMeshData {
     } else {
       uniformValues.uVCurveValues = ValueGetter.getAllData(vertexKeyFrameMeta);
     }
-    const shaderCache = ['-p:', renderMode, shaderCacheId, vertexKeyFrameMeta.index, vertexKeyFrameMeta.max, fragmentKeyFrameMeta.index, fragmentKeyFrameMeta.max].join('+');
 
     macros.push(
       ['VERT_CURVE_VALUE_COUNT', vertexKeyFrameMeta.index],
@@ -304,8 +288,6 @@ export class ParticleMesh implements ParticleMeshData {
       fragment,
       vertex,
       glslVersion: level === 1 ? GLSLVersion.GLSL1 : GLSLVersion.GLSL3,
-      shared: true,
-      cacheId: shaderCache,
       macros,
       name: `particle#${name}`,
     };
@@ -319,7 +301,6 @@ export class ParticleMesh implements ParticleMeshData {
     uniformValues.uColorParams = new Float32Array([diffuse ? 1 : 0, +preMulAlpha, 0, +(!!occlusion && !transparentOcclusion)]);
     uniformValues.uParams = [0, 0, 0, 0];
     uniformValues.uAcceleration = [gravity?.[0] || 0, gravity?.[1] || 0, gravity?.[2] || 0, 0];
-    // mtlOptions.uniformValues = uniformValues;
 
     const material = Material.create(engine, mtlOptions);
 

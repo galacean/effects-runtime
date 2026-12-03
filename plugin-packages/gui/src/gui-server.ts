@@ -1,15 +1,14 @@
 import { EngineServer, effectsClass } from '@galacean/effects';
-import type { Engine, InputEvent, OverlayRenderer } from '@galacean/effects';
+import type { Engine, InputEvent } from '@galacean/effects';
 import { WindowRootControl } from './core/roots';
+import { GUIRendererFeature } from './gui-renderer-feature';
 
 /** Engine-level owner for the GUI window root and its runtime subscriptions. */
 @effectsClass('GUIServer')
 export class GUIServer extends EngineServer {
   windowRoot: WindowRootControl;
   private disposed = false;
-  private readonly overlayRenderer: OverlayRenderer = {
-    render: () => this.windowRoot.render(),
-  };
+  private rendererFeature: GUIRendererFeature;
 
   constructor (engine: Engine) {
     // Update after scenes. Scene canvases detach during onBeforeExit.
@@ -38,7 +37,8 @@ export class GUIServer extends EngineServer {
     const { engine } = this;
 
     this.windowRoot = new WindowRootControl(engine);
-    engine.renderer.addOverlayRenderer(this.overlayRenderer);
+    this.rendererFeature = new GUIRendererFeature(this.windowRoot);
+    engine.renderer.addRendererFeature(this.rendererFeature);
     engine.on('resize', this.resizeWindowRoot);
     engine.inputServer.on('input', this.pushInput);
     this.resizeWindowRoot();
@@ -49,7 +49,7 @@ export class GUIServer extends EngineServer {
       return;
     }
     this.disposed = true;
-    this.engine.renderer.removeOverlayRenderer(this.overlayRenderer);
+    this.rendererFeature.active = false;
     this.engine.off('resize', this.resizeWindowRoot);
     this.engine.inputServer.off('input', this.pushInput);
     this.windowRoot.dispose();

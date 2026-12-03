@@ -2,18 +2,15 @@ import { ResourceData } from './resource-data';
 import type { Matrix4, Vector3, Vector4 } from '@galacean/effects-math/es/core/index';
 import type { RendererComponent } from '../components';
 import type { Engine } from '../engine';
-import type { Composition } from '../composition';
+import type { Camera } from '../camera';
 import { Material } from '../material';
-import { addItem, removeItem } from '../utils';
 import { FilterMode, RenderTextureFormat } from './gpu-framebuffer';
 import type { GPUFramebuffer } from './gpu-framebuffer';
 import { Geometry } from './geometry';
 import { VertexElementType } from './vertex-element-type';
 import { RenderingData } from './rendering-data';
-import type { RenderOptions } from './rendering-data';
-import { DrawObjectPass } from './draw-object-pass';
+import { DrawObjectsPass } from './draw-objects-pass';
 import { BloomPass, ToneMappingPass } from './post-process-pass';
-import type { SceneRendering } from './scene-rendering';
 import type { RendererFeature } from './renderer-feature';
 import type { RenderPass, RenderPassClearAction } from './render-pass';
 import { RenderPassEvent } from './render-pass';
@@ -49,14 +46,6 @@ void main(){
     gl_FragColor = texture2D(_MainTex, vTex);
 }`;
 
-/**
- * Draws screen-space content after all compositions. Ownership remains with the caller.
- * @hide
- */
-export interface OverlayRenderer {
-  render (): void,
-}
-
 export class Renderer {
   static create (engine: Engine): Renderer {
     return new Renderer(engine);
@@ -70,76 +59,21 @@ export class Renderer {
 
   protected currentFramebuffer: GPUFramebuffer | null = null;
   protected disposed = false;
-  private readonly drawObjectPass: DrawObjectPass;
+  private readonly drawObjectsPass: DrawObjectsPass;
   private readonly bloomPass: BloomPass;
   private readonly toneMappingPass: ToneMappingPass;
   private readonly features: RendererFeature[] = [];
   private readonly customRenderPassQueue: RenderPass[] = [];
 
-  private readonly overlayRenderers: OverlayRenderer[] = [];
-
   private blitGeometry: Geometry | null = null;
   private blitMaterial: Material | null = null;
+  private stencilMaterial: Material | null = null;
 
   constructor (public engine: Engine) {
     this.msaaSamples = engine.options.antialias === false ? 1 : 4;
-    this.drawObjectPass = new DrawObjectPass(this);
+    this.drawObjectsPass = new DrawObjectsPass(this);
     this.bloomPass = new BloomPass(this, 7);
     this.toneMappingPass = new ToneMappingPass(this);
-  }
-
-  /**
-   * Prepare and draw the current scene state without advancing scene time.
-   * @internal
-   */
-  renderCompositions (compositions: readonly Composition[], clearAction: RenderPassClearAction): void {
-    for (const composition of compositions) {
-      composition.camera.updateMatrix();
-      composition.sceneTicking.preRender.tick(0);
-    }
-
-    this.setFramebuffer(null);
-    this.clear(clearAction);
-
-    for (const composition of compositions) {
-      this.renderComposition(composition);
-    }
-  }
-
-  /** Submits one scene without advancing its lifecycle or drawing screen-space UI. */
-  renderComposition (composition: Composition): void {
-    this.renderScene(composition.sceneRendering, {
-      camera: composition.camera,
-      target: null,
-      globalVolume: composition.globalVolume,
-      postProcessingEnabled: composition.postProcessingEnabled,
-    });
-  }
-
-  /**
-   * Register in drawing order. Repeated registration of the same object is ignored.
-   * @hide
-   */
-  addOverlayRenderer (renderer: OverlayRenderer): void {
-    if (this.disposed) {
-      return;
-    }
-    addItem(this.overlayRenderers, renderer);
-  }
-
-  /**
-   * Remove a registered overlay without disposing it.
-   * @hide
-   */
-  removeOverlayRenderer (renderer: OverlayRenderer): void {
-    removeItem(this.overlayRenderers, renderer);
-  }
-
-  /** @internal */
-  renderOverlays (): void {
-    for (const renderer of this.overlayRenderers) {
-      renderer.render();
-    }
   }
 
   setGlobalFloat (name: string, value: number) {
@@ -241,12 +175,15 @@ export class Renderer {
     this.customRenderPassQueue.push(pass);
   }
 
-  renderScene (scene: SceneRendering, options: RenderOptions): void {
+  /** Execute passes for one prepared camera view. The pipeline owns the rendering data. */
+  execute (data: RenderingData): void {
     if (this.disposed) {
       return;
     }
 
-    if (options.postProcessingEnabled) {
+    const cameraData = data.cameraData!;
+
+    if (cameraData.postProcessEnabled) {
       const { halfFloatTexture, halfFloatColorAttachment, halfFloatLinear, readableDepthStencilTextures, writableFragDepth } = this.engine.displayServer.renderingDevice.gpuCapability.detail;
 
       if (!halfFloatTexture || !halfFloatColorAttachment || !halfFloatLinear || !readableDepthStencilTextures || !writableFragDepth) {
@@ -258,12 +195,11 @@ export class Renderer {
     const previousViewport = this.getViewport();
 
     const previousData = this.renderingData;
-    const data = new RenderingData(options);
     const resourceData = data.frameData.get(ResourceData);
 
     this.customRenderPassQueue.length = 0;
     this.renderingData = data;
-    this.prepareRenderingData(scene, data);
+    this.setupCameraProperties(cameraData.camera);
 
     for (const feature of this.features) {
       if (feature.active) {
@@ -275,20 +211,20 @@ export class Renderer {
     this.getShaderLibrary()?.compileAllShaders();
     let sceneTarget: GPUFramebuffer | undefined;
 
-    if (options.postProcessingEnabled) {
-      const width = options.target?.viewport[2] ?? this.getWidth();
-      const height = options.target?.viewport[3] ?? this.getHeight();
+    if (cameraData.postProcessEnabled) {
+      const width = cameraData.targetTexture?.viewport[2] ?? this.getWidth();
+      const height = cameraData.targetTexture?.viewport[3] ?? this.getHeight();
 
       sceneTarget = this.getTemporaryRT('_CameraColor', width, height, 24, FilterMode.Linear, RenderTextureFormat.RGBAHalf, this.msaaSamples);
       resourceData.cameraColor = sceneTarget.getColorTextures()[0];
       resourceData.cameraDepth = sceneTarget.getDepthTexture();
     }
 
-    this.setFramebuffer(sceneTarget ?? options.target ?? null);
+    this.setFramebuffer(sceneTarget ?? cameraData.targetTexture ?? null);
 
     this.executeCustomPasses(RenderPassEvent.BeforeRendering);
     this.executeCustomPasses(RenderPassEvent.BeforeRenderingObjects);
-    this.renderRenderPass(this.drawObjectPass);
+    this.executeRenderPass(this.drawObjectsPass);
     this.executeCustomPasses(RenderPassEvent.AfterRenderingObjects);
 
     if (sceneTarget) {
@@ -297,9 +233,9 @@ export class Renderer {
 
     this.executeCustomPasses(RenderPassEvent.BeforeRenderingPostProcessing);
 
-    if (options.postProcessingEnabled) {
-      this.renderRenderPass(this.bloomPass);
-      this.renderRenderPass(this.toneMappingPass);
+    if (cameraData.postProcessEnabled) {
+      this.executeRenderPass(this.bloomPass);
+      this.executeRenderPass(this.toneMappingPass);
     }
 
     this.executeCustomPasses(RenderPassEvent.AfterRenderingPostProcessing);
@@ -309,9 +245,9 @@ export class Renderer {
       pass.onCameraCleanup(this, data);
     }
 
-    this.drawObjectPass.onCameraCleanup(this, data);
+    this.drawObjectsPass.onCameraCleanup(this, data);
 
-    if (options.postProcessingEnabled) {
+    if (cameraData.postProcessEnabled) {
       this.bloomPass.onCameraCleanup(this, data);
       this.toneMappingPass.onCameraCleanup(this);
     }
@@ -322,7 +258,6 @@ export class Renderer {
       this.releaseTemporaryRT(sceneTarget);
     }
 
-    data.frameData.dispose();
     this.renderingData = previousData;
     this.setFramebuffer(previousTarget);
     this.setViewport(...previousViewport);
@@ -336,7 +271,7 @@ export class Renderer {
 
     for (const pass of this.customRenderPassQueue) {
       if (pass.renderPassEvent >= injectionPoint && pass.renderPassEvent < endEvent) {
-        this.renderRenderPass(pass);
+        this.executeRenderPass(pass);
       }
     }
   }
@@ -346,11 +281,8 @@ export class Renderer {
     target.resolve();
   }
 
-  /** Collects scene inputs and initializes uniforms for the current render. */
-  prepareRenderingData (scene: SceneRendering, data: RenderingData): void {
-    scene.collect(data);
-    const camera = data.options!.camera;
-
+  /** Initialize the camera uniforms used by subsequent draw commands. */
+  setupCameraProperties (camera: Camera): void {
     this.setGlobalMatrix('effects_MatrixInvV', camera.getInverseViewMatrix());
     this.setGlobalMatrix('effects_MatrixV', camera.getViewMatrix());
     this.setGlobalMatrix('effects_MatrixVP', camera.getViewProjectionMatrix());
@@ -358,13 +290,13 @@ export class Renderer {
     this.setGlobalVector3('effects_WorldSpaceCameraPos', camera.position);
   }
 
-  renderRenderPass (pass: RenderPass): void {
+  executeRenderPass (pass: RenderPass): void {
     pass.execute(this, this.renderingData);
   }
 
-  renderMeshes (meshes: RendererComponent[]) {
-    for (const mesh of meshes) {
-      mesh.render(this);
+  drawRenderers (renderers: RendererComponent[]) {
+    for (const renderer of renderers) {
+      renderer.render(this);
     }
   }
 
@@ -429,6 +361,39 @@ export class Renderer {
   }
 
   /**
+   * 更新当前视口内的 stencil，不写入颜色和深度。
+   * @internal
+   */
+  drawStencilInViewport (
+    readMask: number, reference: number, comparison: number, pass: number,
+    fail: number = glContext.KEEP, writeMask = 0xFF,
+  ): void {
+    if (!this.stencilMaterial) {
+      this.stencilMaterial = Material.create(this.engine, {
+        shader: {
+          vertex: BLIT_VERTEX_SHADER,
+          fragment: 'precision mediump float; void main() { gl_FragColor = vec4(0.0); }',
+        },
+      });
+      this.stencilMaterial.blending = false;
+      this.stencilMaterial.depthTest = false;
+      this.stencilMaterial.depthMask = false;
+      this.stencilMaterial.colorMask = false;
+      this.stencilMaterial.culling = false;
+      this.stencilMaterial.stencilTest = true;
+    }
+    const material = this.stencilMaterial;
+
+    material.stencilReadMask = [readMask, readMask];
+    material.stencilWriteMask = [writeMask, writeMask];
+    material.stencilRef = [reference, reference];
+    material.stencilFunc = [comparison, comparison];
+    material.stencilOpZPass = [pass, pass];
+    material.stencilOpFail = [fail, fail];
+    this.drawGeometry(this.getFullscreenGeometry(), math.Matrix4.IDENTITY, material);
+  }
+
+  /**
    * 将源纹理复制到目标 GPUFramebuffer，可使用自定义材质进行处理
    * 结束后恢复原 framebuffer 和视口。
    * @param source - 源纹理
@@ -436,20 +401,7 @@ export class Renderer {
    * @param material - 可选的自定义材质，不传则使用默认复制材质
    */
   blit (source: Texture, destination: GPUFramebuffer | null, material?: Material): void {
-    // 懒加载创建 blit geometry
-    if (!this.blitGeometry) {
-      this.blitGeometry = Geometry.create(this.engine, {
-        mode: glContext.TRIANGLE_STRIP,
-        attributes: {
-          [VertexElementType.Position]: {
-            type: glContext.FLOAT,
-            size: 2,
-            data: new Float32Array([-1, 1, -1, -1, 1, 1, 1, -1]),
-          },
-        },
-        drawCount: 4,
-      });
-    }
+    const geometry = this.getFullscreenGeometry();
 
     // 懒加载创建默认 blit material
     if (!this.blitMaterial) {
@@ -475,7 +427,7 @@ export class Renderer {
 
     this.setFramebuffer(destination);
 
-    this.drawGeometry(this.blitGeometry, math.Matrix4.IDENTITY, blitMat);
+    this.drawGeometry(geometry, math.Matrix4.IDENTITY, blitMat);
 
     this.setFramebuffer(prevFramebuffer);
     this.setViewport(...prevViewport);
@@ -486,7 +438,7 @@ export class Renderer {
       return;
     }
 
-    this.drawObjectPass.dispose();
+    this.drawObjectsPass.dispose();
     this.bloomPass.dispose();
     this.toneMappingPass.dispose();
     for (const feature of this.features) {
@@ -494,13 +446,33 @@ export class Renderer {
     }
     this.features.length = 0;
     this.customRenderPassQueue.length = 0;
-    this.overlayRenderers.length = 0;
     this.blitGeometry?.dispose();
     this.blitGeometry = null;
     this.blitMaterial?.dispose();
     this.blitMaterial = null;
+    this.stencilMaterial?.dispose();
+    this.stencilMaterial = null;
 
     this.disposed = true;
+  }
+
+  private getFullscreenGeometry (): Geometry {
+    // 懒加载创建 blit geometry
+    if (!this.blitGeometry) {
+      this.blitGeometry = Geometry.create(this.engine, {
+        mode: glContext.TRIANGLE_STRIP,
+        attributes: {
+          [VertexElementType.Position]: {
+            type: glContext.FLOAT,
+            size: 2,
+            data: new Float32Array([-1, 1, -1, -1, 1, 1, 1, -1]),
+          },
+        },
+        drawCount: 4,
+      });
+    }
+
+    return this.blitGeometry;
   }
 
   private checkGlobalUniform (name: string) {

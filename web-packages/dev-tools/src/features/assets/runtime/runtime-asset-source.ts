@@ -86,7 +86,9 @@ export class RuntimeAssetSource {
       object instanceof Material ? ['Materials', 'material', 'Material'] : object instanceof Geometry ? ['Geometries', 'geometry', 'Geometry'] :
         object instanceof AnimationClip ? ['AnimationClips', 'animationClip', 'AnimationClip'] : ['Shaders', 'shader', 'Shader'];
     const [category, icon, type] = kind;
-    const name = (object as { name?: string }).name || (object instanceof Shader ? object.shaderData?.name : object instanceof ShaderVariant ? object.source?.name : '') || id;
+    const shaderName = object instanceof Shader ? object.shaderData?.name :
+      object instanceof ShaderVariant ? object.shader?.shaderData?.name ?? object.source.name : undefined;
+    const name = (object as { name?: string }).name || shaderName || id;
 
     if (previous?.object === object && previous.name === name) { return previous; }
 

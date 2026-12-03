@@ -1,4 +1,5 @@
 import { ContentImportController } from '../features/content-browser/content-import';
+import { SceneViewportPanel } from '../features/scene/viewport/scene-viewport-panel';
 import { EditorRuntimeSession } from '../platform/effects-runtime/editor-runtime-session';
 import { editorSurface } from '../platform/editor-surface';
 import { clearControlIcons, loadControlIcons } from '../ui/icons/control-icons';
@@ -34,8 +35,10 @@ function frame (time: number): void {
   }
   const delta = editorApp.tick(time);
 
-  EditorRuntimeSession.render(time);
   editorSurface.update(delta);
+  // Fit the camera to the completed dock layout before drawing the scene texture.
+  editorApp.getWindow(SceneViewportPanel).prepareViewport();
+  EditorRuntimeSession.render(time);
   texturePreviewCache.renderPending(time);
   editorSurface.render();
 }

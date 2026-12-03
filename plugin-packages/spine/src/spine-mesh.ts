@@ -1,6 +1,6 @@
 import type { BlendMode } from '@esotericsoftware/spine-core';
 import type {
-  Attribute, Disposable, Engine, ShaderMacros, SharedShaderWithSource, Texture, math,
+  Attribute, Disposable, Engine, ShaderMacros, ShaderWithSource, Texture, math,
 } from '@galacean/effects';
 import {
   GLSLVersion, Geometry, Material, Mesh, PLAYER_OPTIONS_ENV_EDITOR, glContext, VertexElementType,
@@ -156,7 +156,7 @@ export class SpineMesh implements Disposable {
   }
 }
 
-export function createShader (engine: Engine): SharedShaderWithSource {
+export function createShader (engine: Engine): ShaderWithSource {
   const env = engine.env;
   const macros: ShaderMacros = [
     ['ENV_EDITOR', env === PLAYER_OPTIONS_ENV_EDITOR],
@@ -167,6 +167,5 @@ export function createShader (engine: Engine): SharedShaderWithSource {
     vertex: vs,
     glslVersion: GLSLVersion.GLSL1,
     macros,
-    shared: true,
   };
 }

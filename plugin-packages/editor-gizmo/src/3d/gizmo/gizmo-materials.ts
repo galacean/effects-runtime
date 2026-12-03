@@ -12,7 +12,6 @@ export function createGizmoLineMaterial (
 ): Material {
   const material = Material.create(engine, {
     shader: {
-      shared: true,
       vertex: `
         precision highp float;
         attribute vec3 a_Position;
@@ -83,10 +82,6 @@ export function createGizmoMaterial (engine: Engine, color?: vec3, depthTest?: b
   const material = Material.create(
     engine,
     {
-      uniformValues: {
-        u_color: new Float32Array(myColor.toArray()),
-        u_model: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
-      },
       shader: {
         fragment: `
         precision mediump float;
@@ -108,7 +103,6 @@ export function createGizmoMaterial (engine: Engine, color?: vec3, depthTest?: b
         void main(){
           gl_Position = _MatrixP * effects_MatrixV * u_model * vec4(a_Position,1.0);
         }`,
-        shared: true,
       },
     });
 
@@ -136,13 +130,6 @@ export function createRotationRingMaterial (engine: Engine, color?: vec3, depthT
   const material = Material.create(
     engine,
     {
-      uniformValues: {
-        u_color: new Float32Array(myColor.toArray()),
-        u_model: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
-        u_cameraPos: new Float32Array([0, 0, 0]),
-        u_center: new Float32Array([0, 0, 0]),
-        u_showFull: 0,
-      },
       shader: {
         fragment: `
         precision mediump float;
@@ -177,7 +164,6 @@ export function createRotationRingMaterial (engine: Engine, color?: vec3, depthT
           flag = u_showFull > 0.5 ? -1.0 : -dot(worldPosition - u_center, u_cameraPos - u_center);
           gl_Position = _MatrixP * effects_MatrixV * u_model * vec4(a_Position,1.0);
         }`,
-        shared: true,
       },
     });
 
@@ -210,13 +196,7 @@ export function createTransparentGizmoMaterial (engine: Engine, color?: vec3, de
   const material = Material.create(
     engine,
     {
-      uniformValues: {
-        u_color: new Float32Array(myColor.toArray()),
-        u_alpha: new Float32Array([myAlpha, 0]),
-        u_model: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
-      },
       shader: {
-        shared: true,
         fragment: `
         precision mediump float;
 
@@ -255,18 +235,11 @@ export function createTransparentGizmoMaterial (engine: Engine, color?: vec3, de
 
 export function createGizmoIconMaterial (engine: Engine, data?: vec3 | Texture, depthTest?: boolean): Material {
   const myDepthTest = depthTest ? depthTest : false;
-  const uniformValues = {
-    u_model: new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
-    u_alpha: new Float32Array([1, 0]),
-    u_highlight: 0,
-  };
 
   const material = Material.create(
     engine,
     {
-      uniformValues,
       shader: {
-        shared: true,
         fragment: `
         precision highp float;
 
@@ -316,7 +289,6 @@ export function createGizmoIconMaterial (engine: Engine, data?: vec3 | Texture, 
 
   if (data instanceof Texture) {
     material.setTexture('u_iconTex', data);
-    // uniformValues.u_iconTex = data;
   } else {
     let color: Vector3;
 
@@ -326,7 +298,6 @@ export function createGizmoIconMaterial (engine: Engine, data?: vec3 | Texture, 
       color = Vector3.fromArray(data);
     }
     material.setVector3('u_color', color);
-    // uniformValues.u_color = new Float32Array(color);
   }
 
   material.depthTest = myDepthTest;

@@ -7,6 +7,7 @@ const globals = {
   '@galacean/effects-plugin-ffd': 'ge.ffdPlugin',
   '@galacean/effects-plugin-multimedia': 'ge.multimediaPlugin',
   '@galacean/effects-plugin-rich-text': 'ge.richTextPlugin',
+  '@galacean/effects-plugin-model': 'ge.modelPlugin',
 };
 const external = Object.keys(globals);
 const banner = getBanner(pkg);

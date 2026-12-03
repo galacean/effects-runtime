@@ -860,12 +860,13 @@ export class Editor2D extends Control implements GizmoOwner {
       return;
     }
     const itemId = this.editor.selection.hoverOverlayItemId;
+    const container = this.engine.canvas.parentElement;
 
-    if (!itemId) {
+    if (!itemId || !container) {
       return;
     }
     const item = getPlayerItemById(this.engine.sceneServer.compositions[0], itemId);
-    const transform = item ? getItemViewTransform(item, GizmoViewportUtils.getContainerSize(this.engine.canvas.parentElement!)) : undefined;
+    const transform = item ? getItemViewTransform(item, GizmoViewportUtils.getContainerSize(container)) : undefined;
 
     if (!transform) {
       return;

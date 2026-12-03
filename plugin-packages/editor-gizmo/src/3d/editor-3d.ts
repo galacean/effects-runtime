@@ -13,6 +13,7 @@ import { ViewportCamera } from './viewport/cameras/viewport-camera';
 import type { ViewportCameraEvent } from './viewport/cameras/viewport-camera-types';
 import { DirectionGizmo } from './gizmo/direction-gizmo';
 import { transformGizmoStyle } from './gizmo/gizmo-settings';
+import { SelectionOutline } from './rendering/selection-outline';
 
 export type ViewportTool = TransformMode | 'camera';
 
@@ -65,6 +66,7 @@ export class Editor3D extends Control {
   readonly grid: GridGizmo;
   private _activeGizmo?: Gizmo3D;
   private gizmoRenderer?: EditorPrimitives;
+  private selectionOutline?: SelectionOutline;
   private readonly offSelectionChange: () => void;
   private offCameraUpdate?: () => void;
   private capture?: PointerCapture;
@@ -162,6 +164,10 @@ export class Editor3D extends Control {
     }
     this.enabled = active;
     if (active) {
+      if (!this.selectionOutline) {
+        this.selectionOutline = new SelectionOutline(this);
+        this.engine.renderer.addRendererFeature(this.selectionOutline);
+      }
       if (!this.gizmoRenderer) {
         this.gizmoRenderer = new EditorPrimitives(this);
         this.engine.renderer.addRendererFeature(this.gizmoRenderer);
@@ -432,6 +438,7 @@ export class Editor3D extends Control {
     this.cancel('viewport-exit');
     this.viewportCamera.restoreSceneCamera();
     this.gizmoRenderer?.dispose();
+    this.selectionOutline?.dispose();
     this.activeGizmo = undefined;
     for (const gizmo of this.gizmos.slice()) { gizmo.dispose(); }
     this.gizmos.length = 0;

@@ -1,13 +1,12 @@
 import * as spec from '@galacean/effects-specification';
-import type { Color, Matrix3, Quaternion, Vector2, Vector3 } from '@galacean/effects-math/es/core/index';
-import { Vector4, Matrix4 } from '@galacean/effects-math/es/core/index';
+import type { Color, Matrix3, Quaternion, Vector2 } from '@galacean/effects-math/es/core/index';
+import { Vector3, Vector4, Matrix4 } from '@galacean/effects-math/es/core/index';
 import * as math from '@galacean/effects-math/es/core/index';
 import type { GlobalUniforms, Renderer, ShaderVariant, ShaderWithSource } from '../render';
 import { Shader } from '../render/shader';
 import type { Texture } from '../texture';
 import type { DestroyOptions, Disposable } from '../utils';
 import { assertExist, generateGUID, isFunction, logger, throwDestroyedError } from '../utils';
-import type { UniformValue } from './types';
 import type { Engine } from '../engine';
 import { Asset } from '../asset';
 import { effectsClass } from '../decorators';
@@ -24,14 +23,6 @@ export interface MaterialDestroyOptions {
   textures?: DestroyOptions,
 }
 
-/**
- * 材质渲染类型
- */
-export enum MaterialRenderType {
-  normal = 0,
-  transformFeedback = 1,
-}
-
 export type UndefinedAble<U> = U | undefined;
 
 /**
@@ -46,14 +37,6 @@ export interface MaterialProps {
    * 材质的名称，未传入会自动设置为 `Material[seed]`
    */
   name?: string,
-  /**
-   * 渲染类型
-   */
-  renderType?: MaterialRenderType,
-  /**
-   * uniform 数据
-   */
-  uniformValues?: Record<string, UniformValue>,
 }
 
 /**
@@ -68,12 +51,8 @@ let seed = 1;
 @effectsClass(spec.DataType.Material)
 export class Material extends Asset implements Disposable {
   shaderVariant: ShaderVariant;
-
-  // TODO: 待移除
-  shaderSource: ShaderWithSource;
   stringTags: Record<string, string> = {};
   readonly enabledMacros: Record<string, number | boolean> = {};
-  readonly renderType: MaterialRenderType;
   readonly name: string;
   readonly props: MaterialProps;
 
@@ -82,6 +61,7 @@ export class Material extends Asset implements Disposable {
   protected shaderDirty = true;
 
   private _shader: Shader;
+  private readonly ownedShader?: Shader;
 
   protected floats: Record<string, number> = {};
   protected ints: Record<string, number> = {};
@@ -94,13 +74,13 @@ export class Material extends Asset implements Disposable {
   protected matrice3s: Record<string, Matrix3> = {};
   protected textures: Record<string, Texture> = {};
   protected floatArrays: Record<string, number[]> = {};
+  protected vector3Arrays: Record<string, number[]> = {};
   protected vector4Arrays: Record<string, number[]> = {};
   protected matrixArrays: Record<string, number[]> = {};
 
   protected samplers: string[] = [];
   protected uniforms: string[] = [];
 
-  protected uniformDirty = true;
   protected macrosDirty = true;
   protected materialState = new MaterialState();
 
@@ -113,24 +93,21 @@ export class Material extends Asset implements Disposable {
     if (props) {
       const {
         name = 'Material' + seed++,
-        renderType = MaterialRenderType.normal,
         shader,
       } = props;
 
       this.name = name;
-      this.renderType = renderType; // TODO 没有地方用到
-      this.shaderSource = shader;
       this.props = props;
 
-      this._shader = new Shader(engine);
-      this._shader.shaderData = {
-        ...props.shader,
+      this.ownedShader = new Shader(engine);
+      this.ownedShader.shaderData = {
+        ...shader,
         id: generateGUID(),
         dataType: spec.DataType.Shader,
       };
+      this.shader = this.ownedShader;
     } else {
       this.name = 'Material' + seed++;
-      this.renderType = MaterialRenderType.normal;
     }
   }
 
@@ -142,7 +119,9 @@ export class Material extends Asset implements Disposable {
     if (this._shader === value) {
       return;
     }
+    this._shader?.off('changed', this.onShaderChanged);
     this._shader = value;
+    this._shader.on('changed', this.onShaderChanged);
     this.shaderDirty = true;
   }
 
@@ -261,11 +240,24 @@ export class Material extends Asset implements Disposable {
     value !== undefined && this.materialState.setStencilTest(value);
   }
 
-  get stencilMask () {
-    return this.materialState.stencilMask;
+  /**
+   * stencil 比较时参与读取的位，不影响写入范围。
+   */
+  get stencilReadMask () {
+    return this.materialState.stencilReadMask;
   }
-  set stencilMask (value: UndefinedAble<[number, number]>) {
-    value && this.materialState.setStencilMask(value);
+  set stencilReadMask (value: UndefinedAble<[number, number]>) {
+    value && this.materialState.setStencilReadMask(value);
+  }
+
+  /**
+   * stencil 操作允许写入的位，不影响比较范围。
+   */
+  get stencilWriteMask () {
+    return this.materialState.stencilWriteMask;
+  }
+  set stencilWriteMask (value: UndefinedAble<[number, number]>) {
+    value && this.materialState.setStencilWriteMask(value);
   }
 
   get stencilRef () {
@@ -377,7 +369,6 @@ export class Material extends Asset implements Disposable {
       this.shaderVariant = this._shader.createVariant(this.enabledMacros);
       this.macrosDirty = false;
       this.shaderDirty = false;
-      this.uniformDirty = true;
     }
   }
 
@@ -394,23 +385,10 @@ export class Material extends Asset implements Disposable {
     let name: string;
 
     if (globalUniforms) {
-      for (name of globalUniforms.uniforms) {
-        this.checkUniform(name);
-      }
+      for (name of globalUniforms.uniforms) { this.checkUniform(name); }
       for (name of globalUniforms.samplers) {
-        if (!this.samplers.includes(name)) {
-          this.samplers.push(name);
-          this.uniformDirty = true;
-        }
+        if (!this.samplers.includes(name)) { this.samplers.push(name); }
       }
-    }
-
-    if (this.uniformDirty) {
-      shaderVariant.fillShaderInformation(this.uniforms, this.samplers);
-      this.uniformDirty = false;
-    }
-
-    if (globalUniforms) {
       for (name in globalUniforms.floats) {
         shaderVariant.setFloat(name, globalUniforms.floats[name]);
       }
@@ -467,6 +445,9 @@ export class Material extends Asset implements Disposable {
     }
     for (name in this.matrice3s) {
       shaderVariant.setMatrix3(name, this.matrice3s[name]);
+    }
+    for (name in this.vector3Arrays) {
+      shaderVariant.setVector3Array(name, this.vector3Arrays[name]);
     }
     for (name in this.vector4Arrays) {
       shaderVariant.setVector4Array(name, this.vector4Arrays[name]);
@@ -554,6 +535,17 @@ export class Material extends Asset implements Disposable {
     this.matrice3s[name] = value;
   }
 
+  getVector3Array (name: string): number[] {
+    return this.vector3Arrays[name];
+  }
+  setVector3Array (name: string, array: Vector3[]): void {
+    this.checkUniform(name);
+    this.vector3Arrays[name] = [];
+    for (const v of array) {
+      this.vector3Arrays[name].push(v.x, v.y, v.z);
+    }
+  }
+
   getVector4Array (name: string): number[] {
     return this.vector4Arrays[name];
   }
@@ -588,7 +580,6 @@ export class Material extends Asset implements Disposable {
   setTexture (name: string, texture: Texture) {
     if (!this.samplers.includes(name)) {
       this.samplers.push(name);
-      this.uniformDirty = true;
     }
     this.textures[name] = texture;
   }
@@ -615,13 +606,14 @@ export class Material extends Asset implements Disposable {
     clonedMaterial.colors = this.colors;
     clonedMaterial.quaternions = this.quaternions;
     clonedMaterial.matrices = this.matrices;
+    clonedMaterial.matrice3s = this.matrice3s;
     clonedMaterial.textures = this.textures;
     clonedMaterial.floatArrays = this.floatArrays;
+    clonedMaterial.vector3Arrays = this.vector3Arrays;
     clonedMaterial.vector4Arrays = this.vector4Arrays;
     clonedMaterial.matrixArrays = this.matrixArrays;
     clonedMaterial.samplers = this.samplers;
     clonedMaterial.uniforms = this.uniforms;
-    clonedMaterial.uniformDirty = true;
 
     return clonedMaterial;
   }
@@ -658,6 +650,21 @@ export class Material extends Asset implements Disposable {
     }
     for (name in sourceMaterial.matrices) {
       this.setMatrix(name, sourceMaterial.matrices[name]);
+    }
+    for (name in sourceMaterial.matrice3s) {
+      this.setMatrix3(name, sourceMaterial.matrice3s[name]);
+    }
+    for (name in sourceMaterial.vector3Arrays) {
+      const vec3Array: Vector3[] = [];
+
+      for (let i = 0; i < sourceMaterial.vector3Arrays[name].length; i += 3) {
+        vec3Array.push(new Vector3(
+          sourceMaterial.vector3Arrays[name][i],
+          sourceMaterial.vector3Arrays[name][i + 1],
+          sourceMaterial.vector3Arrays[name][i + 2],
+        ));
+      }
+      this.setVector3Array(name, vec3Array);
     }
     for (name in sourceMaterial.vector4Arrays) {
       const vec4Array: Vector4[] = [];
@@ -764,7 +771,6 @@ export class Material extends Asset implements Disposable {
 
       if (shader) {
         this.shader = shader;
-        this.shaderSource = shader.shaderData;
       }
     }
     this.stringTags = { ...data.stringTags };
@@ -827,10 +833,13 @@ export class Material extends Asset implements Disposable {
 
   /*** 内部方法 ***/
 
+  private readonly onShaderChanged = (): void => {
+    this.shaderDirty = true;
+  };
+
   private checkUniform (uniformName: string): void {
     if (!this.uniforms.includes(uniformName)) {
       this.uniforms.push(uniformName);
-      this.uniformDirty = true;
     }
   }
 
@@ -838,11 +847,10 @@ export class Material extends Asset implements Disposable {
     if (this.destroyed) {
       return;
     }
-    this.shaderVariant?.dispose();
+    this._shader?.off('changed', this.onShaderChanged);
+    this.ownedShader?.dispose();
     this.textures = {};
 
-    // @ts-expect-error
-    this.shaderSource = null;
     this.floats = {};
     this.ints = {};
     this.vector2s = {};
@@ -853,6 +861,7 @@ export class Material extends Asset implements Disposable {
     this.matrice3s = {};
     this.textures = {};
     this.floatArrays = {};
+    this.vector3Arrays = {};
     this.vector4Arrays = {};
     this.matrixArrays = {};
     this.samplers = [];
