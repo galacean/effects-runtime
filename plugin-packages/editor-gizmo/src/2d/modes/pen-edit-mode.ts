@@ -31,6 +31,8 @@ export class PenEditMode implements EditMode {
 
   get lassoMode (): boolean { return this.editContext.lassoMode; }
 
+  get handleMirrorMode (): HandleMirrorMode { return this.editContext.mirrorMode; }
+
   enterEdit (): void {
     if (this.toolState === 'edit') { return; }
     this.setState('edit', true);
@@ -47,7 +49,9 @@ export class PenEditMode implements EditMode {
 
   private setState (state: PenToolState, preserveTarget: boolean, resetSelection = false): void {
     this.gizmo?.onCancel(`pen-${state}`);
-    if (state === 'create') { this.setLassoMode(false); }
+    if (state === 'create') {
+      this.editContext.lassoMode = false;
+    }
     this.owner.getSnapManager().reset();
     this.toolState = state;
     this.preserveTarget = preserveTarget;
@@ -57,6 +61,7 @@ export class PenEditMode implements EditMode {
     }
     if (!preserveTarget) { this.owner.getSelection().commitSelectedItems([]); }
     this.owner.rebuildGizmos();
+    this.owner.emit('editmodechange', this);
     this.onStateChange?.();
   }
 
@@ -86,11 +91,19 @@ export class PenEditMode implements EditMode {
   }
 
   setHandleMirrorMode (mode: HandleMirrorMode): void {
+    if (this.editContext.mirrorMode === mode) {
+      return;
+    }
     this.editContext.mirrorMode = mode;
+    this.owner.emit('editmodechange', this);
   }
 
   setLassoMode (enabled: boolean): void {
+    if (this.editContext.lassoMode === enabled) {
+      return;
+    }
     this.editContext.lassoMode = enabled;
     this.gizmo?.setLassoMode(enabled);
+    this.owner.emit('editmodechange', this);
   }
 }

@@ -1,4 +1,5 @@
 import { Gizmo } from '../gizmo';
+import { GizmoType } from '../gizmo-type';
 import { GestureCursorType, type GestureCursorResult } from '../cursor';
 import {
   MouseButton,
@@ -18,7 +19,7 @@ enum DragType {
 
 /** 通过中键或抓手模式拖拽平移视口。 */
 export class HandGizmo extends Gizmo {
-  readonly type = 'hand';
+  readonly type = GizmoType.HAND;
 
   /** 空格按下时下一次左键拖拽应平移视口。 */
   private panKeyPressed = false;

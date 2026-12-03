@@ -48,7 +48,12 @@ describe('plugin-editor-gizmo/pen-gizmo', () => {
       : { itemId: 'shape', path: options.path ?? path } };
     const zoom = options.zoom ?? 1;
     const owner = {
-      emit: (_name: string, event: ShapeDrawingActionEvent) => events.push(event),
+      emit: (name: string, event: ShapeDrawingActionEvent) => {
+        if (name === 'actionstart' || name === 'actionupdate' || name === 'actioncommit') {
+          events.push(event);
+        }
+      },
+      getActiveEditMode: () => editMode,
       rebuildGizmos: () => {},
       getSelection: () => ({ commitSelectedItems: () => {} }),
       getConfigManager: () => configs,
@@ -62,6 +67,7 @@ describe('plugin-editor-gizmo/pen-gizmo', () => {
       viewToLocal: (point: Vector2) => point.clone().multiply(1 / zoom),
       localToView: (point: { x: number, y: number }) => new Vector2(point.x * zoom, point.y * zoom),
     } as GeometryGizmoHost;
+    const editMode = new PenEditMode(owner, host, options.mode ?? 'edit');
 
     return { gizmo: new PenGizmo(owner, host, options.mode ?? 'edit', undefined, options.preserveTarget, undefined, options.combineCreateAndEdit), owner, host, events, target };
   }

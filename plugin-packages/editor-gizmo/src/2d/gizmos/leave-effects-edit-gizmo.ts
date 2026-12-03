@@ -1,10 +1,11 @@
 import { MouseButton, type InputEventMouseButton } from '@galacean/effects';
 import { Gizmo } from '../gizmo';
+import { GizmoType } from '../gizmo-type';
 import { Vector2 } from '../../math';
 
 /** 点击当前动效范围外的画布空白区域时退出动效编辑。 */
 export class LeaveEffectsEditGizmo extends Gizmo {
-  readonly type = 'leave-effects-edit';
+  readonly type = GizmoType.LEAVE_EFFECTS_EDIT;
 
   /**
    * 在动效范围外的空白区域按下主键时退出编辑模式。

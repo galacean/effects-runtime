@@ -199,6 +199,9 @@ export class Editor2D extends Control implements GizmoOwner {
 
   /** 发出 Gizmo 业务事件。 */
   emit<E extends keyof GizmoOwnerEvents> (eventName: E, ...args: GizmoOwnerEvents[E]): void {
+    if (eventName === 'editmodechange' && (this.isDisposed || args[0] !== this.editMode)) {
+      return;
+    }
     // Control does not expose emit yet; use its existing event storage.
     const emitter = (this as any).eventEmitter;
 
@@ -219,11 +222,20 @@ export class Editor2D extends Control implements GizmoOwner {
       return;
     }
     this._ignoreInteraction = state;
+    if (state) {
+      this.resetEditMode();
+    }
   }
 
   /** @returns 当前选区与命中查询对象。 */
   getSelection (): Selection {
     return this.editor.selection;
+  }
+
+  /** 将 DOM 和 GUI 键盘焦点交给编辑视口，工具激活后无需先点击画布。 */
+  override focus (hideFocus = false): void {
+    this.gizmoViewport?.focus(hideFocus);
+    this.engine.canvas.focus();
   }
 
   /** @returns 当前画板管理器。 */
@@ -468,6 +480,9 @@ export class Editor2D extends Control implements GizmoOwner {
    * @param nextMode 新编辑模式。
    */
   private commitEditMode (nextMode: EditMode): void {
+    if (this.isDisposed) {
+      return;
+    }
     const previousMode = this.editMode;
     const modeChanged = previousMode !== nextMode;
 
@@ -480,6 +495,7 @@ export class Editor2D extends Control implements GizmoOwner {
 
     if (modeChanged) {
       nextMode.onEnter?.();
+      this.emit('editmodechange', nextMode);
     }
   }
 

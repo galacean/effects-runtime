@@ -1,4 +1,5 @@
 import { Gizmo } from '../gizmo';
+import { GizmoType } from '../gizmo-type';
 import type { GizmoOwner } from '../gizmo-owner';
 import type {
   InputEventMouseButton,
@@ -67,7 +68,7 @@ export type ClickDragMultiplexOptions = {
 
 /** 在同一指针序列中延迟仲裁点击与拖拽候选。 */
 export class ClickDragMultiplexGizmo extends Gizmo {
-  readonly type = 'click-drag-multiplex';
+  readonly type = GizmoType.CLICK_DRAG_MULTIPLEX;
 
   /** 点击阶段的候选列表。 */
   private readonly clickCandidateList: readonly Gizmo[];

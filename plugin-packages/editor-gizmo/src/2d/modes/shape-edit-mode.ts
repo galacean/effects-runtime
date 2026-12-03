@@ -20,6 +20,7 @@ export class ShapeEditMode implements EditMode {
     this.gizmo?.onCancel('shape-tool');
     this.primitive = primitive;
     this.owner.rebuildGizmos();
+    this.owner.emit('editmodechange', this);
   }
 
   canRemainActiveForTool (tool: GizmoTool): boolean {

@@ -5,6 +5,7 @@ import { Box2, Plane } from '@galacean/effects-math/es/extension/index';
 import type { Matrix4 } from '../../math';
 import { Vector2, Vector3, getBoxByNormalizeBox, getNormalizeBoxByBoxes, scaleBox } from '../../math';
 import { Gizmo } from '../gizmo';
+import { GizmoType } from '../gizmo-type';
 import type { GizmoOwner } from '../gizmo-owner';
 import { GizmoViewportUtils } from '../viewport/viewport-utils';
 import {
@@ -28,7 +29,7 @@ const LOADING_TIP_COLOR = 0x000000ff;
 
 /** 为目标元素叠加加载动画与文本或纹理提示。 */
 export class LoadingGizmo extends Gizmo {
-  readonly type = 'loading';
+  readonly type = GizmoType.LOADING;
   private readonly releases: (() => void)[];
   private readonly manager: LoadingManager;
   private readonly loadingBoxSize = new Vector2();
