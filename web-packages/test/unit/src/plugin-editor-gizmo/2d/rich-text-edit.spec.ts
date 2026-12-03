@@ -92,4 +92,51 @@ describe('plugin-editor-gizmo/rich-text-edit', () => {
     expect(rich.textStyle.fontSize).to.equal(20);
     expect(rich.text).to.equal(snapshot.properties.text);
   });
+
+  it('preserves character positions when applying an underline', () => {
+    const layout = rich.getEditingLayout();
+
+    rich.setUnderline(true, {
+      style: 'wavy',
+      thickness: { unit: 'px', value: 8 },
+      offset: { unit: 'px', value: 18 },
+    });
+
+    expect(rich.getEditingLayout()).to.eql(layout);
+  });
+
+  it('shows an outlying underline only with visible overflow', () => {
+    for (const overflow of [spec.TextOverflow.clip, spec.TextOverflow.visible, spec.TextOverflow.display]) {
+      rich.setUnderline(false);
+      rich.setOverflow(overflow);
+      rich.setLayoutProperties({ autoResize: spec.TextSizeMode.fixed, maxTextWidth: 160, maxTextHeight: 50 });
+      const layout = rich.getEditingLayout();
+      const size = rich.transform.size.clone();
+      const { width, height } = rich.canvas;
+
+      for (const offset of [-100, 100, 20000]) {
+        rich.setUnderline(true, { color: [255, 0, 0, 1], thickness: { unit: 'px', value: 4 }, offset: { unit: 'px', value: offset } });
+        const expanded = rich.getEditingLayout();
+        const shift = (expanded.height - layout.height) / 2;
+        const visible = overflow === spec.TextOverflow.visible && Math.abs(offset) === 100;
+
+        expect(rich.textLayout.frame).to.include({ width: 160, height: 50 });
+        expect(expanded.characters.length).to.equal(layout.characters.length);
+        layout.characters.forEach((char, i) => {
+          expect(expanded.characters[i]).to.include({ index: char.index, x: char.x, width: char.width, height: char.height });
+          expect(expanded.characters[i].y).to.be.closeTo(char.y + shift, 1e-6);
+        });
+        expect(rich.canvas.width).to.equal(width);
+        expect(rich.canvas.height > height).to.equal(visible);
+        expect(rich.transform.size.y).to.be.closeTo(size.y * expanded.height / layout.height, 1e-6);
+        const pixels = rich.context?.getImageData(0, 0, width, rich.canvas.height).data;
+        const hasRed = pixels?.some((value, i) => i % 4 === 0 && value === 255 && pixels[i + 1] === 0 && pixels[i + 3] > 0);
+
+        expect(hasRed).to.equal(visible);
+      }
+      rich.setUnderline(false);
+      expect(rich.getEditingLayout()).to.eql(layout);
+      expect(rich.transform.size).to.eql(size);
+    }
+  });
 });
