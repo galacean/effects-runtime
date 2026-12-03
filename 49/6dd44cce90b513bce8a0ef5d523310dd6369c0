@@ -1,0 +1,19 @@
+packages/effects-core/src/fallback/index.ts
+  s_27b5cb0a96b960::t_477252eccb8711 30,32,364
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "496dd44cce90b513bce8a0ef5d523310dd6369c0",
+  "prompts": {},
+  "sessions": {
+    "s_27b5cb0a96b960": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a239b7-2d52-7bb1-8d4d-595defb8b2c4",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
