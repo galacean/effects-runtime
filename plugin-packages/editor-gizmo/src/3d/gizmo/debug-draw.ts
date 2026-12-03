@@ -327,16 +327,28 @@ export function createWireDirectionalLightGeometry (engine: Engine, radius = 1, 
 }
 
 export function createWirePointLightGeometry (engine: Engine, range = 10, segments = 64, thetaStart = 0, thetaLength = Math.PI * 2): Geometry {
+  const data = getWirePointLightData(range, segments, thetaStart, thetaLength);
+
+  return createWireGeometry(engine, data.points, data.indices);
+}
+
+export function getWirePointLightData (range = 10, segments = 64, thetaStart = 0, thetaLength = Math.PI * 2): GeometryData {
   const data: GeometryData = { points: [], normals: [], uvs: [], indices: [] };
 
   createXYPlaneCircle(range, 0, segments, thetaStart, thetaLength, 0, data.points, data.indices);
   createXZPlaneCircle(range, 0, segments, thetaStart, thetaLength, segments, data.points, data.indices);
   createYZPlaneCircle(range, 0, segments, thetaStart, thetaLength, 2 * segments, data.points, data.indices);
 
-  return createWireGeometry(engine, data.points, data.indices);
+  return data;
 }
 
 export function createWireSpotLightGeometry (engine: Engine, range = 10, spotAngle = 30, segments = 32, thetaStart = 0, thetaLength = Math.PI * 2): Geometry {
+  const data = getWireSpotLightData(range, spotAngle, segments, thetaStart, thetaLength);
+
+  return createWireGeometry(engine, data.points, data.indices);
+}
+
+export function getWireSpotLightData (range = 10, spotAngle = 30, segments = 32, thetaStart = 0, thetaLength = Math.PI * 2): GeometryData {
   const data: GeometryData = { points: [], normals: [], uvs: [], indices: [] };
   const angle = Math.min(89 * DEG2RAD + 0.001, Math.max(0.001, spotAngle * DEG2RAD / 2));
   const radius = range * Math.sin(angle);
@@ -360,54 +372,7 @@ export function createWireSpotLightGeometry (engine: Engine, range = 10, spotAng
     }
   }
 
-  return createWireGeometry(engine, data.points, data.indices);
-}
-
-export function createLightArrowGeometry (engine: Engine): Geometry {
-  const length = 0.8;
-  const headLength = length * 0.2;
-  const headAngle = 20 * DEG2RAD;
-  const headRadius = headLength * Math.sin(headAngle);
-  const headBase = -length + headLength * Math.cos(headAngle);
-  const headSegments = 32;
-  const shaftRadius = length * 0.03;
-  const shaftLength = length - headLength * 0.5;
-  const shaftSegments = 16;
-  const points = [0, 0, -length];
-  const indices: number[] = [];
-
-  for (let i = 0; i < headSegments; i++) {
-    const angle = i * Math.PI * 2 / headSegments;
-
-    points.push(headRadius * Math.cos(angle), headRadius * Math.sin(angle), headBase);
-    indices.push(0, i + 1, (i + 1) % headSegments + 1);
-  }
-  const shaftStart = points.length / 3;
-
-  for (const z of [0, -shaftLength]) {
-    for (let i = 0; i < shaftSegments; i++) {
-      const angle = i * Math.PI * 2 / shaftSegments;
-
-      points.push(shaftRadius * Math.cos(angle), shaftRadius * Math.sin(angle), z);
-    }
-  }
-  const startCap = points.length / 3;
-  const endCap = startCap + 1;
-
-  points.push(0, 0, 0, 0, 0, -shaftLength);
-  for (let i = 0; i < shaftSegments; i++) {
-    const a = shaftStart + i;
-    const b = shaftStart + (i + 1) % shaftSegments;
-    const c = a + shaftSegments;
-    const d = b + shaftSegments;
-
-    indices.push(a, c, b, b, c, d, startCap, a, b, endCap, d, c);
-  }
-
-  return Geometry.create(engine, {
-    attributes: { a_Position: { size: 3, data: new Float32Array(points) } },
-    indices: { data: new Uint16Array(indices) }, mode: glContext.TRIANGLES, drawCount: indices.length,
-  });
+  return data;
 }
 
 export function createWireFrustumGeometry (engine: Engine, position: spec.vec3, rotation: spec.vec3, fov: number, aspect: number, near: number, far: number, horizontalFov = false): Geometry {

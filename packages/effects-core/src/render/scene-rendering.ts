@@ -3,6 +3,8 @@ import type { PostProcessVolume } from '../components/post-process-volume';
 import type { RenderingData } from './rendering-data';
 import { addItem, removeItem } from '../utils';
 
+export const EDITOR_PRIMITIVES_RENDER_GROUP = 'editor-primitives';
+
 /** Lists collected for one render. Group names identify extension pass inputs. */
 export class RenderList {
   readonly objects: RendererComponent[] = [];

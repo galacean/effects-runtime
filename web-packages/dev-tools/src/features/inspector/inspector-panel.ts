@@ -120,7 +120,7 @@ export class InspectorPanel extends EditorWindow {
     const next = this.lockedObject ?? EditorSelection.getSelectedObjects()[0];
     const item = next instanceof Composition ? next.sceneRoot : next;
 
-    const structure = item instanceof VFXItem ? item.components.map(component => component.getInstanceId() + (component instanceof RendererComponent ? ':' + component.materials.map(material => material?.getInstanceId() + '/' + material?.shader?.getInstanceId()).join(',') : '')).join('|') : '';
+    const structure = item instanceof VFXItem ? item.components.filter(component => !component.isVisualizationComponent).map(component => component.getInstanceId() + (component instanceof RendererComponent ? ':' + component.materials.map(material => material?.getInstanceId() + '/' + material?.shader?.getInstanceId()).join(',') : '')).join('|') : '';
 
     if (this.activeObject !== next || this.activeStructure !== structure) {
       const selectionChanged = this.activeObject !== next;
@@ -168,6 +168,7 @@ export class InspectorPanel extends EditorWindow {
         if (control) { buildControlLayout(sheet.section('Layout', 'Layout', true, 'sceneComponent'), control); }
       }
       for (const component of item.components) {
+        if (component.isVisualizationComponent) { continue; }
         const type = typeof component.definition.dataType === 'string' ? component.definition.dataType : component.constructor.name;
 
         if (this.debugMode) { this.buildDebug(component, 'Debug:' + component.getInstanceId(), type); continue; }
@@ -177,7 +178,7 @@ export class InspectorPanel extends EditorWindow {
         group.boolean('Enabled', propertyBinding(component, 'enabled')); editor.target = component; editor.build(group);
       }
       if (!this.debugMode) {
-        const renderers = item.components.filter((component): component is RendererComponent => component instanceof RendererComponent);
+        const renderers = item.components.filter((component): component is RendererComponent => component instanceof RendererComponent && !component.isVisualizationComponent);
         const withMaterials = renderers.filter(renderer => renderer.materials.length);
 
         if (withMaterials.length) {

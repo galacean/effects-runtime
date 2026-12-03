@@ -41,7 +41,7 @@ export function isTextComponent (object: EffectsObject): object is Component & T
 const TABLES = ['items', 'components', 'materials', 'shaders', 'geometries', 'textures', 'animations', 'miscs'] as const;
 const TRANSIENT = new Set(['engine', 'item', 'guid', 'definition', 'id', 'name', 'type', 'duration', 'endBehavior', 'transform',
   'parent', 'parentId', 'children', 'components', 'composition', 'items', 'sceneBindings', 'sourceScene', 'timelineAsset', 'time', 'visible', 'enabled', 'isActive', 'active',
-  'disposed', 'isRegistered', 'isAwakeCalled', 'isStartCalled', 'isEnableCalled', 'isEnabled', 'isDuringPlay', 'isEnded', 'isEndCalled',
+  'disposed', 'isRegistered', 'isAwakeCalled', 'isStartCalled', 'isEnableCalled', 'isEnabled', 'isDuringPlay', 'isEnded', 'isEndCalled', 'isVisualizationComponent',
   'isDirty', 'renderer', 'geometry', 'defaultGeometry', 'boundingBoxInfo', 'material', 'materials', 'canvas', 'context',
   'text', 'textStyle', 'textLayout', 'maxLineWidth', 'ALPHA_FIX_VALUE', 'eventEmitter', 'eventProcessor', 'maskProcessor',
   'frameClipMasks', 'control', 'controlNode', 'linkedItemTransform', 'linkedControl', 'syncingLocation', 'timelineDirty', 'cacheFlattenedTracks']);
@@ -63,6 +63,8 @@ function editableValue (value: any, scene?: Scene, depth = 0, visited = new Set<
     return undefined;
   }
   if (value instanceof EffectsObject) {
+    if (value instanceof Component && value.isVisualizationComponent) { return undefined; }
+
     return isResource(value) && !isPersistentResource(value, value.engine, undefined, scene) ? undefined : { id: value.getInstanceId() };
   }
   if (typeof value !== 'object') {
@@ -247,6 +249,7 @@ export class SceneSerializer {
       }
       this.id(item); result.push(item);
       for (const component of item.components) {
+        if (component.isVisualizationComponent) { continue; }
         this.id(component); result.push(component);
         if (component instanceof RendererComponent) {
           this.rememberDefaultMaterials(component);
@@ -515,6 +518,7 @@ export class SceneSerializer {
       if (!(object instanceof EffectsObject) || objects.has(object) || isResource(object) && !this.isPersistentResource(object)) {
         return;
       }
+      if (object instanceof Component && object.isVisualizationComponent) { return; }
       objects.add(object);
       if (object instanceof VFXItem) {
         object.components.forEach(visit);

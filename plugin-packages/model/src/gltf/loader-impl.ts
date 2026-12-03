@@ -1,12 +1,11 @@
 import { spec, generateGUID, glContext, loadImage, Transform, Geometry } from '@galacean/effects';
 import type { TextureSourceOptions, math, TransformProps, Engine, Texture, Attribute } from '@galacean/effects';
 import type {
-  LoadSceneOptions, LoadSceneResult, Loader, ModelCamera, ModelLight, ModelImageLike,
+  LoadSceneOptions, LoadSceneResult, Loader, ModelLight, ModelImageLike,
 } from './protocol';
 import type {
   ModelMeshComponentData,
   ModelLightComponentData,
-  ModelCameraComponentData,
   ModelAnimationOptions,
   ModelAnimTrackOptions,
   ModelMaterialOptions,
@@ -20,7 +19,7 @@ import { WebGLHelper } from '../utility';
 import type { PImageBufferData } from '../utility';
 import type {
   GLTFMesh, GLTFImage, GLTFMaterial, GLTFTexture, GLTFLight,
-  GLTFCamera, GLTFAnimation, GLTFResources, GLTFPrimitive,
+  GLTFAnimation, GLTFResources, GLTFPrimitive,
   GLTFBufferAttribute, GLTFBounds, GLTFTextureInfo,
 } from '@vvfx/resource-detection';
 import type { CubeImage } from '@vvfx/resource-detection/dist/src/gltf-tools/gltf-image-based-light';
@@ -148,7 +147,6 @@ export class LoaderImpl implements Loader {
 
     gltfScene.meshesComponentData.forEach(mesh => this.checkMeshComponentData(mesh, gltfResource));
 
-    this.components.push(...gltfScene.camerasComponentData);
     this.components.push(...gltfScene.lightsComponentData);
     this.components.push(...gltfScene.meshesComponentData);
     if (gltfScene.animationsComponentData.length === 1) {
@@ -174,9 +172,13 @@ export class LoaderImpl implements Loader {
       this.animations.push(anim.animationClipData);
     });
 
-    this.items = [];
+    const componentIds = new Set(this.components.map(component => component.id));
 
-    this.items.push(...gltfResource.scenes[0].vfxItemData.filter(item => item.type !== spec.ItemType.skybox));
+    this.items = gltfScene.vfxItemData.filter(item => item.type !== spec.ItemType.skybox).map(item => ({
+      ...item,
+      type: item.type === spec.ItemType.camera ? spec.ItemType.null : item.type,
+      components: item.components?.filter(component => componentIds.has(component.id)),
+    }));
 
     return this.getLoadResult();
   }
@@ -263,7 +265,6 @@ export class LoaderImpl implements Loader {
 
     const gltfScene = scenes[0];
 
-    gltfScene.camerasComponentData.forEach(comp => this.processCameraComponentData(comp));
     gltfScene.lightsComponentData.forEach(comp => this.processLightComponentData(comp));
   }
 
@@ -271,9 +272,6 @@ export class LoaderImpl implements Loader {
     components.forEach(comp => {
       if (comp.dataType === spec.DataType.LightComponent) {
         this.processLightComponentData(comp as unknown as ModelLightComponentData);
-      } else if (comp.dataType === spec.DataType.CameraComponent) {
-        this.processCameraComponentData(comp as unknown as ModelCameraComponentData);
-
       }
     });
   }
@@ -302,14 +300,6 @@ export class LoaderImpl implements Loader {
 
       if (!light.outerConeAngle) {
         light.outerConeAngle = Math.PI / 4;
-      }
-    }
-  }
-
-  processCameraComponentData (camera: ModelCameraComponentData): void {
-    if (camera.type === spec.CameraType.perspective) {
-      if (camera.fov) {
-        camera.fov *= Math.PI / 180;
       }
     }
   }
@@ -572,54 +562,6 @@ export class LoaderImpl implements Loader {
     this.components.push(component);
   }
 
-  addCamera (camera: ModelCamera) {
-    const itemId = generateGUID();
-    const component: spec.ModelCameraComponentData = {
-      id: generateGUID(),
-      item: { id: itemId },
-      dataType: spec.DataType.CameraComponent,
-      fov: camera.fov,
-      near: camera.near,
-      far: camera.far,
-      clipMode: camera.clipMode,
-    };
-    const item: spec.VFXItemData = {
-      id: itemId,
-      name: camera.name,
-      duration: camera.duration,
-      // @ts-expect-error
-      type: 'camera',
-      pn: 0,
-      visible: true,
-      endBehavior: camera.endBehavior,
-      transform: {
-        position: {
-          x: camera.position[0],
-          y: camera.position[1],
-          z: camera.position[2],
-        },
-        eulerHint: {
-          x: camera.rotation[0],
-          y: camera.rotation[1],
-          z: camera.rotation[2],
-        },
-        scale: {
-          x: 1,
-          y: 1,
-          z: 1,
-        },
-      },
-      components: [
-        { id: component.id },
-      ],
-      content: {},
-      dataType: spec.DataType.VFXItemData,
-    };
-
-    this.items.push(item);
-    this.components.push(component);
-  }
-
   dispose () {
     this.clear();
     // @ts-expect-error
@@ -749,16 +691,6 @@ export class LoaderImpl implements Loader {
         l.color[1] = this.scaleColorVal(l.color[1], fromGLTF);
         l.color[2] = this.scaleColorVal(l.color[2], fromGLTF);
         l.color[3] = this.scaleColorVal(l.color[3], fromGLTF);
-      }
-    });
-  }
-
-  processCamera (cameras: GLTFCamera[], fromGLTF: boolean): void {
-    const scale = fromGLTF ? 180.0 / Math.PI : Math.PI / 180.0;
-
-    cameras.forEach(camera => {
-      if (camera.perspective !== undefined) {
-        camera.perspective.yfov *= scale;
       }
     });
   }

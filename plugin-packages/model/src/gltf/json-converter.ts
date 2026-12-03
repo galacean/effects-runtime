@@ -60,7 +60,6 @@ export class JSONConverter {
 
     const newScene: spec.JSONScene = {
       ...oldScene,
-      version: spec.JSONSceneVersion['3_0'],
       playerVersion: {
         web: '3.0',
         native: '3.0',
@@ -161,9 +160,6 @@ export class JSONConverter {
     for (const comp of oldScene.components) {
       if (comp.dataType === spec.DataType.LightComponent) {
         newComponents.push(this.createLightComponent(comp, newScene));
-      } else if (comp.dataType === spec.DataType.CameraComponent) {
-        newComponents.push(comp);
-        console.warn(`Camera component found: ${comp}.`);
       } else if (comp.dataType === spec.DataType.TreeComponent) {
         const treeComp = comp as unknown as ModelTreeContent;
 
@@ -192,10 +188,22 @@ export class JSONConverter {
     newScene.compositionId = oldScene.compositionId;
     newScene.compositions = oldScene.compositions;
 
-    //@ts-expect-error
-    newScene.compositions[0].items = newScene.items.map(item => {
-      return { id: item.id } as spec.DataPath;
-    });
+    const itemChildren = new Map<string, spec.DataPath[]>();
+    const componentIds = new Set(newScene.components.map(component => component.id));
+
+    for (const item of newScene.items) {
+      item.children = [];
+      itemChildren.set(item.id, item.children);
+      item.components = item.components?.filter(component => componentIds.has(component.id));
+    }
+    for (const item of newScene.items) {
+      if (item.parentId) {
+        itemChildren.get(item.parentId)?.push({ id: item.id });
+      }
+    }
+    for (const composition of newScene.compositions) {
+      composition.children = composition.children?.filter(child => itemChildren.has(child.id));
+    }
   }
 
   private async loadJSON (url: string) {

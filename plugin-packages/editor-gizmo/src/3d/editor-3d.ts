@@ -1,5 +1,4 @@
-import { CameraController, EventEmitter, PluginSystem, math, spec, type Component, type VFXItem, type Composition, type EventEmitterListener, type InputEventKey, type InputEventMouse, type InputEventMouseButton, type InputEventMouseMotion, type MouseButton } from '@galacean/effects';
-import { ModelCameraComponent, ModelLightComponent } from '@galacean/effects-plugin-model';
+import { BillboardComponent, EventEmitter, PluginSystem, math, spec, type Renderer, type VFXItem, type Composition, type EventEmitterListener, type InputEventKey, type InputEventMouse, type InputEventMouseButton, type InputEventMouseMotion, type MouseButton } from '@galacean/effects';
 import { Control, FocusMode, MouseFilter, type ControlEvent } from '@galacean/effects-plugin-gui';
 import type { Selection } from '../2d/selection/selection';
 import type { Editor } from '../editor';
@@ -13,12 +12,9 @@ import { TransformGizmo, type PivotType, type TransformSpace, type TransformActi
 import { ViewportCamera } from './viewport/cameras/viewport-camera';
 import type { ViewportCameraEvent } from './viewport/cameras/viewport-camera-types';
 import { DirectionGizmo } from './gizmo/direction-gizmo';
-import { transformGizmoStyle } from './gizmo/gizmo-settings';
+import { color, transformGizmoStyle } from './gizmo/gizmo-settings';
 import { SelectionOutlineRendererFeature } from './rendering/selection-outline';
 import type { EditorGizmoPlugin } from './editor-gizmo-plugin';
-import type { ComponentGizmo } from './gizmo/component-gizmo';
-import { CameraGizmo } from './gizmo/camera-gizmo';
-import { LightGizmo } from './gizmo/light-gizmo';
 
 export type ViewportTool = TransformMode | 'camera';
 
@@ -64,7 +60,6 @@ interface PointerCapture {
 export class Editor3D extends Control {
   readonly snapSettings: TransformSnapSettings = { rotation: 15, scale: 1, rotationEnabled: false, scaleEnabled: false };
   readonly gizmos: Gizmo3D[] = [];
-  readonly componentGizmos = new Map<Component, ComponentGizmo>();
   readonly transformGizmo: TransformGizmo;
   readonly viewportCamera: ViewportCamera;
   readonly directionGizmo: DirectionGizmo;
@@ -76,6 +71,7 @@ export class Editor3D extends Control {
   private readonly offSelectionChange: () => void;
   private offCameraUpdate?: () => void;
   private capture?: PointerCapture;
+  private hoveredItem?: VFXItem;
   private readonly gizmoEvents = new EventEmitter<Editor3DEvents>();
   readonly emit: EventEmitter<Editor3DInteractionEvents>['emit'] = this.gizmoEvents.emit;
 
@@ -196,35 +192,50 @@ export class Editor3D extends Control {
   /** @internal Keep the visible handles and their hit regions current between frames. */
   updateGizmos (): void {
     if (!this.enabled || this.isDisposed) { return; }
-    this.syncComponentGizmos();
+    this.updateBillboards();
     this.gizmos.forEach(gizmo => gizmo.update());
     this.directionGizmo.updateDrawing();
   }
 
-  private syncComponentGizmos (): void {
+  /** Update marker projections and highlighting for drawing and picking. */
+  updateBillboards (): void {
     const composition = this.composition;
-    const components = new Set<Component>();
 
-    if (composition) {
-      const plugin = PluginSystem.getPlugins().find(plugin => plugin.name === 'editor-gizmo') as EditorGizmoPlugin;
-      const textures = plugin.getIconTextures(composition);
+    if (!composition) { return; }
+    const plugin = PluginSystem.getPlugins().find(plugin => plugin.name === 'editor-gizmo') as EditorGizmoPlugin;
+    const textures = plugin.getIconTextures(composition);
+    const size = this.viewportSize;
+    const selected = this.selectedItems;
 
-      for (const item of composition.items) {
-        for (const component of item.components) {
-          if (!(component instanceof ModelLightComponent || component instanceof ModelCameraComponent || component instanceof CameraController)) { continue; }
-          components.add(component);
-          if (!this.componentGizmos.has(component)) {
-            this.componentGizmos.set(component, component instanceof ModelLightComponent
-              ? new LightGizmo(this, component, textures.get('light')!)
-              : new CameraGizmo(this, component, textures.get('camera')!));
-          }
+    for (const item of composition.items) {
+      for (const component of item.getComponents(BillboardComponent)) {
+        if (!component.isActiveAndEnabled) { continue; }
+        component.updateForView(composition.camera, size);
+        let highlighted = false;
+
+        for (let parent: VFXItem | undefined = item; parent; parent = parent.parent) {
+          highlighted ||= selected.includes(parent) || parent === this.hoveredItem;
         }
+        component.color.copyFrom(highlighted ? math.Vector3.fromArray(color.hoverColor) : math.Vector3.ONE);
+        component.material.setTexture('_Icon', textures.get(component.icon)!);
       }
     }
-    for (const [component, gizmo] of this.componentGizmos) {
-      if (!components.has(component)) {
-        gizmo.dispose();
-        this.componentGizmos.delete(component);
+  }
+
+  drawComponentVisualizers (renderer: Renderer): void {
+    const selected = this.selectedItems;
+
+    for (const item of this.composition!.items) {
+      let visible = true;
+      let isSelected = false;
+
+      for (let parent: VFXItem | undefined = item; parent; parent = parent.parent) {
+        visible &&= parent.isActive && parent.isVisible;
+        isSelected ||= selected.includes(parent);
+      }
+      if (!visible || !isSelected) { continue; }
+      for (const component of item.components) {
+        this.editor.getComponentVisualizer(component)?.drawVisualization(component, renderer);
       }
     }
   }
@@ -239,10 +250,13 @@ export class Editor3D extends Control {
     const candidates = new Set(this.getSelectionCandidates());
     const hits: { item: VFXItem, position: math.Vector3 }[] = composition.hitTest(ndc.x, ndc.y, true, { skip: item => !item.isVisible });
 
-    for (const [component, gizmo] of this.componentGizmos) {
-      const position = gizmo.hitTest(point);
+    for (const item of composition.items) {
+      for (const billboard of item.getComponents(BillboardComponent)) {
+        if (!billboard.enabled) { continue; }
+        const position = billboard.hitTest(point, composition.camera, this.viewportSize);
 
-      if (position) { hits.push({ item: component.item, position }); }
+        if (position) { hits.push({ item, position }); }
+      }
     }
     let nearest: { item: VFXItem, position: math.Vector3 } | undefined;
     let distance = Infinity;
@@ -250,7 +264,14 @@ export class Editor3D extends Control {
     for (const hit of hits) {
       let item: VFXItem | undefined = hit.item;
 
-      while (item && !candidates.has(item)) { item = item.parent; }
+      while (item && !candidates.has(item)) {
+        if (!item.isActive || !item.isVisible) {
+          item = undefined;
+
+          break;
+        }
+        item = item.parent;
+      }
       const depth = origin.distanceSquared(hit.position);
 
       if (item && depth <= distance) {
@@ -415,9 +436,7 @@ export class Editor3D extends Control {
 
     this.transformGizmo.hover(position);
     this.directionGizmo.hover(position);
-    const item = position && this.hitTestItem(position)?.item;
-
-    this.componentGizmos.forEach(gizmo => gizmo.hover(item));
+    this.hoveredItem = position ? this.hitTestItem(position)?.item : undefined;
   }
 
   override onMouseWheel (event: InputEventMouseButton): void {
@@ -471,7 +490,6 @@ export class Editor3D extends Control {
   }
 
   override update (deltaTime: number): void {
-    this.syncComponentGizmos();
     this.gizmos.forEach(gizmo => gizmo.update(deltaTime));
     this.directionGizmo.updateDrawing();
     super.update(deltaTime);
@@ -496,13 +514,13 @@ export class Editor3D extends Control {
     this.boxSelection.cancel();
     this.transformGizmo.hover();
     this.directionGizmo.hover();
-    this.componentGizmos.forEach(gizmo => gizmo.hover());
+    this.hoveredItem = undefined;
   }
 
   override onMouseLeave (): void {
     this.transformGizmo.hover();
     this.directionGizmo.hover();
-    this.componentGizmos.forEach(gizmo => gizmo.hover());
+    this.hoveredItem = undefined;
   }
 
   override onLostFocus (): void { this.cancel('focus-lost'); }
@@ -516,6 +534,5 @@ export class Editor3D extends Control {
     this.activeGizmo = undefined;
     for (const gizmo of this.gizmos.slice()) { gizmo.dispose(); }
     this.gizmos.length = 0;
-    this.componentGizmos.clear();
   }
 }

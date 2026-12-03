@@ -5,7 +5,6 @@ import type {
   GLTFLight,
   GLTFImage,
   GLTFTexture,
-  GLTFCamera,
   GLTFAnimation,
 } from '@vvfx/resource-detection';
 import type { CubeImage } from '@vvfx/resource-detection/dist/src/gltf-tools/gltf-image-based-light';
@@ -13,7 +12,7 @@ import type { spec, TextureSourceOptions, Texture, Geometry } from '@galacean/ef
 import type {
   ModelAnimationOptions,
   ModelMaterialOptions,
-  ModelLightComponentData, ModelCameraComponentData,
+  ModelLightComponentData,
 } from '../index';
 
 /**
@@ -67,19 +66,6 @@ export interface LoadSceneResult {
   },
 }
 
-export interface ModelCamera {
-  fov: number,
-  near: number,
-  far: number,
-  clipMode: spec.CameraClipMode,
-  //
-  name: string,
-  position: spec.vec3,
-  rotation: spec.vec3,
-  duration: number,
-  endBehavior: spec.EndBehavior,
-}
-
 export interface ModelLight {
   lightType: spec.LightType,
   color: spec.ColorData,
@@ -112,16 +98,12 @@ export interface Loader {
 
   processLightComponentData (light: ModelLightComponentData): void,
 
-  processCameraComponentData (camera: ModelCameraComponentData): void,
-
   processMaterialData (material: spec.MaterialData): void,
 
   processTextureOptions (options: TextureSourceOptions, isBaseColor: boolean, image?: ModelImageLike): void,
 
   // for old scene compatibility
   processLight (lights: GLTFLight[], fromGLTF: boolean): void,
-
-  processCamera (cameras: GLTFCamera[], fromGLTF: boolean): void,
 
   processMaterial (materials: GLTFMaterial[], fromGLTF: boolean): void,
 

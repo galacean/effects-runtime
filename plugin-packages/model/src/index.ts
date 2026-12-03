@@ -12,15 +12,12 @@ export const version = __VERSION__;
 
 export type BaseTransform = spec.BaseItemTransform;
 export type ModelBaseItem = spec.BaseItem;
-export type ModelItemCamera = spec.ModelCameraItem;
 export type ModelItemLight = spec.ModelLightItem;
-export type ModelCameraContent = spec.ModelCameraContent;
 export type ModelLightContent = spec.ModelLightContent;
 export type ModelTextureTransform = spec.ModelTextureTransform;
 export type ModelItemBoundingBox = spec.ModelItemBoundingBox;
 export type ModelItemBoundingSphere = spec.ModelItemBoundingSphere;
 export type ModelItemBounding = spec.ModelItemBounding;
-export type ModelCameraOptions = spec.ModelCameraOptions;
 export type ModelLightBaseOptions = spec.ModelLightBaseOptions;
 export type ModelLightPointOptions = spec.ModelLightPointOptions;
 export type ModelLightSpotOptions = spec.ModelLightSpotOptions;
@@ -48,7 +45,6 @@ export type ModelMeshPrimitiveData = spec.PrimitiveData;
 export type ModelMeshComponentData = spec.ModelMeshComponentData;
 export type ModelLightType = spec.LightType;
 export type ModelLightComponentData = spec.ModelLightComponentData;
-export type ModelCameraComponentData = spec.ModelCameraComponentData;
 export interface ModelSkyboxComponentData extends spec.ComponentData {
   renderable: boolean,
   intensity: number,
@@ -58,7 +54,6 @@ export interface ModelSkyboxComponentData extends spec.ComponentData {
 }
 export type AnimationComponentData = spec.AnimationComponentData;
 
-export * from './gesture';
 export * from './gltf';
 export * from './plugin';
 export * from './runtime';

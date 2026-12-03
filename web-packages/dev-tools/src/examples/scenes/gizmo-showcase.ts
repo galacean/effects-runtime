@@ -49,12 +49,7 @@ export function addGizmoShowcase (scene: spec.JSONScene): void {
     id: generateGUID(), dataType: spec.DataType.CameraController, enabled: false,
     options: { fov: 35, near: 0.1, far: 100, clipMode: spec.CameraClipMode.portrait },
   };
-  const modelCamera: Omit<spec.ModelCameraComponentData, 'item'> = {
-    id: generateGUID(), dataType: spec.DataType.CameraComponent, enabled: false,
-    fov: 50, aspect: 16 / 9, near: 0.1, far: 100, clipMode: spec.CameraClipMode.portrait,
-  };
 
   // Keep authored cameras visible in the editor without taking over the scene view.
   add('Scene Camera', spec.ItemType.camera, [-11, 3.5, 2], [0, 0, 0], sceneCamera);
-  add('Model Camera', spec.ItemType.camera, [11, 3.5, 2], [0, 0, 0], modelCamera);
 }

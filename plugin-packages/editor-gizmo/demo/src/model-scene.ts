@@ -14,11 +14,10 @@ export async function loadModelScene (player: Player, wireframeOnly = false): Pr
   const radius = bounds.getBoundingSphere(new math.Sphere()).radius;
   const position = bounds.getCenter(new math.Vector3()).add(new math.Vector3(0, 0, radius * 3));
 
-  loader.addCamera({
-    name: 'extra-camera', position: position.toArray(), rotation: [0, 0, 0],
+  loader.composition.camera = {
+    position: position.toArray(), rotation: [0, 0, 0],
     near: 0.1, far: 1000, fov: 45, clipMode: spec.CameraClipMode.landscape,
-    duration: 99999, endBehavior: spec.EndBehavior.restart,
-  });
+  };
   loader.addLight({
     name: 'main-light', lightType: spec.LightType.directional, color: { r: 1, g: 1, b: 1, a: 1 }, intensity: 2,
     position: [0, 0, 0], rotation: [45, 45, 0], scale: [1, 1, 1], duration: 99999, endBehavior: spec.EndBehavior.restart,

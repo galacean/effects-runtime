@@ -1,6 +1,26 @@
 import * as spec from '@galacean/effects-specification';
 import { glContext } from '../gl';
-import type { Material } from './material';
+import { Material } from './material';
+import type { Engine } from '../engine';
+import visualizationVertex from '../shader/visualization.vert.glsl';
+import visualizationFragment from '../shader/visualization.frag.glsl';
+
+export function createVisualizationMaterial (engine: Engine, billboard = false): Material {
+  const material = Material.create(engine, { shader: {
+    name: billboard ? 'Billboard' : 'Visualization', vertex: visualizationVertex, fragment: visualizationFragment,
+    macros: billboard ? [['BILLBOARD', true]] : [],
+  } });
+
+  material.depthTest = true;
+  material.depthFunc = glContext.LEQUAL;
+  material.depthMask = false;
+  material.stencilTest = false;
+  material.culling = false;
+  material.blending = billboard;
+  material.blendFunction = [glContext.ONE, glContext.ONE_MINUS_SRC_ALPHA, glContext.ONE, glContext.ONE_MINUS_SRC_ALPHA];
+
+  return material;
+}
 
 export function valIfUndefined<T> (val: any, def: T): T {
   if (val === undefined || val === null) {
