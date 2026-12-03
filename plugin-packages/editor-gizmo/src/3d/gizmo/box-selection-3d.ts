@@ -1,4 +1,4 @@
-import { math, MouseButton, RendererComponent, type VFXItem, type InputEventMouseButton, type InputEventMouseMotion } from '@galacean/effects';
+import { BillboardComponent, math, MouseButton, RendererComponent, type VFXItem, type InputEventMouseButton, type InputEventMouseMotion } from '@galacean/effects';
 import type { Point2 } from '../../math/types';
 import type { Editor3D } from '../editor-3d';
 
@@ -97,13 +97,10 @@ export class BoxSelection3D {
         candidate = candidate.parent;
       }
       if (!candidate || hits.has(candidate)) { continue; }
-      const geometryHit = item.getComponents(RendererComponent).some(renderer => renderer.enabled
+      const geometryHit = item.getComponents(RendererComponent).some(renderer => renderer.enabled && !renderer.isVisualizationComponent
         && this.intersectsFrustum(renderer.getBoundingBox(), renderer.transform.getWorldMatrix(), viewProjection, planes));
-      const iconHit = item.components.some(component => {
-        const gizmo = this.viewport.componentGizmos.get(component);
-
-        return gizmo?.visible && this.intersectsFrustum(gizmo.iconBounds, gizmo.iconMatrix, viewProjection, planes);
-      });
+      const iconHit = item.getComponents(BillboardComponent).some(component => component.enabled
+        && this.intersectsFrustum(component.bounds, component.worldMatrix, viewProjection, planes));
 
       if (geometryHit || iconHit) {
         hits.add(candidate);

@@ -450,7 +450,7 @@ export class FrameTitle {
             vec4 texel = texture2D(_MainTex, vUV);
             float alpha = texel.a * _Color.a;
             vec3 rgb = texel.rgb * _Color.rgb * mix(_Color.a, alpha, _IsIcon);
-            #ifndef OUTPUT_GAMMA_SPACE
+            #ifdef OUTPUT_LINEAR_SPACE
             if (alpha > 0.0) {
               rgb = sRGBToLinear(rgb / alpha) * alpha;
             }

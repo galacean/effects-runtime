@@ -9,10 +9,10 @@ import {
   DestroyOptions, loadImage, PLAYER_OPTIONS_ENV_EDITOR, GLSLVersion, VertexElementType,
 } from '@galacean/effects';
 import { deserializeGeometry } from '@galacean/effects-helper';
-import type { GLTFCamera, GLTFImage, GLTFLight, GLTFTexture } from '@vvfx/resource-detection';
+import type { GLTFImage, GLTFLight, GLTFTexture } from '@vvfx/resource-detection';
 import type {
   ModelAnimationOptions, ModelMeshOptions, ModelMaterialOptions, ModelLightOptions,
-  ModelCameraOptions, ModelSkinOptions, ModelPrimitiveOptions,
+  ModelSkinOptions, ModelPrimitiveOptions,
   ModelTextureTransform, ModelTreeOptions, ModelAnimTrackOptions, ModelMeshComponent,
 } from '../index';
 import type { PMaterialBase } from '../runtime';
@@ -535,25 +535,6 @@ export class PluginHelper {
         lightType: 'directional',
       };
     }
-  }
-
-  /**
-   * 创建 3D 相机参数，从 glTF 相机参数
-   * @param camera - glTF 相机参数
-   * @returns 3D 相机参数
-   */
-  static createCameraOptions (camera: GLTFCamera): ModelCameraOptions | undefined {
-    if (camera.perspective === undefined) { return; }
-
-    const p = camera.perspective;
-    const options: ModelCameraOptions = {
-      near: p.znear,
-      far: p.zfar ?? 1000,
-      fov: p.yfov,
-      clipMode: 0,
-    };
-
-    return options;
   }
 
   /**
@@ -2120,19 +2101,6 @@ export class CheckerHelper {
     }
 
     if (!this.checkBooleanUndef(v.hide)) { console.error(`Invalid mesh hide ${v.hide}, ${this.stringify(v)}.`); }
-  }
-
-  /**
-   * 检查 Model 插件相机参数
-   * @param v - Model 插件相机参数
-   */
-  static assertModelCameraOptions (v: ModelCameraOptions) {
-    if (!this.checkParent(v.parent)) { console.error(`Invalid camera parent ${v.parent}, ${this.stringify(v)}.`); }
-    if (!this.checkNumberUndef(v.aspect)) { console.error(`Invalid camera aspect ${v.aspect}, ${this.stringify(v)}.`); }
-    if (!this.checkPositive(v.near)) { console.error(`Invalid camera near ${v.near}, ${this.stringify(v)}.`); }
-    if (!this.checkPositive(v.far) || v.far <= v.near) { console.error(`Invalid camera far ${v.far}, ${this.stringify(v)}.`); }
-    if (!this.checkPositive(v.fov)) { console.error(`Invalid camera fov ${v.fov}, ${this.stringify(v)}.`); }
-    if (!this.checkNumber01(v.clipMode)) { console.error(`Invalid camera clipMode ${v.clipMode}, ${this.stringify(v)}.`); }
   }
 
   /**

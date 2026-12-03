@@ -4,7 +4,7 @@ import type { EditorIcon } from '../../ui/icons/control-icons';
 const COMPONENT_ICONS: Readonly<Record<string, EditorIcon>> = {
   SpriteComponent: 'sprite', TextComponent: 'text', RichTextComponent: 'text',
   ShapeComponent: 'sceneComponent', ParticleSystem: 'particle', ParticleSystemRenderer: 'particle',
-  CompositionComponent: 'sequence', CameraController: 'cameraActor', CameraComponent: 'cameraActor',
+  CompositionComponent: 'sequence', CameraController: 'cameraActor',
   LightComponent: 'light', MeshComponent: 'mesh', SkyboxComponent: 'world', SpineComponent: 'skeleton',
   VideoComponent: 'video', AudioComponent: 'audio', InteractComponent: 'hand',
   PostProcessVolume: 'view', TreeComponent: 'sources', UIControl: 'sceneComponent',

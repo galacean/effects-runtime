@@ -1,10 +1,10 @@
 /* eslint-disable padding-line-between-statements */
 import type { Geometry, VertexBuffer, SphericalPolynomial } from '@galacean/effects';
 import { AssetManager, Player, Texture, spec, math, Engine, Material, SceneLoader, TextureSourceType } from '@galacean/effects';
-import type { ModelCameraComponent, ModelLightComponent, ModelSkyboxComponent } from '@galacean/effects-plugin-model';
+import type { ModelLightComponent, ModelSkyboxComponent } from '@galacean/effects-plugin-model';
 import {
   PEntity, PObject, PLightType, PMaterialType, PObjectType, PTransform, PCamera, PLight,
-  PSkybox, PCameraManager, PLightManager, PMaterialPBR, PMaterialUnlit, RayBoxTesting,
+  PSkybox, PLightManager, PMaterialPBR, PMaterialUnlit, RayBoxTesting,
   RayTriangleTesting, JSONConverter, AnimationComponent, ModelMeshComponent,
 } from '@galacean/effects-plugin-model';
 import { LoaderImplEx } from '../../src/helper';
@@ -316,21 +316,15 @@ describe('渲染插件单测', function () {
     const params1 = {
       id: '1',
       item: { id: '1' },
-      dataType: spec.DataType.CameraComponent,
-      type: spec.CameraType.perspective,
       aspect: 2,
       near: 0.01,
       far: 996,
       fov: 35,
       clipMode: 0,
     };
-    const owner1 = {
-      transform: {
-        position: [3.21, 6.54, 9.87],
-        rotation: [-27, 69, 35],
-      },
-    } as any as ModelCameraComponent;
-    const camera1 = new PCamera('camera1', 800, 600, params1, owner1);
+    const camera1 = new PCamera('camera1', 800, 600, params1);
+    camera1.transform.fromEffectsTransform({ position: [3.21, 6.54, 9.87], rotation: [-27, 69, 35] });
+    camera1.update();
     expect(camera1.name).to.eql('camera1');
     expect(camera1.type).to.eql(PObjectType.camera);
     expect(camera1.width).to.eql(800);
@@ -370,20 +364,14 @@ describe('渲染插件单测', function () {
     const params2 = {
       id: '2',
       item: { id: '1' },
-      dataType: spec.DataType.CameraComponent,
-      type: spec.CameraType.perspective,
       near: 0.03,
       far: 1007,
       fov: 48,
       clipMode: 1,
     };
-    const owner2 = {
-      transform: {
-        position: [13.5, 33.6, 56.2],
-        rotation: [0, 45, 30],
-      },
-    } as any as ModelCameraComponent;
-    const camera2 = new PCamera('camera2', 1080, 960, params2, owner2);
+    const camera2 = new PCamera('camera2', 1080, 960, params2);
+    camera2.transform.fromEffectsTransform({ position: [13.5, 33.6, 56.2], rotation: [0, 45, 30] });
+    camera2.update();
     expect(camera2.name).to.eql('camera2');
     expect(camera2.type).to.eql(PObjectType.camera);
     expect(camera2.width).to.eql(1080);
@@ -417,54 +405,6 @@ describe('渲染插件单测', function () {
         0, 2.5267913341522217, 0, 0,
         0, 0, -1.0000596046447754, -1,
         0, 0, -0.060001786798238754, 0,
-      ][i]).closeTo(v, 1e-6);
-    });
-    //=======================================
-    const cameraManager = new PCameraManager();
-    cameraManager.initial(1024, 768);
-    cameraManager.remove(0);
-    const cam1 = cameraManager.insert('camera1', params1);
-    const cam2 = cameraManager.insert('camera2', params2);
-    expect(cameraManager.getDefaultCamera()).not.eql(cam1);
-    expect(cameraManager.getDefaultCamera()).not.eql(cam2);
-    expect(cameraManager.getDefaultCamera()).to.eql(cameraManager.getActiveCamera());
-    expect(cameraManager.getCameraList()).to.eql([cam1, cam2]);
-    const viewportMatrix = Matrix4.IDENTITY.clone();
-    cameraManager.updateDefaultCamera(
-      45, viewportMatrix, 1, 0.001, 606,
-      new Vector3(30.5, 100, 77),
-      Quaternion.fromAxisAngle(new Vector3(10, -15, 33), 0.3),
-      0,
-    );
-    const acam = cameraManager.getActiveCamera();
-    expect(acam.width).to.eql(1024);
-    expect(acam.height).to.eql(768);
-    expect(acam.farPlane).to.eql(606);
-    expect(acam.nearPlane).to.eql(0.001);
-    expect(acam.fov).to.eql(45);
-    expect(acam.clipMode).to.eql(0);
-    expect(acam.aspect).to.eql(1);
-    acam.position.toArray().forEach((v, i) => {
-      expect([30.5, 100, 77][i]).closeTo(v, 1e-5);
-    });
-    expect(acam.scale.toArray()).to.eql([1, 1, 1]);
-    acam.rotation.toArray().forEach((v, i) => {
-      expect([0.03974081203341484, -0.05961121991276741, 0.1311446875333786, 0.9887710809707642][i]).closeTo(v, 1e-6);
-    });
-    acam.viewMatrix.toArray().forEach((v, i) => {
-      expect([
-        0.9584951400756836, -0.2640821635723114, -0.10746011137962341, 0,
-        0.254606157541275, 0.962443470954895, -0.09422452002763748, 0,
-        0.1283072978258133, 0.06295374035835266, 0.9897343516349792, -0,
-        -64.57437896728516, -93.03727722167969, -63.509559631347656, 1,
-      ][i]).closeTo(v, 1e-5);
-    });
-    acam.projectionMatrix.toArray().forEach((v, i) => {
-      expect([
-        2.414213562373095, 0, 0, 0,
-        0, 2.4142136573791504, 0, 0,
-        0, 0, -1.0000033378601074, -1,
-        0, 0, -0.0020000033546239138, 0,
       ][i]).closeTo(v, 1e-6);
     });
   });

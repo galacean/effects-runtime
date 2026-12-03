@@ -1,8 +1,11 @@
-import { VFXItem, type Engine } from '@galacean/effects';
+import { VFXItem, type Component, type Engine, type AbstractConstructor } from '@galacean/effects';
 import { Control, MouseFilter, UIControl } from '@galacean/effects-plugin-gui';
+import { ModelLightComponent } from '@galacean/effects-plugin-model';
 import { Editor2D } from './2d/editor-2d';
 import { Selection } from './2d/selection/selection';
 import { Editor3D } from './3d/editor-3d';
+import type { ComponentVisualizer } from './3d/visualizers/component-visualizer';
+import { LightComponentVisualizer } from './3d/visualizers/light-component-visualizer';
 
 export type EditorMode = '2d' | '3d';
 
@@ -12,6 +15,7 @@ export class Editor {
   readonly selection: Selection;
   readonly editor2D: Editor2D;
   readonly editor3D: Editor3D;
+  private readonly componentVisualizers = new Map<object, ComponentVisualizer>();
   private activeEditor: Editor2D | Editor3D;
 
   constructor (readonly engine: Engine) {
@@ -22,6 +26,7 @@ export class Editor {
     this.rootItem = new VFXItem(engine);
     this.rootItem.addComponent(UIControl).control = rootControl;
     this.selection = new Selection(engine);
+    this.registerComponentVisualizer(ModelLightComponent, new LightComponentVisualizer(engine));
     this.editor2D = rootControl.addChild(new Editor2D(this));
     this.editor3D = rootControl.addChild(new Editor3D(this));
     this.editor3D.setActive(false);
@@ -44,7 +49,25 @@ export class Editor {
     this.activeEditor.setActive(true);
   }
 
+  registerComponentVisualizer<T extends Component> (type: AbstractConstructor<T>, visualizer: ComponentVisualizer<T>): void {
+    this.componentVisualizers.get(type.prototype)?.dispose();
+    this.componentVisualizers.set(type.prototype, visualizer);
+  }
+
+  getComponentVisualizer (component: Component): ComponentVisualizer | undefined {
+    let prototype: object | null = Object.getPrototypeOf(component);
+
+    while (prototype) {
+      const visualizer = this.componentVisualizers.get(prototype);
+
+      if (visualizer) { return visualizer; }
+      prototype = Object.getPrototypeOf(prototype);
+    }
+  }
+
   dispose (): void {
     this.rootItem.dispose();
+    this.componentVisualizers.forEach(visualizer => visualizer.dispose());
+    this.componentVisualizers.clear();
   }
 }

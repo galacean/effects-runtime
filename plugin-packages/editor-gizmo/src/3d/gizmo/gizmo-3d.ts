@@ -1,7 +1,7 @@
 import type { InputEventKey, InputEventMouseButton, InputEventMouseMotion, Renderer } from '@galacean/effects';
 import type { Editor3D } from '../editor-3d';
 
-/** Shared lifecycle for viewport tools and scene helpers. */
+/** Shared lifecycle for viewport tools and the grid. */
 export abstract class Gizmo3D {
   visible = true;
 

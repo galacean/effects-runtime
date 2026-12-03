@@ -3,13 +3,14 @@ import type {
 } from '@galacean/effects';
 import {
   HitTestType, Behaviour, RendererComponent, Texture, VFXItem, effectsClass, spec, AnimationClip, math,
+  ArrowComponent, BillboardComponent, PLAYER_OPTIONS_ENV_EDITOR,
 } from '@galacean/effects';
 import type {
-  ModelCameraComponentData, ModelItemBounding, ModelLightComponentData,
+  ModelItemBounding, ModelLightComponentData,
   ModelMeshComponentData, ModelSkyboxComponentData, AnimationComponentData,
 } from '../index';
-import type { PSceneManager, Euler, Ray, Vector2 } from '../runtime';
-import { PCamera, PLight, PMesh, PSkybox, Vector3 } from '../runtime';
+import type { PSceneManager, Ray, Vector2 } from '../runtime';
+import { PLight, PMesh, PSkybox, Vector3 } from '../runtime';
 import { SKYBOX_RENDER_GROUP } from '../runtime/skybox-renderer-feature';
 import { RayIntersectsBoxWithRotation } from '../utility';
 import { getSceneManager } from './model-plugin';
@@ -266,6 +267,8 @@ export class ModelMeshComponent extends RendererComponent {
  */
 @effectsClass(spec.DataType.SkyboxComponent)
 export class ModelSkyboxComponent extends RendererComponent {
+  private billboard?: BillboardComponent;
+
   /**
    * 内部天空盒对象
    */
@@ -302,6 +305,11 @@ export class ModelSkyboxComponent extends RendererComponent {
     this.createContent();
     this.priority = this.item.renderOrder;
     this.setVisible(true);
+    if (this.engine.env === PLAYER_OPTIONS_ENV_EDITOR) {
+      this.billboard = this.item.addComponent(BillboardComponent);
+      this.billboard.isVisualizationComponent = true;
+      this.billboard.icon = 'skybox';
+    }
   }
 
   override onEnable (): void {
@@ -327,6 +335,8 @@ export class ModelSkyboxComponent extends RendererComponent {
   }
 
   override onDestroy (): void {
+    this.billboard?.dispose();
+    this.billboard = undefined;
     this.content?.dispose();
   }
 
@@ -371,6 +381,9 @@ export class ModelSkyboxComponent extends RendererComponent {
  */
 @effectsClass(spec.DataType.LightComponent)
 export class ModelLightComponent extends Behaviour {
+  private billboard?: BillboardComponent;
+  private arrow?: ArrowComponent;
+
   /**
    * 内部灯光对象
    */
@@ -392,9 +405,51 @@ export class ModelLightComponent extends Behaviour {
     }
   }
 
-  /**
-   * 组件开始，需要创建内部对象和添加到场景管理器中
-   */
+  override onAwake (): void {
+    if (this.engine.env !== PLAYER_OPTIONS_ENV_EDITOR) { return; }
+    this.billboard = this.item.addComponent(BillboardComponent);
+    this.billboard.isVisualizationComponent = true;
+    this.updateVisualization();
+  }
+
+  override onEnable (): void {
+    this.updateArrowColor();
+  }
+
+  override onDisable (): void {
+    this.updateArrowColor();
+  }
+
+  private updateArrowColor (): void {
+    if (!this.arrow || !this.data) { return; }
+    if (!this.enabled) {
+      this.arrow.color.set(135 / 255, 116 / 255, 50 / 255);
+
+      return;
+    }
+    const color = this.content?.color ?? new math.Vector3(this.data.color.r, this.data.color.g, this.data.color.b);
+
+    this.arrow.color.set(math.Color.linearToGamma(color.x), math.Color.linearToGamma(color.y), math.Color.linearToGamma(color.z));
+  }
+
+  private updateVisualization (): void {
+    if (!this.billboard || !this.data) { return; }
+    this.billboard.icon = 'light-' + this.data.lightType;
+    if (this.data.lightType === spec.LightType.directional || this.data.lightType === spec.LightType.spot) {
+      this.arrow ??= this.item.addComponent(ArrowComponent);
+      this.arrow.isVisualizationComponent = true;
+      this.updateArrowColor();
+    } else {
+      this.arrow?.dispose();
+      this.arrow = undefined;
+    }
+  }
+
+  override onApplyAnimationProperties (): void {
+    this.updateVisualization();
+  }
+
+  /** 组件开始时创建运行时对象并添加到场景管理器。 */
   override onStart (): void {
     this.createContent();
     const scene = getSceneManager(this);
@@ -409,14 +464,21 @@ export class ModelLightComponent extends Behaviour {
    */
   override onUpdate (dt: number): void {
     this.content.update();
+    this.updateArrowColor();
   }
 
   /**
    * 组件销毁
    */
   override onDestroy (): void {
-    getSceneManager(this)?.removeItem(this.content);
-    this.content.dispose();
+    this.billboard?.dispose();
+    this.arrow?.dispose();
+    this.billboard = undefined;
+    this.arrow = undefined;
+    if (this.content) {
+      getSceneManager(this)?.removeItem(this.content);
+      this.content.dispose();
+    }
   }
 
   /**
@@ -427,6 +489,7 @@ export class ModelLightComponent extends Behaviour {
     super.fromData(data);
 
     this.data = data;
+    this.updateVisualization();
   }
 
   /**
@@ -453,115 +516,6 @@ export class ModelLightComponent extends Behaviour {
    */
   getVisible (): boolean {
     return this.content?.visible ?? false;
-  }
-}
-
-/**
- * 插件相机组件类，支持 3D 相机能力
- * @since 2.0.0
- */
-@effectsClass(spec.DataType.CameraComponent)
-export class ModelCameraComponent extends Behaviour {
-  /**
-   * 内部相机对象
-   */
-  content: PCamera;
-  /**
-   * 参数
-   */
-  data?: ModelCameraComponentData;
-  /**
-   * 构造函数，只保存传入参数，不在这里创建内部对象
-   * @param engine - 引擎
-   * @param data - Mesh 参数
-   */
-  constructor (engine: Engine, data?: ModelCameraComponentData) {
-    super(engine);
-    if (data) {
-      this.fromData(data);
-    }
-  }
-
-  /**
-   * 组件开始，需要创建内部对象和添加到场景管理器中
-   */
-  override onStart (): void {
-    this.createContent();
-    const scene = getSceneManager(this);
-
-    scene?.addItem(this.content);
-    this.updateMainCamera();
-  }
-
-  /**
-   * 组件更新，更新内部对象状态
-   * @param dt - 更新间隔
-   */
-  override onUpdate (dt: number): void {
-    this.content.update();
-    this.updateMainCamera();
-  }
-
-  /**
-   * 组件销毁
-   */
-  override onDestroy (): void {
-    this.content?.dispose();
-  }
-
-  /**
-   * 反序列化，记录传入参数
-   * @param data - 组件参数
-   */
-  override fromData (data: ModelCameraComponentData): void {
-    super.fromData(data);
-
-    this.data = data;
-  }
-
-  /**
-   * 创建内部对象
-   */
-  createContent () {
-    if (this.data) {
-      const cameraData = this.data;
-
-      const width = this.engine.renderer.getWidth();
-      const height = this.engine.renderer.getHeight();
-
-      this.content = new PCamera(this.item.name, width, height, cameraData, this);
-    }
-  }
-
-  /**
-   * 更新合成主相机，更加当前相机元素状态
-   */
-  updateMainCamera () {
-    this.content.matrix = this.transform.getWorldMatrix();
-    const composition = this.item.composition;
-
-    if (composition) {
-      composition.camera.near = this.content.nearPlane;
-      composition.camera.far = this.content.farPlane;
-      composition.camera.fov = this.content.fov;
-
-      composition.camera.setTransform(this.transform);
-    }
-  }
-
-  /**
-   * 设置变换
-   * @param position - 位置
-   * @param rotation - 旋转
-   */
-  setTransform (position?: Vector3, rotation?: Euler): void {
-    if (position) {
-      this.transform.setPosition(position.x, position.y, position.z);
-    }
-    if (rotation) {
-      this.transform.setRotation(rotation.x, rotation.y, rotation.z);
-    }
-    this.updateMainCamera();
   }
 }
 

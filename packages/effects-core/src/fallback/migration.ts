@@ -839,14 +839,21 @@ export function version37Migration (json: spec.JSONScene): spec.JSONScene {
 }
 
 /**
- * 3.9 数据适配：迁移粒子发射器路径，将元素 transform 曲线转换为绝对值，并合并片段数据。
+ * 3.9 数据适配：移除旧版天空盒，迁移粒子发射器路径，将元素 transform 曲线转换为绝对值，并合并片段数据。
  * 粒子自身的生命周期曲线仍由 ParticleSystem 消费。
  * 将旧 mask 轨道遮罩改为 trackMatte，保留来源颜色绘制。
  */
 export function version38Migration (json: JSONScene): JSONScene {
+  const legacySkyboxIds = new Set(json.components
+    .filter(component => component.dataType === DataType.SkyboxComponent && !('environmentTexture' in component))
+    .map(component => component.id));
+
+  json.components = json.components.filter(component => !legacySkyboxIds.has(component.id));
+
   // 预合成引用 refId 从 item.content.options 提升到 item 顶层，
   // 将旧版嵌套的预合成引用迁移到顶层。
   for (const item of json.items) {
+    item.components = item.components.filter(component => !legacySkyboxIds.has(component.id));
     const content = item.content as { options?: { refId?: string } } | undefined;
 
     if (content?.options?.refId !== undefined) {

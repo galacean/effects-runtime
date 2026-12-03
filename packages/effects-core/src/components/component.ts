@@ -21,6 +21,9 @@ export abstract class Component extends EffectsObject {
   /** @internal */
   isDuringPlay = false;
 
+  /** Transient helper owned by a scene component and excluded from document editing. */
+  isVisualizationComponent = false;
+
   private _enabled = true;
 
   /**

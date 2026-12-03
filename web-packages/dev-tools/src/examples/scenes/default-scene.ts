@@ -1,21 +1,26 @@
 import { spec, type Engine } from '@galacean/effects';
 import { addDefaultSkyboxResources } from '../../features/scene/factories/default-skybox';
-import { createSceneItemData } from '../../features/scene/factories/scene-item-factory';
 import { createVectorStrokeScene } from './vector-stroke-scene';
 import { addMaterialShowcase } from './material-showcase';
 import { addGizmoShowcase } from './gizmo-showcase';
 
 export function createDefaultDemoScene (engine: Engine): spec.JSONScene {
   const scene = createVectorStrokeScene();
-  const composition = scene.compositions[0];
-  const { item, objects } = createSceneItemData({ type: spec.ItemType.skybox, label: 'Skybox' }, composition.duration);
 
   addDefaultSkyboxResources(scene);
-  scene.items.push(item as spec.VFXItemData);
-  scene.components.push(...objects as spec.ComponentData[]);
-  composition.children!.push({ id: item.id });
   addMaterialShowcase(scene, engine);
   addGizmoShowcase(scene);
+
+  const composition = scene.compositions[0];
+
+  composition.name = 'Gizmo & Material Gallery';
+  composition.previewSize = [1280, 960];
+  composition.camera.position = [-40, 14, 28];
+  composition.camera.rotation = [-20, 0, 0];
+  composition.camera.fov = 30;
+  composition.camera.clipMode = spec.CameraClipMode.landscape;
+  composition.camera.near = 0.1;
+  composition.camera.far = 10000;
 
   return scene;
 }

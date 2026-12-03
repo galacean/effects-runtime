@@ -8,7 +8,7 @@ import { requestResult } from '../platform/browser-storage/indexeddb';
 import { createDefaultDemoScene } from './scenes/default-scene';
 
 const EXAMPLE_SCENES = [
-  { key: 'vector-stroke', revision: 17, name: 'PBR Material Grid', create: createDefaultDemoScene },
+  { key: 'vector-stroke', revision: 18, name: 'Gizmo & Material Gallery', create: createDefaultDemoScene },
 ];
 
 interface ExampleSetting { value: string | { id: string, revision: number, updatedAt?: number } }

@@ -5,9 +5,9 @@ import {
 } from '@galacean/effects';
 import {
   CompositionCache, PTransform, PSceneManager, PCoordinate, PBRShaderGUID,
-  UnlitShaderGUID, DEG2RAD, Matrix4, Vector3,
+  UnlitShaderGUID, DEG2RAD, Vector3,
 } from '../runtime';
-import { ModelCameraComponent, ModelLightComponent, ModelMeshComponent } from './model-item';
+import { ModelLightComponent, ModelMeshComponent } from './model-item';
 import { fetchPBRShaderCode, fetchUnlitShaderCode, PluginHelper } from '../utility';
 import { SkyboxRendererFeature } from '../runtime/skybox-renderer-feature';
 
@@ -169,23 +169,7 @@ export class ModelPluginComponent extends Behaviour {
       const offset = finalHeight / Math.tan(cameraFov * 0.5 * DEG2RAD);
       const position = center.clone().add(cameraDirection.clone().multiply(offset + newSize.z));
 
-      // 更新相机的位置，主要是composition的camera数据，以及camera item数据
       composition.camera.position = position;
-      composition.items?.forEach(item => {
-        const component = item.getComponent(ModelCameraComponent);
-
-        if (component?.content) {
-          const worldMatrix = item.transform.parentTransform?.getWorldMatrix() || Matrix4.IDENTITY.clone();
-          const invWorldMatrix = worldMatrix.invert();
-          const newPosition = invWorldMatrix.transformPoint(position);
-
-          component.setTransform(newPosition);
-
-          // 正式版本不会走到这个流程，只在测试时使用
-          console.info(`Scene AABB [${sceneAABB.min.toArray()}], [${sceneAABB.max.toArray()}].`);
-          console.info(`Update camera position [${newPosition.toArray()}].`);
-        }
-      });
     }
 
     this.updateSceneCamera(composition);

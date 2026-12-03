@@ -269,18 +269,12 @@ importers:
       '@galacean/effects-plugin-editor-gizmo':
         specifier: workspace:*
         version: link:../editor-gizmo
-      '@types/hammerjs':
-        specifier: ^2.0.45
-        version: 2.0.46
       '@vvfx/resource-detection':
         specifier: ^0.12.0
         version: 0.12.0
       fpsmeter:
         specifier: ^0.3.1
         version: 0.3.1
-      hammerjs:
-        specifier: ^2.0.8
-        version: 2.0.8
 
   plugin-packages/multimedia:
     devDependencies:
@@ -1884,9 +1878,6 @@ packages:
   '@types/estree@1.0.10':
     resolution: {integrity: sha512-lTyOMnOcmRBzdCv6/4zUZCrEhV0xrqQiUZBZtVcbmLHBXKLnN8q89v/wKRF/Q0HbwVsqbIG3o5HDoFl9sduM+g==}
 
-  '@types/hammerjs@2.0.46':
-    resolution: {integrity: sha512-ynRvcq6wvqexJ9brDMS4BnBLzmr0e14d6ZJTEShTBWKymQiHwlAyGu0ZPEFI2Fh1U53F7tN9ufClWM5KvqkKOw==}
-
   '@types/keyv@3.1.4':
     resolution: {integrity: sha512-BQ5aZNSCpj7D6K2ksrRCTmKRLEpnPvWDiLPfoGyhZ++8YtiK9d/3DBKPJgry359X/P1PfruyYwvnvwFjuEiEIg==}
 
@@ -2811,10 +2802,6 @@ packages:
 
   graphemer@1.4.0:
     resolution: {integrity: sha512-EtKwoO6kxCL9WO5xipiHTZlSzBm7WLT627TqC/uVRd0HKmq8NXyebnNYxDoBi7wt8eTWrUrKXCOVaFq9x1kgag==}
-
-  hammerjs@2.0.8:
-    resolution: {integrity: sha512-tSQXBXS/MWQOn/RKckawJ61vvsDpCom87JgxiYdGwHdOa0ht0vzUWDlfioofFCRU0L+6NGDt6XzbgoJvZkMeRQ==}
-    engines: {node: '>=0.8.0'}
 
   har-schema@2.0.0:
     resolution: {integrity: sha512-Oqluz6zhGX8cyRaTQlFMPw80bSJVG2x/cFb8ZPhUILGgHka9SsokCCOQgpveePerqidZOrT14ipqfJb7ILcW5Q==}
@@ -5673,8 +5660,6 @@ snapshots:
 
   '@types/estree@1.0.10': {}
 
-  '@types/hammerjs@2.0.46': {}
-
   '@types/keyv@3.1.4':
     dependencies:
       '@types/node': 26.6.6
@@ -6822,8 +6807,6 @@ snapshots:
   graceful-fs@4.2.11: {}
 
   graphemer@1.4.0: {}
-
-  hammerjs@2.0.8: {}
 
   har-schema@2.0.0: {}
 

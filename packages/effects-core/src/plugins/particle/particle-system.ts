@@ -3,6 +3,8 @@ import { Euler, Matrix4, Vector2, Vector3 } from '@galacean/effects-math/es/core
 import type { vec3, vec4 } from '@galacean/effects-specification';
 import * as spec from '@galacean/effects-specification';
 import { Component } from '../../components';
+import { BillboardComponent } from '../../components/billboard-component';
+import { PLAYER_OPTIONS_ENV_EDITOR } from '../../constants';
 import { effectsClass } from '../../decorators';
 import type { Engine } from '../../engine';
 import type { ValueGetter } from '../../math';
@@ -144,6 +146,7 @@ export class ParticleSystem extends Component implements Maskable {
   private upDirectionWorld: Vector3 | null;
   private uvs: number[][];
   private clickedPoint: LinkNode<ParticleContent>;
+  private billboard?: BillboardComponent;
 
   private particleMeshProps: ParticleMeshProps | null = null;
   private trailMeshProps: TrailMeshProps | null = null;
@@ -159,6 +162,13 @@ export class ParticleSystem extends Component implements Maskable {
     if (props) {
       this.fromData(props);
     }
+  }
+
+  override onAwake (): void {
+    if (this.engine.env !== PLAYER_OPTIONS_ENV_EDITOR) { return; }
+    this.billboard = this.item.addComponent(BillboardComponent);
+    this.billboard.isVisualizationComponent = true;
+    this.billboard.icon = 'particle';
   }
 
   get timePassed () {
@@ -434,6 +444,8 @@ export class ParticleSystem extends Component implements Maskable {
   }
 
   override onDestroy (): void {
+    this.billboard?.dispose();
+    this.billboard = undefined;
     if (this.item && this.item.composition) {
       this.renderer?.disposeMeshes();
     }

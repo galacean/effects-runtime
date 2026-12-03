@@ -2,6 +2,7 @@ import type { Renderer, RenderingData, RenderPassDestroyOptions } from '@galacea
 import {
   COPY_VERTEX_SHADER, COPY_FRAGMENT_SHADER, glContext, Material, math,
   RenderPass, RenderPassEvent, RendererFeature, ResourceData, TextureLoadAction,
+  EDITOR_PRIMITIVES_RENDER_GROUP,
 } from '@galacean/effects';
 import type { Editor3D } from '../editor-3d';
 
@@ -78,6 +79,9 @@ class EditorPrimitivesPass extends RenderPass {
     editor.gizmos.forEach(gizmo => {
       if (gizmo.visible && !gizmo.isActive) { gizmo.draw(renderer); }
     });
+    editor.updateBillboards();
+    renderer.drawRenderers(data.renderList.groups.get(EDITOR_PRIMITIVES_RENDER_GROUP) ?? []);
+    editor.drawComponentVisualizers(renderer);
     renderer.clear({ depthAction: TextureLoadAction.clear });
     const active = editor.activeGizmo;
 

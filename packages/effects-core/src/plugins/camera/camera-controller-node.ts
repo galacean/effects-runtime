@@ -2,10 +2,16 @@ import * as spec from '@galacean/effects-specification';
 import { Component } from '../../components';
 import { effectsClass } from '../../decorators';
 import type { Engine } from '../../engine';
+import { Vector3 } from '@galacean/effects-math/es/core/vector3';
+import { PLAYER_OPTIONS_ENV_EDITOR } from '../../constants';
+import { BillboardComponent } from '../../components/billboard-component';
+import { DrawFrustumComponent } from '../../components/draw-frustum-component';
 
 @effectsClass(spec.DataType.CameraController)
 export class CameraController extends Component {
   private options: spec.CameraControllerData['options'];
+  private billboard?: BillboardComponent;
+  private frustum?: DrawFrustumComponent;
 
   constructor (
     engine: Engine,
@@ -16,6 +22,34 @@ export class CameraController extends Component {
     if (props) {
       this.fromData(props);
     }
+  }
+
+  override onAwake (): void {
+    if (this.engine.env !== PLAYER_OPTIONS_ENV_EDITOR) { return; }
+    this.billboard = this.item.addComponent(BillboardComponent);
+    this.billboard.isVisualizationComponent = true;
+    this.billboard.icon = 'camera';
+    this.frustum = this.item.addComponent(DrawFrustumComponent);
+    this.frustum.isVisualizationComponent = true;
+    this.updateDrawFrustum();
+    // Keep the editor preview current even when this camera is disabled.
+    this.engine.on('update', this.updateDrawFrustum);
+  }
+
+  private readonly updateDrawFrustum = (): void => {
+    if (!this.frustum) { return; }
+    this.frustum.fov = this.options.fov;
+    this.frustum.aspect = this.item.composition!.camera.aspect;
+    this.frustum.clipMode = this.options.clipMode ?? spec.CameraClipMode.landscape;
+    this.frustum.localMatrix.compose(this.transform.position, this.transform.getQuaternion().clone().conjugate(), Vector3.ONE);
+  };
+
+  override onDestroy (): void {
+    this.engine.off('update', this.updateDrawFrustum);
+    this.billboard?.dispose();
+    this.frustum?.dispose();
+    this.billboard = undefined;
+    this.frustum = undefined;
   }
 
   override onUpdate () {
@@ -38,5 +72,6 @@ export class CameraController extends Component {
     super.fromData(data);
 
     this.options = data.options;
+    this.updateDrawFrustum();
   }
 }

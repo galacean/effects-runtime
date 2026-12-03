@@ -379,18 +379,7 @@ describe('webgl/geometry', () => {
     const originalDrawElements = gl.drawElements;
     const offsets: number[] = [];
     const types: number[] = [];
-    const material = {
-      initialize () {},
-      setMatrix () {},
-      use () {},
-      shaderVariant: {
-        key: 'draw-start-test',
-        program: {
-          getAttributesNames: () => [],
-          getAttributeLocation: () => -1,
-        },
-      },
-    } as unknown as Material;
+    const material = createMaterialStub();
 
     gl.drawElements = ((...args) => {
       types.push(args[2]);
@@ -520,6 +509,7 @@ function createGeometry (engine: Engine): Geometry {
 
 function createMaterialStub (): Material {
   return {
+    enableMacro () {},
     initialize () {},
     setMatrix () {},
     use () {},
