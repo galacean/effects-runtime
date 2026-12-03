@@ -29,9 +29,7 @@ export type ModelAmbientLightOptions = spec.ModelAmbientLightOptions;
 export type ModelLightOptions = spec.ModelLightOptions;
 
 export type ModelItemMesh = spec.ModelMeshItem<'studio'>;
-export type ModelItemSkybox = spec.ModelSkyboxItem<'studio'>;
 export type ModelMeshContent = spec.ModelMeshItemContent<'studio'>;
-export type ModelSkyboxContent = spec.SkyboxContent<'studio'>;
 export type ModelMeshOptions = spec.ModelMeshOptions<'studio'>;
 export type ModelSkinOptions = spec.SkinOptions<'studio'>;
 export type ModelPrimitiveOptions = spec.PrimitiveOptions<'studio'>;
@@ -39,7 +37,6 @@ export type ModelMaterialUnlitOptions = spec.MaterialUnlitOptions<'studio'>;
 export type ModelMaterialPBROptions = spec.MaterialPBROptions<'studio'>;
 export type ModelMaterialHariOptions = spec.MaterialHairOptions<'studio'>;
 export type ModelMaterialOptions = spec.MaterialOptions<'studio'>;
-export type ModelSkyboxOptions = spec.SkyboxOptions<'studio'>;
 export type ModelTreeOptions = spec.ModelTreeOptions<'studio'>;
 export type ModelTreeContent = spec.ModelTreeContent<'studio'>;
 export type ModelAnimTrackOptions = spec.ModelAnimTrackOptions<'studio'>;
@@ -52,7 +49,13 @@ export type ModelMeshComponentData = spec.ModelMeshComponentData;
 export type ModelLightType = spec.LightType;
 export type ModelLightComponentData = spec.ModelLightComponentData;
 export type ModelCameraComponentData = spec.ModelCameraComponentData;
-export type ModelSkyboxComponentData = spec.SkyboxComponentData;
+export interface ModelSkyboxComponentData extends spec.ComponentData {
+  renderable: boolean,
+  intensity: number,
+  reflectionsIntensity: number,
+  environmentTexture: spec.DataPath,
+  backgroundIntensity?: number,
+}
 export type AnimationComponentData = spec.AnimationComponentData;
 
 export * from './gesture';

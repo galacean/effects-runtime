@@ -17,7 +17,7 @@ interface FrameInfo {
 }
 
 /** Read the completed screen output after the GUI pass. */
-class CaptureRendererFeature extends RendererFeature {
+class VideoReplayCaptureRendererFeature extends RendererFeature {
   captureFrame = () => {};
   private pass: RenderPass;
 
@@ -192,8 +192,9 @@ export function attachVideoReplayCapture (player: Player, composition: Compositi
   }
 
   const renderer = player.engine.renderer;
-  const capture = renderer.rendererFeatures.find((feature): feature is CaptureRendererFeature => feature instanceof CaptureRendererFeature)
-    ?? new CaptureRendererFeature();
+  const capture = renderer.rendererFeatures.find(
+    (feature): feature is VideoReplayCaptureRendererFeature => feature instanceof VideoReplayCaptureRendererFeature,
+  ) ?? new VideoReplayCaptureRendererFeature();
 
   renderer.addRendererFeature(capture);
   capture.captureFrame = captureRenderedFrame;

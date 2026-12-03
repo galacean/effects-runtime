@@ -9,6 +9,7 @@ import { append, column, expand, label, margin } from '../../ui/controls/layout'
 import { EditorSplitContainer } from '../../ui/controls/split-container';
 import { EditorMenuButton } from '../../ui/controls/menu';
 import { EditorToolbar } from '../../ui/controls/toolbar';
+import { setTooltip } from '../../ui/controls/tooltip';
 import { EditorIconButton } from '../../ui/icons/control-icons';
 import { EditorBreadcrumbBar } from '../../ui/controls/breadcrumb-bar';
 import type { MenuAction } from '../../ui/controls/menu';
@@ -82,11 +83,13 @@ export class AnimationGraphEditor extends EditorWindow {
     const body = column(engine), toolbar = new EditorToolbar(engine, 28);
 
     append(body, margin(engine, toolbar, 6, 4));
-    const view = append(toolbar, new EditorMenuButton(engine, 'View'));
+    const view = append(toolbar, new EditorMenuButton(engine, ''));
 
-    view.iconName = 'view'; view.showArrow = true;
+    view.iconName = 'view'; view.showArrow = true; setTooltip(view, 'View options');
     view.actions = () => [{ label: 'Parameters Panel', checked: this.parametersPanel.visible, action: () => { this.parametersPanel.visible = !this.parametersPanel.visible; } }, { label: 'Details Panel', checked: this.details.visible, action: () => { this.details.visible = !this.details.visible; } }];
-    const compile = append(toolbar, new EditorIconButton(engine, 'check', 'Compile'));
+    const compile = append(toolbar, new EditorIconButton(engine, 'check'));
+
+    compile.iconSize = 20; setTooltip(compile, 'Compile');
 
     compile.on('pressed', () => {
       if (!this.currentVFXItem) { return; }

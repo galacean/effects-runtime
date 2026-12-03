@@ -20,11 +20,6 @@
 #endif
 
 
-#ifdef USE_HDR
-#extension GL_OES_texture_float : enable
-#extension GL_OES_texture_float_linear : enable
-#endif
-
 #ifdef GL_FRAGMENT_PRECISION_HIGH
   precision highp float;
 #else
@@ -33,7 +28,7 @@
 
 
 #include <extensions.frag.glsl>
-#include <tone-mapping.frag.glsl>
+#include "../../../../../../packages/effects-core/src/shader/color-space.glsl"
 #include <textures.vert.glsl>
 #include <functions.frag.glsl>
 #include <shadow-common.vert.glsl>
@@ -137,67 +132,75 @@ struct MaterialInfo
     }
 #endif
 
-#ifdef IRRADIANCE_COEFFICIENTS
-vec3 getIrradiance( vec3 norm, SHCoefficients c ) {
-    float x = norm.x;
-    float y = norm.y;
-    float z = norm.z;
-    float c1 = 0.429043;
-    float c2 = 0.511664;
-    float c3 = 0.743125;
-    float c4 = 0.886227;
-    float c5 = 0.247708;
-    vec3 irradiance =
-    c1 * c.l22 * (x * x - y * y) +
-    c3 * c.l20 * (z * z) +
-    c4 * c.l00 -
-    c5 * c.l20 +
-    2.0 * c1 * (c.l2m2 * x * y + c.l21 * x * z + c.l2m1 * y * z) +
-    2.0 * c2 * (c.l11 * x + c.l1m1 * y + c.l10 * z);
-    return irradiance;
-}
-#endif
-
 // Calculation of the lighting contribution from an optional Image Based Light source.
 // Precomputed Environment Maps are required uniform inputs and are computed as outlined in [1].
 // See our README.md on Environment Maps [3] for additional discussion.
 #ifdef USE_IBL
+vec3 getEnvironmentIrradiance(vec3 normal)
+{
+    return _SphericalPolynomial.x * normal.x
+        + _SphericalPolynomial.y * normal.y
+        + _SphericalPolynomial.z * normal.z
+        + _SphericalPolynomial.xx * normal.x * normal.x
+        + _SphericalPolynomial.yy * normal.y * normal.y
+        + _SphericalPolynomial.zz * normal.z * normal.z
+        + _SphericalPolynomial.yz * normal.y * normal.z
+        + _SphericalPolynomial.zx * normal.z * normal.x
+        + _SphericalPolynomial.xy * normal.x * normal.y;
+}
+
+vec4 sampleEnvironment(vec3 direction, float lod)
+{
+#ifdef ENVIRONMENT_LOD_FALLBACK
+    float lodBlend = clamp(lod / log2(_EnvironmentLod.x), 0.0, 1.0) * 2.0;
+    vec4 middleSample = textureCube(_SpecularEnvSampler, direction);
+
+    if (lodBlend < 1.0)
+    {
+        vec4 highSample = textureCube(_SpecularEnvHigh, direction);
+
+        return mix(highSample, middleSample, lodBlend);
+    }
+
+    vec4 lowSample = textureCube(_SpecularEnvLow, direction);
+
+    return mix(middleSample, lowSample, lodBlend - 1.0);
+#else
+    float mipLevel = clamp(lod * _EnvironmentLod.y + _EnvironmentLod.z, 0.0, float(_MipCount));
+
+    return _textureCubeLodEXT(_SpecularEnvSampler, direction, mipLevel);
+#endif
+}
+
 vec3 getIBLContribution(MaterialInfo materialInfo, vec3 n, vec3 v)
 {
     float NdotV = clamp(dot(n, v), 0.0, 1.0);
-
-    float lod = clamp(materialInfo.perceptualRoughness * float(_MipCount), 0.0, float(_MipCount));
+    float alphaG = materialInfo.perceptualRoughness * materialInfo.perceptualRoughness + 0.0005;
+    float lod = log2(_EnvironmentLod.x * alphaG);
     vec3 reflection = normalize(reflect(-v, n));
 
     vec2 brdfSamplePoint = clamp(vec2(NdotV, materialInfo.perceptualRoughness), vec2(0.0, 0.0), vec2(1.0, 1.0));
-    // retrieve a scale and bias to F0. See [1], Figure 3
-    vec2 brdf = texture2D(_brdfLUT, brdfSamplePoint).rg;
-    //vec4 diffuseSample = textureCube(_DiffuseEnvSampler, n);
-    vec4 diffuseColor = vec4(1.0,0.0,0.0,1.0);
-    #ifdef IRRADIANCE_COEFFICIENTS
-    vec3 irradiance = getIrradiance( n, _shCoefficients );
-    diffuseColor = vec4(irradiance,1.0);
-    #else
-    diffuseColor = textureCube(_DiffuseEnvSampler, n);
-    #endif
+    vec4 brdfSample = texture2D(_brdfLUT, brdfSamplePoint);
+    vec2 brdf = brdfSample.rg;
 
-#ifdef USE_TEX_LOD
-    vec4 specularSample = _textureCubeLodEXT(_SpecularEnvSampler, reflection, lod);
-#else
-    vec4 specularSample = textureCube(_SpecularEnvSampler, reflection, lod);
+#ifdef BRDF_RGBD
+    brdf = pow(brdf, vec2(2.2)) / brdfSample.a;
 #endif
 
-#ifdef USE_HDR
-    // Already linear.
-    vec3 diffuseLight = diffuseColor.rgb;
-    vec3 specularLight = specularSample.rgb;
+    vec3 diffuseLight = getEnvironmentIrradiance(n);
+    vec4 specularSample = sampleEnvironment(reflection, lod);
+
+#ifdef REFLECTION_RGBD
+    vec3 specularLight = pow(specularSample.rgb, vec3(2.2)) / specularSample.a;
 #else
-    vec3 diffuseLight = SRGBtoLINEAR(diffuseColor).rgb;
-    vec3 specularLight = SRGBtoLINEAR(specularSample).rgb;
+    vec3 specularLight = specularSample.rgb;
 #endif
 
     vec3 diffuse = diffuseLight * materialInfo.diffuseColor;
-    vec3 specular = specularLight * (materialInfo.specularColor * brdf.x + brdf.y);
+    // The lookup stores the Fresnel-weighted integral and total visibility.
+    vec3 reflectance = (materialInfo.reflectance90 - materialInfo.specularColor) * brdf.x
+        + materialInfo.specularColor * brdf.y;
+    vec3 specular = specularLight * reflectance;
 
     return diffuse * _IblIntensity[0] + specular * _IblIntensity[1];
 }
@@ -347,14 +350,14 @@ void main()
     vec3 f0 = vec3(0.04);
 
 #ifdef PREVIEW_BORDER
-    gl_FragColor = uPreviewColor;
+    gl_FragColor = vec4(sRGBToOutput(uPreviewColor.rgb), uPreviewColor.a);
     return;
 #endif
 
 #ifdef MATERIAL_SPECULARGLOSSINESS
 
 #ifdef HAS_SPECULAR_GLOSSINESS_MAP
-    vec4 sgSample = SRGBtoLINEAR(texture2D(_SpecularGlossinessSampler, getSpecularGlossinessUV()));
+    vec4 sgSample = sRGBToLinear(texture2D(_SpecularGlossinessSampler, getSpecularGlossinessUV()));
     perceptualRoughness = (1.0 - sgSample.a * _GlossinessFactor); // glossiness to roughness
     f0 = sgSample.rgb * _SpecularFactor; // specular
 #else
@@ -363,9 +366,9 @@ void main()
 #endif // ! HAS_SPECULAR_GLOSSINESS_MAP
 
 #ifdef HAS_DIFFUSE_MAP
-    baseColor = SRGBtoLINEAR(texture2D(_DiffuseSampler, getDiffuseUV())) * _DiffuseFactor;
+    baseColor = sRGBToLinear(texture2D(_DiffuseSampler, getDiffuseUV())) * _DiffuseFactor;
 #else
-    baseColor = SRGBtoLINEAR(_DiffuseFactor);
+    baseColor = sRGBToLinear(_DiffuseFactor);
 #endif // !HAS_DIFFUSE_MAP
 
     baseColor *= getVertexColor();
@@ -399,9 +402,9 @@ void main()
 
     // The albedo may be defined from a base texture or a flat color
 #ifdef HAS_BASE_COLOR_MAP
-    baseColor = SRGBtoLINEAR(texture2D(_BaseColorSampler, getBaseColorUV())) * _BaseColorFactor;
+    baseColor = sRGBToLinear(texture2D(_BaseColorSampler, getBaseColorUV())) * _BaseColorFactor;
 #else
-    baseColor = SRGBtoLINEAR(_BaseColorFactor);
+    baseColor = sRGBToLinear(_BaseColorFactor);
 #endif
 
     baseColor *= getVertexColor();
@@ -428,9 +431,9 @@ void main()
     #ifndef DEBUG_OUTPUT // no debug
         #ifdef ADD_FOG
             vec3 mixColor = getMixFogColor(baseColor.rgb);
-            vec4 fragColorUnlit = vec4(LINEARtoSRGB(mixColor) * baseColor.a, baseColor.a);
+            vec4 fragColorUnlit = vec4(linearToOutput(mixColor) * baseColor.a, baseColor.a);
         #else
-            vec4 fragColorUnlit = vec4(LINEARtoSRGB(baseColor.rgb) * baseColor.a, baseColor.a);
+            vec4 fragColorUnlit = vec4(linearToOutput(baseColor.rgb) * baseColor.a, baseColor.a);
         #endif
         gl_FragColor = fragColorUnlit;
     #else
@@ -451,7 +454,7 @@ void main()
         #endif
 
         #ifdef DEBUG_BASECOLOR
-            gl_FragColor.rgb = LINEARtoSRGB(baseColor.rgb);
+            gl_FragColor.rgb = linearToSRGB(baseColor.rgb);
         #endif
 
         #ifdef DEBUG_OCCLUSION
@@ -466,6 +469,7 @@ void main()
             gl_FragColor.rgb = vec3(baseColor.a);
         #endif
 
+        gl_FragColor.rgb = sRGBToOutput(gl_FragColor.rgb);
         gl_FragColor.a = 1.0;
     #endif
     return;
@@ -553,37 +557,20 @@ void main()
     color = mix(color, color * ao, _OcclusionStrength);
 #endif
 
-    vec3 emissive = vec3(0);
-/*#ifdef HAS_EMISSIVE_MAP
-    emissive = SRGBtoLINEAR(texture2D(_EmissiveSampler, getEmissiveUV())).rgb * _EmissiveFactor.rgb * _EmissiveIntensity;
-    color += emissive;
+    vec3 emissive = vec3(0.0);
+#ifdef HAS_EMISSIVE
+    emissive += _EmissiveFactor.rgb * _EmissiveIntensity;
+#endif
+#ifdef HAS_EMISSIVE_MAP
+    emissive += sRGBToLinear(texture2D(_EmissiveSampler, getEmissiveUV())).rgb * _EmissiveFactor.rgb * _EmissiveIntensity;
 #endif
 
-#ifdef HAS_EMISSIVE
-    color += _EmissiveFactor.rgb * _EmissiveIntensity;
-#endif*/
-
-#ifndef DEBUG_OUTPUT // no debug
-   // regular shading
-    #ifdef ADD_FOG
-        // 处理曝光
-        vec4 toneMapColor = SRGBtoLINEAR(vec4(toneMap(color), baseColor.a));
-        // 最终颜色处理完成后再添加雾
-        color = getMixFogColor(toneMapColor.rgb);
-        vec4 fragColorOut = vec4(LINEARtoSRGB(color.rgb) * baseColor.a, baseColor.a);
-    #else
-        color = toneMap(color) * baseColor.a;
-        // emmisive要放在tone mapping之后，否则会导致光影过弱
-        #ifdef HAS_EMISSIVE
-          color += _EmissiveFactor.rgb * _EmissiveIntensity;
-        #endif
-        #ifdef HAS_EMISSIVE_MAP
-          emissive = SRGBtoLINEAR(texture2D(_EmissiveSampler, getEmissiveUV())).rgb * _EmissiveFactor.rgb * _EmissiveIntensity;
-          color += emissive;
-        #endif
-        vec4 fragColorOut = vec4(color, baseColor.a);
-    #endif
-    gl_FragColor = fragColorOut;
+#ifndef DEBUG_OUTPUT
+    color += emissive;
+#ifdef ADD_FOG
+    color = getMixFogColor(color);
+#endif
+    gl_FragColor = vec4(linearToOutput(color) * baseColor.a, baseColor.a);
 #else // debug output
 
     #ifdef DEBUG_UV
@@ -603,7 +590,7 @@ void main()
     #endif
 
     #ifdef DEBUG_BASECOLOR
-        gl_FragColor.rgb = LINEARtoSRGB(baseColor.rgb);
+        gl_FragColor.rgb = linearToSRGB(baseColor.rgb);
     #endif
 
     #ifdef DEBUG_OCCLUSION
@@ -621,10 +608,10 @@ void main()
         #endif
 
         #ifdef HAS_EMISSIVE_MAP
-            emissive = SRGBtoLINEAR(texture2D(_EmissiveSampler, getEmissiveUV())).rgb * _EmissiveFactor.rgb * _EmissiveIntensity;
+            emissive = sRGBToLinear(texture2D(_EmissiveSampler, getEmissiveUV())).rgb * _EmissiveFactor.rgb * _EmissiveIntensity;
         #endif
 
-        gl_FragColor.rgb = LINEARtoSRGB(emissive);
+        gl_FragColor.rgb = linearToSRGB(emissive);
     #endif
 
     #ifdef DEBUG_F0
@@ -670,9 +657,10 @@ void main()
                 debugDiffuse += getIBLContribution(diffuseMaterialInfo, normal, view);
             #endif
         #endif
-        gl_FragColor.rgb = toneMap(debugDiffuse);
+        gl_FragColor.rgb = linearToSRGB(debugDiffuse);
     #endif
 
+    gl_FragColor.rgb = sRGBToOutput(gl_FragColor.rgb);
     gl_FragColor.a = 1.0;
 
 #endif // !DEBUG_OUTPUT

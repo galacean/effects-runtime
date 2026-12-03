@@ -10,6 +10,7 @@ import type {
 } from '../index';
 import type { PSceneManager, Euler, Ray, Vector2 } from '../runtime';
 import { PCamera, PLight, PMesh, PSkybox, Vector3 } from '../runtime';
+import { SKYBOX_RENDER_GROUP } from '../runtime/skybox-renderer-feature';
 import { RayIntersectsBoxWithRotation } from '../utility';
 import { getSceneManager } from './model-plugin';
 
@@ -273,8 +274,10 @@ export class ModelSkyboxComponent extends RendererComponent {
    * 天空盒参数
    */
   data?: ModelSkyboxComponentData;
-  /** 可见背景的高清纹理，默认使用环境反射贴图。 */
-  backgroundTexture?: Texture;
+  /** Shared background, reflection and irradiance resource. */
+  environmentTexture?: Texture;
+  /** Linear intensity applied when displaying an HDR background. */
+  backgroundIntensity = 1;
   /**
    * 场景管理器
    */
@@ -302,7 +305,7 @@ export class ModelSkyboxComponent extends RendererComponent {
   }
 
   override onEnable (): void {
-    super.onEnable();
+    this.item.composition?.sceneRendering.addRenderer(this, SKYBOX_RENDER_GROUP);
     this.sceneManager = getSceneManager(this);
     this.sceneManager?.addItem(this.content);
   }
@@ -310,7 +313,7 @@ export class ModelSkyboxComponent extends RendererComponent {
   override onDisable (): void {
     this.sceneManager?.removeItem(this.content);
     this.sceneManager = undefined;
-    super.onDisable();
+    this.item.composition?.sceneRendering.removeRenderer(this, SKYBOX_RENDER_GROUP);
   }
 
   override render (renderer: Renderer) {
@@ -329,10 +332,12 @@ export class ModelSkyboxComponent extends RendererComponent {
 
   override fromData (data: ModelSkyboxComponentData): void {
     super.fromData(data);
+    this.environmentTexture = this.findObject(data.environmentTexture, Texture);
+    this.backgroundIntensity = data.backgroundIntensity ?? 1;
+
     this.data = {
       ...data,
-      diffuseImage: data.diffuseImage && this.findObject(data.diffuseImage, Texture),
-      specularImage: this.findObject(data.specularImage, Texture),
+      environmentTexture: this.environmentTexture,
     };
     if (this.content) {
       this.content.setSource(this.data);
@@ -410,6 +415,7 @@ export class ModelLightComponent extends Behaviour {
    * 组件销毁
    */
   override onDestroy (): void {
+    getSceneManager(this)?.removeItem(this.content);
     this.content.dispose();
   }
 

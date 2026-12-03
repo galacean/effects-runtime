@@ -1,11 +1,12 @@
-import { EventEmitter, math, spec, type VFXItem, type Composition, type EventEmitterListener, type InputEventKey, type InputEventMouse, type InputEventMouseButton, type InputEventMouseMotion, type MouseButton } from '@galacean/effects';
+import { CameraController, EventEmitter, PluginSystem, math, spec, type Component, type VFXItem, type Composition, type EventEmitterListener, type InputEventKey, type InputEventMouse, type InputEventMouseButton, type InputEventMouseMotion, type MouseButton } from '@galacean/effects';
+import { ModelCameraComponent, ModelLightComponent } from '@galacean/effects-plugin-model';
 import { Control, FocusMode, MouseFilter, type ControlEvent } from '@galacean/effects-plugin-gui';
 import type { Selection } from '../2d/selection/selection';
 import type { Editor } from '../editor';
 import type { Point2, Point3, Ray3 } from '../math/types';
 import { rayPlanePoint } from '../math/plane';
 import type { Gizmo3D } from './gizmo/gizmo-3d';
-import { EditorPrimitives } from './gizmo/editor-primitives';
+import { EditorPrimitivesRendererFeature } from './gizmo/editor-primitives';
 import { GridGizmo } from './gizmo/grid-gizmo';
 import { BoxSelection3D } from './gizmo/box-selection-3d';
 import { TransformGizmo, type PivotType, type TransformSpace, type TransformActionEvent, type TransformMode } from './gizmo/transform-gizmo';
@@ -13,7 +14,11 @@ import { ViewportCamera } from './viewport/cameras/viewport-camera';
 import type { ViewportCameraEvent } from './viewport/cameras/viewport-camera-types';
 import { DirectionGizmo } from './gizmo/direction-gizmo';
 import { transformGizmoStyle } from './gizmo/gizmo-settings';
-import { SelectionOutline } from './rendering/selection-outline';
+import { SelectionOutlineRendererFeature } from './rendering/selection-outline';
+import type { EditorGizmoPlugin } from './editor-gizmo-plugin';
+import type { ComponentGizmo } from './gizmo/component-gizmo';
+import { CameraGizmo } from './gizmo/camera-gizmo';
+import { LightGizmo } from './gizmo/light-gizmo';
 
 export type ViewportTool = TransformMode | 'camera';
 
@@ -59,14 +64,15 @@ interface PointerCapture {
 export class Editor3D extends Control {
   readonly snapSettings: TransformSnapSettings = { rotation: 15, scale: 1, rotationEnabled: false, scaleEnabled: false };
   readonly gizmos: Gizmo3D[] = [];
+  readonly componentGizmos = new Map<Component, ComponentGizmo>();
   readonly transformGizmo: TransformGizmo;
   readonly viewportCamera: ViewportCamera;
   readonly directionGizmo: DirectionGizmo;
   readonly boxSelection: BoxSelection3D;
   readonly grid: GridGizmo;
   private _activeGizmo?: Gizmo3D;
-  private gizmoRenderer?: EditorPrimitives;
-  private selectionOutline?: SelectionOutline;
+  private editorPrimitivesFeature?: EditorPrimitivesRendererFeature;
+  private selectionOutlineFeature?: SelectionOutlineRendererFeature;
   private readonly offSelectionChange: () => void;
   private offCameraUpdate?: () => void;
   private capture?: PointerCapture;
@@ -164,13 +170,13 @@ export class Editor3D extends Control {
     }
     this.enabled = active;
     if (active) {
-      if (!this.selectionOutline) {
-        this.selectionOutline = new SelectionOutline(this);
-        this.engine.renderer.addRendererFeature(this.selectionOutline);
+      if (!this.selectionOutlineFeature) {
+        this.selectionOutlineFeature = new SelectionOutlineRendererFeature(this);
+        this.engine.renderer.addRendererFeature(this.selectionOutlineFeature);
       }
-      if (!this.gizmoRenderer) {
-        this.gizmoRenderer = new EditorPrimitives(this);
-        this.engine.renderer.addRendererFeature(this.gizmoRenderer);
+      if (!this.editorPrimitivesFeature) {
+        this.editorPrimitivesFeature = new EditorPrimitivesRendererFeature(this);
+        this.engine.renderer.addRendererFeature(this.editorPrimitivesFeature);
       }
       // Camera navigation must finish before scene components collect their render data.
       this.offCameraUpdate ??= this.engine.on('update', deltaTime => this.viewportCamera.update(deltaTime));
@@ -190,8 +196,70 @@ export class Editor3D extends Control {
   /** @internal Keep the visible handles and their hit regions current between frames. */
   updateGizmos (): void {
     if (!this.enabled || this.isDisposed) { return; }
+    this.syncComponentGizmos();
     this.gizmos.forEach(gizmo => gizmo.update());
     this.directionGizmo.updateDrawing();
+  }
+
+  private syncComponentGizmos (): void {
+    const composition = this.composition;
+    const components = new Set<Component>();
+
+    if (composition) {
+      const plugin = PluginSystem.getPlugins().find(plugin => plugin.name === 'editor-gizmo') as EditorGizmoPlugin;
+      const textures = plugin.getIconTextures(composition);
+
+      for (const item of composition.items) {
+        for (const component of item.components) {
+          if (!(component instanceof ModelLightComponent || component instanceof ModelCameraComponent || component instanceof CameraController)) { continue; }
+          components.add(component);
+          if (!this.componentGizmos.has(component)) {
+            this.componentGizmos.set(component, component instanceof ModelLightComponent
+              ? new LightGizmo(this, component, textures.get('light')!)
+              : new CameraGizmo(this, component, textures.get('camera')!));
+          }
+        }
+      }
+    }
+    for (const [component, gizmo] of this.componentGizmos) {
+      if (!components.has(component)) {
+        gizmo.dispose();
+        this.componentGizmos.delete(component);
+      }
+    }
+  }
+
+  /** Pick authored geometry and editor-only component markers using the same depth order. */
+  hitTestItem (point: Point2): { item: VFXItem, position: math.Vector3 } | undefined {
+    const composition = this.composition;
+    const ndc = this.toNDC(point);
+
+    if (!composition || !ndc) { return; }
+    const origin = composition.getHitTestRay(ndc.x, ndc.y).origin;
+    const candidates = new Set(this.getSelectionCandidates());
+    const hits: { item: VFXItem, position: math.Vector3 }[] = composition.hitTest(ndc.x, ndc.y, true, { skip: item => !item.isVisible });
+
+    for (const [component, gizmo] of this.componentGizmos) {
+      const position = gizmo.hitTest(point);
+
+      if (position) { hits.push({ item: component.item, position }); }
+    }
+    let nearest: { item: VFXItem, position: math.Vector3 } | undefined;
+    let distance = Infinity;
+
+    for (const hit of hits) {
+      let item: VFXItem | undefined = hit.item;
+
+      while (item && !candidates.has(item)) { item = item.parent; }
+      const depth = origin.distanceSquared(hit.position);
+
+      if (item && depth <= distance) {
+        nearest = { item, position: hit.position };
+        distance = depth;
+      }
+    }
+
+    return nearest;
   }
 
   get viewportSize (): math.Vector2 {
@@ -347,6 +415,9 @@ export class Editor3D extends Control {
 
     this.transformGizmo.hover(position);
     this.directionGizmo.hover(position);
+    const item = position && this.hitTestItem(position)?.item;
+
+    this.componentGizmos.forEach(gizmo => gizmo.hover(item));
   }
 
   override onMouseWheel (event: InputEventMouseButton): void {
@@ -400,6 +471,7 @@ export class Editor3D extends Control {
   }
 
   override update (deltaTime: number): void {
+    this.syncComponentGizmos();
     this.gizmos.forEach(gizmo => gizmo.update(deltaTime));
     this.directionGizmo.updateDrawing();
     super.update(deltaTime);
@@ -424,11 +496,13 @@ export class Editor3D extends Control {
     this.boxSelection.cancel();
     this.transformGizmo.hover();
     this.directionGizmo.hover();
+    this.componentGizmos.forEach(gizmo => gizmo.hover());
   }
 
   override onMouseLeave (): void {
     this.transformGizmo.hover();
     this.directionGizmo.hover();
+    this.componentGizmos.forEach(gizmo => gizmo.hover());
   }
 
   override onLostFocus (): void { this.cancel('focus-lost'); }
@@ -437,10 +511,11 @@ export class Editor3D extends Control {
     this.offSelectionChange();
     this.cancel('viewport-exit');
     this.viewportCamera.restoreSceneCamera();
-    this.gizmoRenderer?.dispose();
-    this.selectionOutline?.dispose();
+    this.editorPrimitivesFeature?.dispose();
+    this.selectionOutlineFeature?.dispose();
     this.activeGizmo = undefined;
     for (const gizmo of this.gizmos.slice()) { gizmo.dispose(); }
     this.gizmos.length = 0;
+    this.componentGizmos.clear();
   }
 }

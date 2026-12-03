@@ -16,15 +16,15 @@ class TextureChannelButton extends Button {
   constructor (engine: Engine, channel: number, private readonly display: TextureDisplay) {
     super(engine, 'RGBA'[channel]); this.toggleMode = true;
     const color = new math.Color(channel === 0 || channel === 3 ? 1 : 0, channel === 1 || channel === 3 ? 1 : 0, channel === 2 || channel === 3 ? 1 : 0, 1);
-    const off = editorBox(C.dropdown, 0, 3), hover = editorBox(C.hover, 0, 3);
+    const off = editorBox(C.dropdown, 0, 4), hover = editorBox(C.hover, 0, 4);
 
-    const checked = editorBox(new math.Color(color.r, color.g, color.b, .8), 0, 3), checkedHover = editorBox(color, 0, 3);
+    const checked = editorBox(new math.Color(color.r, color.g, color.b, .8), 0, 4), checkedHover = editorBox(color, 0, 4);
 
     for (const box of [off, hover, checked, checkedHover]) { box.setContentMargins(8, 4, 8, 4); }
     this.setThemeStyleBoxOverride('normal', off); this.setThemeStyleBoxOverride('hover', hover);
     this.setThemeStyleBoxOverride('pressed', checked); this.setThemeStyleBoxOverride('hoverPressed', checkedHover);
     setEditorFont(this, 16, 'bold');
-    this.setThemeStyleBoxOverride('focus', editorBox(C.clear, 0, 3, C.primary));
+    this.setThemeStyleBoxOverride('focus', editorBox(C.clear, 0, 4, C.primary));
     this.on('toggled', pressed => { this.display.channels[channel] = pressed ? 1 : 0; this.refreshColors(); });
     setTooltip(this, ['Red Channel', 'Green Channel', 'Blue Channel', 'Alpha Channel'][channel]);
     this.setPressedNoSignal(!!display.channels[channel]); this.refreshColors();
@@ -62,12 +62,13 @@ export class ImagePreviewViewport extends VBoxContainer {
       append(toolbar, new TextureChannelButton(engine, channel, this.display));
     }
     this.zoomButton = append(toolbar, new EditorMenuButton(engine, 'Fit')); this.zoomButton.showArrow = true;
+    this.zoomButton.iconName = 'viewportZoom'; this.zoomButton.themeTypeVariation = 'EditorViewportMenu'; setTooltip(this.zoomButton, 'Image zoom');
     this.zoomButton.actions = () => [{ label: 'Fit', shortcut: 'F', checked: this.fit, action: () => this.reset() },
       ...[25, 50, 100, 200, 400].map(percent => ({ label: percent + '%', checked: !this.fit && Math.abs(this.zoom * 100 - percent) < .1,
         action: () => { this.fit = false; this.zoom = percent / 100; this.offset.set(0, 0); } }))];
-    const options = append(toolbar, new EditorMenuButton(engine, 'View'));
+    const options = append(toolbar, new EditorMenuButton(engine, ''));
 
-    options.iconName = 'view'; options.showArrow = true;
+    options.iconName = 'view'; options.showArrow = true; options.themeTypeVariation = 'EditorViewportMenu'; setTooltip(options, 'View options');
     options.actions = () => [
       { label: 'Desaturate', checked: this.display.desaturate, action: () => this.display.desaturate = !this.display.desaturate },
       { label: 'Draw Border', checked: this.border, action: () => this.border = !this.border },

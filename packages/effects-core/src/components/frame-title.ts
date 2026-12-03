@@ -11,6 +11,7 @@ import { Geometry, VertexElementType, type Renderer, type TextMeasurement } from
 import { TextCache, type FontStyle, type FontWeight, type GlyphAtlas } from '../render/text-cache';
 import type { Texture } from '../texture';
 import type { FrameComponent } from './frame-component';
+import colorSpace from '../shader/color-space.glsl';
 
 /** 标题使用屏幕逻辑像素，与元素的缩放无关。 */
 export class FrameTitleStyle {
@@ -440,6 +441,7 @@ export class FrameTitle {
         `,
         fragment: `
           precision highp float;
+          ${colorSpace}
           varying vec2 vUV;
           uniform sampler2D _MainTex;
           uniform vec4 _Color;
@@ -448,6 +450,11 @@ export class FrameTitle {
             vec4 texel = texture2D(_MainTex, vUV);
             float alpha = texel.a * _Color.a;
             vec3 rgb = texel.rgb * _Color.rgb * mix(_Color.a, alpha, _IsIcon);
+            #ifndef OUTPUT_GAMMA_SPACE
+            if (alpha > 0.0) {
+              rgb = sRGBToLinear(rgb / alpha) * alpha;
+            }
+            #endif
             gl_FragColor = vec4(rgb, alpha);
           }
         `,

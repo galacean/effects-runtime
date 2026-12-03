@@ -1,8 +1,6 @@
-import type { math } from '@galacean/effects';
-import { MouseButton, type VFXItem, type InputEventMouseButton, type InputEventMouseMotion } from '@galacean/effects';
+import { math, MouseButton, RendererComponent, type VFXItem, type InputEventMouseButton, type InputEventMouseMotion } from '@galacean/effects';
 import type { Point2 } from '../../math/types';
 import type { Editor3D } from '../editor-3d';
-import { getItemWorldBoundsCorners } from '../viewport/item-bounds';
 
 interface MarqueeRect {
   readonly left: number,
@@ -18,7 +16,7 @@ function rectBetween (start: Point2, end: Point2): MarqueeRect {
   };
 }
 
-/** Selects projected item bounds inside a viewport drag rectangle. */
+/** Selects item bounds intersecting the clipped viewport drag frustum. */
 export class BoxSelection3D {
   constructor (private readonly viewport: Editor3D) {}
   private start?: math.Vector2;
@@ -62,20 +60,73 @@ export class BoxSelection3D {
   }
 
   private itemsInRect (rect: MarqueeRect): VFXItem[] {
-    const hits: VFXItem[] = [];
+    const composition = this.viewport.composition;
+    const size = this.viewport.viewportSize;
 
-    for (const item of this.viewport.getSelectionCandidates()) {
-      const points = getItemWorldBoundsCorners([item]).map(point => this.viewport.project(point)).filter((point): point is math.Vector2 => !!point);
+    if (!composition || size.x <= 0 || size.y <= 0) { return []; }
+    const left = 2 * Math.max(0, rect.left) / size.x - 1;
+    const right = 2 * Math.min(size.x, rect.right) / size.x - 1;
+    const top = 1 - 2 * Math.max(0, rect.top) / size.y;
+    const bottom = 1 - 2 * Math.min(size.y, rect.bottom) / size.y;
 
-      if (!points.length) { continue; }
-      const xs = points.map(p => p.x), ys = points.map(p => p.y);
+    if (left > right || bottom > top) { return []; }
+    const { x, y, z, w } = composition.editorTransform;
+    // Keep homogeneous coordinates so the near/far planes reject geometry behind the camera.
+    const planes = [
+      new math.Vector4(x, 0, 0, z - left),
+      new math.Vector4(-x, 0, 0, right - z),
+      new math.Vector4(0, y, 0, w - bottom),
+      new math.Vector4(0, -y, 0, top - w),
+      new math.Vector4(0, 0, 1, 1),
+      new math.Vector4(0, 0, -1, 1),
+    ];
+    const viewProjection = composition.camera.getViewProjectionMatrix();
+    const candidates = new Set(this.viewport.getSelectionCandidates());
+    const hits = new Set<VFXItem>();
 
-      if (Math.min(...xs) <= rect.right && Math.max(...xs) >= rect.left && Math.min(...ys) <= rect.bottom && Math.max(...ys) >= rect.top) {
-        hits.push(item);
+    for (const item of composition.items) {
+      let candidate: VFXItem | undefined = item;
+
+      // Resolve geometry to its nearest selectable ancestor, matching pointer picking.
+      while (candidate && !candidates.has(candidate)) {
+        if (!candidate.isActive || !candidate.isVisible) {
+          candidate = undefined;
+
+          break;
+        }
+        candidate = candidate.parent;
+      }
+      if (!candidate || hits.has(candidate)) { continue; }
+      const geometryHit = item.getComponents(RendererComponent).some(renderer => renderer.enabled
+        && this.intersectsFrustum(renderer.getBoundingBox(), renderer.transform.getWorldMatrix(), viewProjection, planes));
+      const iconHit = item.components.some(component => {
+        const gizmo = this.viewport.componentGizmos.get(component);
+
+        return gizmo?.visible && this.intersectsFrustum(gizmo.iconBounds, gizmo.iconMatrix, viewProjection, planes);
+      });
+
+      if (geometryHit || iconHit) {
+        hits.add(candidate);
       }
     }
 
-    return hits;
+    return Array.from(hits);
+  }
+
+  private intersectsFrustum (bounds: math.Box3, worldMatrix: math.Matrix4, viewProjection: math.Matrix4, planes: readonly math.Vector4[]): boolean {
+    if (bounds.isEmpty()) { return false; }
+    const matrix = new math.Matrix4().multiplyMatrices(viewProjection, worldMatrix);
+    const corners: math.Vector4[] = [];
+
+    for (const x of [bounds.min.x, bounds.max.x]) {
+      for (const y of [bounds.min.y, bounds.max.y]) {
+        for (const z of [bounds.min.z, bounds.max.z]) {
+          corners.push(new math.Vector4(x, y, z, 1).applyMatrix(matrix));
+        }
+      }
+    }
+
+    return planes.every(plane => corners.some(point => plane.dot(point) >= 0));
   }
 
   cancel (): void {

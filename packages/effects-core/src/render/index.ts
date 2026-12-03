@@ -19,5 +19,6 @@ export * from './gpu-framebuffer';
 export * from './renderer';
 export * from './renderer-feature';
 export * from './graphics';
-export * from './draw-objects-pass';
+export * from './draw-opaque-pass';
+export * from './draw-transparent-pass';
 export * from './text-cache';

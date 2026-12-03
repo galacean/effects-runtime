@@ -12,15 +12,30 @@ import { deserializeGeometry } from '@galacean/effects-helper';
 import type { GLTFCamera, GLTFImage, GLTFLight, GLTFTexture } from '@vvfx/resource-detection';
 import type {
   ModelAnimationOptions, ModelMeshOptions, ModelMaterialOptions, ModelLightOptions,
-  ModelCameraOptions, ModelSkyboxOptions, ModelSkinOptions, ModelPrimitiveOptions,
+  ModelCameraOptions, ModelSkinOptions, ModelPrimitiveOptions,
   ModelTextureTransform, ModelTreeOptions, ModelAnimTrackOptions, ModelMeshComponent,
 } from '../index';
-import type { PMaterialBase, PImageBufferData } from '../runtime';
+import type { PMaterialBase } from '../runtime';
 import { Matrix3, Matrix4, Vector3, Vector4, DEG2RAD, PMorph } from '../runtime';
 import { RayTriangleTesting } from './hit-test-helper';
 
 type Box3 = math.Box3;
 type VertexArray = Float32Array | Int32Array | Int16Array | Int8Array | Uint32Array | Uint16Array | Uint8Array;
+
+export interface PImageBufferData {
+  /**
+   * 类型，总是 buffer
+   */
+  type: 'buffer',
+  /**
+   * 数组
+   */
+  data: Uint8Array,
+  /**
+   * MIME 类型
+   */
+  mimeType: string,
+}
 
 interface AttributeLayout {
   type: number,
@@ -482,10 +497,6 @@ export class MeshHelper {
   }
 }
 
-export interface EffectsSceneInfo {
-  loadSkybox?: boolean,
-}
-
 /**
  * 3D 插件辅助类，为插件提供基础的函数
  */
@@ -717,15 +728,14 @@ export class PluginHelper {
    * @param autoAdjustScene - 是否自动调整
    * @returns 场景信息描述
    */
-  static preprocessScene (scene: Scene, runtimeEnv: string, compatibleMode: string): EffectsSceneInfo {
+  static preprocessScene (scene: Scene, runtimeEnv: string, compatibleMode: string): void {
     const deviceEnv = (runtimeEnv !== PLAYER_OPTIONS_ENV_EDITOR);
     const tiny3dMode = (compatibleMode === 'tiny3d');
-    // 默认skybox如何处理需要讨论
     const jsonScene = scene.jsonScene;
 
     if (!(jsonScene && jsonScene.textures && jsonScene.materials)) {
       // 安全检查
-      return {};
+      return;
     }
 
     const dataMap: Record<string, TextureSourceOptions> = {};
@@ -738,8 +748,6 @@ export class PluginHelper {
       }
     });
 
-    let loadSkybox = false;
-
     if (deviceEnv) {
       jsonScene.materials.forEach(mat => {
         this.preprocessTextureOptions(dataMap, mat.textures['_BaseColorSampler'], true, tiny3dMode);
@@ -748,22 +756,7 @@ export class PluginHelper {
         this.preprocessTextureOptions(dataMap, mat.textures['_OcclusionSampler'], false, tiny3dMode);
         this.preprocessTextureOptions(dataMap, mat.textures['_EmissiveSampler'], false, tiny3dMode);
       });
-      jsonScene.components.forEach(comp => {
-        if (comp.dataType === spec.DataType.SkyboxComponent) {
-          loadSkybox = true;
-          const skybox = comp as spec.SkyboxComponentData;
-
-          if (skybox.diffuseImage) {
-            this.preprocessTextureOptions(dataMap, skybox.diffuseImage, false, tiny3dMode);
-          }
-          if (skybox.specularImage) {
-            this.preprocessTextureOptions(dataMap, skybox.specularImage, false, tiny3dMode);
-          }
-        }
-      });
     }
-
-    return { loadSkybox };
   }
 
   /**
@@ -2169,35 +2162,6 @@ export class CheckerHelper {
       if (!this.checkNonnegative(v.intensity)) { console.error(`Invalid light intensity ${v.intensity}, ${this.stringify(v)}.`); }
     } else {
       console.error(`Invalid light type ${this.stringify(v)}.`);
-    }
-  }
-
-  /**
-   * 检查 Model 插件天空盒参数
-   * @param v - Model 插件天空盒参数
-   */
-  static assertModelSkyboxOptions (v: ModelSkyboxOptions) {
-    if (!this.checkBoolean(v.renderable)) { console.error(`Invalid skybox renderable ${v.renderable}, ${this.stringify(v)}.`); }
-    if (!this.checkNonnegative(v.intensity)) { console.error(`Invalid skybox intensity ${v.intensity}, ${this.stringify(v)}.`); }
-    if (!this.checkNonnegative(v.reflectionsIntensity)) { console.error(`Invalid skybox reflectionsIntensity ${v.reflectionsIntensity}, ${this.stringify(v)}.`); }
-    //
-    const c = v.irradianceCoeffs;
-
-    if (c !== undefined) {
-      if (!Array.isArray(c) || c.length != 9) { console.error(`Invalid skybox irradianceCoeffs ${c}, ${this.stringify(v)}.`); }
-      c.forEach(v => {
-        if (!this.checkVec3(v as spec.vec3)) { console.error(`Invalid skybox irradianceCoeffs ${c}, ${this.stringify(v)}.`); }
-      });
-    } else if (v.diffuseImage !== undefined) {
-      if (!this.checkTexture(v.diffuseImage)) { console.error(`Invalid skybox diffuseImage ${v.diffuseImage}, ${this.stringify(v)}.`); }
-    } else {
-      console.error(`Invalid skybox, irradianceCoeffs or diffuseImage should give one, ${this.stringify(v)}.`);
-    }
-    if (!this.checkTexture(v.specularImage)) { console.error(`Invalid skybox specularImage ${v.specularImage}, ${this.stringify(v)}.`); }
-    if (!this.checkPositive(v.specularImageSize)) { console.error(`Invalid skybox specularImageSize ${v.specularImageSize}, ${this.stringify(v)}.`); }
-    if (!this.checkPositive(v.specularMipCount)) { console.error(`Invalid skybox specularMipCount ${v.specularMipCount}, ${this.stringify(v)}.`); }
-    if (this.pow2(v.specularMipCount) > v.specularImageSize) {
-      console.error(`Invalid skybox specularMipCount or specularImageSize, ${this.stringify(v)}.`);
     }
   }
 

@@ -14,12 +14,13 @@ import { editorWindowRegistry, menuRegistrationStore } from '../framework/regist
 import { EditorSelection } from '../framework/selection/editor-selection';
 import { setGetWindowProvider, type EditorWindow } from '../framework/windows/editor-window';
 import { DockWorkspace } from '../ui/controls/dock-workspace';
-import { append, column, expand, label } from '../ui/controls/layout';
+import { append, column, expand, label, margin } from '../ui/controls/layout';
 import { EditorMenuBar, EditorMenuButton } from '../ui/controls/menu';
 import type { MenuAction } from '../ui/controls/menu';
 import { editorBox, editorColors, editorMetrics } from '../ui/theme/control-theme';
 import { MenuItemNode, MenuNode } from '../ui/menus/menu-tree';
 import { EditorMenus } from './menus/editor-menus';
+import { EditorMainToolbar } from './editor-main-toolbar';
 
 export class EditorApplication {
   private windows: EditorWindow[] = [];
@@ -41,6 +42,7 @@ export class EditorApplication {
     const bar = append(menuPanel, new EditorMenuBar(engine));
 
     bar.setCustomMinimumSize(0, editorMetrics.menuHeight);
+    append(root, margin(engine, new EditorMainToolbar(engine), 8, 6));
     const state = editorLayout.load();
 
     this.dock = append(root, expand(new DockWorkspace(engine, new DockModel(state.dock))));

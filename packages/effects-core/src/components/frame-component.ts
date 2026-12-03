@@ -23,6 +23,7 @@ import { triangulate } from '../math/shape/triangulate';
 import { GraphicsPath } from '../plugins/shape/graphics-path';
 import { makeStrokeContourPath } from '../plugins/shape/contour-path';
 import type { Texture } from '../texture';
+import colorSpace from '../shader/color-space.glsl';
 
 @effectsClass(spec.DataType.FrameComponent)
 export class FrameComponent extends RendererComponent implements Maskable {
@@ -135,10 +136,12 @@ export class FrameComponent extends RendererComponent implements Maskable {
         fragment: `
           precision mediump float;
 
+          ${colorSpace}
+
           uniform vec4 _Color;
 
           void main() {
-            gl_FragColor = vec4(_Color.rgb * _Color.a, _Color.a);
+            gl_FragColor = vec4(sRGBToOutput(_Color.rgb) * _Color.a, _Color.a);
           }
         `,
         vertex: `

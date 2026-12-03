@@ -4,7 +4,7 @@ import { StyleBoxFlat, Theme } from '@galacean/effects-plugin-gui';
 import { EDITOR_FONT_SIZE, getEditorFont } from './editor-font';
 
 export * from './editor-font';
-export const editorMetrics = { menuHeight: 25, tabHeight: 25, windowTitleHeight: 28, splitter: 2, toolbarHeight: 34, fieldHeight: 22, propertyRowHeight: 27, categoryHeight: 27, nestedCategoryHeight: 27 };
+export const editorMetrics = { menuHeight: 25, mainToolbarHeight: 44, tabHeight: 25, windowTitleHeight: 28, splitter: 2, toolbarHeight: 34, fieldHeight: 22, propertyRowHeight: 27, categoryHeight: 27, nestedCategoryHeight: 27 };
 
 export function color (hex: string, alpha = 1): math.Color {
   return new math.Color(parseInt(hex.slice(0, 2), 16) / 255, parseInt(hex.slice(2, 4), 16) / 255, parseInt(hex.slice(4, 6), 16) / 255, alpha);
@@ -20,7 +20,7 @@ export const editorColors = {
   dropdown: color('383838'), dropdownOutline: color('4C4C4C'), foregroundHeader: color('C8C8C8'),
   positive: color('8BC24A'),
   dropTarget: color('26BBFF'), error: color('EF3535'),
-  axes: [color('E34B42'), color('83BA36'), color('4C9FE6'), color('B7B7B7')],
+  axes: [color('CB2600'), color('67A900'), color('2C7EED'), color('B7B7B7')],
 };
 
 export function editorBox (background: math.Color, padding = 0, radius = 0, border = editorColors.clear): StyleBoxFlat {
@@ -132,12 +132,25 @@ export function createEditorTheme (engine: Engine): Theme {
   }
   theme.setStyleBox('EditorToolbarButton', 'disabled', editorBox(c.clear, 4, 2));
   theme.setStyleBox('EditorToolbarButton', 'focus', editorBox(c.clear));
+  theme.setTypeVariation('EditorToolbarAction', 'Button');
+  for (const [state, background] of Object.entries({ normal: c.secondary, hover: c.hover, pressed: c.header, hoverPressed: c.header, disabled: c.dropdown })) {
+    const box = editorBox(background, 0, 4, c.input);
+
+    box.setContentMargins(8, 4, 8, 4); theme.setStyleBox('EditorToolbarAction', state, box);
+  }
+  theme.setColor('EditorToolbarAction', 'fontColor', c.foreground);
   theme.setTypeVariation('EditorTransportButton', 'Button');
   for (const [state, background] of Object.entries({ normal: c.clear, hover: c.hover, pressed: c.header, disabled: c.clear })) {
     theme.setStyleBox('EditorTransportButton', state, editorBox(background, 2, 4, state === 'hover' || state === 'pressed' ? c.input : c.clear));
   }
   theme.setStyleBox('EditorTransportButton', 'focus', editorBox(c.clear));
   theme.setTypeVariation('EditorSimpleButton', 'EditorToolbarButton');
+  theme.setTypeVariation('EditorMainToolbarButton', 'EditorToolbarButton');
+  for (const [state, background] of Object.entries({ normal: c.clear, hover: c.dropdown, pressed: c.header, hoverPressed: c.header, disabled: c.clear })) {
+    const box = editorBox(background, 0, 4);
+
+    box.setContentMargins(6, 4, 6, 4); theme.setStyleBox('EditorMainToolbarButton', state, box);
+  }
   for (const state of ['normal', 'hover', 'pressed', 'hoverPressed', 'disabled']) {
     const pressed = state === 'pressed' || state === 'hoverPressed';
     const box = editorBox(state === 'normal' || state === 'disabled' ? c.clear : c.dropdown, 0, 4);
@@ -158,10 +171,27 @@ export function createEditorTheme (engine: Engine): Theme {
   theme.setStyleBox('EditorListRowActive', 'pressed', editorBox(c.primary));
   theme.setStyleBox('EditorListRowActive', 'hoverPressed', editorBox(c.primary));
   theme.setTypeVariation('EditorViewportMenu', 'EditorToolbarButton');
-  for (const [state, background] of Object.entries({ normal: c.clear, hover: c.hover, pressed: c.header, hoverPressed: c.header, disabled: c.clear })) {
-    theme.setStyleBox('EditorViewportMenu', state, editorBox(background, 4, 5));
+  for (const [state, background] of Object.entries({ normal: c.dropdown, hover: c.hover, pressed: c.header, hoverPressed: c.header, disabled: c.dropdown })) {
+    const box = editorBox(background, 0, 5);
+
+    box.setContentMargins(6, 4, 6, 4); theme.setStyleBox('EditorViewportMenu', state, box);
   }
-  theme.setTypeVariation('EditorViewportToggleButton', 'EditorViewportMenu');
+  theme.setColor('EditorViewportMenu', 'fontColor', c.foregroundHeader);
+  theme.setTypeVariation('EditorViewportToggleButton', 'EditorToolbarButton');
+  for (const [state, background] of Object.entries({ normal: c.clear, hover: c.hover, pressed: c.header, hoverPressed: c.header, disabled: c.clear })) {
+    theme.setStyleBox('EditorViewportToggleButton', state, editorBox(background, 4, 5));
+  }
+  for (const type of ['EditorViewportSplitToggle', 'EditorViewportSplitMenu']) {
+    const toggle = type === 'EditorViewportSplitToggle';
+
+    theme.setTypeVariation(type, toggle ? 'EditorViewportToggleButton' : 'EditorViewportMenu');
+    for (const [state, background] of Object.entries({ normal: c.dropdown, hover: c.hover, pressed: c.header, hoverPressed: c.header, disabled: c.dropdown })) {
+      const box = editorBox(background);
+
+      box.setCornerRadii(toggle ? 5 : 0, toggle ? 0 : 5, toggle ? 0 : 5, toggle ? 5 : 0);
+      box.setContentMargins(toggle ? 4 : 2, 4, 4, 4); theme.setStyleBox(type, state, box);
+    }
+  }
   for (const type of ['EditorNumericField', 'EditorComboButton']) {
     theme.setTypeVariation(type, 'Button');
     const combo = type === 'EditorComboButton';

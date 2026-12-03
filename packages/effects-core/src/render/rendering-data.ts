@@ -16,6 +16,8 @@ export class RenderingData {
   readonly frameData = new ContextContainer();
   /** Scene-selected post-processing volume for this render invocation. */
   globalVolume?: PostProcessVolume;
+  /** Whether scene shaders encode their output for display. */
+  outputGammaSpace = true;
 
   constructor (readonly cameraData?: CameraData) {
     this.frameData.create(ResourceData);

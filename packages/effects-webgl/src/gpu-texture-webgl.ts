@@ -2,7 +2,7 @@ import type {
   CanvasAndContext, Texture2DSourceOptionsCompressed, Texture2DSourceOptionsData,
   Texture2DSourceOptionsImage, Texture2DSourceOptionsImageMipmaps, Texture2DSourceOptionsVideo,
   TextureConfigOptions, TextureCubeSourceOptionsImage, TextureCubeSourceOptionsImageMipmaps,
-  TextureDataType, TextureSourceOptions, Texture2DSourceOptionsFramebuffer, spec,
+  TextureDataType, TextureSourceOptions, TextureFramebufferOptions, spec,
 } from '@galacean/effects-core';
 import {
   glContext, nearestPowerOfTwo, GPUTexture, TextureSourceType, isWebGL2,
@@ -76,7 +76,7 @@ export class GPUTextureWebGL extends GPUTexture {
     const { video } = source as Texture2DSourceOptionsVideo;
     const { mipmaps } = source as Texture2DSourceOptionsImageMipmaps;
     const { mipmaps: cubeMipmaps } = source as TextureCubeSourceOptionsImageMipmaps;
-    const { data: optionsData } = sourceOptions as Texture2DSourceOptionsFramebuffer;
+    const { data: optionsData, mipLevelCount = 1 } = sourceOptions as TextureFramebufferOptions;
     const { cube: optionsCube } = sourceOptions as TextureCubeSourceOptionsImage;
     const { generateMipmap = false } = sourceOptions as Texture2DSourceOptionsImage | Texture2DSourceOptionsData;
     const { mipmaps: optionsMipmaps } = sourceOptions as Texture2DSourceOptionsCompressed;
@@ -149,7 +149,21 @@ export class GPUTextureWebGL extends GPUTexture {
         width = optionsData.width ?? 0;
         height = optionsData.height ?? 0;
         if (width && height && (this.width !== width || this.height !== height)) {
-          gl.texImage2D(target, 0, internalFormat, width, height, 0, format, type, null);
+          const faceCount = target === gl.TEXTURE_CUBE_MAP ? 6 : 1;
+
+          for (let level = 0; level < mipLevelCount; level++) {
+            const mipWidth = Math.max(1, width >> level);
+            const mipHeight = Math.max(1, height >> level);
+
+            for (let face = 0; face < faceCount; face++) {
+              const faceTarget = target === gl.TEXTURE_CUBE_MAP ? gl.TEXTURE_CUBE_MAP_POSITIVE_X + face : target;
+
+              gl.texImage2D(faceTarget, level, internalFormat, mipWidth, mipHeight, 0, format, type, null);
+            }
+          }
+          if (isWebGL2(gl)) {
+            gl.texParameteri(target, gl.TEXTURE_MAX_LEVEL, mipLevelCount - 1);
+          }
         }
       } else {
         // FIXME: warning有点多先注释掉，没有大小的update需要排查一下

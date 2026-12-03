@@ -3,11 +3,12 @@ import { RenderPass, RenderPassEvent } from './render-pass';
 import type { Renderer } from './renderer';
 import type { RenderingData } from './rendering-data';
 
-export class DrawObjectsPass extends RenderPass {
+/** Initializes the scene target before sky and object rendering. */
+export class DrawOpaquePass extends RenderPass {
   constructor (renderer: Renderer) {
     super(renderer);
-    this.renderPassEvent = RenderPassEvent.BeforeRenderingObjects;
-    this.name = 'DrawObjectsPass';
+    this.renderPassEvent = RenderPassEvent.BeforeRenderingOpaques;
+    this.name = 'DrawOpaquePass';
   }
 
   override execute (renderer: Renderer, data: RenderingData): void {
@@ -18,6 +19,5 @@ export class DrawObjectsPass extends RenderPass {
       depthAction: TextureLoadAction.clear,
       stencilAction: TextureLoadAction.clear,
     });
-    renderer.drawRenderers(data.renderList.objects);
   }
 }

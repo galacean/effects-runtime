@@ -1,5 +1,5 @@
 import type {
-  FramebufferProps, RenderPassStoreAction,
+  FramebufferProps, RenderPassStoreAction, RenderPassDestroyOptions,
 } from '@galacean/effects-core';
 import {
   isWebGL2, addItem, GPUFramebuffer, Texture, glContext, RenderPassAttachmentStorageType,
@@ -26,6 +26,8 @@ export class GPUFramebufferWebGL extends GPUFramebuffer {
   private sampleCount = 1;
   private props?: FramebufferProps;
   private readonly useFbo: boolean;
+  private cubeFace = 0;
+  private mipLevel = 0;
 
   private readonly attachmentTextures: WebGLTexture[] = [];
 
@@ -114,7 +116,11 @@ export class GPUFramebufferWebGL extends GPUFramebuffer {
       const data = { width, height, data: new Uint8Array(0) };
 
       tex.initialize();
-      tex.updateSource({ data });
+      // Only render-target textures take their storage size from the framebuffer.
+      if (tex.source.sourceType === TextureSourceType.framebuffer
+        && tex.source.target !== glContext.TEXTURE_CUBE_MAP && this.mipLevel === 0) {
+        tex.updateSource({ data });
+      }
       addItem(this.attachmentTextures, (tex.getGPUTexture() as GPUTextureWebGL).textureBuffer);
     });
 
@@ -509,8 +515,10 @@ export class GPUFramebufferWebGL extends GPUFramebuffer {
     this.ready = true;
   }
 
-  override resetColorTextures (colorTextures: Texture[]) {
+  override resetColorTextures (colorTextures: Texture[], cubeFace = 0, mipLevel = 0) {
     this.colorTextures = colorTextures.slice();
+    this.cubeFace = cubeFace;
+    this.mipLevel = mipLevel;
     this.updateAttachmentTextures();
     this.updateMultisampleBuffers();
     this.ready = false;
@@ -530,8 +538,15 @@ export class GPUFramebufferWebGL extends GPUFramebuffer {
       const height = viewport[3];
       const data = { width, height, data: new Uint8Array(0) };
 
-      tex.update({ data });
-      gpuCapability.framebufferTexture2D(gl, gl.FRAMEBUFFER, index, gl.TEXTURE_2D, (tex.getGPUTexture() as GPUTextureWebGL).textureBuffer);
+      const target = tex.source.target === gl.TEXTURE_CUBE_MAP ? gl.TEXTURE_CUBE_MAP_POSITIVE_X + this.cubeFace : gl.TEXTURE_2D;
+
+      if (tex.source.sourceType === TextureSourceType.framebuffer && target === gl.TEXTURE_2D && this.mipLevel === 0) {
+        tex.update({ data });
+      }
+      gpuCapability.framebufferTexture2D(
+        gl, gl.FRAMEBUFFER, index, target,
+        (tex.getGPUTexture() as GPUTextureWebGL).textureBuffer, this.mipLevel,
+      );
       buffers.push(true);
     });
     gpuCapability.drawBuffers(gl, buffers);
@@ -581,7 +596,7 @@ export class GPUFramebufferWebGL extends GPUFramebuffer {
     this.attachmentTextures.length = 0;
   }
 
-  override dispose (options?: { depthStencilAttachment?: RenderPassDestroyAttachmentType }) {
+  override dispose (options?: RenderPassDestroyOptions) {
     if (this.destroyed) {
       return;
     }
@@ -599,8 +614,10 @@ export class GPUFramebufferWebGL extends GPUFramebuffer {
       this.depthTexture?.dispose();
     }
 
-    for (const texture of this.colorTextures) {
-      texture.dispose();
+    if (options?.colorAttachment !== RenderPassDestroyAttachmentType.keep) {
+      for (const texture of this.colorTextures) {
+        texture.dispose();
+      }
     }
 
     this.stencilTexture?.dispose();

@@ -105,7 +105,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       });
       player.engine.renderingServer.render([first, second]);
       player.engine.renderingServer.render([second, first]);
-      expect(new Set(seen).size).equals(1);
+      expect(new Set(seen).size).equals(2);
       expect(renderer.renderingData).equals(idle);
     });
 
@@ -175,7 +175,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       first.dispose();
       index = 1;
       renderCamera(second);
-      expect(seen[0]).has.length(3);
+      expect(seen[0]).has.length(4);
       expect(seen[1]).deep.equals(seen[0]);
       for (const pass of seen[0]) {
         expect(pass.isDisposed).equals(false);
@@ -264,9 +264,11 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
           const events: [string, RenderPassEvent][] = [
             ['overlay', RenderPassEvent.AfterRendering],
             ['after-post', RenderPassEvent.AfterRenderingPostProcessing],
-            ['after-objects-first', RenderPassEvent.AfterRenderingObjects],
+            ['after-transparents-first', RenderPassEvent.AfterRenderingTransparents],
+            ['skybox', RenderPassEvent.BeforeRenderingSkybox],
             ['background', RenderPassEvent.BeforeRendering],
-            ['after-objects-second', RenderPassEvent.AfterRenderingObjects],
+            ['after-opaques', RenderPassEvent.AfterRenderingOpaques],
+            ['after-transparents-second', RenderPassEvent.AfterRenderingTransparents],
           ];
 
           this.passes = events.map(([name, event]) => {
@@ -300,7 +302,8 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       composition.postProcessingEnabled = true;
       renderCamera(composition);
       expect(executed).deep.equals([
-        'background', 'DrawObjectsPass', 'after-objects-first', 'after-objects-second',
+        'background', 'DrawOpaquePass', 'after-opaques', 'skybox', 'DrawTransparentPass',
+        'after-transparents-first', 'after-transparents-second',
         'BloomPass', 'ToneMappingPass', 'after-post', 'overlay',
       ]);
     });
@@ -426,7 +429,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       extension.loseContext();
       await restored;
       renderCamera(composition);
-      expect(passes.size).equals(3);
+      expect(passes.size).equals(4);
       expect(player.engine.renderErrors.size).equals(0);
       expect(engine.gl.getError()).equals(engine.gl.NO_ERROR);
       const pixel = new Uint8Array(4);

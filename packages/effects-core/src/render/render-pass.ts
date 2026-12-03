@@ -11,11 +11,15 @@ import type { RenderingData } from './rendering-data';
  */
 export enum RenderPassEvent {
   BeforeRendering = 0,
-  BeforeRenderingObjects = 100,
-  AfterRenderingObjects = 200,
-  BeforeRenderingPostProcessing = 300,
-  AfterRenderingPostProcessing = 400,
-  AfterRendering = 500,
+  BeforeRenderingOpaques = 250,
+  AfterRenderingOpaques = 300,
+  BeforeRenderingSkybox = 350,
+  AfterRenderingSkybox = 400,
+  BeforeRenderingTransparents = 450,
+  AfterRenderingTransparents = 500,
+  BeforeRenderingPostProcessing = 550,
+  AfterRenderingPostProcessing = 600,
+  AfterRendering = 1000,
 }
 
 /**

@@ -9,6 +9,7 @@ import {
 } from '../runtime';
 import { ModelCameraComponent, ModelLightComponent, ModelMeshComponent } from './model-item';
 import { fetchPBRShaderCode, fetchUnlitShaderCode, PluginHelper } from '../utility';
+import { SkyboxRendererFeature } from '../runtime/skybox-renderer-feature';
 
 /**
  * Model 插件类，负责支持播放器中的 3D 功能
@@ -18,6 +19,10 @@ export class ModelPlugin extends Plugin {
    * 插件名称
    */
   override name = 'model';
+
+  override onEngineCreated (engine: Engine): void {
+    engine.renderer.addRendererFeature(new SkyboxRendererFeature());
+  }
 
   override async onAssetsLoadStart (scene: Scene, options?: SceneLoadOptions | undefined): Promise<void> {
     await CompositionCache.loadStaticResources();
@@ -131,7 +136,7 @@ export class ModelPluginComponent extends Behaviour {
 
   override onAwake (): void {
     this.cache = new CompositionCache(this.engine);
-    this.cache.setup(false);
+    this.cache.setup();
     this.scene = new PSceneManager(this.engine);
     this.initial(this.sceneParams);
   }

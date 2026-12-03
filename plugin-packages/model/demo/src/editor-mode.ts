@@ -1,8 +1,8 @@
 import type { Player } from '@galacean/effects';
 import { math, spec } from '@galacean/effects';
-import { CameraGestureHandlerImp, PSkyboxCreator, PSkyboxType } from '@galacean/effects-plugin-model';
+import { CameraGestureHandlerImp } from '@galacean/effects-plugin-model';
 import { LoaderImplEx } from '../../src/helper';
-import { ModelWireframeRenderer } from './wireframe';
+import { ModelWireframeRendererFeature } from './wireframe';
 
 const { Sphere, Vector3, Box3 } = math;
 
@@ -17,7 +17,7 @@ let scaleBegin = false;
 let rotationBegin = false;
 
 let playScene: spec.JSONScene;
-let wireframe: ModelWireframeRenderer;
+let wireframe: ModelWireframeRendererFeature;
 
 let url = 'https://gw.alipayobjects.com/os/gltf-asset/89748482160728/fish_test.glb';
 
@@ -80,22 +80,6 @@ async function getCurrentScene () {
     endBehavior: spec.EndBehavior.restart,
   });
 
-  const skyboxParams = PSkyboxCreator.getSkyboxParams(PSkyboxType.NFT);
-
-  const specularImageList = skyboxParams.specularImage;
-  const diffuseImageList = specularImageList[specularImageList.length - 1];
-
-  loader.addSkybox({
-    type: 'url',
-    renderable: false,
-    intensity: 1,
-    reflectionsIntensity: 1,
-    diffuseImage: diffuseImageList,
-    specularImage: specularImageList,
-    specularImageSize: Math.pow(2, specularImageList.length - 1),
-    specularMipCount: specularImageList.length,
-  });
-
   const { jsonScene } = loader.getLoadResult();
 
   loader.dispose();
@@ -130,7 +114,7 @@ export async function loadScene (inPlayer: Player) {
   return player.loadScene(currentScene, loadOptions).then(comp => {
     gestureHandler = new CameraGestureHandlerImp(comp);
     if (!wireframe) {
-      wireframe = new ModelWireframeRenderer();
+      wireframe = new ModelWireframeRendererFeature();
       player.renderer.addRendererFeature(wireframe);
     }
     wireframe.setScene(comp, editorMode === EditorMode.wireframe || editorMode === EditorMode.wireframe2);

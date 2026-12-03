@@ -1,4 +1,4 @@
-import type { Texture, Engine, math, VFXItem, Renderer, Geometry } from '@galacean/effects';
+import type { Texture, Engine, math, VFXItem, Renderer, Geometry, SphericalPolynomial } from '@galacean/effects';
 import { spec, Material, GLSLVersion, VertexElementType } from '@galacean/effects';
 import type { ModelMeshComponentData, ModelItemBounding } from '../index';
 import { PObjectType, PMaterialType, PGlobalState } from './common';
@@ -187,10 +187,12 @@ export class PMesh extends PEntity {
     this.updateMaterial(scene);
 
     this.subMeshes.forEach((subMesh, index) => {
+      const material = subMesh.getEffectsMaterial();
+
       renderer.drawGeometry(
         subMesh.getEffectsGeometry(),
         this.matrix,
-        subMesh.getEffectsMaterial(),
+        material,
         index
       );
     });
@@ -587,11 +589,6 @@ export class PSubMesh {
         // hasLight = true;
         featureList.push('USE_IBL 1');
         featureList.push('USE_TEX_LOD 1');
-        if (skybox.hasDiffuseImage) {
-          // do nothing
-        } else {
-          featureList.push('IRRADIANCE_COEFFICIENTS 1');
-        }
       }
 
       // if(!hasLight){
@@ -664,11 +661,6 @@ export class PSubMesh {
       if (skybox !== undefined && skybox.available) {
         macroList.push({ name: 'USE_IBL' });
         macroList.push({ name: 'USE_TEX_LOD' });
-        if (skybox.hasDiffuseImage) {
-          // do nothing
-        } else {
-          macroList.push({ name: 'IRRADIANCE_COEFFICIENTS' });
-        }
       }
 
       // if(!hasLight){
@@ -897,28 +889,33 @@ export class PSubMesh {
       const skybox = sceneStates.skybox;
 
       if (skybox?.available) {
+        const environment = skybox.environmentTexture!;
+        const polynomial = skybox.sphericalPolynomial!;
+
         material.enableMacro('USE_IBL', true);
-        material.enableMacro('USE_TEX_LOD', true);
+        material.enableMacro('USE_TEX_LOD', !environment.lodTextureMid);
+        material.enableMacro('ENVIRONMENT_LOD_FALLBACK', !!environment.lodTextureMid);
+        material.enableMacro('REFLECTION_RGBD', environment.isRGBD);
+        material.enableMacro('BRDF_RGBD', skybox.brdfLUT!.isRGBD);
+        material.setVector3('_EnvironmentLod', new Vector3(environment.width, skybox.lodGenerationScale, skybox.lodGenerationOffset));
         material.setVector2('_IblIntensity', new Vector2(skybox.currentIntensity, skybox.currentReflectionsIntensity));
         material.setTexture('_brdfLUT', skybox.brdfLUT as Texture);
-        if (skybox.diffuseImage !== undefined) {
-          material.disableMacro('IRRADIANCE_COEFFICIENTS');
-          material.setTexture('_DiffuseEnvSampler', skybox.diffuseImage);
-        } else {
-          material.enableMacro('IRRADIANCE_COEFFICIENTS', true);
-          const coeffs = skybox.irradianceCoeffs as number[][];
-          const aliasName = ['l00', 'l1m1', 'l10', 'l11', 'l2m2', 'l2m1', 'l20', 'l21', 'l22'];
-
-          aliasName.forEach((n, i) => {
-            material.setVector3(`_shCoefficients.${n}`, Vector3.fromArray(coeffs[i] as spec.vec3));
-          });
+        for (const key of Object.keys(polynomial) as (keyof SphericalPolynomial)[]) {
+          material.setVector3(`_SphericalPolynomial.${key}`, Vector3.fromArray(polynomial[key]));
         }
-        material.setInt('_MipCount', skybox.specularMipCount - 1);
-        material.setTexture('_SpecularEnvSampler', skybox.specularImage);
+        material.setInt('_MipCount', skybox.mipCount - 1);
+        if (environment.lodTextureMid) {
+          material.setTexture('_SpecularEnvSampler', environment.lodTextureMid);
+          material.setTexture('_SpecularEnvHigh', environment.lodTextureHigh!);
+          material.setTexture('_SpecularEnvLow', environment.lodTextureLow!);
+        } else {
+          material.setTexture('_SpecularEnvSampler', environment);
+          material.setTexture('_SpecularEnvHigh', environment);
+          material.setTexture('_SpecularEnvLow', environment);
+        }
       } else {
         material.disableMacro('USE_IBL');
         material.disableMacro('USE_TEX_LOD');
-        material.disableMacro('IRRADIANCE_COEFFICIENTS');
       }
     }
   }

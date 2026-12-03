@@ -1,11 +1,10 @@
-import type { Mesh, Material, TextureSourceOptions, Engine, Renderer } from '@galacean/effects';
-import { spec, glContext, Texture, TextureSourceType, loadImage, generateGUID } from '@galacean/effects';
-import type { ModelSkyboxComponentData, ModelSkyboxOptions } from '../index';
+import type { Mesh, Material, Renderer, SphericalPolynomial, Texture } from '@galacean/effects';
+import { glContext } from '@galacean/effects';
+import type { ModelSkyboxComponentData } from '../index';
 import { PObjectType, PMaterialType } from './common';
 import { PEntity } from './object';
 import { PMaterialBase } from './material';
 import type { PSceneManager } from './scene';
-import { WebGLHelper } from '../utility/plugin-helper';
 import { Matrix4 } from './math';
 import type { ModelSkyboxComponent } from '../plugin/model-item';
 
@@ -29,26 +28,12 @@ export class PSkybox extends PEntity {
    * 反射强度
    */
   reflectionsIntensity = 1.0;
-  /**
-   * 辐射照度系数
-   */
-  irradianceCoeffs?: number[][];
-  /**
-   * 漫反射贴图
-   */
-  diffuseImage?: Texture;
-  /**
-   * 高光贴图
-   */
-  specularImage!: Texture;
-  /**
-   * 高光贴图大小
-   */
-  specularImageSize = 0;
-  /**
-   * 高光贴图 Mip 层数目
-   */
-  specularMipCount = 0;
+  /** Shared environment for the background and image-based lighting. */
+  environmentTexture?: Texture;
+  mipCount = 0;
+  sphericalPolynomial?: SphericalPolynomial;
+  lodGenerationScale = 0.8;
+  lodGenerationOffset = 0;
   /**
    * BRDF 查询纹理
    */
@@ -94,17 +79,14 @@ export class PSkybox extends PEntity {
     this.renderable = data.renderable;
     this.intensity = data.intensity;
     this.reflectionsIntensity = data.reflectionsIntensity;
-    this.diffuseImage = data.diffuseImage as Texture | undefined;
-    this.specularImage = data.specularImage as Texture;
-    this.specularImageSize = data.specularImageSize;
-    this.specularMipCount = data.specularMipCount;
-    this.irradianceCoeffs = undefined;
-    if (data.irradianceCoeffs) {
-      this.irradianceCoeffs = [];
-      for (let i = 0; i < data.irradianceCoeffs.length; i += 3) {
-        this.irradianceCoeffs.push(data.irradianceCoeffs.slice(i, i + 3));
-      }
-    }
+    const environment = data.environmentTexture as Texture;
+    const metadata = environment.environment!;
+
+    this.environmentTexture = environment;
+    this.mipCount = Math.floor(Math.log2(environment.width)) + 1;
+    this.sphericalPolynomial = metadata.sphericalPolynomial;
+    this.lodGenerationScale = metadata.lodGenerationScale;
+    this.lodGenerationOffset = metadata.lodGenerationOffset;
   }
 
   /**
@@ -131,15 +113,18 @@ export class PSkybox extends PEntity {
   }
 
   override render (scene: PSceneManager, renderer: Renderer) {
-    const texture = this.owner?.backgroundTexture ?? this.specularImage;
+    const texture = this.environmentTexture;
 
     if (!this.visible || !this.renderable || !texture) { return; }
     const mesh = this.build(scene);
     const { projectionMatrix, viewMatrix } = scene.sceneStates;
 
+    mesh.material.enableMacro('SKY_RGBD', texture.isRGBD);
+
     this.inverseViewProjection.copyFrom(projectionMatrix).multiply(this.viewRotation.extractRotation(viewMatrix)).invert();
     mesh.material.setMatrix('_InvViewProjectionMatrix', this.inverseViewProjection);
     mesh.material.setTexture('_SkyCubemap', texture);
+    mesh.material.setFloat('_BackgroundIntensity', this.owner?.backgroundIntensity ?? 1);
     renderer.drawGeometry(mesh.geometry, Matrix4.IDENTITY, mesh.material);
   }
 
@@ -149,9 +134,7 @@ export class PSkybox extends PEntity {
   override dispose () {
     super.dispose();
     this.owner = undefined;
-    this.diffuseImage = undefined;
-    //@ts-expect-error
-    this.specularImage = undefined;
+    this.environmentTexture = undefined;
     this.brdfLUT = undefined;
     this.skyboxMesh = undefined;
     this.skyboxMaterial?.dispose();
@@ -159,11 +142,10 @@ export class PSkybox extends PEntity {
   }
 
   /**
-   * 是否可用，根据内部的强度、辐射照度系数、漫反射贴图和高光贴图状态
+   * 环境纹理和光照数据是否可用
    */
   get available (): boolean {
-    return this.visible && !!this.specularImage && !!this.brdfLUT
-      && (this.hasDiffuseImage || this.hasIrradianceCoeffs)
+    return this.visible && !!this.environmentTexture && !!this.brdfLUT && !!this.sphericalPolynomial
       && (this.intensity > 0 || this.reflectionsIntensity > 0);
   }
 
@@ -179,20 +161,6 @@ export class PSkybox extends PEntity {
    */
   get currentReflectionsIntensity (): number {
     return this.visible ? this.reflectionsIntensity : 0;
-  }
-
-  /**
-   * 是否有漫反射贴图
-   */
-  get hasDiffuseImage (): boolean {
-    return this.diffuseImage !== undefined;
-  }
-
-  /**
-   * 是否有辐射照度系数
-   */
-  get hasIrradianceCoeffs (): boolean {
-    return this.irradianceCoeffs?.length === 9;
   }
 
 }
@@ -215,538 +183,3 @@ export class PMaterialSkyboxFilter extends PMaterialBase {
     material.blending = false;
   }
 }
-
-/**
- * 图像缓冲区数据接口
- */
-export interface PImageBufferData {
-  /**
-   * 类型，总是 buffer
-   */
-  type: 'buffer',
-  /**
-   * 数组
-   */
-  data: Uint8Array,
-  /**
-   * MIME 类型
-   */
-  mimeType: string,
-}
-
-/**
- * 图像数据类型，字符串（URL）或者图像缓冲区数据
- */
-export type PImageData = string | PImageBufferData;
-
-/**
- * 天空盒基础参数接口
- */
-export interface PSkyboxBaseParams {
-  /**
-   * 是否渲染
-   */
-  renderable: boolean,
-  /**
-   * 强度
-   */
-  intensity: number,
-  /**
-   * 反射强度
-   */
-  reflectionsIntensity: number,
-  /**
-   * 辐射照度系数
-   */
-  irradianceCoeffs?: number[],
-  /**
-   * 高光贴图 Mip 层数
-   */
-  specularMipCount: number,
-  /**
-   * 高光贴图大小
-   */
-  specularImageSize: number,
-}
-
-/**
- * 天空盒 URL 参数接口
- */
-export interface PSkyboxURLParams extends PSkyboxBaseParams {
-  /**
-   * 类型，总是 url
-   */
-  type: 'url',
-  /**
-   * 漫反射贴图 URL 列表
-   */
-  diffuseImage?: string[],
-  /**
-   * 高光贴图 URL 二级列表
-   */
-  specularImage: string[][],
-}
-
-/**
- * 天空盒缓冲区参数接口
- */
-export interface PSkyboxBufferParams extends PSkyboxBaseParams {
-  /**
-   * 类型，总是 buffer
-   */
-  type: 'buffer',
-  /**
-   * 漫反射贴图列表
-   */
-  diffuseImage?: PImageBufferData[],
-  /**
-   * 高光贴图二级列表
-   */
-  specularImage: PImageBufferData[][],
-}
-
-/**
- * 天空盒参数类型
- */
-export type PSkyboxParams = PSkyboxURLParams | PSkyboxBufferParams;
-
-export enum PSkyboxType {
-  NFT = 0,
-  FARM,
-}
-
-/**
- * 天空盒创建类
- */
-export class PSkyboxCreator {
-  /**
-   * 获取 BRDF 查询纹理选项
-   * @returns 纹理源选项
-   */
-  static async getBrdfLutTextureOptions (): Promise<TextureSourceOptions> {
-    const brdfURL = 'https://gw.alipayobjects.com/zos/gltf-asset/61420044606400/lut-ggx.png';
-    //const brdfURL = 'https://gw.alipayobjects.com/zos/gltf-asset/58540818729423/a4191420-a8cd-432c-8e36-9bd02a67ec85.png';
-    const brdfLutImage = await loadImage(brdfURL);
-
-    const brdfLutOpts: TextureSourceOptions = {
-      name: 'brdfLut',
-      wrapS: glContext.CLAMP_TO_EDGE,
-      wrapT: glContext.CLAMP_TO_EDGE,
-      magFilter: glContext.LINEAR,
-      minFilter: glContext.LINEAR,
-      anisotropic: 1,
-      sourceType: TextureSourceType.image,
-      image: brdfLutImage,
-      generateMipmap: false,
-      flipY: false,
-      premultiplyAlpha: false,
-    };
-
-    return brdfLutOpts;
-  }
-
-  /**
-   * 创建 BRDF 查询纹理
-   * @param engine - 引擎
-   * @returns 纹理
-   */
-  static async createBrdfLutTexture (engine: Engine): Promise<Texture> {
-    const brdfLutOpts = await this.getBrdfLutTextureOptions();
-    const brdfLutTexture = Texture.create(engine, brdfLutOpts);
-
-    return brdfLutTexture;
-  }
-
-  /**
-   * 创建天空盒选项
-   * @param engine - 引擎
-   * @param params - 天空盒参数
-   * @returns 天空盒选项
-   */
-  static async createSkyboxOptions (engine: Engine, params: PSkyboxParams): Promise<ModelSkyboxOptions> {
-    const specularImage = await this.createSpecularCubeMap(engine, params);
-    const diffuseImage = await this.createDiffuseCubeMap(engine, params);
-    const { renderable, intensity, reflectionsIntensity, irradianceCoeffs, specularImageSize, specularMipCount } = params;
-    const skyboxOptions: ModelSkyboxOptions = {
-      renderable,
-      intensity,
-      reflectionsIntensity,
-      // @ts-expect-error
-      irradianceCoeffs,
-      diffuseImage,
-      specularImage,
-      specularImageSize,
-      specularMipCount,
-    };
-
-    return skyboxOptions;
-  }
-
-  /**
-   * 创建天空盒选项
-   * @param engine - 引擎
-   * @param params - 天空盒参数
-   * @returns 天空盒选项
-   */
-  static createSkyboxComponentData (params: PSkyboxParams) {
-    const specularCubeData = PSkyboxCreator.getSpecularCubeMapData(params);
-    const diffuseCubeData = PSkyboxCreator.getDiffuseCubeMapData(params);
-    const { renderable, intensity, reflectionsIntensity, irradianceCoeffs, specularImageSize, specularMipCount } = params;
-
-    let diffuseImage: spec.DataPath;
-    const imageList: spec.Image[] = [];
-    const textureOptionsList: TextureSourceOptions[] = [];
-
-    if (diffuseCubeData) {
-      imageList.push(...diffuseCubeData.images);
-      textureOptionsList.push(diffuseCubeData.textureOptions);
-      diffuseImage = {
-        id: diffuseCubeData.textureOptions.id!,
-      };
-    }
-    imageList.push(...specularCubeData.images);
-    textureOptionsList.push(specularCubeData.textureOptions);
-    const specularImage = { id: specularCubeData.textureOptions.id };
-
-    const componentData: ModelSkyboxComponentData = {
-      id: generateGUID(),
-      dataType: spec.DataType.SkyboxComponent,
-      item: {
-        id: generateGUID(),
-      },
-      renderable,
-      intensity,
-      reflectionsIntensity,
-      irradianceCoeffs,
-      // @ts-expect-error
-      diffuseImage,
-      // @ts-expect-error
-      specularImage,
-      specularImageSize,
-      specularMipCount,
-    };
-
-    return {
-      imageList,
-      textureOptionsList,
-      component: componentData,
-    };
-  }
-
-  /**
-   * 创建高光 Cube Map 纹理
-   * @param engine - 引擎
-   * @param params - 天空盒参数
-   * @returns 纹理
-   */
-  static async createSpecularCubeMap (engine: Engine, params: PSkyboxParams): Promise<Texture> {
-    // const configOptions: TextureConfigOptions = {
-    //   wrapS: glContext.CLAMP_TO_EDGE,
-    //   wrapT: glContext.CLAMP_TO_EDGE,
-    //   magFilter: glContext.LINEAR,
-    //   minFilter: glContext.LINEAR_MIPMAP_LINEAR,
-    // };
-
-    if (params.type === 'url') {
-      return WebGLHelper.createTextureCubeMipmapFromURL(engine, params.specularImage);
-    } else {
-      return WebGLHelper.createTextureCubeMipmapFromBuffer(engine, params.specularImage, params.specularImageSize);
-    }
-  }
-
-  static getSpecularCubeMapData (params: PSkyboxParams) {
-    const imageDatas: spec.Image[] = [];
-    const mipmaps: spec.DataPath[][] = [];
-
-    params.specularImage.forEach(cubemap => {
-      const mipmap: spec.DataPath[] = [];
-
-      cubemap.forEach(image => {
-        const imageId = generateGUID();
-
-        imageDatas.push({
-          id: imageId,
-          // @ts-expect-error
-          url: image,
-        });
-        mipmap.push({ id: imageId });
-      });
-      mipmaps.push(mipmap);
-    });
-    const textureOptions: TextureSourceOptions = {
-      id: generateGUID(),
-      dataType: spec.DataType.Texture,
-      sourceType: TextureSourceType.mipmaps,
-      target: glContext.TEXTURE_CUBE_MAP,
-      // @ts-expect-error
-      mipmaps,
-      ...WebGLHelper.cubemapMipTexConfig,
-    };
-
-    return {
-      images: imageDatas,
-      textureOptions,
-    };
-  }
-
-  /**
-   * 创建漫反射纹理
-   * @param engine - 引擎
-   * @param params - 天空盒参数
-   * @returns 纹理或未定义
-   */
-  static async createDiffuseCubeMap (engine: Engine, params: PSkyboxParams): Promise<Texture | null> {
-    if (params.diffuseImage === undefined) { return null; }
-
-    if (params.type === 'url') {
-      return WebGLHelper.createTextureCubeFromURL(engine, params.diffuseImage);
-    } else {
-      return WebGLHelper.createTextureCubeFromBuffer(engine, params.diffuseImage);
-    }
-  }
-
-  static getDiffuseCubeMapData (params: PSkyboxParams) {
-    if (params.diffuseImage === undefined) {
-      return;
-    }
-
-    const imageDatas: spec.Image[] = [];
-    const cubemap: spec.DataPath[] = [];
-
-    params.diffuseImage.forEach(image => {
-      const imageId = generateGUID();
-
-      imageDatas.push({
-        id: imageId,
-        // @ts-expect-error
-        url: image,
-      });
-      cubemap.push({ id: imageId });
-    });
-
-    const textureOptions: TextureSourceOptions = {
-      id: generateGUID(),
-      dataType: spec.DataType.Texture,
-      sourceType: TextureSourceType.mipmaps,
-      target: glContext.TEXTURE_CUBE_MAP,
-      // @ts-expect-error
-      mipmaps: [cubemap],
-      ...WebGLHelper.cubemapTexConfig,
-    };
-
-    return {
-      images: imageDatas,
-      textureOptions,
-    };
-  }
-
-  /**
-   * 创建天空盒参数
-   * @param skyboxType - 天空盒类型
-   * @returns 天空盒参数
-   */
-  static getSkyboxParams (skyboxType = PSkyboxType.NFT): PSkyboxURLParams {
-    const specularImage = this.getSpecularImageList(skyboxType);
-    const params: PSkyboxURLParams = {
-      type: 'url',
-      renderable: true,
-      intensity: 1.8,
-      reflectionsIntensity: 1.8,
-      irradianceCoeffs: this.getIrradianceCoeffs(skyboxType),
-      diffuseImage: this.getDiffuseImageList(skyboxType, specularImage),
-      specularImage: specularImage,
-      specularImageSize: Math.pow(2, specularImage.length - 1),
-      specularMipCount: specularImage.length,
-    };
-
-    return params;
-  }
-
-  // TODO: 待移除？
-  private async checkCubeMapImage (imageList: string[]) {
-    let lastImage!: HTMLImageElement;
-    const specularImageLists: HTMLImageElement[][] = [];
-
-    for (let i = 0; i < imageList.length; i++) {
-      const image = await loadImage(imageList[i]);
-
-      if (i > 0) {
-        if (i % 6 === 0) {
-          if (image.width * 2 !== lastImage.width || image.height * 2 !== lastImage.height) {
-            throw new Error(`Invalid cube map list1: index ${i}, image0 ${lastImage}, image1 ${image}.`);
-          }
-        } else {
-          if (image.width !== lastImage.width || image.height !== lastImage.height) {
-            throw new Error(`Invalid cube map list2: index ${i}, image0 ${lastImage}, image1 ${image}.`);
-          }
-        }
-      }
-      if (i % 6 === 0) { specularImageLists.push([]); }
-      const lastList = specularImageLists[specularImageLists.length - 1];
-
-      lastList.push(image);
-      lastImage = image;
-    }
-  }
-
-  private static getIrradianceCoeffs (skyboxType: PSkyboxType): number[] | undefined {
-    let dataArray: number[] = [];
-
-    switch (skyboxType) {
-      case PSkyboxType.NFT: {
-        return undefined;
-      }
-      case PSkyboxType.FARM: dataArray = [
-        0.2665672302246094, 0.27008703351020813, 0.2836797833442688, -0.15421263873577118, -0.15587495267391205,
-        -0.16371899843215942, 0.06483837962150574, 0.06468029320240021, 0.06616337597370148, -0.11598809063434601,
-        -0.11796595901250839, -0.1261979341506958, 0.023678265511989594, 0.02456280030310154, 0.02591511607170105,
-        -0.032404184341430664, -0.03217344358563423, -0.03126845508813858, 0.009165619499981403, 0.009345818310976028,
-        0.008521141484379768, -0.021998587995767593, -0.02203795686364174, -0.021759089082479477, 0.00046658870996907353,
-        0.0005610908847302198, 0.0007202711421996355,
-      ];
-
-        break;
-      default: dataArray = [
-        0.37462672591209412, 0.35230118036270142, 0.33955901861190796, 0.12082185596227646, 0.18179306387901306,
-        0.26912716031074524, -0.020699946209788322, -0.0046484274789690971, 0.00797625258564949, -0.068421706557273865,
-        -0.051390238106250763, -0.03317255899310112, 0.044127799570560455, 0.028159862384200096, 0.0074287452735006809,
-        0.078870773315429688, 0.067734844982624054, 0.047382339835166931, -0.012322401627898216, -0.015187464654445648,
-        -0.020201763138175011, -0.1091032400727272, -0.0823250338435173, -0.046844951808452606, -0.057797044515609741,
-        -0.066892541944980621, -0.08212742954492569,
-      ];
-
-        break;
-    }
-
-    return dataArray;
-  }
-
-  private static getDiffuseImageList (skyboxType: PSkyboxType, images: string[][]): string[] | undefined {
-    if (skyboxType == PSkyboxType.NFT) {
-      return images[images.length - 1];
-    }
-
-    return undefined;
-  }
-
-  private static getSpecularImageList (skyboxType: PSkyboxType): string[][] {
-    const imageList: string[] = [];
-
-    switch (skyboxType) {
-      case PSkyboxType.FARM: imageList.push(...this.getSpecularImageListAntFarm());
-
-        break;
-      default: imageList.push(...this.getSpecularImageListNFT());
-
-        break;
-    }
-
-    const levelList: string[][] = [];
-
-    imageList.forEach((v, i) => {
-      if (i % 6 === 0) {
-        levelList.push([]);
-      }
-      const currentLevel = levelList[levelList.length - 1];
-
-      currentLevel.push(v);
-    });
-
-    return levelList;
-  }
-
-  private static getSpecularImageListNFT (): string[] {
-    return [
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img0.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img1.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img2.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img3.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img5.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img4.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img6.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img7.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img8.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img9.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img11.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img10.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img12.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img13.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img14.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img15.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img17.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img16.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img18.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img19.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img20.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img21.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img23.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img22.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img24.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img25.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img26.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img27.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img29.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img28.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img30.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img31.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img32.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img33.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img35.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img34.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img36.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img37.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img38.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img39.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img41.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img40.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img42.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img43.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img44.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img45.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img47.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/1656063861448/227da6e6-8d07-4f8b-bbb0-3b22fde48c0b_img46.png',
-    ];
-  }
-
-  private static getSpecularImageListAntFarm (): string[] {
-    return [
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_32_0.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_32_1.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_32_2.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_32_3.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_32_4.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_32_5.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_16_0.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_16_1.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_16_2.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_16_3.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_16_4.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_16_5.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_8_0.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_8_1.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_8_2.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_8_3.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_8_4.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_8_5.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_4_0.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_4_1.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_4_2.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_4_3.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_4_4.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_4_5.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_2_0.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_2_1.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_2_2.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_2_3.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_2_4.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_2_5.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_1_0.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_1_1.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_1_2.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_1_3.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_1_4.png',
-      'https://gw.alipayobjects.com/zos/gltf-asset/58741584603363/M_Cubemap_1_5.png',
-    ];
-  }
-}
-

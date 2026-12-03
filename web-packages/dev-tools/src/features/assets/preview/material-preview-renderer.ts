@@ -50,7 +50,7 @@ function previewShader (shader: spec.ShaderData, lit: boolean): spec.ShaderData 
     }
   }
   if (closing < 0) { return shader; }
-  const attribute = '\\b(?:attribute|in)\\s+(?:(?:lowp|mediump|highp)\\s+)?vec3\\s+';
+  const attribute = '\\b(?:attribute|in)\\s+(?:(?:lowp|mediump|highp)\\s+)?vec[34]\\s+';
   const normal = new RegExp(attribute + 'a_Normal\\b').test(shader.vertex) ? 'a_Normal' : 'aNormal';
   const declaration = new RegExp(attribute + normal + '\\b').test(shader.vertex) ? '' : 'attribute vec3 ' + normal + ';';
   const lighting = `
@@ -66,7 +66,7 @@ function previewShader (shader: spec.ShaderData, lit: boolean): spec.ShaderData 
 ${declaration}
 uniform mat4 _AssetPreviewWorld;
 varying vec3 assetPreviewNormal;
-void main() { assetPreviewVertex(); assetPreviewNormal = mat3(_AssetPreviewWorld) * ${normal}; }
+void main() { assetPreviewVertex(); assetPreviewNormal = mat3(_AssetPreviewWorld) * ${normal}.xyz; }
 `,
     fragment: shader.fragment.slice(0, match.index) + 'varying vec3 assetPreviewNormal;\nuniform vec3 _AssetPreviewLight;\nuniform vec3 _AssetPreviewView;\n'
       + shader.fragment.slice(match.index, closing) + lighting + shader.fragment.slice(closing),

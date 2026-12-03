@@ -2,7 +2,7 @@ import { PrimitiveType } from '../geometry/primitives';
 import { GizmoBoundsType, type GizmoBounds } from './gizmo-bounds';
 import { createGizmoDrawing, createGizmoMesh, updateGizmoMatrices, drawGizmo, disposeGizmoDrawing, type GizmoDrawing, type GizmoMesh } from './gizmo-drawing';
 import { createTransparentGizmoMaterial, createGizmoLineMaterial } from './gizmo-materials';
-import { math, MouseButton, BufferUsage, Geometry, Transform, glContext, type Engine, type spec, type Composition, type InputEventMouseButton, type InputEventMouseMotion, type Renderer, type VFXItem } from '@galacean/effects';
+import { math, MouseButton, BufferUsage, Geometry, Transform, CameraController, glContext, type Engine, type spec, type Composition, type InputEventMouseButton, type InputEventMouseMotion, type Renderer, type VFXItem } from '@galacean/effects';
 import type { Editor3D } from '../editor-3d';
 import { rayPlanePoint } from '../../math/plane';
 import type { Point2, Point3 } from '../../math/types';
@@ -114,28 +114,7 @@ export class TransformGizmo extends Gizmo3D {
   override onSelectionChanged (): void { this.cancel('selection'); }
 
   override pick (event: InputEventMouseButton): void {
-    const composition = this.owner.composition;
-    const ndc = this.owner.toNDC(event.position);
-
-    if (!composition || !ndc) { return; }
-    const { x, y } = ndc;
-    const origin = composition.getHitTestRay(x, y).origin;
-    const candidates = new Set(this.owner.getSelectionCandidates());
-    const hits = composition.hitTest(x, y, true, { skip: item => !item.isVisible });
-    let nearest: VFXItem | undefined;
-    let distance = Infinity;
-
-    for (const hit of hits) {
-      let item: VFXItem | undefined = hit.item;
-
-      while (item && !candidates.has(item)) { item = item.parent; }
-      const depth = origin.distanceSquared(hit.position);
-
-      if (item && depth <= distance) {
-        nearest = item;
-        distance = depth;
-      }
-    }
+    const nearest = this.owner.hitTestItem(event.position)?.item;
     const subtractive = event.ctrlPressed || event.metaPressed;
     const result = new Set<VFXItem>(event.shiftPressed || subtractive ? this.selection : []);
 
@@ -529,8 +508,14 @@ export class TransformGizmo extends Gizmo3D {
 
       rotation = initial.rotation.clone().multiply(local).multiply(initial.rotation.clone().conjugate());
     }
+    const cameraController = initial.item.getComponent(CameraController);
+    const quat = initial.before.quat.clone();
+
+    // A scene camera controller stores the inverse of its local viewing rotation.
+    if (cameraController) { quat.conjugate(); }
     // Convert through the parent quaternion independently of its scale.
-    const quat = initial.before.quat.clone().multiply(initial.rotation.clone().conjugate()).multiply(rotation).multiply(initial.rotation);
+    quat.multiply(initial.rotation.clone().conjugate()).multiply(rotation).multiply(initial.rotation);
+    if (cameraController) { quat.conjugate(); }
     const position = initial.anchor.clone().applyMatrix(initial.world);
 
     if (this.pivotType !== 'object-center') {
@@ -1091,9 +1076,10 @@ function getHandleRenderPosition (cameraPosition: Vector3, pivot: Vector3): Vect
 }
 
 function getWorldRotation (item: VFXItem): Quaternion {
-  const rotation = new Quaternion();
+  const rotation = item.transform.getQuaternion().clone();
 
-  for (let transform: typeof item.transform | null | undefined = item.transform; transform; transform = transform.parentTransform) {
+  if (item.getComponent(CameraController)) { rotation.conjugate(); }
+  for (let transform = item.transform.parentTransform; transform; transform = transform.parentTransform) {
     rotation.copyFrom(transform.getQuaternion().clone().multiply(rotation));
   }
 

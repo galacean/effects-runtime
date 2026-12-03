@@ -130,6 +130,7 @@ export class SequencerPanel extends EditorWindow {
 
     snapOptions.text = ''; snapOptions.setCustomMinimumSize(16, 28);
     this.fps = menu('30 fps', () => [12, 15, 24, 25, 30, 48, 50, 60, 120].map(rate => ({ label: rate + ' fps', checked: this.state.frameRate === rate, action: () => { this.state.frameRate = rate; } })));
+    this.fps.iconName = 'sequence'; this.fps.iconSize = 16; setTooltip(this.fps, 'Playback frame rate');
     toolbar.separator();
     this.toggle(toolbar, 'curve', 'Curve Editor', () => this.state.curveMode, () => {
       this.state.curveMode = !this.state.curveMode;

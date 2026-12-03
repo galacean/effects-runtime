@@ -48,8 +48,6 @@ export async function loadGLTF (options: LoadGLTFOptions) {
     gltf: {
       resource: options.url,
       compatibleMode: 'tiny3d',
-      skyboxType: 'NFT',
-      skyboxVis: true,
     },
     effects: {
       duration: duration,

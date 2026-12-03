@@ -89,7 +89,7 @@ class GraphPinControl extends Control {
     const size = EDITOR_FONT_SIZE * GraphStyle.contentFontScale;
     const metrics = this.measureText(this.endpoint.pin.m_name, size, getEditorFont(this.engine, size));
 
-    return new math.Vector2(metrics.width, metrics.lineHeight + 6);
+    return new math.Vector2(metrics.width + 24, metrics.lineHeight + 8);
   }
   get centerX (): number { return this.input ? GraphStyle.pinRadius : this.width - GraphStyle.pinRadius; }
   override hasPoint (position: math.Vector2): boolean {
@@ -102,11 +102,15 @@ class GraphPinControl extends Control {
 
     this.tint.set(color.r * factor, color.g * factor, color.b * factor, color.a);
     this.fillCircle(x, this.height / 2, GraphStyle.pinRadius, this.tint);
+    const graph = this.graphView.GetViewedGraph();
+    const connected = graph instanceof FlowGraphModel && graph.m_connections.some(connection => this.input ? connection.m_inputPinID === pin.m_ID : connection.m_outputPinID === pin.m_ID);
+
+    if (!connected) { this.fillCircle(x, this.height / 2, GraphStyle.pinRadius - 1.5, GraphStyle.s_nodeBackgroundColor); }
     if (hovered) { node.m_pHoveredPin = pin; }
     const size = EDITOR_FONT_SIZE * GraphStyle.contentFontScale, font = getEditorFont(this.engine, size);
     const metrics = this.measureText(pin.m_name, size, font);
 
-    this.drawText(this.input ? x + 8 : x - 8 - metrics.width, (this.height - metrics.lineHeight) / 2, pin.m_name, size, C.foreground, font);
+    this.drawText(this.input ? x + 10 : x - 10 - metrics.width, (this.height - metrics.lineHeight) / 2, pin.m_name, size, C.foreground, font);
   }
   override onMouseDown (event: InputEventMouseButton): void {
     if (event.buttonIndex === MouseButton.Left) { this.graphView.startConnection(this.endpoint, event); } else if (event.buttonIndex === MouseButton.Right) { this.graphView.startContextPan(event, this.endpoint.node, this.endpoint.pin); }
@@ -122,14 +126,13 @@ class GraphNodeControl extends Container {
   private nodeContent?: GraphNodeContent;
   private readonly background = editorBox(C.clear);
   private readonly titleBackground = editorBox(C.clear);
-  private readonly marker = editorBox(C.clear);
   private readonly outline = editorBox(C.clear);
   private readonly activeOutline = editorBox(C.clear, 0, 0, GraphStyle.s_activeIndicatorBorderColor);
   private readonly tint = new math.Color();
   constructor (engine: Engine, readonly graphView: GraphEditorView, readonly node: GraphNode) {
     super(engine); this.focusMode = FocusMode.Click;
     this.caption = append(this, label(engine, node.GetName())); this.caption.mouseFilter = MouseFilter.Ignore; this.caption.textOverflow = TextOverflow.Ellipsis; this.caption.verticalAlignment = VerticalAlignment.Center;
-    setEditorFont(this.caption, EDITOR_FONT_SIZE * GraphStyle.titleFontScale);
+    setEditorFont(this.caption, EDITOR_FONT_SIZE * GraphStyle.titleFontScale, 'bold');
     this.nodeContent = node instanceof CommentGraphNode ? undefined : graphView.createNodeContent?.(node);
     if (this.nodeContent) { append(this, this.nodeContent.control); this.nodeContent.control.mouseFilter = MouseFilter.Pass; }
     this.sync();
@@ -169,13 +172,13 @@ class GraphNodeControl extends Container {
     const pinHeight = Math.max(0, ...this.pins.map(pin => pin.getCombinedMinimumSize().y));
     const pinWidth = inputWidth + outputWidth + (inputs.length && outputs.length ? GraphStyle.pinColumnSpacing : 0);
 
-    return new math.Vector2(Math.max(titleSize.x + (this.hasTitleBar ? GraphStyle.titleMarkerWidth : 0), pinWidth, content?.x ?? 0) + margin.x * 2,
+    return new math.Vector2(Math.max(titleSize.x, pinWidth, content?.x ?? 0) + margin.x * 2,
       titleSize.y + GraphStyle.titleSpacing + Math.max(inputs.length, outputs.length) * pinHeight + (content?.y ?? 0) + margin.y * 2);
   }
   private get hasTitleBar (): boolean { return !(this.node instanceof StateMachineGraphNode) || this.node instanceof StateGraphNode; }
   private captionSize (): math.Vector2 {
     const text = this.node instanceof CommentGraphNode ? '# ' + this.node.GetName() : this.node.GetName();
-    const size = EDITOR_FONT_SIZE * GraphStyle.titleFontScale, metrics = this.measureText(text, size, getEditorFont(this.engine, size));
+    const size = EDITOR_FONT_SIZE * GraphStyle.titleFontScale, metrics = this.measureText(text, size, getEditorFont(this.engine, size, 'bold'), 'bold');
 
     return new math.Vector2(metrics.width, metrics.lineHeight);
   }
@@ -183,21 +186,20 @@ class GraphNodeControl extends Container {
     const node = this.node;
     const margin = node instanceof CommentGraphNode ? new math.Vector2(8, 4) : node.GetNodeMargin();
     const titleSize = this.captionSize(), titleHeight = titleSize.y;
-    const markerWidth = node instanceof CommentGraphNode || !this.hasTitleBar ? 0 : GraphStyle.titleMarkerWidth;
     const pinHeight = Math.max(0, ...this.pins.map(pin => pin.getCombinedMinimumSize().y));
     const pinsTop = margin.y + titleHeight + GraphStyle.titleSpacing;
 
     node.m_titleRectSize.copyFrom(titleSize);
-    place(this.caption, margin.x + markerWidth, margin.y, this.width - margin.x * 2 - markerWidth, titleHeight);
+    place(this.caption, margin.x, margin.y, this.width - margin.x * 2, titleHeight);
 
     if (node instanceof FlowGraphNode) {
       this.pins.forEach(pin => {
         const index = (pin.input ? node.m_inputPins : node.m_outputPins).indexOf(pin.endpoint.pin);
 
-        const width = this.width / 2 + GraphStyle.pinRadius;
+        const width = this.width / 2 - 10 + GraphStyle.pinRadius;
 
-        place(pin, pin.input ? -GraphStyle.pinRadius : this.width / 2, pinsTop + index * pinHeight, width, pinHeight);
-        pin.endpoint.pin.m_position.set(node.GetRect().Min.x + (pin.input ? 0 : this.width), node.GetRect().Min.y + pinsTop + index * pinHeight + pinHeight / 2);
+        place(pin, pin.input ? 10 - GraphStyle.pinRadius : this.width / 2, pinsTop + index * pinHeight, width, pinHeight);
+        pin.endpoint.pin.m_position.set(node.GetRect().Min.x + (pin.input ? 10 : this.width - 10), node.GetRect().Min.y + pinsTop + index * pinHeight + pinHeight / 2);
       });
     }
     if (this.nodeContent) {
@@ -215,23 +217,21 @@ class GraphNodeControl extends Container {
     const node = this.node, selected = this.graphView.IsNodeSelected(node), active = node.IsActive(this.graphView.context);
     const comment = node instanceof CommentGraphNode;
     const hovered = node.m_isHovered && !(node instanceof FlowGraphNode && node.m_pHoveredPin);
-    const factor = selected ? hovered ? 1.6 : 1.45 : hovered ? 1.15 : 1;
+    const factor = hovered ? 1.15 : 1;
     const base = comment ? node.color : GraphStyle.s_nodeBackgroundColor, radius = comment ? 0 : node instanceof StateMachineGraphNode ? 2 : 8;
-    const border = selected ? GraphStyle.s_nodeSelectedBorderColor : C.clear;
+    const border = selected ? GraphStyle.s_nodeSelectedBorderColor : C.input;
 
     this.tint.set(base.r * factor, base.g * factor, base.b * factor, comment ? .1 : base.a);
     this.background.setBackgroundColor(this.tint); this.background.setCornerRadii(radius, radius, radius, radius);
     this.drawStyleBox(this.background, 0, 0, this.width, this.height);
     const titleHeight = node.m_titleRectSize.y + node.GetNodeMargin().y * 2;
-    const title = comment ? node.color : GraphStyle.s_defaultTitleColor;
+    const title = comment ? node.color : node.GetTitleBarColor();
 
-    this.tint.set(title.r * factor, title.g * factor, title.b * factor, comment ? .3 : title.a);
+    const titleFactor = comment ? factor : factor * .35;
+
+    this.tint.set(title.r * titleFactor, title.g * titleFactor, title.b * titleFactor, comment ? .3 : title.a);
     this.titleBackground.setBackgroundColor(this.tint); this.titleBackground.setCornerRadii(radius, radius, 0, 0);
     if (comment || this.hasTitleBar) { this.drawStyleBox(this.titleBackground, 0, 0, this.width, titleHeight); }
-    if (!comment && this.hasTitleBar) {
-      this.marker.setBackgroundColor(node.GetTitleBarColor()); this.marker.setCornerRadii(radius, 0, 0, 0);
-      this.drawStyleBox(this.marker, 0, 0, GraphStyle.titleMarkerWidth, titleHeight);
-    }
     const borderFactor = selected && hovered ? 1.5 : 1;
 
     this.tint.set(border.r * borderFactor, border.g * borderFactor, border.b * borderFactor, border.a);
@@ -396,10 +396,15 @@ export class GraphEditorView extends Container {
     const graph = this.graph;
 
     if (!graph) { return; }
-    const spacing = 30 * graph.m_viewScaleFactor;
+    const scale = graph.m_viewScaleFactor;
+    let gridSize = GraphStyle.gridSize;
 
-    for (let x = -graph.m_viewOffset.x * graph.m_viewScaleFactor % spacing; x < this.width; x += spacing) { this.drawLine(x, 0, x, this.height, GraphStyle.gridLine); }
-    for (let y = -graph.m_viewOffset.y * graph.m_viewScaleFactor % spacing; y < this.height; y += spacing) { this.drawLine(0, y, this.width, y, GraphStyle.gridLine); }
+    while (gridSize * scale <= 8) { gridSize *= 2; }
+    const spacing = gridSize * scale, period = GraphStyle.gridRulePeriod;
+    const gridColor = (index: number) => index === 0 ? GraphStyle.gridCenter : index % period === 0 ? GraphStyle.gridRule : GraphStyle.gridLine;
+
+    for (let index = Math.ceil(graph.m_viewOffset.x / gridSize), x = (index * gridSize - graph.m_viewOffset.x) * scale; x < this.width; x += spacing, index++) { this.drawLine(x, 0, x, this.height, gridColor(index)); }
+    for (let index = Math.ceil(graph.m_viewOffset.y / gridSize), y = (index * gridSize - graph.m_viewOffset.y) * scale; y < this.height; y += spacing, index++) { this.drawLine(0, y, this.width, y, gridColor(index)); }
     this.pointer.copyFrom(this.getLocalMousePosition()); this.geometry.m_mouseScreenPos.copyFrom(screenPosition(this, this.pointer.x, this.pointer.y));
     this.geometry.m_mouseCanvasPos.copyFrom(this.canvasPosition(this.pointer)); this.hoveredConnection = undefined;
     if (graph instanceof FlowGraphModel) {
@@ -499,7 +504,7 @@ export class GraphEditorView extends Container {
     if (a.x > b.x) { [a, b] = [b, a]; }
     const delta = 50 * this.graph!.m_viewScaleFactor;
 
-    this.drawBezier(a.x, a.y, a.x + delta, a.y, b.x - delta, b.y, b.x, b.y, color, Math.max(1, 3 * this.graph!.m_viewScaleFactor));
+    this.drawBezier(a.x, a.y, a.x + delta, a.y, b.x - delta, b.y, b.x, b.y, color, Math.max(1, 1.5 * this.graph!.m_viewScaleFactor));
   }
   private distanceToLine (point: math.Vector2, from: math.Vector2, to: math.Vector2): number {
     const dx = to.x - from.x, dy = to.y - from.y;

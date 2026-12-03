@@ -361,8 +361,6 @@ export class PMaterialUnlit extends PMaterialBase {
 
     material.setFloat('_MetallicFactor', 0);
     material.setFloat('_RoughnessFactor', 0);
-
-    material.setFloat('_Exposure', 1.0);
   }
 
   /**
@@ -667,8 +665,6 @@ export class PMaterialPBR extends PMaterialBase {
       material.setInt('_EmissiveUVSet', 0);
       material.setMatrix3('_EmissiveUVTransform', this.emissiveTextureTrans);
     }
-
-    material.setFloat('_Exposure', 3.0);
   }
 
   /**

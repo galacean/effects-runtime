@@ -8,6 +8,7 @@ import { EditorSelection } from '../../framework/selection/editor-selection';
 import { EditorWindow } from '../../framework/windows/editor-window';
 import { append, column, row, margin, expand, label } from '../../ui/controls/layout';
 import { EditorMenu, EditorMenuButton } from '../../ui/controls/menu';
+import { setTooltip } from '../../ui/controls/tooltip';
 import type { MenuAction } from '../../ui/controls/menu';
 import { EditorIconButton } from '../../ui/icons/control-icons';
 import { ListSelection } from '../../ui/list-view/list-selection';
@@ -68,17 +69,22 @@ export class HierarchyPanel extends EditorWindow {
 
   protected override createContent (engine: Engine): Control {
     const content = column(engine);
+    const filters = new EditorMenuButton(engine, '', () => this.filterMenu());
+
+    filters.iconName = 'filter'; filters.showArrow = true; setTooltip(filters, 'Filter hierarchy');
     const search = this.search = expand(new EditorSearchField(engine, 'Search…'), true, false);
 
     search.placeholderText = 'Search...'; search.on('textChanged', () => this.refresh());
     const folder = new EditorIconButton(engine, 'newFolder');
 
+    setTooltip(folder, 'New folder');
     folder.on('pressed', () => this.newFolder());
     const options = new EditorMenuButton(engine, '');
 
     options.iconName = 'settings'; options.setCustomMinimumSize(24, 24);
+    setTooltip(options, 'Hierarchy settings');
     options.actions = () => this.settingsMenu();
-    append(content, margin(engine, row(engine, [search, folder, options]), 8, 6));
+    append(content, margin(engine, row(engine, [filters, search, folder, options]), 8, 6));
     this.context = new EditorMenu(engine);
     this.tree = append(content, expand(new HierarchyTree(engine, this.options, {
       select: (node, event) => this.clickRow(node, event), toggle: (node, recursive) => this.toggle(node, recursive),
@@ -310,22 +316,29 @@ export class HierarchyPanel extends EditorWindow {
     ]);
     this.context.show(this.tree, position);
   }
-  private settingsMenu (): MenuAction[] {
-    const toggle = (key: keyof HierarchyOptions, title: string): MenuAction => ({ label: title, checked: !!this.options[key], action: () => {
+  private toggleOption (key: keyof HierarchyOptions, title: string): MenuAction {
+    return { label: title, checked: !!this.options[key], action: () => {
       Reflect.set(this.options, key, !this.options[key]); this.saveOptions(); this.refresh();
-    } });
+    } };
+  }
+  private filterMenu (): MenuAction[] {
     const types = [...new Set([...this.model?.nodes.values() ?? []].filter(node => node.editable && node.kind === 'item').map(node => node.type))].sort();
 
+    return [
+      { label: 'Show', heading: true },
+      this.toggleOption('onlySelected', 'Only Selected'), this.toggleOption('hideInvisible', 'Hide Invisible Items'), this.toggleOption('showInternal', 'Show Runtime Objects'),
+      { label: 'Filter by Type', children: ['', ...types].map(type => ({ label: type || 'All Types', checked: this.options.typeFilter === type, action: () => { this.options.typeFilter = type; this.refresh(); } })) },
+    ];
+  }
+  private settingsMenu (): MenuAction[] {
     return [
       { label: 'Hierarchy', heading: true },
       { label: 'Expand All', action: () => { this.model?.nodes.forEach(node => { if (node.children.length) { this.expanded.add(node.id); } }); this.saveExpanded(); this.refresh(); } },
       { label: 'Collapse All', action: () => { this.expanded.clear(); this.saveExpanded(); this.refresh(); } },
-      toggle('autoFrame', 'Always Frame Selection'), { label: '', separator: true },
+      this.toggleOption('autoFrame', 'Always Frame Selection'), { label: '', separator: true },
       ...([['hierarchy', 'Hierarchy Order'], ['label', 'Item Label'], ['type', 'Type'], ['visibility', 'Visibility']] as const).map(([sort, label]) => ({ label, checked: this.options.sort === sort, action: () => { this.options.sort = sort; this.options.descending = false; this.saveOptions(); this.refresh(); } })),
-      toggle('descending', 'Descending'), { label: 'Show', heading: true },
-      toggle('onlySelected', 'Only Selected'), toggle('hideInvisible', 'Hide Invisible Items'), toggle('showInternal', 'Show Runtime Objects'),
-      { label: 'Filter by Type', children: ['', ...types].map(type => ({ label: type || 'All Types', checked: this.options.typeFilter === type, action: () => { this.options.typeFilter = type; this.refresh(); } })) },
-      { label: '', separator: true }, toggle('showVisibility', 'Visibility Column'), toggle('showType', 'Type Column'),
+      this.toggleOption('descending', 'Descending'),
+      { label: 'Columns', heading: true }, this.toggleOption('showVisibility', 'Visibility Column'), this.toggleOption('showType', 'Type Column'),
     ];
   }
   private expansionKey (): string { return 'effects-editor.outliner.expanded.' + projectWorkspace.current?.id + ':' + this.document?.scene.compositionId; }

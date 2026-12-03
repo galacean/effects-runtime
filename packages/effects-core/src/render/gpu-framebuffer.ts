@@ -1,7 +1,7 @@
 import type { Texture } from '../texture';
 import type { RestoreHandler } from '../utils';
 import type { RenderPassAttachmentStorageType, RenderPassDepthStencilAttachmentOptions } from './render-pass';
-import type { RenderPassDestroyAttachmentType, RenderPassStoreAction } from './render-pass';
+import type { RenderPassDestroyOptions, RenderPassStoreAction } from './render-pass';
 import { GPUResource } from '../gpu-resource';
 
 export interface FramebufferProps {
@@ -51,7 +51,8 @@ export abstract class GPUFramebuffer extends GPUResource implements RestoreHandl
     // OVERRIDE
   }
 
-  resetColorTextures (textures: Texture[]) {
+  /** Attach a texture face and mip level; ordinary 2D targets use the defaults. */
+  resetColorTextures (textures: Texture[], cubeFace = 0, mipLevel = 0) {
     // OVERRIDE
   }
 
@@ -82,7 +83,7 @@ export abstract class GPUFramebuffer extends GPUResource implements RestoreHandl
     // OVERRIDE
   }
 
-  override dispose (options?: { depthStencilAttachment?: RenderPassDestroyAttachmentType }) {
+  override dispose (options?: RenderPassDestroyOptions) {
     super.dispose();
   }
 }
