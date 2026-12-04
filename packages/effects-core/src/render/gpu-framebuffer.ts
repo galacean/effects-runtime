@@ -25,7 +25,7 @@ export enum RenderTextureFormat {
 }
 
 /**
- *
+ * GPU 帧缓冲资源基类。
  */
 export abstract class GPUFramebuffer extends GPUResource implements RestoreHandler {
   depthStencilStorageType: RenderPassAttachmentStorageType;

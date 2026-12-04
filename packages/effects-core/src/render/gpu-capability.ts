@@ -17,7 +17,7 @@ export interface GPUCapabilityDetail {
   maxTextureAnisotropy: number,
   shaderTextureLod: boolean,
   instanceDraw?: boolean,
-  /** @hide */
+  /** @hidden */
   vertexArrayObject?: boolean,
   ktx2Support: boolean,
   drawBuffers?: boolean,

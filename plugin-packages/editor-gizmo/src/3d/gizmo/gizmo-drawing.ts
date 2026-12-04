@@ -128,10 +128,10 @@ export function createGizmoMesh (engine: Engine, geometryType: PrimitiveType, op
 }
 
 /**
- * @internal
  * @param options
  * @param texture
  * @returns
+ * @internal
  */
 export function createGizmoIcon (engine: Engine, options: GizmoGeometryOptions, texture?: Texture): GizmoMesh {
   const geometry = createPrimitiveGeometry(engine, PrimitiveType.Plane, options.size, renderMode);

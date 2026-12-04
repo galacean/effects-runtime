@@ -31,7 +31,7 @@ interface CameraOptionsBase {
 }
 
 /**
- *
+ * 运行时相机配置。
  */
 export interface CameraOptions extends CameraOptionsBase {
   /**
@@ -228,8 +228,8 @@ export class Camera {
 
   /**
    * 设置相机变换
-   * @since 2.3.0
    * @param transform
+   * @since 2.3.0
    */
   setTransform (transform: Transform) {
     this.transform.parentTransform = transform.parentTransform;
@@ -248,7 +248,7 @@ export class Camera {
 
   /**
    * 获取相机的视图变换矩阵
-   * @return
+   * @returns
    */
   getViewMatrix (): Matrix4 {
     this.updateMatrix();
@@ -267,7 +267,7 @@ export class Camera {
 
   /**
    * 获取相机的投影矩阵
-   * @return
+   * @returns
    */
   getProjectionMatrix (): Matrix4 {
     this.updateMatrix();
@@ -277,7 +277,7 @@ export class Camera {
 
   /**
    * 获取相机投影矩阵的逆矩阵
-   * @return
+   * @returns
    */
   getInverseProjectionMatrix (): Matrix4 {
     this.updateMatrix();
@@ -287,7 +287,7 @@ export class Camera {
 
   /**
    * 获取相机的 VP 矩阵
-   * @return
+   * @returns
    */
   getViewProjectionMatrix (): Matrix4 {
     this.updateMatrix();
@@ -297,7 +297,7 @@ export class Camera {
 
   /**
    * 获取相机 VP 矩阵的逆矩阵
-   * @return
+   * @returns
    */
   getInverseViewProjectionMatrix (): Matrix4 {
     this.updateMatrix();

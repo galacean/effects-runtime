@@ -45,7 +45,6 @@ export class ThreeDisplayObject extends THREE.Group {
   private assetServer: AssetServer;
 
   /**
-   *
    * @param context
    */
   constructor (
@@ -187,7 +186,6 @@ export class ThreeDisplayObject extends THREE.Group {
   }
 
   /**
-   *
    * @param delta
    */
   update (delta: number) {

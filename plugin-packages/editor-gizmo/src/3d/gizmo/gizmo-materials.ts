@@ -118,10 +118,10 @@ export function createGizmoMaterial (engine: Engine, color?: vec3, depthTest?: b
 
 /**
  *
- * @internal
  * @param color
  * @param depthTest
  * @returns
+ * @internal
  */
 export function createRotationRingMaterial (engine: Engine, color?: vec3, depthTest?: boolean): Material {
   const myColor = color ? Vector3.fromArray(color) : new Vector3(255, 255, 255);
@@ -182,11 +182,11 @@ export function createRotationRingMaterial (engine: Engine, color?: vec3, depthT
 
 /**
  *
- * @internal
  * @param color
  * @param depthTest
  * @param alpha
  * @returns
+ * @internal
  */
 export function createTransparentGizmoMaterial (engine: Engine, color?: vec3, depthTest?: boolean, alpha?: number): Material {
   const myColor = color ? Vector3.fromArray(color) : new Vector3(255, 255, 255);

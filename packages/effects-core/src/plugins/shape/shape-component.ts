@@ -275,7 +275,6 @@ export class ShapeComponent extends RendererComponent implements Maskable {
   }
 
   /**
-   *
    * @param engine
    */
   constructor (engine: Engine) {

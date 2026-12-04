@@ -8,7 +8,6 @@ import { generateGUID } from './utils';
  */
 export abstract class EffectsObject {
   /**
-   *
    * @param obj
    * @returns
    */
@@ -24,7 +23,6 @@ export abstract class EffectsObject {
   definition: Record<string, any>;
 
   /**
-   *
    * @param engine
    */
   constructor (
@@ -69,7 +67,7 @@ export abstract class EffectsObject {
   }
 
   /**
-   *
+   * 序列化对象数据的扩展入口，由子类实现。
    */
   toData () { }
 

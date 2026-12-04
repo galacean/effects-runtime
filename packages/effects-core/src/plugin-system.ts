@@ -10,10 +10,8 @@ const plugins: Plugin[] = [];
 
 /**
  * 注册 plugin
- * @param name
- * @param pluginClass class of plugin
- * @param itemClass class of item
- * @param isDefault load
+ * @param name - 插件名称
+ * @param pluginClass - 插件构造函数
  */
 export function registerPlugin (name: string, pluginClass: PluginConstructor) {
   if (pluginLoaderMap[name]) {

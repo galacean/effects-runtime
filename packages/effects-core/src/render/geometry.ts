@@ -77,9 +77,9 @@ export class Geometry extends Asset {
 
   name = '';
   subMeshes: spec.SubMesh[] = [];
-  /** @hide */
+  /** @hidden */
   mode: GeometryDrawMode = 4;
-  /** @hide */
+  /** @hidden */
   instanceCount = 0;
 
   private vertexBuffers: Readonly<Record<string, VertexBuffer>> = {};
@@ -96,7 +96,7 @@ export class Geometry extends Asset {
   private bufferUsage = BufferUsage.Static;
   private vertexArrayObjects?: Record<string, VertexArrayObject>;
 
-  /** @hide */
+  /** @hidden */
   constructor (engine: Engine, props?: GeometryProps) {
     super(engine);
     if (supportsVertexArrayObjects(engine.displayServer.renderingDevice)) {
@@ -107,7 +107,7 @@ export class Geometry extends Asset {
     }
   }
 
-  /** @hide */
+  /** @hidden */
   isDisposed (): boolean {
     return this.disposed;
   }
@@ -126,19 +126,19 @@ export class Geometry extends Asset {
     return this.options ? { ...this.options } : undefined;
   }
 
-  /** @hide */
+  /** @hidden */
   getVertexBuffer (kind: string): VertexBuffer | undefined {
     return this.vertexBuffers[kind];
   }
 
-  /** @hide */
+  /** @hidden */
   getVertexBuffers (): Readonly<Record<string, VertexBuffer>> {
     return this.vertexBuffers;
   }
 
   /**
    * Bind one attribute view by kind. External buffers are borrowed by default.
-   * @hide
+   * @hidden
    */
   setVerticesBuffer (
     view: VertexBuffer,
@@ -160,7 +160,7 @@ export class Geometry extends Asset {
   /**
    * Creates or replaces an attribute's owned buffer and vertex format.
    * Retains its CPU data for queries and rebuilding.
-   * @hide
+   * @hidden
    */
   setVerticesData (
     kind: string,
@@ -281,7 +281,7 @@ export class Geometry extends Asset {
     return Object.keys(this.vertexBuffers);
   }
 
-  /** @hide */
+  /** @hidden */
   getIndexBuffer (): GPUBuffer | undefined {
     return this.indexBuffer;
   }
@@ -344,7 +344,7 @@ export class Geometry extends Asset {
     return this.skin;
   }
 
-  /** @hide */
+  /** @hidden */
   bind (shader: ShaderVariant): void {
     const vertexArrayObjects = this.vertexArrayObjects;
     const device = this.engine.displayServer.renderingDevice;
@@ -404,7 +404,7 @@ export class Geometry extends Asset {
     this.initialize();
   }
 
-  /** @hide */
+  /** @hidden */
   restore (): void {
     if (!this.initialized || this.disposed) {
       return;

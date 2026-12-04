@@ -24,7 +24,6 @@ export function getBackgroundImage (
  * @param url
  * @param template
  * @param variables
- * @param options
  * @returns
  */
 export async function combineImageTemplate (

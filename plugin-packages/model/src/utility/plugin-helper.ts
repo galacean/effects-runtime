@@ -365,7 +365,7 @@ export class WebGLHelper {
   /**
    * 返回 Mesh 是否半透明
    * @param component - ModelMeshComponent 对象
-   * @return 是否半透明
+   * @returns 是否半透明
    */
   static isTransparentMesh (component: ModelMeshComponent): boolean {
     return component.material.blending === true;
@@ -597,8 +597,9 @@ export class PluginHelper {
 
   /**
    * 创建 UV 变换矩阵，从 UV 变换参数中
-   * @param stValue - UV 的缩放和平移参数
-   * @param rotateValue - UV 的旋转参数
+   * @param material - 提供 UV 变换参数的材质
+   * @param stName - UV 缩放和平移参数的名称
+   * @param rotateName - UV 旋转参数的名称
    * @returns 3阶变换矩阵
    */
   static createUVTransform (material: Material, stName: string, rotateName: string): Matrix3 {
@@ -706,8 +707,6 @@ export class PluginHelper {
    * @param scene - 场景
    * @param runtimeEnv - 运行时环境
    * @param compatibleMode - 兼容模式
-   * @param autoAdjustScene - 是否自动调整
-   * @returns 场景信息描述
    */
   static preprocessScene (scene: Scene, runtimeEnv: string, compatibleMode: string): void {
     const deviceEnv = (runtimeEnv !== PLAYER_OPTIONS_ENV_EDITOR);
@@ -742,8 +741,8 @@ export class PluginHelper {
 
   /**
    * 纹理参数预处理，设置环绕模式和滤波器
-   * @param index - 纹理索引
-   * @param textures - 纹理数组
+   * @param dataMap - 按纹理 ID 索引的纹理配置
+   * @param textureInfo - 材质纹理属性或纹理数据路径
    * @param isBaseColor - 是否基础颜色
    * @param tiny3dMode - 是否 Tiny3d 模式
    * @returns

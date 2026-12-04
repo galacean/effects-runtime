@@ -576,7 +576,7 @@ export class ParticleSystem extends Component implements Maskable {
 
   /**
    * 通过索引获取指定index粒子当前时刻的位置
-   * @params index - 粒子索引
+   * @param index - 粒子索引
    */
   getPointPositionByIndex (index: number): Vector3 | null {
     const point = this.particleLink.getNodeByIndex(index);

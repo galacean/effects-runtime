@@ -91,14 +91,14 @@ export class GPUProgramWebGL extends GPUProgram {
   }
 
   /**
-   * @hide
+   * @hidden
    */
   override getAttributesNames (): readonly string[] {
     return this.attributeNames;
   }
 
   /**
-   * @hide
+   * @hidden
    */
   override getAttributeLocation (index: number): number {
     const name = this.attributeNames[index];

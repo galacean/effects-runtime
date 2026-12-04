@@ -37,7 +37,6 @@ export class MaskableGraphic extends RendererComponent implements Maskable {
   private _color = new Color(1, 1, 1, 1);
 
   /**
-   *
    * @param engine
    */
   constructor (engine: Engine) {

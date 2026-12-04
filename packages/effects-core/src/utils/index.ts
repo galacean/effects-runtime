@@ -33,7 +33,7 @@ export enum DestroyOptions {
 }
 
 /**
- *
+ * 支持释放资源的对象。
  */
 export interface Disposable {
   dispose (): void,
@@ -53,10 +53,8 @@ export function noop () {
 /**
  * 判断对象是否是`String`类型
  *
- * @static
- * @function isString
  * @param obj - 要判断的对象
- * @return
+ * @returns
  */
 export function isString (obj: unknown): obj is string {
   return typeof obj === 'string';
@@ -65,10 +63,8 @@ export function isString (obj: unknown): obj is string {
 /**
  * 判断对象是否是`Array`类型
  *
- * @static
- * @function isArray
- * @param obj - 要判断的对象
- * @return
+ * @param arg - 要判断的对象
+ * @returns
  */
 export const isArray = (Array.isArray || function (obj) {
   return Object.prototype.toString.call(obj) === '[object Array]';
@@ -77,10 +73,8 @@ export const isArray = (Array.isArray || function (obj) {
 /**
  * 判断对象是否是函数类型
  *
- * @static
- * @function isFunction
  * @param obj - 要判断的对象
- * @return
+ * @returns
  */
 export function isFunction (obj: unknown): obj is Function {
   return Object.prototype.toString.call(obj) === '[object Function]';
@@ -89,10 +83,8 @@ export function isFunction (obj: unknown): obj is Function {
 /**
  * 判断对象是否是`Object`类型
  *
- * @static
- * @function isObject
  * @param obj - 要判断的对象
- * @return
+ * @returns
  */
 export function isObject (obj: unknown): obj is Record<string | symbol, unknown> {
   return Object.prototype.toString.call(obj) === '[object Object]';

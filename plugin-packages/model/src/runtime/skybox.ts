@@ -99,7 +99,7 @@ export class PSkybox extends PEntity {
 
   /**
    * 构建天空盒，创建天空盒材质，从场景缓存中创建天空盒 Mesh
-   * @param sceneCache - 场景缓存
+   * @param scene - 提供场景缓存的场景管理器
    * @returns
    */
   build (scene: PSceneManager) {

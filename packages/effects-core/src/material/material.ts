@@ -147,8 +147,9 @@ export class Material extends Asset implements Disposable {
     this.setColor('_Color', value);
   }
 
-  /*** 渲染状态 getter/setter ***/
+  /* 渲染状态 getter/setter */
 
+  /** 是否启用材质混合。 */
   get blending () {
     return this.materialState.blending;
   }
@@ -316,8 +317,9 @@ export class Material extends Asset implements Disposable {
     value !== undefined && this.materialState.setCullFace(value);
   }
 
-  /*** Macro 管理 ***/
+  /* Macro 管理 */
 
+  /** 启用或更新 shader 宏。 */
   enableMacro (keyword: string, value?: boolean | number): void {
     if (!this.isMacroEnabled(keyword) || this.enabledMacros[keyword] !== value) {
       this.enabledMacros[keyword] = value ?? true;
@@ -340,8 +342,9 @@ export class Material extends Asset implements Disposable {
     return this.destroyed;
   }
 
-  /*** GPU 资源初始化 ***/
+  /* GPU 资源初始化 */
 
+  /** 初始化材质的 shader 变体与纹理资源。 */
   initialize (): void {
     const engine = this.engine;
 
@@ -457,8 +460,9 @@ export class Material extends Asset implements Disposable {
     }
   }
 
-  /*** Uniform get/set 方法 ***/
+  /* Uniform get/set 方法 */
 
+  /** 获取指定浮点数 uniform 的值。 */
   getFloat (name: string): number | null {
     return this.floats[name];
   }
@@ -588,8 +592,9 @@ export class Material extends Asset implements Disposable {
     return this.uniforms.includes(name) || this.samplers.includes(name);
   }
 
-  /*** 克隆 ***/
+  /* 克隆 */
 
+  /** 创建材质克隆。 */
   clone (props?: MaterialProps): Material {
     const newProps = props ? props : this.props;
     const engine = this.engine;
@@ -694,8 +699,9 @@ export class Material extends Asset implements Disposable {
     }
   }
 
-  /*** 序列化 ***/
+  /* 序列化 */
 
+  /** 从序列化数据恢复材质参数。 */
   override fromData (data: spec.MaterialData): void {
     super.fromData(data);
 
@@ -831,8 +837,9 @@ export class Material extends Asset implements Disposable {
     return new Material(engine, props);
   };
 
-  /*** 内部方法 ***/
+  /* 内部方法 */
 
+  /** 响应 shader 变化并标记材质 shader 状态为脏。 */
   private readonly onShaderChanged = (): void => {
     this.shaderDirty = true;
   };
