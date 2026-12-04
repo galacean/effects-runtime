@@ -1,4 +1,4 @@
-import type { Engine, GPUFramebuffer, GPUTexture } from '@galacean/effects';
+import type { Engine, GPUFramebuffer } from '@galacean/effects';
 import { RenderPassAttachmentStorageType, Texture, TextureSourceType, TextureStoreAction, glContext } from '@galacean/effects';
 import { RenderingDeviceWebGL } from '@galacean/effects-webgl';
 
@@ -18,7 +18,7 @@ export class EditorRenderingDevice extends RenderingDeviceWebGL {
   override getHeight (): number { return this.engine.canvas.height; }
 
   resolveFramebuffer (): void {
-    this.sceneTarget?.resolve();
+    this.sceneTarget?.resolve(glContext.COLOR_BUFFER_BIT);
   }
 
   get sceneTexture (): Texture | undefined {
@@ -34,7 +34,7 @@ export class EditorRenderingDevice extends RenderingDeviceWebGL {
     this.reset(); this.setScissorTest(false);
   }
 
-  override bindSystemFramebuffer (): void {
+  prepareSceneTarget (): GPUFramebuffer {
     const width = Math.max(1, this.getWidth()), height = Math.max(1, this.getHeight());
 
     if (!this.sceneTarget) {
@@ -47,21 +47,14 @@ export class EditorRenderingDevice extends RenderingDeviceWebGL {
       this.sceneTarget = this.createFramebuffer({
         name: 'SceneViewport', attachments: [color], viewport: [0, 0, width, height],
         samples: this.engine.renderer.msaaSamples,
-        depthStencilAttachment: { storageType: RenderPassAttachmentStorageType.depth_stencil_opaque },
+        depthStencilAttachment: { storageType: RenderPassAttachmentStorageType.depth_24_stencil_8_texture },
         storeAction: { colorAction: TextureStoreAction.store },
       });
       this.sceneTarget.initialize();
     }
     this.sceneTarget.resize(0, 0, width, height);
-    this.sceneTarget.bind();
-  }
 
-  override copyTexture (source: GPUFramebuffer | null, destination: GPUTexture): void {
-    if (source === null && this.sceneTarget) {
-      source = this.sceneTarget;
-      source.resolve();
-    }
-    super.copyTexture(source, destination);
+    return this.sceneTarget;
   }
 
   override dispose (): void {

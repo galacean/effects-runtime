@@ -23,6 +23,7 @@ export class EditorRuntimeSession {
       this.player = new Player({ canvas, interactive: true, env: 'editor', manualRender: true, doNotHandleContextLost: false });
     } finally { RenderingDevice.create = createDevice; }
     this.device = this.player.engine.displayServer.renderingDevice as EditorRenderingDevice;
+    this.player.engine.renderingServer.targetTexture = this.device.prepareSceneTarget();
     this.player.engine.inputServer.bindListeners(null);
     this.assetDatabase = createDatabase?.(this.player.engine) ?? new FileSystemAssetDatabase(this.player.engine);
     this.player.engine.assetServer.database = this.assetDatabase;
@@ -33,7 +34,9 @@ export class EditorRuntimeSession {
 
     this.lastTime = time;
     if (this.device.contextWasLost || this.device.gl.isContextLost()) { return; }
-    this.device.prepareFrame(); this.player.tick(delta); this.device.resolveFramebuffer();
+    this.device.prepareFrame();
+    this.player.engine.renderingServer.targetTexture = this.device.prepareSceneTarget();
+    this.player.tick(delta); this.device.resolveFramebuffer();
   }
 
   static resetClock (): void { this.lastTime = 0; }

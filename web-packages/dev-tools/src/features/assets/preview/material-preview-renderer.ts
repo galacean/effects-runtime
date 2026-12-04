@@ -168,7 +168,7 @@ export class MaterialPreviewRenderer implements RenderedPreview {
     }
     this.renderer.drawGeometry(this.geometry!, model, material);
     if (doubleSided) { material.culling = false; }
-    this.target.resolve();
+    this.target.resolve(glContext.COLOR_BUFFER_BIT);
     this.ready = true;
   }
 
