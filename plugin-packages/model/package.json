@@ -1,6 +1,6 @@
 {
   "name": "@galacean/effects-plugin-model",
-  "version": "2.10.7",
+  "version": "2.11.0",
   "description": "Galacean Effects player model plugin",
   "module": "./dist/index.mjs",
   "main": "./dist/index.js",
@@ -70,7 +70,6 @@
   },
   "devDependencies": {
     "@galacean/effects": "workspace:*",
-    "@galacean/effects-plugin-editor-gizmo": "workspace:*",
     "@vvfx/resource-detection": "^0.12.0",
     "fpsmeter": "^0.3.1"
   }
