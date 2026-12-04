@@ -204,6 +204,7 @@ export class Renderer {
 
     this.customRenderPassQueue.sort((a, b) => a.renderPassEvent - b.renderPassEvent);
     this.getShaderLibrary()?.compileAllShaders();
+    const cameraTarget = cameraData.targetTexture ?? null;
     let sceneTarget: GPUFramebuffer | undefined;
 
     if (cameraData.postProcessEnabled) {
@@ -212,10 +213,10 @@ export class Renderer {
 
       sceneTarget = this.getTemporaryRT('_CameraColor', width, height, 24, FilterMode.Linear, RenderTextureFormat.RGBAHalf, this.msaaSamples);
       resourceData.cameraColor = sceneTarget.getColorTextures()[0];
-      resourceData.cameraDepth = sceneTarget.getDepthTexture();
     }
 
-    this.setFramebuffer(sceneTarget ?? cameraData.targetTexture ?? null);
+    resourceData.cameraDepth = (sceneTarget ?? cameraTarget)?.getDepthTexture();
+    this.setFramebuffer(sceneTarget ?? cameraTarget);
 
     this.executeCustomPasses(RenderPassEvent.BeforeRendering, RenderPassEvent.AfterRenderingOpaques);
     this.executeRenderPass(this.drawOpaquePass);
@@ -225,6 +226,8 @@ export class Renderer {
 
     if (sceneTarget) {
       this.resolveSceneTarget(sceneTarget);
+    } else if (resourceData.cameraDepth) {
+      cameraTarget!.resolve(glContext.DEPTH_BUFFER_BIT);
     }
 
     this.executeCustomPasses(RenderPassEvent.BeforeRenderingPostProcessing, RenderPassEvent.AfterRenderingPostProcessing);
@@ -271,7 +274,7 @@ export class Renderer {
 
   /** Resolve after all scene geometry, before any post-processing texture reads. */
   private resolveSceneTarget (target: GPUFramebuffer): void {
-    target.resolve();
+    target.resolve(glContext.COLOR_BUFFER_BIT | glContext.DEPTH_BUFFER_BIT);
   }
 
   /** Initialize the camera uniforms used by subsequent draw commands. */
@@ -356,7 +359,7 @@ export class Renderer {
 
   /** Copy a framebuffer's color into a matching 2D texture without changing the render target. */
   copyTexture (source: GPUFramebuffer | null, destination: Texture): void {
-    source?.resolve();
+    source?.resolve(glContext.COLOR_BUFFER_BIT);
     this.engine.displayServer.renderingDevice.copyTexture(source, destination.getGPUTexture());
   }
 

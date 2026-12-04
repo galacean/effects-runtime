@@ -52,6 +52,7 @@ vec3 linearToSrgb(vec3 color) {
 }
 
 void main() {
+    vec4 scene = texture2D(_SceneColor, vTex);
     SelectionPixel a = readSelection(vTex + vec2(1.0, 1.0) * _PixelSize);
     SelectionPixel b = readSelection(vTex + vec2(-1.0, -1.0) * _PixelSize);
     SelectionPixel c = readSelection(vTex + vec2(1.0, -1.0) * _PixelSize);
@@ -66,7 +67,10 @@ void main() {
     );
     float edge = max(max(coverage.x, coverage.y), max(coverage.z, coverage.w))
         - min(min(coverage.x, coverage.y), min(coverage.z, coverage.w));
-    if (edge <= 0.0) { discard; }
+    if (edge <= 0.0) {
+        gl_FragColor = scene;
+        return;
+    }
 
     float visible = step(0.5, max(max(a.visible, b.visible), max(c.visible, d.visible)));
     float pattern = mod(floor(gl_FragCoord.x * 0.5) + floor(gl_FragCoord.y * 0.5), 2.0) * 0.6;
@@ -74,7 +78,6 @@ void main() {
     float occlusion = mix(occludedAlpha, 1.0, visible);
     float outlineAlpha = edge * occlusion;
 
-    vec4 scene = texture2D(_SceneColor, vTex);
     vec3 sceneLinear = vec3(0.0);
     // Framebuffer colors are premultiplied; decode before compositing in linear light.
     if (scene.a > 0.0) {

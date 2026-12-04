@@ -6,6 +6,7 @@ import { Graphics } from './render/graphics';
 import { Renderer } from './render/renderer';
 import { RenderingData } from './render/rendering-data';
 import type { CameraData } from './render/camera-data';
+import type { GPUFramebuffer } from './render/gpu-framebuffer';
 import type { SceneRendering } from './render/scene-rendering';
 import { RenderTargetPool } from './render/render-target-pool';
 import type { RenderPassClearAction } from './render/render-pass';
@@ -15,6 +16,8 @@ import { TextureLoadAction } from './texture';
 @effectsClass('RenderingServer')
 export class RenderingServer extends EngineServer {
   renderer: Renderer;
+  /** Output target for scene rendering. Null renders to the screen; the caller owns the target. */
+  targetTexture: GPUFramebuffer | null = null;
   /** @internal */
   renderTargetPool: RenderTargetPool;
   private _graphics?: Graphics;
@@ -53,14 +56,14 @@ export class RenderingServer extends EngineServer {
       composition.sceneTicking.preRender.tick(0);
     }
 
-    this.renderer.setFramebuffer(null);
+    this.renderer.setFramebuffer(this.targetTexture);
     this.renderer.clear(this.clearAction);
     for (let index = 0; index < compositions.length; index++) {
       const composition = compositions[index];
 
       this.renderCamera(composition.sceneRendering, {
         camera: composition.camera,
-        targetTexture: null,
+        targetTexture: this.targetTexture,
         postProcessEnabled: composition.postProcessingEnabled,
         isLastCamera: index === compositions.length - 1,
       });

@@ -18,6 +18,7 @@ class SelectionOutlineData extends ContextItem {
   draws: SelectionDraw[] = [];
   selection?: GPUFramebuffer;
   sceneColor?: GPUFramebuffer;
+  output?: GPUFramebuffer;
   sceneDepthTarget?: GPUFramebuffer;
   sceneDepth?: Texture;
 
@@ -25,6 +26,7 @@ class SelectionOutlineData extends ContextItem {
     this.draws.length = 0;
     this.selection = undefined;
     this.sceneColor = undefined;
+    this.output = undefined;
     this.sceneDepthTarget = undefined;
     this.sceneDepth = undefined;
   }
@@ -108,7 +110,7 @@ class SelectionDepthPass extends RenderPass {
       outline.sceneDepthTarget = renderer.getTemporaryRT('EditorSceneDepth', width, height, 24, FilterMode.Nearest, RenderTextureFormat.RGBA32, samples);
       this.beginTarget(renderer, outline.sceneDepthTarget);
       renderer.drawRenderers(data.renderList.objects);
-      outline.sceneDepthTarget.resolve();
+      outline.sceneDepthTarget.resolve(glContext.DEPTH_BUFFER_BIT);
       outline.sceneDepth = outline.sceneDepthTarget.getDepthTexture();
     }
     // Half-float retains object identifiers when MSAA resolves fractional coverage.
@@ -148,7 +150,7 @@ class SelectionDepthPass extends RenderPass {
         Object.assign(material, state);
       }
     }
-    outline.selection.resolve();
+    outline.selection.resolve(glContext.COLOR_BUFFER_BIT | glContext.DEPTH_BUFFER_BIT);
     if (previousId === undefined) {
       delete data.globalUniforms.vector3s._SelectionId;
     } else {
@@ -192,17 +194,25 @@ class SelectionOutlinePass extends RenderPass {
     const target = data.cameraData?.targetTexture ?? null;
     const format = target?.getColorTextures()[0].source.type === glContext.HALF_FLOAT
       ? RenderTextureFormat.RGBAHalf : RenderTextureFormat.RGBA32;
+    let sceneColor: Texture;
 
-    outline.sceneColor = renderer.getTemporaryRT('EditorOutlineSceneColor', width, height, 0, FilterMode.Nearest, format);
-    const sceneColor = outline.sceneColor.getColorTextures()[0];
-
-    renderer.copyTexture(target, sceneColor);
+    if (target) {
+      target.resolve(glContext.COLOR_BUFFER_BIT);
+      sceneColor = target.getColorTextures()[0];
+    } else {
+      outline.sceneColor = renderer.getTemporaryRT('EditorOutlineSceneColor', width, height, 0, FilterMode.Nearest, format);
+      sceneColor = outline.sceneColor.getColorTextures()[0];
+      renderer.copyTexture(null, sceneColor);
+    }
+    // Composite separately so sampled scene depth is never attached to the draw target.
+    outline.output = renderer.getTemporaryRT('EditorOutlineColor', width, height, 0, FilterMode.Nearest, format);
 
     this.material.setTexture('_SelectionDepth', selection.getDepthTexture()!);
     this.material.setTexture('_SceneDepth', outline.sceneDepth!);
     this.material.setTexture('_SceneColor', sceneColor);
     this.material.setVector2('_PixelSize', new math.Vector2(1 / width, 1 / height));
-    renderer.blit(selectionTexture, target, this.material);
+    renderer.blit(selectionTexture, outline.output, this.material);
+    renderer.blit(outline.output.getColorTextures()[0], target);
   }
 
   override onCameraCleanup (renderer: Renderer, data: RenderingData): void {
@@ -212,7 +222,10 @@ class SelectionOutlinePass extends RenderPass {
     this.material.setTexture('_SelectionDepth', texture);
     this.material.setTexture('_SceneDepth', texture);
     this.material.setTexture('_SceneColor', texture);
-    renderer.releaseTemporaryRT(data.frameData.get(SelectionOutlineData).sceneColor!);
+    const outline = data.frameData.get(SelectionOutlineData);
+
+    if (outline.sceneColor) { renderer.releaseTemporaryRT(outline.sceneColor); }
+    renderer.releaseTemporaryRT(outline.output!);
   }
 
   override dispose (): void {

@@ -15,9 +15,9 @@ export class GUIRendererFeature extends RendererFeature {
   }
 
   override addRenderPasses (renderer: Renderer, data: RenderingData): void {
-    const { isLastCamera, targetTexture } = data.cameraData!;
+    const { isLastCamera } = data.cameraData!;
 
-    if (isLastCamera && !targetTexture) {
+    if (isLastCamera) {
       renderer.enqueuePass(this.pass);
     }
   }
@@ -35,8 +35,8 @@ class DrawScreenSpaceUIPass extends RenderPass {
     this.renderPassEvent = RenderPassEvent.AfterRendering + 100;
   }
 
-  override execute (renderer: Renderer): void {
-    renderer.setFramebuffer(null);
+  override execute (renderer: Renderer, data: RenderingData): void {
+    renderer.setFramebuffer(data.cameraData?.targetTexture ?? null);
     this.windowRoot.render();
   }
 }

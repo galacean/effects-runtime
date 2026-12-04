@@ -42,8 +42,8 @@ export abstract class GPUFramebuffer extends GPUResource implements RestoreHandl
     return 1;
   }
 
-  /** Makes multisampled color and depth attachments available through their textures. */
-  resolve (): void {
+  /** Resolves the requested buffer bits. Omitting the mask resolves all attachments. */
+  resolve (mask?: number): void {
     // OVERRIDE
   }
 

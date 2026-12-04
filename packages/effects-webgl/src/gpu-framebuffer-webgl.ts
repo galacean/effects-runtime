@@ -353,7 +353,7 @@ export class GPUFramebufferWebGL extends GPUFramebuffer {
     }
   }
 
-  override resolve (): void {
+  override resolve (mask = glContext.COLOR_BUFFER_BIT | glContext.DEPTH_BUFFER_BIT | glContext.STENCIL_BUFFER_BIT): void {
     if (!this.ready || !this.multisampleFbo || !this.fbo) {
       return;
     }
@@ -366,10 +366,10 @@ export class GPUFramebufferWebGL extends GPUFramebuffer {
     const attachments = this.multisampleColorBuffers.map(buffer => buffer.attachment);
     let depthStencilMask = 0;
 
-    if (this.depthTexture || this.depthStorage) {
+    if ((mask & gl.DEPTH_BUFFER_BIT) && (this.depthTexture || this.depthStorage)) {
       depthStencilMask |= gl.DEPTH_BUFFER_BIT;
     }
-    if (this.stencilTexture || this.stencilStorage) {
+    if ((mask & gl.STENCIL_BUFFER_BIT) && (this.stencilTexture || this.stencilStorage)) {
       depthStencilMask |= gl.STENCIL_BUFFER_BIT;
     }
     try {
@@ -377,10 +377,13 @@ export class GPUFramebufferWebGL extends GPUFramebuffer {
       device.bindFramebuffer(gl.READ_FRAMEBUFFER, this.multisampleFbo);
       device.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.fbo);
       for (let index = 0; index < attachments.length; index++) {
+        const attachmentMask = (mask & gl.COLOR_BUFFER_BIT) | (index === 0 ? depthStencilMask : 0);
+
+        if (!attachmentMask) { continue; }
         gl.readBuffer(attachments[index]);
         gl.drawBuffers(attachments.map((attachment, i) => i === index ? attachment : gl.NONE));
         gl.blitFramebuffer(0, 0, width, height, 0, 0, width, height,
-          gl.COLOR_BUFFER_BIT | (index === 0 ? depthStencilMask : 0), gl.NEAREST);
+          attachmentMask, gl.NEAREST);
       }
     } finally {
       gl.readBuffer(gl.COLOR_ATTACHMENT0);
