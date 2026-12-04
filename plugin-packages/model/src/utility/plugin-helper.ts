@@ -6,21 +6,36 @@ import type {
 import {
   Player, spec, Transform, glContext, Material, Mesh, Texture, Geometry, Renderer,
   TextureSourceType, getDefaultTextureFactory, RenderPassDestroyAttachmentType,
-  DestroyOptions, loadImage, PLAYER_OPTIONS_ENV_EDITOR, GLSLVersion, VertexBuffer,
+  DestroyOptions, loadImage, PLAYER_OPTIONS_ENV_EDITOR, GLSLVersion, VertexElementType,
 } from '@galacean/effects';
 import { deserializeGeometry } from '@galacean/effects-helper';
-import type { GLTFCamera, GLTFImage, GLTFLight, GLTFTexture } from '@vvfx/resource-detection';
+import type { GLTFImage, GLTFLight, GLTFTexture } from '@vvfx/resource-detection';
 import type {
   ModelAnimationOptions, ModelMeshOptions, ModelMaterialOptions, ModelLightOptions,
-  ModelCameraOptions, ModelSkyboxOptions, ModelSkinOptions, ModelPrimitiveOptions,
+  ModelSkinOptions, ModelPrimitiveOptions,
   ModelTextureTransform, ModelTreeOptions, ModelAnimTrackOptions, ModelMeshComponent,
 } from '../index';
-import type { PMaterialBase, PImageBufferData } from '../runtime';
-import { Matrix3, Matrix4, Vector3, Vector4, DEG2RAD, PMorph, PGlobalState } from '../runtime';
+import type { PMaterialBase } from '../runtime';
+import { Matrix3, Matrix4, Vector3, Vector4, DEG2RAD, PMorph } from '../runtime';
 import { RayTriangleTesting } from './hit-test-helper';
 
 type Box3 = math.Box3;
 type VertexArray = Float32Array | Int32Array | Int16Array | Int8Array | Uint32Array | Uint16Array | Uint8Array;
+
+export interface PImageBufferData {
+  /**
+   * 类型，总是 buffer
+   */
+  type: 'buffer',
+  /**
+   * 数组
+   */
+  data: Uint8Array,
+  /**
+   * MIME 类型
+   */
+  mimeType: string,
+}
 
 interface AttributeLayout {
   type: number,
@@ -342,9 +357,6 @@ export class WebGLHelper {
    */
   static deleteRenderPass (pass: RenderPass) {
     pass.dispose({
-      meshes: {
-        geometries: DestroyOptions.destroy,
-      },
       depthStencilAttachment: RenderPassDestroyAttachmentType.force,
       colorAttachment: RenderPassDestroyAttachmentType.force,
     });
@@ -353,7 +365,7 @@ export class WebGLHelper {
   /**
    * 返回 Mesh 是否半透明
    * @param component - ModelMeshComponent 对象
-   * @return 是否半透明
+   * @returns 是否半透明
    */
   static isTransparentMesh (component: ModelMeshComponent): boolean {
     return component.material.blending === true;
@@ -365,7 +377,7 @@ export class WebGLHelper {
    * @returns
    */
   static isSupportFloatTexture (engine: Engine): boolean {
-    const capability = engine.gpuCapability;
+    const capability = engine.displayServer.renderingDevice.gpuCapability;
 
     return capability.detail.floatTexture !== 0;
   }
@@ -375,7 +387,7 @@ export class WebGLHelper {
    * @returns
    */
   static isSupportHalfFloatTexture (engine: Engine): boolean {
-    const capability = engine.gpuCapability;
+    const capability = engine.displayServer.renderingDevice.gpuCapability;
 
     return capability.detail.halfFloatTexture !== 0;
   }
@@ -402,18 +414,16 @@ export class MeshHelper {
    * @returns Mesh 对象
    */
   static createFilterMesh (engine: Engine, name: string, material: PMaterialBase): Mesh {
-    const globalState = PGlobalState.getInstance();
     const vertexShader = material.vertexShaderCode;
     const fragmentShader = material.fragmentShaderCode;
     const geometry = Geometry.create(engine, MeshHelper.getPlaneGeometry());
-    const isWebGL2 = engine.gpuCapability.level === 2;
+    const isWebGL2 = engine.displayServer.renderingDevice.gpuCapability.level === 2;
     const effectsMaterial = Material.create(
       engine,
       {
         shader: {
           vertex: vertexShader,
           fragment: fragmentShader,
-          shared: globalState.shaderShared,
           glslVersion: isWebGL2 ? GLSLVersion.GLSL3 : GLSLVersion.GLSL1,
         },
       }
@@ -441,26 +451,26 @@ export class MeshHelper {
 
     return {
       attributes: {
-        [VertexBuffer.PositionKind]: {
+        [VertexElementType.Position]: {
           type: glContext.FLOAT,
           size: 3,
           data,
           stride: Float32Array.BYTES_PER_ELEMENT * 8,
           offset: 0,
         },
-        [VertexBuffer.UVKind]: {
+        [VertexElementType.TexCoord0]: {
           type: glContext.FLOAT,
           size: 2,
           stride: Float32Array.BYTES_PER_ELEMENT * 8,
           offset: Float32Array.BYTES_PER_ELEMENT * 3,
-          dataSource: VertexBuffer.PositionKind,
+          dataSource: VertexElementType.Position,
         },
-        [VertexBuffer.NormalKind]: {
+        [VertexElementType.Normal]: {
           type: glContext.FLOAT,
           size: 3,
           stride: Float32Array.BYTES_PER_ELEMENT * 8,
           offset: Float32Array.BYTES_PER_ELEMENT * 5,
-          dataSource: VertexBuffer.PositionKind,
+          dataSource: VertexElementType.Position,
         },
       },
       drawStart: 0,
@@ -485,10 +495,6 @@ export class MeshHelper {
       -halfSize, halfSize, 0, 0, 1, 0, 0, 1,
     ]);
   }
-}
-
-export interface EffectsSceneInfo {
-  loadSkybox?: boolean,
 }
 
 /**
@@ -529,25 +535,6 @@ export class PluginHelper {
         lightType: 'directional',
       };
     }
-  }
-
-  /**
-   * 创建 3D 相机参数，从 glTF 相机参数
-   * @param camera - glTF 相机参数
-   * @returns 3D 相机参数
-   */
-  static createCameraOptions (camera: GLTFCamera): ModelCameraOptions | undefined {
-    if (camera.perspective === undefined) { return; }
-
-    const p = camera.perspective;
-    const options: ModelCameraOptions = {
-      near: p.znear,
-      far: p.zfar ?? 1000,
-      fov: p.yfov,
-      clipMode: 0,
-    };
-
-    return options;
   }
 
   /**
@@ -610,8 +597,9 @@ export class PluginHelper {
 
   /**
    * 创建 UV 变换矩阵，从 UV 变换参数中
-   * @param stValue - UV 的缩放和平移参数
-   * @param rotateValue - UV 的旋转参数
+   * @param material - 提供 UV 变换参数的材质
+   * @param stName - UV 缩放和平移参数的名称
+   * @param rotateName - UV 旋转参数的名称
    * @returns 3阶变换矩阵
    */
   static createUVTransform (material: Material, stName: string, rotateName: string): Matrix3 {
@@ -719,18 +707,15 @@ export class PluginHelper {
    * @param scene - 场景
    * @param runtimeEnv - 运行时环境
    * @param compatibleMode - 兼容模式
-   * @param autoAdjustScene - 是否自动调整
-   * @returns 场景信息描述
    */
-  static preprocessScene (scene: Scene, runtimeEnv: string, compatibleMode: string): EffectsSceneInfo {
+  static preprocessScene (scene: Scene, runtimeEnv: string, compatibleMode: string): void {
     const deviceEnv = (runtimeEnv !== PLAYER_OPTIONS_ENV_EDITOR);
     const tiny3dMode = (compatibleMode === 'tiny3d');
-    // 默认skybox如何处理需要讨论
     const jsonScene = scene.jsonScene;
 
     if (!(jsonScene && jsonScene.textures && jsonScene.materials)) {
       // 安全检查
-      return {};
+      return;
     }
 
     const dataMap: Record<string, TextureSourceOptions> = {};
@@ -743,8 +728,6 @@ export class PluginHelper {
       }
     });
 
-    let loadSkybox = false;
-
     if (deviceEnv) {
       jsonScene.materials.forEach(mat => {
         this.preprocessTextureOptions(dataMap, mat.textures['_BaseColorSampler'], true, tiny3dMode);
@@ -753,28 +736,13 @@ export class PluginHelper {
         this.preprocessTextureOptions(dataMap, mat.textures['_OcclusionSampler'], false, tiny3dMode);
         this.preprocessTextureOptions(dataMap, mat.textures['_EmissiveSampler'], false, tiny3dMode);
       });
-      jsonScene.components.forEach(comp => {
-        if (comp.dataType === spec.DataType.SkyboxComponent) {
-          loadSkybox = true;
-          const skybox = comp as spec.SkyboxComponentData;
-
-          if (skybox.diffuseImage) {
-            this.preprocessTextureOptions(dataMap, skybox.diffuseImage, false, tiny3dMode);
-          }
-          if (skybox.specularImage) {
-            this.preprocessTextureOptions(dataMap, skybox.specularImage, false, tiny3dMode);
-          }
-        }
-      });
     }
-
-    return { loadSkybox };
   }
 
   /**
    * 纹理参数预处理，设置环绕模式和滤波器
-   * @param index - 纹理索引
-   * @param textures - 纹理数组
+   * @param dataMap - 按纹理 ID 索引的纹理配置
+   * @param textureInfo - 材质纹理属性或纹理数据路径
    * @param isBaseColor - 是否基础颜色
    * @param tiny3dMode - 是否 Tiny3d 模式
    * @returns
@@ -887,13 +855,13 @@ export class PluginHelper {
    */
   static getAttributeName (name: string): string {
     switch (name) {
-      case 'POSITION': return VertexBuffer.PositionKind;
-      case 'NORMAL': return VertexBuffer.NormalKind;
-      case 'TANGENT': return VertexBuffer.TangentKind;
-      case 'TEXCOORD_0': return VertexBuffer.UVKind;
-      case 'TEXCOORD_1': return VertexBuffer.UV2Kind;
-      case 'JOINTS_0': return VertexBuffer.JointsKind;
-      case 'WEIGHTS_0': return VertexBuffer.WeightsKind;
+      case 'POSITION': return VertexElementType.Position;
+      case 'NORMAL': return VertexElementType.Normal;
+      case 'TANGENT': return VertexElementType.Tangent;
+      case 'TEXCOORD_0': return VertexElementType.TexCoord0;
+      case 'TEXCOORD_1': return VertexElementType.TexCoord1;
+      case 'JOINTS_0': return VertexElementType.BlendIndices;
+      case 'WEIGHTS_0': return VertexElementType.BlendWeights;
     }
 
     if (!name.startsWith('a')) {
@@ -1301,18 +1269,18 @@ export class GeometryBoxProxy {
     this.drawCount = Math.abs(geometry.getDrawCount());
     //
     this.index = geometry.getIndexData();
-    const positionAttrib = getAttributeLayout(geometry.getVertexBuffer(VertexBuffer.PositionKind));
-    const positionArray = geometry.getAttributeData(VertexBuffer.PositionKind) as spec.TypedArray;
+    const positionAttrib = getAttributeLayout(geometry, VertexElementType.Position);
+    const positionArray = geometry.getAttributeData(VertexElementType.Position) as spec.TypedArray;
 
     this.position = new AttributeArray();
     this.position.create(positionAttrib!, positionArray);
     //
-    const jointAttrib = getAttributeLayout(geometry.getVertexBuffer(VertexBuffer.JointsKind));
-    const weightAttrib = getAttributeLayout(geometry.getVertexBuffer(VertexBuffer.WeightsKind));
+    const jointAttrib = getAttributeLayout(geometry, VertexElementType.BlendIndices);
+    const weightAttrib = getAttributeLayout(geometry, VertexElementType.BlendWeights);
 
     if (jointAttrib !== undefined && weightAttrib !== undefined) {
-      const jointArray = geometry.getAttributeData(VertexBuffer.JointsKind) as spec.TypedArray;
-      const weightArray = geometry.getAttributeData(VertexBuffer.WeightsKind) as spec.TypedArray;
+      const jointArray = geometry.getAttributeData(VertexElementType.BlendIndices) as spec.TypedArray;
+      const weightArray = geometry.getAttributeData(VertexElementType.BlendWeights) as spec.TypedArray;
 
       this.joint = new AttributeArray();
       this.joint.create(jointAttrib, jointArray);
@@ -1453,18 +1421,18 @@ export class HitTestingProxy {
     this.drawCount = Math.abs(geometry.getDrawCount());
     //
     this.index = geometry.getIndexData();
-    const positionAttrib = getAttributeLayout(geometry.getVertexBuffer(VertexBuffer.PositionKind));
-    const positionArray = geometry.getAttributeData(VertexBuffer.PositionKind) as spec.TypedArray;
+    const positionAttrib = getAttributeLayout(geometry, VertexElementType.Position);
+    const positionArray = geometry.getAttributeData(VertexElementType.Position) as spec.TypedArray;
 
     this.position = new AttributeArray();
     this.position.create(positionAttrib!, positionArray);
     //
-    const jointAttrib = getAttributeLayout(geometry.getVertexBuffer(VertexBuffer.JointsKind));
-    const weightAttrib = getAttributeLayout(geometry.getVertexBuffer(VertexBuffer.WeightsKind));
+    const jointAttrib = getAttributeLayout(geometry, VertexElementType.BlendIndices);
+    const weightAttrib = getAttributeLayout(geometry, VertexElementType.BlendWeights);
 
     if (jointAttrib !== undefined && weightAttrib !== undefined) {
-      const jointArray = geometry.getAttributeData(VertexBuffer.JointsKind) as spec.TypedArray;
-      const weightArray = geometry.getAttributeData(VertexBuffer.WeightsKind) as spec.TypedArray;
+      const jointArray = geometry.getAttributeData(VertexElementType.BlendIndices) as spec.TypedArray;
+      const weightArray = geometry.getAttributeData(VertexElementType.BlendWeights) as spec.TypedArray;
 
       this.joint = new AttributeArray();
       this.joint.create(jointAttrib, jointArray);
@@ -1980,7 +1948,7 @@ export class CheckerHelper {
    * @returns
    */
   static createAttributeArray (v: Geometry, name: string): AttributeArray | undefined {
-    const dataAttrib = getAttributeLayout(v.getVertexBuffer(name));
+    const dataAttrib = getAttributeLayout(v, name);
 
     if (dataAttrib === undefined) { return; }
     const dataArray = v.getAttributeData(name);
@@ -2135,19 +2103,6 @@ export class CheckerHelper {
   }
 
   /**
-   * 检查 Model 插件相机参数
-   * @param v - Model 插件相机参数
-   */
-  static assertModelCameraOptions (v: ModelCameraOptions) {
-    if (!this.checkParent(v.parent)) { console.error(`Invalid camera parent ${v.parent}, ${this.stringify(v)}.`); }
-    if (!this.checkNumberUndef(v.aspect)) { console.error(`Invalid camera aspect ${v.aspect}, ${this.stringify(v)}.`); }
-    if (!this.checkPositive(v.near)) { console.error(`Invalid camera near ${v.near}, ${this.stringify(v)}.`); }
-    if (!this.checkPositive(v.far) || v.far <= v.near) { console.error(`Invalid camera far ${v.far}, ${this.stringify(v)}.`); }
-    if (!this.checkPositive(v.fov)) { console.error(`Invalid camera fov ${v.fov}, ${this.stringify(v)}.`); }
-    if (!this.checkNumber01(v.clipMode)) { console.error(`Invalid camera clipMode ${v.clipMode}, ${this.stringify(v)}.`); }
-  }
-
-  /**
    * 检查 Model 插件灯光参数
    * @param v - Model 插件灯光参数
    */
@@ -2174,35 +2129,6 @@ export class CheckerHelper {
       if (!this.checkNonnegative(v.intensity)) { console.error(`Invalid light intensity ${v.intensity}, ${this.stringify(v)}.`); }
     } else {
       console.error(`Invalid light type ${this.stringify(v)}.`);
-    }
-  }
-
-  /**
-   * 检查 Model 插件天空盒参数
-   * @param v - Model 插件天空盒参数
-   */
-  static assertModelSkyboxOptions (v: ModelSkyboxOptions) {
-    if (!this.checkBoolean(v.renderable)) { console.error(`Invalid skybox renderable ${v.renderable}, ${this.stringify(v)}.`); }
-    if (!this.checkNonnegative(v.intensity)) { console.error(`Invalid skybox intensity ${v.intensity}, ${this.stringify(v)}.`); }
-    if (!this.checkNonnegative(v.reflectionsIntensity)) { console.error(`Invalid skybox reflectionsIntensity ${v.reflectionsIntensity}, ${this.stringify(v)}.`); }
-    //
-    const c = v.irradianceCoeffs;
-
-    if (c !== undefined) {
-      if (!Array.isArray(c) || c.length != 9) { console.error(`Invalid skybox irradianceCoeffs ${c}, ${this.stringify(v)}.`); }
-      c.forEach(v => {
-        if (!this.checkVec3(v as spec.vec3)) { console.error(`Invalid skybox irradianceCoeffs ${c}, ${this.stringify(v)}.`); }
-      });
-    } else if (v.diffuseImage !== undefined) {
-      if (!this.checkTexture(v.diffuseImage)) { console.error(`Invalid skybox diffuseImage ${v.diffuseImage}, ${this.stringify(v)}.`); }
-    } else {
-      console.error(`Invalid skybox, irradianceCoeffs or diffuseImage should give one, ${this.stringify(v)}.`);
-    }
-    if (!this.checkTexture(v.specularImage)) { console.error(`Invalid skybox specularImage ${v.specularImage}, ${this.stringify(v)}.`); }
-    if (!this.checkPositive(v.specularImageSize)) { console.error(`Invalid skybox specularImageSize ${v.specularImageSize}, ${this.stringify(v)}.`); }
-    if (!this.checkPositive(v.specularMipCount)) { console.error(`Invalid skybox specularMipCount ${v.specularMipCount}, ${this.stringify(v)}.`); }
-    if (this.pow2(v.specularMipCount) > v.specularImageSize) {
-      console.error(`Invalid skybox specularMipCount or specularImageSize, ${this.stringify(v)}.`);
     }
   }
 
@@ -2318,14 +2244,16 @@ export class CheckerHelper {
   }
 }
 
-function getAttributeLayout (vertexBuffer?: VertexBuffer): AttributeLayout | undefined {
+function getAttributeLayout (geometry: Geometry, name: string): AttributeLayout | undefined {
+  const vertexBuffer = geometry.getVertexBuffer(name);
+
   if (!vertexBuffer) {
     return;
   }
 
   return {
     type: vertexBuffer.type,
-    size: vertexBuffer.getSize(),
+    size: vertexBuffer.size,
     offset: vertexBuffer.byteOffset,
     stride: vertexBuffer.byteStride,
     normalize: vertexBuffer.normalized,

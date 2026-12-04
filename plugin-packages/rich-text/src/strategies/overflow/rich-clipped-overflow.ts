@@ -1,6 +1,5 @@
-import type {
-  RichLine, RichOverflowStrategy, OverflowResult, HorizontalAlignResult, VerticalAlignResult,
-} from '../rich-text-interfaces';
+import type { RichTextLayout } from '../../rich-text-layout';
+import type { RichLine, RichOverflowStrategy, OverflowBounds } from '../rich-text-interfaces';
 
 /**
  * Clip 溢出策略
@@ -8,16 +7,10 @@ import type {
  * 不依赖对齐模式
  */
 export class RichClippedOverflowStrategy implements RichOverflowStrategy {
-  resolveCanvas (
-    lines: RichLine[],
-    frameWidth: number,
-    frameHeight: number,
-    horizontalResult: HorizontalAlignResult,
-    verticalResult: VerticalAlignResult,
-  ): OverflowResult {
+  resolveCanvas (_lines: RichLine[], layout: RichTextLayout): OverflowBounds {
     return {
-      canvasWidth: Math.max(1, Math.ceil(frameWidth)),
-      canvasHeight: Math.max(1, Math.ceil(frameHeight)),
+      canvasWidth: Math.max(1, Math.ceil(layout.maxTextWidth)),
+      canvasHeight: Math.max(1, Math.ceil(layout.maxTextHeight)),
       renderOffsetX: 0,
       renderOffsetY: 0,
     };

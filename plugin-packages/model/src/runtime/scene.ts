@@ -1,8 +1,7 @@
 import type { Mesh, Renderer, Texture, Engine, math, CameraOptionsEx } from '@galacean/effects';
 import { Transform, spec, addItem, removeItem, PLAYER_OPTIONS_ENV_EDITOR } from '@galacean/effects';
 import { PMesh } from './mesh';
-import type { PCamera } from './camera';
-import { PCameraManager } from './camera';
+import { PCamera } from './camera';
 import { PLight, PLightManager } from './light';
 import type { Vector3 } from './math';
 import { Matrix4, Box3 } from './math';
@@ -159,9 +158,9 @@ export class PSceneManager {
    */
   lightManager: PLightManager;
   /**
-   * 相机管理器
+   * 当前渲染视角
    */
-  cameraManager: PCameraManager;
+  activeCamera: PCamera;
   /**
    * 是否动态排序 Mesh 渲染优先级
    * 默认 false，需要和 Tiny 对齐时为 true
@@ -217,7 +216,7 @@ export class PSceneManager {
     this.meshList = [];
     this.engine = engine;
     this.lightManager = new PLightManager();
-    this.cameraManager = new PCameraManager();
+    this.activeCamera = new PCamera('camera', 512, 512, { fov: 60, clipMode: spec.CameraClipMode.portrait });
     this.parentId2Mesh = new Map();
     //
     this.enableDynamicSort = false;
@@ -242,7 +241,10 @@ export class PSceneManager {
     this.renderSkybox = opts.renderSkybox;
     this.maxLightCount = opts.lightItemCount;
     this.maxJointCount = opts.maxJointCount;
-    this.cameraManager.initial(this.renderer.getWidth(), this.renderer.getHeight());
+    this.activeCamera.width = this.renderer.getWidth();
+    this.activeCamera.height = this.renderer.getHeight();
+    this.activeCamera.aspect = this.activeCamera.width / this.activeCamera.height;
+    this.activeCamera.update();
     this.brdfLUT = this.sceneCache.getBrdfLutTexture();
     this.initGlobalState(opts);
 
@@ -252,12 +254,11 @@ export class PSceneManager {
   }
 
   private initGlobalState (opts: PSceneOptions) {
-    const capbility = this.engine.gpuCapability;
+    const capbility = this.engine.displayServer.renderingDevice.gpuCapability;
     const globalState = PGlobalState.getInstance();
 
     globalState.reset();
     globalState.isWebGL2 = capbility.level === 2;
-    //globalState.shaderShared = composition.env === PLAYER_OPTIONS_ENV_EDITOR;
     globalState.runtimeEnv = opts.runtimeEnv ?? PLAYER_OPTIONS_ENV_EDITOR;
     globalState.compatibleMode = opts.compatibleMode ?? 'gltf';
     globalState.visBoundingBox = opts.visBoundingBox ?? false;
@@ -275,7 +276,7 @@ export class PSceneManager {
     this.meshList = [];
 
     this.lightManager = new PLightManager();
-    this.cameraManager = new PCameraManager();
+    this.activeCamera = new PCamera('camera', 512, 512, { fov: 60, clipMode: spec.CameraClipMode.portrait });
     this.parentId2Mesh = new Map();
     this.brdfLUT = undefined;
     this.skybox = undefined;
@@ -294,9 +295,7 @@ export class PSceneManager {
     this.meshList.forEach(mesh => mesh.dispose());
     this.meshList = [];
     this.lightManager.dispose();
-    this.cameraManager.dispose();
     this.brdfLUT = undefined;
-    this.skybox?.dispose();
     this.skybox = undefined;
     this.renderedMeshSet.clear();
     //
@@ -311,7 +310,7 @@ export class PSceneManager {
    * 添加插件元素到场景中
    * @param item - 插件元素
    */
-  addItem (item: PMesh | PCamera | PLight | PSkybox) {
+  addItem (item: PMesh | PLight | PSkybox) {
     if (item instanceof PMesh) {
       const mesh = item;
 
@@ -321,31 +320,27 @@ export class PSceneManager {
 
       addItem(this.meshList, mesh);
     } else if (item instanceof PSkybox) {
-      const skybox = item;
-
-      skybox.setup(this.brdfLUT);
-      if (!this.renderSkybox) {
-        // renderable会控制天空盒是否作为背景渲染，来自用户(编辑器)的输入
-        // this.renderSkybox是播放时候的控制参数。
-        // -- 如果是false，会强制天空不渲染。
-        // -- 如果是true，会按照用户设置来渲染天空盒。
-        skybox.renderable = false;
-      }
-      this.skybox = skybox;
+      this.configureSkybox(item);
+      this.skybox = item;
+      if (this.sceneStates) { this.sceneStates.skybox = item; }
     } else if (item instanceof PLight) {
       this.lightManager.insertLight(item);
-    } else {
-      this.cameraManager.insertCamera(item);
     }
 
     addItem(this.itemList, item);
+  }
+
+  configureSkybox (skybox: PSkybox) {
+    skybox.brdfLUT ??= this.brdfLUT;
+    if (!this.renderSkybox) { skybox.renderable = false; }
   }
 
   /**
    * 从场景中删除插件元素
    * @param item - 插件元素
    */
-  removeItem (item: PMesh | PCamera | PLight | PSkybox) {
+  removeItem (item: PMesh | PLight | PSkybox) {
+    removeItem(this.itemList, item);
     if (item instanceof PMesh) {
       const mesh = item;
 
@@ -355,14 +350,13 @@ export class PSceneManager {
 
       removeItem(this.meshList, mesh);
     } else if (item instanceof PSkybox) {
-      this.skybox = undefined;
+      if (this.skybox === item) {
+        this.skybox = this.itemList.filter((candidate): candidate is PSkybox => candidate instanceof PSkybox).pop();
+        if (this.sceneStates) { this.sceneStates.skybox = this.skybox; }
+      }
     } else if (item instanceof PLight) {
       this.lightManager.remove(item);
-    } else {
-      this.cameraManager.remove(item);
     }
-
-    removeItem(this.itemList, item);
   }
 
   /**
@@ -376,17 +370,17 @@ export class PSceneManager {
     });
 
     const newTransform = new PTransform().fromEffectsTransform(effectsTransfrom);
+    const activeCamera = this.activeCamera;
 
-    this.cameraManager.updateDefaultCamera(
-      camera.fov,
-      viewportMatrix,
-      camera.aspect,
-      camera.near,
-      camera.far,
-      newTransform.getPosition(),
-      newTransform.getRotation(),
-      camera.clipMode,
-    );
+    activeCamera.fov = camera.fov;
+    activeCamera.viewportMatrix = viewportMatrix.clone();
+    activeCamera.aspect = camera.aspect;
+    activeCamera.nearPlane = camera.near;
+    activeCamera.farPlane = camera.far;
+    activeCamera.position = newTransform.getPosition();
+    activeCamera.rotation = newTransform.getRotation();
+    activeCamera.clipMode = camera.clipMode;
+    activeCamera.update();
   }
 
   /**
@@ -538,10 +532,7 @@ export class PSceneManager {
     this.meshList.forEach((mesh, index) => {
       console.info('Mesh: ', index, mesh);
     });
-    this.cameraManager.getCameraList().forEach((cam, index) => {
-      console.info('Camera: ', index, cam);
-    });
-    console.info('Default Camera: ', this.cameraManager.getDefaultCamera());
+    console.info('Camera: ', this.activeCamera);
     this.lightManager.lightList.forEach((light, index) => {
       console.info('Light: ', index, light);
     });
@@ -563,13 +554,6 @@ export class PSceneManager {
    */
   getSceneCache (): CompositionCache {
     return this.sceneCache as CompositionCache;
-  }
-
-  /**
-   * 获取激活的相机
-   */
-  get activeCamera (): PCamera {
-    return this.cameraManager.getActiveCamera();
   }
 
   /**

@@ -8,6 +8,90 @@
 
 ---
 
+## 2.11.0
+
+`2026-12-04`
+
+### Feat
+- Feat：新增 `EngineServer` 和 `GUIServer`，统一引擎服务器架构。 [#1546](https://github.com/galacean/effects-runtime/pull/1546) @wumaolinmaoan
+  - Refactor：将时间轴播放控制移至 `CompositionComponent`。 [#1542](https://github.com/galacean/effects-runtime/pull/1542) @wumaolinmaoan
+  - Refactor：完善 `effectsObject` 的注册与生命周期管理。 [#1540](https://github.com/galacean/effects-runtime/pull/1540) @wumaolinmaoan
+  - Refactor：更新渲染管线和引擎服务器架构。 [#1548](https://github.com/galacean/effects-runtime/pull/1548) @wumaolinmaoan
+  - Refactor：统一各渲染后端的 GPU 资源抽象。 [#1549](https://github.com/galacean/effects-runtime/pull/1549) @wumaolinmaoan
+  - Refactor：使用显式的 `toData` 和 `fromData` 替代序列化装饰器。 [#1534](https://github.com/galacean/effects-runtime/pull/1534) @wumaolinmaoan
+- Feat：引擎和组件新增 fixed update 与 late fixed update 阶段。 [#1556](https://github.com/galacean/effects-runtime/pull/1556) @wumaolinmaoan
+- Feat：支持动态时间轴轨道绑定。 [#1571](https://github.com/galacean/effects-runtime/pull/1571) @wumaolinmaoan
+  - Refactor：将变换动画迁移至绝对关键帧。 [#1567](https://github.com/galacean/effects-runtime/pull/1567) @wumaolinmaoan
+  - Refactor：通过 `TransformTrack` 驱动粒子发射器变换。 [#1541](https://github.com/galacean/effects-runtime/pull/1541) @wumaolinmaoan
+  - Refactor：在属性 playable asset 中复用 curve 实例。 [#1566](https://github.com/galacean/effects-runtime/pull/1566) @wumaolinmaoan
+  - Refactor：将 `PlayableAsset` 合并至 `TimelineClip`。 [#1575](https://github.com/galacean/effects-runtime/pull/1575) @wumaolinmaoan
+  - Refactor：用 `ObjectReferencePropertyTrack` 替代 `SpritePropertyTrack`。 [#1576](https://github.com/galacean/effects-runtime/pull/1576) @wumaolinmaoan
+  - Refactor：移除运行时 playable 包装器并简化时间轴求值。 [#1568](https://github.com/galacean/effects-runtime/pull/1568) @wumaolinmaoan
+  - Refactor：区分运行时实例 ID 与序列化 ID。 [#1600](https://github.com/galacean/effects-runtime/pull/1600) @wumaolinmaoan
+  - Refactor：解耦 item 行为与 item 类型。 [#1552](https://github.com/galacean/effects-runtime/pull/1552) @wumaolinmaoan
+- Feat：新增 2D 编辑器 gizmo 插件。 [#1553](https://github.com/galacean/effects-runtime/pull/1553) @wumaolinmaoan
+  - Feat：新增 gizmo 焦点变化事件并更新 effects item 命名。 [#1561](https://github.com/galacean/effects-runtime/pull/1561) @wumaolinmaoan
+  - Feat：新增 2D 矢量形状和钢笔路径编辑。 [#1599](https://github.com/galacean/effects-runtime/pull/1599) @Fzc09
+  - Feat：新增持久化标尺和辅助线吸附。 [#1591](https://github.com/galacean/effects-runtime/pull/1591) @Fzc09
+  - Feat：新增可配置编辑工具和宿主集成。 [#1613](https://github.com/galacean/effects-runtime/pull/1613) @Fzc09
+  - Feat：持久化编辑结果并补全顶点关键帧。 [#1615](https://github.com/galacean/effects-runtime/pull/1615) @Fzc09
+  - Feat：新增富文本编辑。 [#1603](https://github.com/galacean/effects-runtime/pull/1603) @Fzc09
+  - Feat：新增编辑模式变化通知并统一 gizmo 类型。 [#1625](https://github.com/galacean/effects-runtime/pull/1625) @Fzc09
+  - Fix：2D gizmo 使用包围盒进行 effects 命中测试。 [#1587](https://github.com/galacean/effects-runtime/pull/1587) @wumaolinmaoan
+  - Fix：鼠标按键变化时保留拖拽会话。 [#1596](https://github.com/galacean/effects-runtime/pull/1596) @wumaolinmaoan
+  - Fix：多按键输入时防止漏收鼠标释放事件。 [#1584](https://github.com/galacean/effects-runtime/pull/1584) @wumaolinmaoan
+  - Perf：优化 gizmo 选取和变换交互。 [#1598](https://github.com/galacean/effects-runtime/pull/1598) @wumaolinmaoan
+- Feat：为 frame 支持填充、描边和标题样式渲染。 [#1585](https://github.com/galacean/effects-runtime/pull/1585) @wumaolinmaoan
+  - Feat：新增可变宽度描边。 [#1589](https://github.com/galacean/effects-runtime/pull/1589) @wumaolinmaoan
+  - Feat(rich-text)：支持策略富文本下划线。 [#1618](https://github.com/galacean/effects-runtime/pull/1618) @Fryt1
+  - Fix：限制字体缩放。 [#1573](https://github.com/galacean/effects-runtime/pull/1573) @wumaolinmaoan
+- Feat：新增由图层持有的路径 mask，并支持显式 track matte。 [#1602](https://github.com/galacean/effects-runtime/pull/1602) @ChengYi996
+  - Fix：渲染级回退后 composition component 缺失时进行处理。 [#1555](https://github.com/galacean/effects-runtime/pull/1555) @wumaolinmaoan
+  - Fix：更新子合成时保留全局渲染顺序。 [#1564](https://github.com/galacean/effects-runtime/pull/1564) @wumaolinmaoan
+- Feat：新增 RGBD 环境纹理和 skybox 渲染 pass。 [#1623](https://github.com/galacean/effects-runtime/pull/1623) @wumaolinmaoan
+  - Refactor：解耦 skybox 背景渲染与 IBL。 [#1620](https://github.com/galacean/effects-runtime/pull/1620) @wumaolinmaoan
+  - Refactor：分离相机调度并将 GUI 移至渲染 pass。 [#1617](https://github.com/galacean/effects-runtime/pull/1617) @wumaolinmaoan
+- Feat：新增元素标签及标签管理。 [#1550](https://github.com/galacean/effects-runtime/pull/1550) @wumaolinmaoan
+  - Revert：移除 VFX item 标签系统。 [#1551](https://github.com/galacean/effects-runtime/pull/1551) @wumaolinmaoan
+- Feat(multimedia)：新增视频替换并优化纹理上传。 [#1597](https://github.com/galacean/effects-runtime/pull/1597) @ChengYi996
+  - Fix：文本编辑时防止视频自动播放。 [#1577](https://github.com/galacean/effects-runtime/pull/1577) @wumaolinmaoan
+- Feat：为 3D gizmo 新增选区轮廓。 [#1616](https://github.com/galacean/effects-runtime/pull/1616) @wumaolinmaoan
+
+### Refactor
+- Refactor：解耦场景准备与引擎状态。 [#1605](https://github.com/galacean/effects-runtime/pull/1605) @wumaolinmaoan
+  - Refactor：移除冗余场景存储。 [#1607](https://github.com/galacean/effects-runtime/pull/1607) @wumaolinmaoan
+- Refactor：集成运行时 2D/3D editor gizmo。 [#1614](https://github.com/galacean/effects-runtime/pull/1614) @wumaolinmaoan
+- Refactor：用 `VertexBuffer` 替代 `GPUVertexLayout`。 [#1594](https://github.com/galacean/effects-runtime/pull/1594) @wumaolinmaoan
+  - Refactor(spine)：通过 geometry 上传活动顶点。 [#1595](https://github.com/galacean/effects-runtime/pull/1595) @chenmo0204
+- Refactor：统一 renderer 边界并解耦 mesh 选取。 [#1609](https://github.com/galacean/effects-runtime/pull/1609) @wumaolinmaoan
+- Refactor：使用 core 可视化组件渲染 component marker。 [#1626](https://github.com/galacean/effects-runtime/pull/1626) @wumaolinmaoan
+
+### Perf
+- Perf：复用 graphics buffer 并简化 draw 提交。 [#1580](https://github.com/galacean/effects-runtime/pull/1580) @wumaolinmaoan
+- Perf(spine)：减少逐帧 mesh buffer 上传。 [#1588](https://github.com/galacean/effects-runtime/pull/1588) @chenmo0204
+
+### Fix
+- Fix：拒绝需要更新运行时版本的 JSON。 [#1624](https://github.com/galacean/effects-runtime/pull/1624) @wumaolinmaoan
+- Fix：纹理过滤默认使用 `LINEAR`。 [#1608](https://github.com/galacean/effects-runtime/pull/1608) @wumaolinmaoan
+- Fix：修复 `toColor` 参数。 [#1604](https://github.com/galacean/effects-runtime/pull/1604) @Fzc09
+- Fix：在 `BezierEasing` 中使用 `bezier-easing` 3.2 的闭式求解器。 [#1554](https://github.com/galacean/effects-runtime/pull/1554) @gre
+- Fix：移除 mask 测试中的最终场景版本断言。 [#1563](https://github.com/galacean/effects-runtime/pull/1563) @ChengYi996
+- Fix：避免重复的 framebuffer resolve 和 scene-color copy。 [#1631](https://github.com/galacean/effects-runtime/pull/1631) @wumaolinmaoan
+
+### Chore
+- Chore：将 2D gizmo 集成至开发工具，并重新设计 Scene 和 Sequencer 面板。 [#1578](https://github.com/galacean/effects-runtime/pull/1578) @wumaolinmaoan
+  - Chore：重组开发工具文件结构。 [#1579](https://github.com/galacean/effects-runtime/pull/1579) @wumaolinmaoan
+- Chore：工具链升级至 Node 24 和 pnpm 10。 [#1581](https://github.com/galacean/effects-runtime/pull/1581) @yiiqii
+- Chore：使用 `@galacean/release-tools` 替代本地发布脚本。 [#1582](https://github.com/galacean/effects-runtime/pull/1582) @yiiqii
+- Chore(deps)：将 `only-allow` 增加为显式 devDependency。 [#1583](https://github.com/galacean/effects-runtime/pull/1583) @yiiqii
+- Chore：将 `@galacean/effects-specification` 升级至 2.10.1。 [#1610](https://github.com/galacean/effects-runtime/pull/1610) @wumaolinmaoan
+
+## 2.10.7
+
+`2026-12-04`
+
+- Fix(core): avoid quadratic backtracking in colorToArr rgba regex. [#1619](https://github.com/galacean/effects-runtime/pull/1619) @ofri-peretz
+
 ## 2.10.6
 
 `2026-11-09`

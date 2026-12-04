@@ -7,8 +7,9 @@ import type { MaterialProps } from '../../material';
 import { Material } from '../../material';
 import { createValueGetter } from '../../math';
 import type { ShaderMacros } from '../../render';
-import { GLSLVersion, Geometry, Mesh, VertexBuffer } from '../../render';
+import { GLSLVersion, Geometry, Mesh, VertexElementType } from '../../render';
 import type { Transform } from '../../transform';
+import colorSpace from '../../shader/color-space.glsl';
 
 const vertex = `
 precision highp float;
@@ -43,11 +44,13 @@ void main() {
 const fragment = `
 precision highp float;
 
+${colorSpace}
+
 #define fragColor gl_FragColor
 
 varying vec4 vColor;
 void main() {
-  gl_FragColor = vColor*vColor.a;
+  gl_FragColor = vec4(sRGBToOutput(vColor.rgb), vColor.a) * vColor.a;
 }
 `;
 
@@ -125,7 +128,7 @@ export class InteractMesh {
       this.engine,
       {
         attributes: {
-          [VertexBuffer.PositionKind]: {
+          [VertexElementType.Position]: {
             size: 2,
             offset: 0,
             stride: 2 * Float32Array.BYTES_PER_ELEMENT,

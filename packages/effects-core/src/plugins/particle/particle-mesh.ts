@@ -8,21 +8,21 @@ import { Vector4 } from '@galacean/effects-math/es/core/vector4';
 import { Matrix3 } from '@galacean/effects-math/es/core/matrix3';
 import { clamp } from '@galacean/effects-math/es/core/utils';
 import type { Engine } from '../../engine';
-import { getConfig, RENDER_PREFER_LOOKUP_TEXTURE } from '../../config';
 import { PLAYER_OPTIONS_ENV_EDITOR } from '../../constants';
+import { glContext } from '../../gl';
 import type { MaterialProps } from '../../material';
 import {
   getPreMultiAlpha, Material, setBlendMode, setSideMode,
 } from '../../material';
 import {
-  createKeyFrameMeta, createValueGetter, ValueGetter, getKeyFrameMetaByRawValue,
+  createKeyFrameMeta, createValueGetter, ValueGetter,
   RandomValue,
 } from '../../math';
 import type {
-  Attribute, Buffer, GPUCapability, GeometryProps, ShaderMacros, SharedShaderWithSource,
+  Attribute, GeometryProps, ShaderMacros,
 } from '../../render';
 import {
-  BufferUsage, GLSLVersion, Geometry, Mesh, VertexBuffer,
+  BufferUsage, GLSLVersion, Geometry, Mesh, VertexElementType,
 } from '../../render';
 import { particleFrag, particleVert } from '../../shader';
 import { Texture, generateHalfFloatTexture } from '../../texture';
@@ -56,7 +56,7 @@ export interface ParticleMeshData {
     target: spec.vec3,
   },
   colorOverLifetime?: {
-    color?: number[][] | Texture,
+    color?: number[][] | Texture | Uint8Array,
     opacity?: ValueGetter<number>,
     separateAxes?: boolean,
   },
@@ -138,7 +138,7 @@ export class ParticleMesh implements ParticleMeshData {
   private cachedRotationMatrix = new Matrix3();
   private cachedLinearMove = new Vector3();
   private tempMatrix3 = new Matrix3();
-  private readonly attributeData = new Map<Buffer, Float32Array>();
+  private readonly ownedTextures: Texture[] = [];
 
   VERT_MAX_KEY_FRAME_COUNT = 0;
 
@@ -153,22 +153,21 @@ export class ParticleMesh implements ParticleMeshData {
       gravity, forceTarget, side, occlusion, anchor, blending,
       transparentOcclusion,
       renderMode = 0,
-      diffuse = Texture.createWithData(engine),
+      diffuse = this.ownTexture(Texture.createWithData(engine)),
     } = props;
-    const { detail } = engine.gpuCapability;
+    const { detail } = engine.displayServer.renderingDevice.gpuCapability;
     const { halfFloatTexture, maxVertexUniforms } = detail;
     const macros: ShaderMacros = [
       // spec.RenderMode
       ['RENDER_MODE', +renderMode],
       ['ENV_EDITOR', env === PLAYER_OPTIONS_ENV_EDITOR],
     ];
-    const { level } = engine.gpuCapability;
+    const { level } = engine.displayServer.renderingDevice.gpuCapability;
     const vertexKeyFrameMeta = createKeyFrameMeta();
     const fragmentKeyFrameMeta = createKeyFrameMeta();
     const enableVertexTexture = maxVertexUniforms > 0;
     const uniformValues: Record<string, any> = {};
     let vertex_lookup_texture = 0;
-    let shaderCacheId = 0;
     let useOrbitalVel;
 
     this.useSprite = useSprite;
@@ -177,19 +176,22 @@ export class ParticleMesh implements ParticleMeshData {
     }
     if (speedOverLifetime) {
       macros.push(['SPEED_OVER_LIFETIME', true]);
-      shaderCacheId |= 1 << 1;
       uniformValues.uSpeedLifetimeValue = speedOverLifetime.toUniform(vertexKeyFrameMeta);
     }
     if (sprite?.animate) {
       macros.push(['USE_SPRITE', true]);
-      shaderCacheId |= 1 << 2;
       uniformValues.uFSprite = uniformValues.uSprite = new Float32Array([sprite.col, sprite.row, sprite.total, sprite.blend ? 1 : 0]);
       this.useSprite = true;
     }
     if (colorOverLifetime?.color) {
       macros.push(['COLOR_OVER_LIFETIME', true]);
-      shaderCacheId |= 1 << 4;
-      uniformValues.uColorOverLifetime = colorOverLifetime.color instanceof Texture ? colorOverLifetime.color : Texture.createWithData(engine, imageDataFromGradient(colorOverLifetime.color));
+      const color = colorOverLifetime.color;
+
+      uniformValues.uColorOverLifetime = color instanceof Texture ? color : this.ownTexture(Texture.createWithData(
+        engine,
+        color instanceof Uint8Array ? { data: color, width: 1, height: 1 } : imageDataFromGradient(color),
+        { minFilter: glContext.NEAREST, magFilter: glContext.NEAREST },
+      ));
     }
     if (colorOverLifetime?.opacity) {
       uniformValues.uOpacityOverLifetimeValue = colorOverLifetime.opacity.toUniform(vertexKeyFrameMeta);
@@ -197,21 +199,19 @@ export class ParticleMesh implements ParticleMeshData {
       uniformValues.uOpacityOverLifetimeValue = createValueGetter(1).toUniform(vertexKeyFrameMeta);
     }
 
-    ['x', 'y', 'z'].forEach((pro, i) => {
+    ['x', 'y', 'z'].forEach(pro => {
       let defL = 0;
       let defO = 0;
 
       if (linearVelOverLifetime?.[pro]) {
         uniformValues[`uLinear${pro.toUpperCase()}ByLifetimeValue`] = linearVelOverLifetime[pro].toUniform(vertexKeyFrameMeta);
         defL = 1;
-        shaderCacheId |= 1 << (7 + i);
         linearVelOverLifetime.enabled = true;
       }
       macros.push([`LINEAR_VEL_${pro.toUpperCase()}`, defL]);
       if (orbitalVelOverLifetime?.[pro]) {
         uniformValues[`uOrb${pro.toUpperCase()}ByLifetimeValue`] = orbitalVelOverLifetime[pro].toUniform(vertexKeyFrameMeta);
         defO = 1;
-        shaderCacheId |= 1 << (10 + i);
         useOrbitalVel = true;
         orbitalVelOverLifetime.enabled = true;
       }
@@ -219,13 +219,11 @@ export class ParticleMesh implements ParticleMeshData {
     });
     if (linearVelOverLifetime?.asMovement) {
       macros.push(['AS_LINEAR_MOVEMENT', true]);
-      shaderCacheId |= 1 << 5;
     }
 
     if (useOrbitalVel) {
       if (orbitalVelOverLifetime?.asRotation) {
         macros.push(['AS_ORBITAL_MOVEMENT', true]);
-        shaderCacheId |= 1 << 6;
       }
       uniformValues.uOrbCenter = new Float32Array(orbitalVelOverLifetime?.center || [0, 0, 0]);
     }
@@ -233,40 +231,33 @@ export class ParticleMesh implements ParticleMeshData {
     uniformValues.uSizeByLifetimeValue = sizeOverLifetime?.x.toUniform(vertexKeyFrameMeta);
     if (sizeOverLifetime?.separateAxes) {
       macros.push(['SIZE_Y_BY_LIFE', 1]);
-      shaderCacheId |= 1 << 14;
       uniformValues.uSizeYByLifetimeValue = sizeOverLifetime?.y?.toUniform(vertexKeyFrameMeta);
     }
     if (rotationOverLifetime?.z) {
       uniformValues.uRZByLifeTimeValue = rotationOverLifetime.z.toUniform(vertexKeyFrameMeta);
-      shaderCacheId |= 1 << 15;
       macros.push(['ROT_Z_LIFETIME', 1]);
     }
     if (rotationOverLifetime?.x) {
       uniformValues.uRXByLifeTimeValue = rotationOverLifetime.x.toUniform(vertexKeyFrameMeta);
-      shaderCacheId |= 1 << 16;
       macros.push(['ROT_X_LIFETIME', 1]);
     }
     if (rotationOverLifetime?.y) {
       uniformValues.uRYByLifeTimeValue = rotationOverLifetime.y.toUniform(vertexKeyFrameMeta);
-      shaderCacheId |= 1 << 17;
       macros.push(['ROT_Y_LIFETIME', 1]);
     }
     if (rotationOverLifetime?.asRotation) {
       macros.push(['ROT_LIFETIME_AS_MOVEMENT', 1]);
-      shaderCacheId |= 1 << 18;
     }
     uniformValues.uGravityModifierValue = gravityModifier.toUniform(vertexKeyFrameMeta);
 
     if (forceTarget) {
       macros.push(['FINAL_TARGET', true]);
-      shaderCacheId |= 1 << 19;
       uniformValues.uFinalTarget = new Float32Array(forceTarget.target || [0, 0, 0]);
       uniformValues.uForceCurve = forceTarget.curve.toUniform(vertexKeyFrameMeta);
     }
 
     if (halfFloatTexture && fragmentKeyFrameMeta.max) {
-      shaderCacheId |= 1 << 20;
-      uniformValues.uFCurveValueTexture = generateHalfFloatTexture(engine, ValueGetter.getAllData(fragmentKeyFrameMeta, true) as Uint16Array, fragmentKeyFrameMeta.index, 1);
+      uniformValues.uFCurveValueTexture = this.ownTexture(generateHalfFloatTexture(engine, ValueGetter.getAllData(fragmentKeyFrameMeta, true) as Uint16Array, fragmentKeyFrameMeta.index, 1));
     } else {
       uniformValues.uFCurveValues = ValueGetter.getAllData(fragmentKeyFrameMeta);
     }
@@ -275,12 +266,11 @@ export class ParticleMesh implements ParticleMeshData {
     if (vertexCurveTexture && halfFloatTexture && enableVertexTexture) {
       const tex = generateHalfFloatTexture(engine, ValueGetter.getAllData(vertexKeyFrameMeta, true) as Uint16Array, vertexKeyFrameMeta.index, 1);
 
-      uniformValues.uVCurveValueTexture = tex;
+      uniformValues.uVCurveValueTexture = this.ownTexture(tex);
       vertex_lookup_texture = 1;
     } else {
       uniformValues.uVCurveValues = ValueGetter.getAllData(vertexKeyFrameMeta);
     }
-    const shaderCache = ['-p:', renderMode, shaderCacheId, vertexKeyFrameMeta.index, vertexKeyFrameMeta.max, fragmentKeyFrameMeta.index, fragmentKeyFrameMeta.max].join('+');
 
     macros.push(
       ['VERT_CURVE_VALUE_COUNT', vertexKeyFrameMeta.index],
@@ -298,8 +288,6 @@ export class ParticleMesh implements ParticleMeshData {
       fragment,
       vertex,
       glslVersion: level === 1 ? GLSLVersion.GLSL1 : GLSLVersion.GLSL3,
-      shared: true,
-      cacheId: shaderCache,
       macros,
       name: `particle#${name}`,
     };
@@ -313,7 +301,6 @@ export class ParticleMesh implements ParticleMeshData {
     uniformValues.uColorParams = new Float32Array([diffuse ? 1 : 0, +preMulAlpha, 0, +(!!occlusion && !transparentOcclusion)]);
     uniformValues.uParams = [0, 0, 0, 0];
     uniformValues.uAcceleration = [gravity?.[0] || 0, gravity?.[1] || 0, gravity?.[2] || 0, 0];
-    // mtlOptions.uniformValues = uniformValues;
 
     const material = Material.create(engine, mtlOptions);
 
@@ -376,14 +363,6 @@ export class ParticleMesh implements ParticleMeshData {
     this.anchor = anchor;
     this.mesh = mesh;
     this.geometry = mesh.firstGeometry();
-    this.geometry.getAttributeNames().forEach(name => {
-      const vertexBuffer = this.geometry.getVertexBuffer(name);
-      const data = this.geometry.getAttributeData(name);
-
-      if (vertexBuffer && data instanceof Float32Array) {
-        this.attributeData.set(vertexBuffer.getWrapperBuffer(), data);
-      }
-    });
     this.forceTarget = forceTarget;
     this.sizeOverLifetime = sizeOverLifetime;
     this.speedOverLifetime = speedOverLifetime;
@@ -422,7 +401,7 @@ export class ParticleMesh implements ParticleMeshData {
   }
 
   onUpdate (dt: number) {
-    const aPosArray = this.getAttributeData(VertexBuffer.PositionKind); // vector3
+    const aPosArray = this.getAttributeData(VertexElementType.Position); // vector3
     const vertexCount = Math.ceil(aPosArray.length / 12);
 
     this.applyTranslation(vertexCount, dt);
@@ -674,21 +653,21 @@ export class ParticleMesh implements ParticleMeshData {
       // Adjust rotation based on the specified lifetime components
         if (this.rotationOverLifetime.x) {
           if (this.rotationOverLifetime.x instanceof RandomValue) {
-            rotation.x += this.rotationOverLifetime.x.getValue(life, aSeed);
+            rotation.x += this.rotationOverLifetime.x.getValue(life, undefined, aSeed);
           } else {
             rotation.x += this.rotationOverLifetime.x.getValue(life);
           }
         }
         if (this.rotationOverLifetime.y) {
           if (this.rotationOverLifetime.y instanceof RandomValue) {
-            rotation.y += this.rotationOverLifetime.y.getValue(life, aSeed);
+            rotation.y += this.rotationOverLifetime.y.getValue(life, undefined, aSeed);
           } else {
             rotation.y += this.rotationOverLifetime.y.getValue(life);
           }
         }
         if (this.rotationOverLifetime.z) {
           if (this.rotationOverLifetime.z instanceof RandomValue) {
-            rotation.z += this.rotationOverLifetime.z.getValue(life, aSeed);
+            rotation.z += this.rotationOverLifetime.z.getValue(life, undefined, aSeed);
           } else {
             rotation.z += this.rotationOverLifetime.z.getValue(life);
           }
@@ -781,21 +760,21 @@ export class ParticleMesh implements ParticleMeshData {
         if (this.linearVelOverLifetime.asMovement) {
           if (this.linearVelOverLifetime.x) {
             if (this.linearVelOverLifetime.x instanceof RandomValue) {
-              linearMove.x = this.linearVelOverLifetime.x.getValue(lifetime, aSeed);
+              linearMove.x = this.linearVelOverLifetime.x.getValue(lifetime, undefined, aSeed);
             } else {
               linearMove.x = this.linearVelOverLifetime.x.getValue(lifetime);
             }
           }
           if (this.linearVelOverLifetime.y) {
             if (this.linearVelOverLifetime.y instanceof RandomValue) {
-              linearMove.y = this.linearVelOverLifetime.y.getValue(lifetime, aSeed);
+              linearMove.y = this.linearVelOverLifetime.y.getValue(lifetime, undefined, aSeed);
             } else {
               linearMove.y = this.linearVelOverLifetime.y.getValue(lifetime);
             }
           }
           if (this.linearVelOverLifetime.z) {
             if (this.linearVelOverLifetime.z instanceof RandomValue) {
-              linearMove.z = this.linearVelOverLifetime.z.getValue(lifetime, aSeed);
+              linearMove.z = this.linearVelOverLifetime.z.getValue(lifetime, undefined, aSeed);
             } else {
               linearMove.z = this.linearVelOverLifetime.z.getValue(lifetime);
             }
@@ -847,8 +826,7 @@ export class ParticleMesh implements ParticleMeshData {
   }
 
   private getAttributeData (name: string): Float32Array {
-    const vertexBuffer = this.geometry.getVertexBuffer(name);
-    const data = vertexBuffer && this.attributeData.get(vertexBuffer.getWrapperBuffer());
+    const data = this.geometry.getAttributeData(name) as Float32Array | undefined;
 
     assertExist(data);
 
@@ -856,32 +834,23 @@ export class ParticleMesh implements ParticleMeshData {
   }
 
   private setAttributeData (name: string, data: Float32Array) {
-    const vertexBuffer = this.geometry.getVertexBuffer(name);
-
-    assertExist(vertexBuffer);
-    this.attributeData.set(vertexBuffer.getWrapperBuffer(), data);
     this.geometry.setAttributeData(name, data);
   }
 
   private setAttributeSubData (name: string, offset: number, data: Float32Array) {
-    const target = this.getAttributeData(name);
-
-    target.set(data, offset);
     this.geometry.setAttributeSubData(name, offset, data);
   }
 
-  /**
-   * @internal
-   */
-  rebuild (): void {
-    if (!this.geometry.isInitialized || this.geometry.isDisposed()) {
-      return;
-    }
-    this.attributeData.forEach((data, buffer) => {
-      if (!buffer.getData()) {
-        buffer.update(data);
-      }
-    });
+  dispose (): void {
+    this.mesh.dispose();
+    this.ownedTextures.forEach(texture => texture.dispose());
+    this.ownedTextures.length = 0;
+  }
+
+  private ownTexture (texture: Texture): Texture {
+    this.ownedTextures.push(texture);
+
+    return texture;
   }
 
   private expandArray (array: Float32Array, newSize: number): Float32Array {
@@ -901,14 +870,14 @@ function generateGeometryProps (
   const bpe = Float32Array.BYTES_PER_ELEMENT;
   const j12 = bpe * 12;
   const attributes: Record<string, Attribute> = {
-    [VertexBuffer.PositionKind]: { size: 3, offset: 0, stride: j12, data: new Float32Array(0) },
-    aVel: { size: 3, offset: 3 * bpe, stride: j12, dataSource: VertexBuffer.PositionKind },
-    aDirX: { size: 3, offset: 6 * bpe, stride: j12, dataSource: VertexBuffer.PositionKind },
-    aDirY: { size: 3, offset: 9 * bpe, stride: j12, dataSource: VertexBuffer.PositionKind },
+    [VertexElementType.Position]: { size: 3, offset: 0, stride: j12, data: new Float32Array(0) },
+    aVel: { size: 3, offset: 3 * bpe, stride: j12, dataSource: VertexElementType.Position },
+    aDirX: { size: 3, offset: 6 * bpe, stride: j12, dataSource: VertexElementType.Position },
+    aDirY: { size: 3, offset: 9 * bpe, stride: j12, dataSource: VertexElementType.Position },
     //
     aRot: { size: 3, offset: 0, stride: 8 * bpe, data: new Float32Array(0) },
     aSeed: { size: 1, offset: 3 * bpe, stride: 8 * bpe, dataSource: 'aRot' },
-    [VertexBuffer.ColorKind]: { size: 4, offset: 4 * bpe, stride: 8 * bpe, dataSource: 'aRot' },
+    [VertexElementType.Color]: { size: 4, offset: 4 * bpe, stride: 8 * bpe, dataSource: 'aRot' },
     //
     aOffset: { size: 4, stride: 4 * bpe, data: new Float32Array(0) },
     aTranslation: { size: 3, data: new Float32Array(0) },
@@ -931,191 +900,3 @@ function generateGeometryProps (
   };
 }
 
-export function getParticleMeshShader (
-  item: spec.ParticleItem,
-  gpuCapability: GPUCapability,
-  env = '',
-) {
-  const props = item.content;
-  const renderMode = +(props.renderer?.renderMode || 0);
-  const macros: ShaderMacros = [
-    ['RENDER_MODE', renderMode],
-    ['ENV_EDITOR', env === PLAYER_OPTIONS_ENV_EDITOR],
-  ];
-  const { detail } = gpuCapability;
-  const vertexKeyFrameMeta = createKeyFrameMeta();
-  const fragmentKeyFrameMeta = createKeyFrameMeta();
-  const enableVertexTexture = detail.maxVertexUniforms > 0;
-  const { speedOverLifetime } = props.positionOverLifetime ?? {};
-  let vertex_lookup_texture = 0;
-  let shaderCacheId = 0;
-
-  if (enableVertexTexture) {
-    macros.push(['ENABLE_VERTEX_TEXTURE', true]);
-  }
-
-  if (speedOverLifetime) {
-    macros.push(['SPEED_OVER_LIFETIME', true]);
-    shaderCacheId |= 1 << 1;
-    getKeyFrameMetaByRawValue(vertexKeyFrameMeta, speedOverLifetime);
-  }
-  const sprite = props.textureSheetAnimation;
-
-  if (sprite && sprite.animate) {
-    macros.push(['USE_SPRITE', true]);
-    shaderCacheId |= 1 << 2;
-  }
-
-  const colorOverLifetime = props.colorOverLifetime;
-
-  if (colorOverLifetime && colorOverLifetime.color) {
-    macros.push(['COLOR_OVER_LIFETIME', true]);
-    shaderCacheId |= 1 << 4;
-  }
-
-  const opacity = colorOverLifetime && colorOverLifetime.opacity;
-
-  if (opacity) {
-    getKeyFrameMetaByRawValue(vertexKeyFrameMeta, opacity);
-  }
-  const positionOverLifetime = props.positionOverLifetime;
-  let useOrbitalVel;
-
-  ['x', 'y', 'z'].forEach((pro, i) => {
-    let defL = 0;
-    const linearPro = 'linear' + pro.toUpperCase();
-    const orbitalPro = 'orbital' + pro.toUpperCase();
-
-    if (positionOverLifetime?.[linearPro as keyof spec.ParticlePositionOverLifetime]) {
-      getKeyFrameMetaByRawValue(vertexKeyFrameMeta, positionOverLifetime[linearPro as keyof spec.ParticlePositionOverLifetime] as spec.NumberExpression);
-      defL = 1;
-      shaderCacheId |= 1 << (7 + i);
-    }
-    macros.push([`LINEAR_VEL_${pro.toUpperCase()}`, defL]);
-    let defO = 0;
-
-    if (positionOverLifetime?.[orbitalPro as keyof spec.ParticlePositionOverLifetime]) {
-      getKeyFrameMetaByRawValue(vertexKeyFrameMeta, positionOverLifetime[orbitalPro as keyof spec.ParticlePositionOverLifetime] as spec.NumberExpression);
-      defO = 1;
-      shaderCacheId |= 1 << (10 + i);
-      useOrbitalVel = true;
-    }
-    macros.push([`ORB_VEL_${pro.toUpperCase()}`, defO]);
-  });
-  if (positionOverLifetime?.asMovement) {
-    macros.push(['AS_LINEAR_MOVEMENT', true]);
-    shaderCacheId |= 1 << 5;
-  }
-  if (useOrbitalVel) {
-    if (positionOverLifetime?.asRotation) {
-      macros.push(['AS_ORBITAL_MOVEMENT', true]);
-      shaderCacheId |= 1 << 6;
-    }
-  }
-
-  if (props.sizeOverLifetime) {
-    const sizeOverLifetime = props.sizeOverLifetime;
-    const separateAxes = sizeOverLifetime.separateAxes;
-
-    if (separateAxes) {
-      getKeyFrameMetaByRawValue(vertexKeyFrameMeta, sizeOverLifetime.x);
-      macros.push(['SIZE_Y_BY_LIFE', 1]);
-      shaderCacheId |= 1 << 14;
-      getKeyFrameMetaByRawValue(vertexKeyFrameMeta, sizeOverLifetime.y);
-    } else {
-      getKeyFrameMetaByRawValue(vertexKeyFrameMeta, sizeOverLifetime.size);
-    }
-  }
-
-  if (props.rotationOverLifetime) {
-    const rot = props.rotationOverLifetime;
-
-    if (rot.z) {
-      getKeyFrameMetaByRawValue(vertexKeyFrameMeta, rot?.z);
-      shaderCacheId |= 1 << 15;
-      macros.push(['ROT_Z_LIFETIME', 1]);
-    }
-    if (rot.separateAxes) {
-      if (rot.x) {
-        getKeyFrameMetaByRawValue(vertexKeyFrameMeta, rot.x);
-        shaderCacheId |= 1 << 16;
-        macros.push(['ROT_X_LIFETIME', 1]);
-      }
-      if (rot.y) {
-        getKeyFrameMetaByRawValue(vertexKeyFrameMeta, rot.y);
-        shaderCacheId |= 1 << 17;
-        macros.push(['ROT_Y_LIFETIME', 1]);
-      }
-    }
-    if (rot?.asRotation) {
-      macros.push(['ROT_LIFETIME_AS_MOVEMENT', 1]);
-      shaderCacheId |= 1 << 18;
-    }
-  }
-
-  getKeyFrameMetaByRawValue(vertexKeyFrameMeta, positionOverLifetime?.gravityOverLifetime);
-  const forceOpt = positionOverLifetime?.forceTarget;
-
-  if (forceOpt) {
-    macros.push(['FINAL_TARGET', true]);
-    shaderCacheId |= 1 << 19;
-    getKeyFrameMetaByRawValue(vertexKeyFrameMeta, positionOverLifetime.forceCurve);
-  }
-  const HALF_FLOAT = detail.halfFloatTexture;
-
-  if (HALF_FLOAT && fragmentKeyFrameMeta.max) {
-    shaderCacheId |= 1 << 20;
-  }
-  const maxVertexUniforms = detail.maxVertexUniforms;
-  let vertexCurveTexture = vertexKeyFrameMeta.max + vertexKeyFrameMeta.curves.length - 32 > maxVertexUniforms;
-
-  if (getConfig(RENDER_PREFER_LOOKUP_TEXTURE)) {
-    vertexCurveTexture = true;
-  }
-
-  if (vertexCurveTexture && HALF_FLOAT && enableVertexTexture) {
-    vertex_lookup_texture = 1;
-  }
-  const shaderCache = ['-p:', renderMode, shaderCacheId, vertexKeyFrameMeta.index, vertexKeyFrameMeta.max, fragmentKeyFrameMeta.index, fragmentKeyFrameMeta.max].join('+');
-  const shader: SharedShaderWithSource = {
-    fragment: particleFrag,
-    vertex: `#define LOOKUP_TEXTURE_CURVE ${vertex_lookup_texture}\n${particleVert}`,
-    shared: true,
-    cacheId: shaderCache,
-    macros,
-    name: `particle#${item.name}`,
-  };
-
-  macros.push(
-    ['VERT_CURVE_VALUE_COUNT', vertexKeyFrameMeta.index],
-    ['FRAG_CURVE_VALUE_COUNT', fragmentKeyFrameMeta.index],
-    ['VERT_MAX_KEY_FRAME_COUNT', vertexKeyFrameMeta.max],
-    ['FRAG_MAX_KEY_FRAME_COUNT', fragmentKeyFrameMeta.max],
-  );
-
-  return { shader, vertex: vertexKeyFrameMeta.index, fragment: fragmentKeyFrameMeta.index };
-}
-
-export function modifyMaxKeyframeShader (shader: SharedShaderWithSource, maxVertex: number, maxFrag: number) {
-  const shaderIds = shader.cacheId?.split('+') as Array<string | number>;
-
-  shaderIds[3] = maxVertex;
-  shaderIds[5] = maxFrag;
-  shader.cacheId = shaderIds.join('+');
-
-  if (!shader.macros) {
-    return;
-  }
-
-  for (let i = 0; i < shader.macros.length; i++) {
-    const marco = shader.macros[i];
-
-    if (marco[0] === 'VERT_CURVE_VALUE_COUNT') {
-      marco[1] = maxVertex;
-    } else if (marco[0] === 'FRAG_CURVE_VALUE_COUNT') {
-      marco[1] = maxFrag;
-
-      break;
-    }
-  }
-}

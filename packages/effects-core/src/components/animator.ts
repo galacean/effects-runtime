@@ -1,4 +1,4 @@
-import type * as spec from '@galacean/effects-specification';
+import * as spec from '@galacean/effects-specification';
 import type { AnimationGraphAsset, StateMachineNode } from '../plugins/animation-graph';
 import { GraphInstance } from '../plugins/animation-graph';
 import { Component } from './component.js';
@@ -7,13 +7,22 @@ import { effectsClass } from '../decorators';
 /**
  * @since 2.6.0
  */
-@effectsClass('Animator')
+@effectsClass(spec.DataType.Animator)
 export class Animator extends Component {
   /**
    * @internal
    */
   graphInstance: GraphInstance | null = null;
   private graphAsset: AnimationGraphAsset | null = null;
+
+  /**
+   * 获取动画图实例
+   * @returns 动画图实例，尚未初始化时返回 null
+   * @hidden
+   */
+  getGraphInstance (): GraphInstance | null {
+    return this.graphInstance;
+  }
 
   /**
    * 设置布尔类型参数
@@ -149,6 +158,7 @@ export class Animator extends Component {
   }
 
   override fromData (data: spec.AnimatorData): void {
-    this.graphAsset = this.engine.findObject<AnimationGraphAsset>(data.graphAsset);
+    super.fromData(data);
+    this.graphAsset = this.findObject<AnimationGraphAsset>(data.graphAsset);
   }
 }

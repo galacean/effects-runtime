@@ -1,98 +1,117 @@
+import { Engine } from '@galacean/effects-core';
 import type { Material, ShaderVariant } from '@galacean/effects-core';
 import {
-  Buffer, BufferUsage, Geometry, VertexBuffer, glContext, math,
+  BufferUsage, Geometry, glContext, math,
 } from '@galacean/effects-core';
-import { GLDataBuffer, GLEngine } from '@galacean/effects-webgl';
+import type { RenderingDeviceWebGL } from '@galacean/effects-webgl';
+import { GPUBufferWebGL } from '@galacean/effects-webgl';
 import { getGL2, readBufferContents } from './gl-utils';
 
 const { assert, expect } = chai;
 
 describe('webgl/geometry', () => {
-  let engine: GLEngine;
+  let engine: Engine;
 
   beforeEach(() => {
     const gl = getGL2() as WebGL2RenderingContext;
 
-    engine = new GLEngine(gl.canvas as HTMLCanvasElement, { glType: 'webgl2' });
+    engine = new Engine(gl.canvas as HTMLCanvasElement, { glType: 'webgl2' });
   });
 
   afterEach(() => {
-    const canvas = engine.gl.canvas as HTMLCanvasElement;
+    const canvas = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl.canvas as HTMLCanvasElement;
 
     engine.dispose();
     canvas.remove();
   });
 
-  it('creates buffers immediately unless creation is postponed', () => {
-    const immediate = new Buffer(engine, new Float32Array([0, 1]), false, 2);
-    const postponed = new Buffer(engine, new Float32Array([0, 1]), false, 2, true);
+  it('creates owned GPU buffers directly and unregisters them on disposal', () => {
+    const device = engine.displayServer.renderingDevice;
+    const bufferCount = () => device['resources'].filter(resource => resource instanceof GPUBufferWebGL).length;
+    const baseline = bufferCount();
+    const geometry = createGeometry(engine);
+    const buffer = geometry.getVertexBuffer('aPosition')!.buffer;
 
-    expect(immediate.getBuffer()).to.be.an.instanceOf(GLDataBuffer);
-    expect(postponed.getBuffer()).to.equal(undefined);
-    postponed.create();
-    expect(postponed.getBuffer()).to.be.an.instanceOf(GLDataBuffer);
-    immediate.dispose();
-    postponed.dispose();
+    expect(buffer).to.be.an.instanceOf(GPUBufferWebGL);
+    expect(bufferCount()).equals(baseline + 1);
+    geometry.initialize();
+    expect(bufferCount()).equals(baseline + 2);
+    geometry.dispose();
+    geometry.dispose();
+    expect(buffer.isDestroyed).equals(true);
+    expect(bufferCount()).equals(baseline);
   });
 
-  it('updates only updatable buffers', () => {
-    const staticBuffer = new Buffer(engine, new Float32Array([0, 1]), false, 2);
-    const dynamicBuffer = new Buffer(engine, new Float32Array([0, 1]), true, 2);
+  it('updates only dynamic geometry buffers', () => {
+    const staticGeometry = new Geometry(engine, {
+      attributes: { aPosition: { data: new Float32Array([0, 1]), size: 2 } },
+    });
+    const dynamicGeometry = new Geometry(engine, {
+      attributes: { aPosition: { data: new Float32Array([0, 1]), size: 2 } },
+      bufferUsage: BufferUsage.Dynamic,
+    });
 
-    staticBuffer.update(new Float32Array([2, 3]));
-    dynamicBuffer.update(new Float32Array([2, 3]));
+    staticGeometry.setAttributeData('aPosition', new Float32Array([2, 3]));
+    dynamicGeometry.setAttributeData('aPosition', new Float32Array([2, 3]));
     const staticResult = new Float32Array(2);
     const dynamicResult = new Float32Array(2);
+    const gl = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;
 
-    readBufferContents(engine.gl, staticBuffer.getBuffer()!, staticResult);
-    readBufferContents(engine.gl, dynamicBuffer.getBuffer()!, dynamicResult);
+    readBufferContents(gl, staticGeometry.getVertexBuffer('aPosition')!.buffer, staticResult);
+    readBufferContents(gl, dynamicGeometry.getVertexBuffer('aPosition')!.buffer, dynamicResult);
     expect(staticResult).to.deep.equal(new Float32Array([0, 1]));
     expect(dynamicResult).to.deep.equal(new Float32Array([2, 3]));
-    staticBuffer.dispose();
-    dynamicBuffer.dispose();
+    staticGeometry.dispose();
+    dynamicGeometry.dispose();
   });
 
-  it('uses float units for direct update offsets and releases partial CPU data', () => {
-    const buffer = new Buffer(engine, new Uint16Array([0, 1, 2, 3]), true, 2);
+  it('preserves float offset units and retains updated CPU data', () => {
+    const data = new Uint16Array([0, 1, 2, 3]);
+    const geometry = new Geometry(engine, {
+      attributes: { aPosition: { data, size: 2 } },
+      bufferUsage: BufferUsage.Dynamic,
+    });
 
-    buffer.updateDirectly(new Uint16Array([9]), 1);
+    geometry.setAttributeSubData('aPosition', 1, new Uint16Array([9]));
     const result = new Uint16Array(4);
 
-    readBufferContents(engine.gl, buffer.getBuffer()!, result);
+    readBufferContents((engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl, geometry.getVertexBuffer('aPosition')!.buffer, result);
     expect(result).to.deep.equal(new Uint16Array([0, 1, 9, 3]));
-    expect(buffer.getData()).to.equal(undefined);
-    buffer.dispose();
+    expect(geometry.getAttributeData('aPosition')).equals(data);
+    expect(data).to.deep.equal(result);
+    geometry.dispose();
   });
 
-  it('creates vertex buffers from raw and native buffer data', () => {
-    const raw = new VertexBuffer(
-      engine,
-      new Float32Array([0, 1, 2, 3]),
-      'aPosition',
-      { size: 2 },
-    );
-    const dataBuffer = engine.createVertexBuffer(new Float32Array([0, 1]), {
-      usage: glContext.STATIC_DRAW,
-      type: glContext.FLOAT,
-      byteStride: 2 * Float32Array.BYTES_PER_ELEMENT,
-      instanceDivisor: 0,
-    });
-    const native = new VertexBuffer(engine, dataBuffer, 'aUV', { size: 2 });
+  it('borrows external buffers by default and supports explicit ownership transfer', () => {
+    const owner = createGeometry(engine);
+    const buffer = owner.getVertexBuffer('aPosition')!.buffer;
+    const borrowed = new Geometry(engine);
 
-    expect(raw.getBuffer()).to.be.an.instanceOf(GLDataBuffer);
-    expect(native.getBuffer()).to.equal(dataBuffer);
-    raw.dispose();
-    native.dispose();
-  });
+    for (const view of Object.values(owner.getVertexBuffers())) {
+      borrowed.setVerticesBuffer(view);
+    }
+    borrowed.dispose();
+    expect(buffer.isDestroyed).equals(false);
+    owner.dispose();
+    expect(buffer.isDestroyed).equals(true);
 
-  it('keeps ownership in buffers that create vertex buffer views', () => {
-    const buffer = new Buffer(engine, new Float32Array([0, 1]), false, 2);
-    const vertexBuffer = buffer.createVertexBuffer('aPosition', 0, 2);
+    const transferred = engine.displayServer.renderingDevice.createBuffer();
+    const geometry = new Geometry(engine);
 
-    vertexBuffer.dispose();
-    expect(buffer.isDisposed).to.equal(false);
-    buffer.dispose();
-    expect(buffer.isDisposed).to.equal(true);
+    const view = { kind: 'aPosition', buffer: transferred, type: glContext.FLOAT, size: 2, byteStride: 8, byteOffset: 0, normalized: false, divisor: 0 };
+
+    geometry.setVerticesBuffer(view, true, true);
+    geometry.setVerticesBuffer({ ...view, kind: 'aUV' }, true, true);
+    let disposals = 0;
+    const dispose = transferred.dispose.bind(transferred);
+
+    transferred.dispose = () => {
+      disposals++;
+      dispose();
+    };
+    geometry.dispose();
+    geometry.dispose();
+    expect(disposals).equals(1);
   });
 
   it('normalizes index data to 16 or 32 bits', () => {
@@ -102,15 +121,18 @@ describe('webgl/geometry', () => {
       byteStride: 0,
       instanceDivisor: 0,
     };
-    const small = engine.createIndexBuffer(new Int32Array([0, 1, 2]), options);
-    const large = engine.createIndexBuffer(new Int32Array([0, 1, 65535]), options);
+    const small = engine.displayServer.renderingDevice.createBuffer();
+    const large = engine.displayServer.renderingDevice.createBuffer();
+
+    small.initialize({ ...options, data: new Int32Array([0, 1, 2]), index: true });
+    large.initialize({ ...options, data: new Int32Array([0, 1, 65535]), index: true });
 
     expect(small.is32Bits).to.equal(false);
     expect(small.capacity).to.equal(3 * Uint16Array.BYTES_PER_ELEMENT);
     expect(large.is32Bits).to.equal(true);
     expect(large.capacity).to.equal(3 * Uint32Array.BYTES_PER_ELEMENT);
-    engine.releaseBuffer(small);
-    engine.releaseBuffer(large);
+    small.dispose();
+    large.dispose();
   });
 
   it('shares one buffer between interleaved attribute views', () => {
@@ -118,7 +140,8 @@ describe('webgl/geometry', () => {
     const position = geometry.getVertexBuffer('aPosition')!;
     const uv = geometry.getVertexBuffer('aUV')!;
 
-    assert.strictEqual(position.getWrapperBuffer(), uv.getWrapperBuffer());
+    assert.strictEqual(position.buffer, uv.buffer);
+    assert.strictEqual(geometry.getVertexBuffer('aPosition')?.buffer, geometry.getVertexBuffer('aUV')?.buffer);
     expect(position.byteStride).to.equal(4 * Float32Array.BYTES_PER_ELEMENT);
     expect(uv.byteOffset).to.equal(2 * Float32Array.BYTES_PER_ELEMENT);
     geometry.dispose();
@@ -128,25 +151,15 @@ describe('webgl/geometry', () => {
     const geometry = createGeometry(engine);
 
     geometry.initialize();
-    const sharedBuffer = geometry.getAttributeBuffer('aPosition')!;
-    const dataBuffer = sharedBuffer.getBuffer();
+    const sharedBuffer = geometry.getVertexBuffer('aPosition')!.buffer;
+    const dataBuffer = sharedBuffer;
 
-    geometry.setVerticesBuffer(new VertexBuffer(
-      engine,
-      new Float32Array([0, 1, 2, 3]),
-      'aUV',
-      { size: 2 },
-    ));
-    expect(sharedBuffer.isDisposed).to.equal(false);
-    expect(geometry.getVertexBuffer('aPosition')!.getBuffer()).to.equal(dataBuffer);
+    geometry.setVerticesData('aUV', new Float32Array([0, 1, 2, 3]), { size: 2 });
+    expect(sharedBuffer.isDestroyed).to.equal(false);
+    expect(geometry.getVertexBuffer('aPosition')!.buffer).to.equal(dataBuffer);
 
-    geometry.setVerticesBuffer(new VertexBuffer(
-      engine,
-      new Float32Array([0, 1, 2, 3]),
-      'aPosition',
-      { size: 2 },
-    ));
-    expect(sharedBuffer.isDisposed).to.equal(true);
+    geometry.setVerticesData('aPosition', new Float32Array([0, 1, 2, 3]), { size: 2 });
+    expect(sharedBuffer.isDestroyed).to.equal(true);
     geometry.dispose();
   });
 
@@ -154,7 +167,7 @@ describe('webgl/geometry', () => {
     const geometry = createGeometry(engine);
 
     geometry.flush();
-    const dataBuffer = geometry.getVertexBuffer('aPosition')!.getBuffer()!;
+    const dataBuffer = geometry.getVertexBuffer('aPosition')!.buffer;
     const capacity = dataBuffer.capacity;
 
     geometry.setAttributeSubData('aPosition', 0, new Float32Array([8, 9]));
@@ -162,7 +175,7 @@ describe('webgl/geometry', () => {
     geometry.flush();
     const result = new Float32Array(8);
 
-    readBufferContents(engine.gl, dataBuffer, result);
+    readBufferContents((engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl, dataBuffer, result);
     expect(dataBuffer.capacity).to.equal(capacity);
     expect(result).to.deep.equal(new Float32Array([8, 9, 2, 3, 9, 8, 6, 7]));
     geometry.dispose();
@@ -172,11 +185,11 @@ describe('webgl/geometry', () => {
     const geometry = createGeometry(engine);
 
     geometry.initialize();
-    const buffer = geometry.getAttributeBuffer('aPosition')!;
+    const buffer = geometry.getVertexBuffer('aPosition')!.buffer;
     const capacity = buffer.capacity;
 
     geometry.setAttributeSubData('aPosition', 0, new Float32Array([9, 8]));
-    expect(buffer.getData()).to.equal(undefined);
+    expect(geometry.getAttributeData('aPosition')).to.deep.equal(new Float32Array([9, 8, 2, 3, 4, 5, 6, 7]));
     geometry.restore();
     expect(buffer.capacity).to.equal(capacity);
     geometry.dispose();
@@ -195,13 +208,13 @@ describe('webgl/geometry', () => {
     const geometry = createGeometry(engine);
 
     geometry.initialize();
-    const updateDynamicIndexBuffer = engine.updateDynamicIndexBuffer.bind(engine);
+    const updateDynamicIndexBuffer = engine.displayServer.renderingDevice.updateDynamicIndexBuffer.bind(engine.displayServer.renderingDevice);
     const indexBuffer = geometry.getIndexBuffer()!;
     const capacity = indexBuffer.capacity;
     let uploadedByteLength = 0;
     let uploadedByteOffset = 0;
 
-    engine.updateDynamicIndexBuffer = (indexBuffer, indices, byteOffset = 0) => {
+    engine.displayServer.renderingDevice.updateDynamicIndexBuffer = (indexBuffer, indices, byteOffset = 0) => {
       uploadedByteLength = Array.isArray(indices)
         ? indices.length * Float32Array.BYTES_PER_ELEMENT
         : indices.byteLength;
@@ -212,7 +225,7 @@ describe('webgl/geometry', () => {
     geometry.setIndexSubData(3, new Uint16Array([0, 2, 1]));
     const result = new Uint16Array(6);
 
-    readBufferContents(engine.gl, indexBuffer, result, 0, true);
+    readBufferContents((engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl, indexBuffer, result, 0, true);
     expect(indexBuffer.capacity).to.equal(capacity);
     expect(uploadedByteLength).to.equal(3 * Uint16Array.BYTES_PER_ELEMENT);
     expect(uploadedByteOffset).to.equal(3 * Uint16Array.BYTES_PER_ELEMENT);
@@ -226,14 +239,14 @@ describe('webgl/geometry', () => {
     geometry.flush();
     const previous = geometry.getIndexBuffer();
 
-    expect(previous).to.be.an.instanceOf(GLDataBuffer);
+    expect(previous).to.be.an.instanceOf(GPUBufferWebGL);
     assert.strictEqual(geometry.getIndexData(), geometry.getIndexData());
     geometry.setIndexData(new Uint32Array([0, 1, 2]));
     assert.notStrictEqual(geometry.getIndexBuffer(), previous);
-    expect(geometry.getIndexType()).to.equal(glContext.UNSIGNED_INT);
+    expect(geometry.getIndexBuffer()!.is32Bits).to.equal(true);
     const result = new Uint32Array(3);
 
-    readBufferContents(engine.gl, geometry.getIndexBuffer()!, result, 0, true);
+    readBufferContents((engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl, geometry.getIndexBuffer()!, result, 0, true);
     expect(result).to.deep.equal(new Uint32Array([0, 1, 2]));
     geometry.dispose();
   });
@@ -247,57 +260,74 @@ describe('webgl/geometry', () => {
     geometry.dispose();
   });
 
-  it('keeps shared buffers alive until the last geometry is disposed', () => {
+  it('leaves externally shared buffers and their restoration to the owner', () => {
     const data = new Float32Array([0, 1, 2, 3, 4, 5, 6, 7]);
-    const buffer = new Buffer(engine, data, false, 2);
-    const vertexBuffer = new VertexBuffer(engine, buffer, 'aPosition', {
-      size: 2,
-      takeBufferOwnership: true,
-    });
-    const source = new Geometry(engine, { attributes: {}, drawCount: 4 });
-    const shared = new Geometry(engine, { attributes: {}, drawCount: 4 });
+    const buffer = engine.displayServer.renderingDevice.createBuffer();
+    const description = { data, usage: BufferUsage.Static, type: glContext.FLOAT, byteStride: 8, instanceDivisor: 0 };
 
-    source.setVerticesBuffer(vertexBuffer);
-    shared.setVerticesBuffer(vertexBuffer);
+    buffer.initialize(description);
+    const view = { kind: 'aPosition', buffer, type: glContext.FLOAT, size: 2, byteStride: 8, byteOffset: 0, normalized: false, divisor: 0 };
+    const first = new Geometry(engine, { attributes: {}, drawCount: 4 });
+    const second = new Geometry(engine, { attributes: {}, drawCount: 4 });
 
-    source.dispose();
-    expect(buffer.isDisposed).to.equal(false);
+    first.setVerticesBuffer(view);
+    second.setVerticesBuffer(view);
+    first.initialize();
+    second.initialize();
+    buffer.releaseGPU();
+    first.restore();
+    second.restore();
+    expect(buffer.underlyingResource).equals(null);
+    buffer.initialize(description);
+    first.dispose();
+    expect(buffer.isDestroyed).equals(false);
     const result = new Float32Array(8);
 
-    readBufferContents(engine.gl, buffer.getBuffer()!, result);
+    readBufferContents((engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl, buffer, result);
     expect(result).to.deep.equal(data);
-    shared.dispose();
-    expect(buffer.isDisposed).to.equal(true);
+    second.dispose();
+    expect(buffer.isDestroyed).equals(false);
+    buffer.dispose();
+    expect(buffer.isDestroyed).equals(true);
   });
 
-  it('restores buffer capacity when CPU data is unavailable', () => {
+  it('restores shared CPU contents after partial updates without replacing the GPUBuffer', () => {
     const geometry = createGeometry(engine);
 
     geometry.initialize();
-    const buffer = geometry.getAttributeBuffer('aPosition')!;
-    const previousDataBuffer = buffer.getBuffer()!;
-    const capacity = previousDataBuffer.capacity;
+    const buffer = geometry.getVertexBuffer('aPosition')!.buffer;
+    const capacity = buffer.capacity;
+    const device = engine.displayServer.renderingDevice;
+    const baseline = device['resources'].length;
+    const handle = buffer.underlyingResource;
+    const cpuData = geometry.getAttributeData('aPosition');
 
-    buffer.updateDirectly(new Float32Array([0]), 0, 1);
+    geometry.setAttributeSubData('aUV', 2, new Float32Array([9, 8]));
     geometry.restore();
+    const result = new Float32Array(8);
 
-    assert.notStrictEqual(buffer.getBuffer(), previousDataBuffer);
-    expect(buffer.getBuffer()!.capacity).to.equal(capacity);
-    expect(buffer.getData()).to.equal(undefined);
+    readBufferContents((device as RenderingDeviceWebGL).gl, buffer, result);
+    expect(result).deep.equals(new Float32Array([0, 1, 9, 8, 4, 5, 6, 7]));
+    assert.strictEqual(geometry.getVertexBuffer('aPosition')?.buffer, buffer);
+    assert.strictEqual(geometry.getAttributeData('aPosition'), cpuData);
+    assert.strictEqual(geometry.getAttributeData('aUV'), cpuData);
+    assert.notStrictEqual(buffer.underlyingResource, handle);
+    expect(device['resources'].length).equals(baseline);
+    expect(buffer.capacity).to.equal(capacity);
     geometry.dispose();
   });
 
   it('disposes cached vertex array objects when the layout changes', () => {
     const geometry = createGeometry(engine);
-    const resource = engine.gl.createVertexArray()!;
-    const releaseVertexArrayObject = engine.releaseVertexArrayObject.bind(engine);
+    const resource = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl.createVertexArray()!;
+    const releaseVertexArrayObject = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).releaseVertexArrayObject.bind(engine.displayServer.renderingDevice);
     let released = false;
 
-    engine.releaseVertexArrayObject = vertexArrayObject => {
+    (engine.displayServer.renderingDevice as RenderingDeviceWebGL).releaseVertexArrayObject = vertexArrayObject => {
       released = vertexArrayObject === resource;
       releaseVertexArrayObject(vertexArrayObject);
     };
-    engine.recordVertexArrayObject = () => resource;
+    (engine.displayServer.renderingDevice as RenderingDeviceWebGL).recordVertexArrayObject = () => resource;
     geometry.bind({ key: 'test-program' } as ShaderVariant);
     geometry.setIndexData(new Uint32Array([0, 1, 2]));
     expect(released).to.equal(true);
@@ -306,15 +336,15 @@ describe('webgl/geometry', () => {
 
   it('disposes cached vertex array objects when vertex data changes', () => {
     const geometry = createGeometry(engine);
-    const resource = engine.gl.createVertexArray()!;
-    const releaseVertexArrayObject = engine.releaseVertexArrayObject.bind(engine);
+    const resource = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl.createVertexArray()!;
+    const releaseVertexArrayObject = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).releaseVertexArrayObject.bind(engine.displayServer.renderingDevice);
     let released = false;
 
-    engine.releaseVertexArrayObject = vertexArrayObject => {
+    (engine.displayServer.renderingDevice as RenderingDeviceWebGL).releaseVertexArrayObject = vertexArrayObject => {
       released = vertexArrayObject === resource;
       releaseVertexArrayObject(vertexArrayObject);
     };
-    engine.recordVertexArrayObject = () => resource;
+    (engine.displayServer.renderingDevice as RenderingDeviceWebGL).recordVertexArrayObject = () => resource;
     geometry.bind({ key: 'test-program' } as ShaderVariant);
     geometry.setAttributeSubData('aPosition', 0, new Float32Array([1, 2]));
     expect(released).to.equal(true);
@@ -323,15 +353,15 @@ describe('webgl/geometry', () => {
 
   it('discards cached vertex array objects without releasing them during restore', () => {
     const geometry = createGeometry(engine);
-    const resource = engine.gl.createVertexArray()!;
+    const resource = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl.createVertexArray()!;
     let released = false;
     let recorded = 0;
 
     geometry.initialize();
-    engine.releaseVertexArrayObject = () => {
+    (engine.displayServer.renderingDevice as RenderingDeviceWebGL).releaseVertexArrayObject = () => {
       released = true;
     };
-    engine.recordVertexArrayObject = () => {
+    (engine.displayServer.renderingDevice as RenderingDeviceWebGL).recordVertexArrayObject = () => {
       recorded++;
 
       return resource;
@@ -345,22 +375,11 @@ describe('webgl/geometry', () => {
   });
 
   it('keeps indexed drawStart in bytes', () => {
-    const gl = engine.gl;
+    const gl = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;
     const originalDrawElements = gl.drawElements;
     const offsets: number[] = [];
     const types: number[] = [];
-    const material = {
-      initialize () {},
-      setMatrix () {},
-      use () {},
-      shaderVariant: {
-        key: 'draw-start-test',
-        program: {
-          getAttributesNames: () => [],
-          getAttributeLocation: () => -1,
-        },
-      },
-    } as unknown as Material;
+    const material = createMaterialStub();
 
     gl.drawElements = ((...args) => {
       types.push(args[2]);
@@ -398,7 +417,7 @@ describe('webgl/geometry', () => {
   });
 
   it('draws unindexed sub-mesh ranges through the renderer', () => {
-    const gl = engine.gl;
+    const gl = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;
     const originalDrawArrays = gl.drawArrays;
     const calls: number[][] = [];
     const geometry = new Geometry(engine, {
@@ -431,7 +450,7 @@ describe('webgl/geometry', () => {
   });
 
   it('protects a cached vertex array while creating another geometry', () => {
-    const gl = engine.gl;
+    const gl = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;
     const material = createMaterialStub();
     const firstGeometry = createGeometry(engine);
     const secondGeometry = createGeometry(engine);
@@ -455,7 +474,7 @@ describe('webgl/geometry', () => {
     const geometry = createGeometry(engine);
 
     geometry.instanceCount = 2;
-    Object.defineProperty(engine.gpuCapability.detail, 'instanceDraw', { value: false });
+    Object.defineProperty(engine.displayServer.renderingDevice.gpuCapability.detail, 'instanceDraw', { value: false });
     expect(() => engine.renderer.drawGeometry(
       geometry,
       math.Matrix4.IDENTITY,
@@ -465,7 +484,7 @@ describe('webgl/geometry', () => {
   });
 });
 
-function createGeometry (engine: GLEngine): Geometry {
+function createGeometry (engine: Engine): Geometry {
   return new Geometry(engine, {
     attributes: {
       aPosition: {
@@ -490,6 +509,7 @@ function createGeometry (engine: GLEngine): Geometry {
 
 function createMaterialStub (): Material {
   return {
+    enableMacro () {},
     initialize () {},
     setMatrix () {},
     use () {},

@@ -5,20 +5,14 @@ import type {
   GLTFLight,
   GLTFImage,
   GLTFTexture,
-  GLTFCamera,
   GLTFAnimation,
-  GLTFImageBasedLight,
 } from '@vvfx/resource-detection';
 import type { CubeImage } from '@vvfx/resource-detection/dist/src/gltf-tools/gltf-image-based-light';
-import type {
-  spec, TextureSourceOptions, EffectComponentData,
-  Texture, Geometry,
-} from '@galacean/effects';
+import type { spec, TextureSourceOptions, Texture, Geometry } from '@galacean/effects';
 import type {
   ModelAnimationOptions,
   ModelMaterialOptions,
-  ModelSkyboxOptions,
-  ModelLightComponentData, ModelCameraComponentData, ModelSkyboxComponentData,
+  ModelLightComponentData,
 } from '../index';
 
 /**
@@ -42,18 +36,6 @@ export interface LoadSceneOptions {
      * 检查ResourceDetection序列化和反序列逻辑
      */
     checkSerializer?: boolean,
-    /**
-     * 天空盒类型，目前只支持'NFT'和'FARM'
-     */
-    skyboxType?: string,
-    /**
-     * 是否显示背景天空盒
-     */
-    skyboxVis?: boolean,
-    /**
-     * 是否忽略自带天空盒
-     */
-    ignoreSkybox?: boolean,
   },
   effects: {
     /**
@@ -84,21 +66,6 @@ export interface LoadSceneResult {
   },
 }
 
-export type SkyboxType = 'NFT' | 'FARM';
-
-export interface ModelCamera {
-  fov: number,
-  near: number,
-  far: number,
-  clipMode: spec.CameraClipMode,
-  //
-  name: string,
-  position: spec.vec3,
-  rotation: spec.vec3,
-  duration: number,
-  endBehavior: spec.EndBehavior,
-}
-
 export interface ModelLight {
   lightType: spec.LightType,
   color: spec.ColorData,
@@ -116,14 +83,6 @@ export interface ModelLight {
   endBehavior: spec.EndBehavior,
 }
 
-export interface ModelSkybox {
-  skyboxType?: string,
-  renderable?: boolean,
-  intensity?: number,
-  reflectionsIntensity?: number,
-  duration?: number,
-}
-
 export interface ModelImageLike {
   name?: string,
   width: number,
@@ -135,13 +94,9 @@ export interface Loader {
 
   processGLTFResource (resource: GLTFResources, imageElements: ModelImageLike[]): void,
 
-  processComponentData (components: EffectComponentData[]): void,
+  processComponentData (components: spec.EffectComponentData[]): void,
 
   processLightComponentData (light: ModelLightComponentData): void,
-
-  processCameraComponentData (camera: ModelCameraComponentData): void,
-
-  processSkyboxComponentData (skybox: ModelSkyboxComponentData): void,
 
   processMaterialData (material: spec.MaterialData): void,
 
@@ -149,8 +104,6 @@ export interface Loader {
 
   // for old scene compatibility
   processLight (lights: GLTFLight[], fromGLTF: boolean): void,
-
-  processCamera (cameras: GLTFCamera[], fromGLTF: boolean): void,
 
   processMaterial (materials: GLTFMaterial[], fromGLTF: boolean): void,
 
@@ -164,10 +117,6 @@ export interface Loader {
   createTexture2D (images: GLTFImage, textures: GLTFTexture, isBaseColor: boolean): Promise<Texture>,
 
   createTextureCube (cubeImages: CubeImage[], level0Size?: number): Promise<Texture>,
-
-  createSkybox (ibl: GLTFImageBasedLight): Promise<ModelSkyboxOptions>,
-
-  createDefaultSkybox (typeName: SkyboxType): Promise<ModelSkyboxOptions>,
 
   // 用来转换 GLTF 和 Effects 之间颜色值范围
   scaleColorVal (val: number, fromGLTF: boolean): number,

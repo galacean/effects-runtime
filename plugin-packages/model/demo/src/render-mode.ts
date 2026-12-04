@@ -1,20 +1,10 @@
 import type { Player } from '@galacean/effects';
 import { math, spec } from '@galacean/effects';
-import { CameraGestureHandlerImp } from '@galacean/effects-plugin-model';
 import { LoaderImplEx } from '../../src/helper';
 
 const { Sphere, Vector3, Box3 } = math;
 
 let player: Player;
-
-let sceneAABB;
-let sceneCenter;
-let sceneRadius = 1;
-
-let gestureHandler: CameraGestureHandlerImp;
-let mouseDown = false;
-let scaleBegin = false;
-let rotationBegin = false;
 
 let playScene: spec.JSONScene;
 
@@ -41,23 +31,19 @@ async function getCurrentScene () {
   const sceneMin = Vector3.fromArray(loadResult.sceneAABB.min);
   const sceneMax = Vector3.fromArray(loadResult.sceneAABB.max);
 
-  sceneAABB = new Box3(sceneMin, sceneMax);
-  sceneRadius = sceneAABB.getBoundingSphere(new Sphere()).radius;
-  sceneCenter = sceneAABB.getCenter(new Vector3());
+  const sceneAABB = new Box3(sceneMin, sceneMax);
+  const sceneRadius = sceneAABB.getBoundingSphere(new Sphere()).radius;
+  const sceneCenter = sceneAABB.getCenter(new Vector3());
   const position = sceneCenter.add(new Vector3(0, 0, sceneRadius * 3));
 
-  loader.addCamera({
+  loader.composition.camera = {
     near: 0.1,
     far: 5000,
     fov: 60,
     clipMode: 0,
-    //
-    name: 'extra-camera',
-    duration: duration,
-    endBehavior: spec.EndBehavior.restart,
     position: position.toArray(),
     rotation: [0, 0, 0],
-  });
+  };
 
   loader.addLight({
     lightType: spec.LightType.ambient,
@@ -94,25 +80,10 @@ async function getCurrentScene () {
 }
 
 export async function loadScene (inPlayer: Player) {
-  if (!player) {
-    player = inPlayer;
-    registerMouseEvent();
-  }
+  player = inPlayer;
   //
   if (!playScene) {
     playScene = await getCurrentScene();
-  } else {
-    playScene.items.forEach(item => {
-      if (item.name === 'extra-camera') {
-        const camera = player.getCompositions()[0].camera;
-
-        item.transform = {
-          position: camera.position.clone(),
-          eulerHint: camera.rotation.clone(),
-          scale: { x: 1, y: 1, z: 1 },
-        };
-      }
-    });
   }
 
   player.destroyCurrentCompositions();
@@ -123,107 +94,9 @@ export async function loadScene (inPlayer: Player) {
     },
   };
 
-  return player.loadScene(playScene, loadOptions).then(async comp => {
-    gestureHandler = new CameraGestureHandlerImp(comp);
+  await player.loadScene(playScene, loadOptions);
 
-    return true;
-  });
-}
-
-function registerMouseEvent () {
-  player.canvas.addEventListener('mousedown', function (e) {
-    if (!gestureHandler) {
-      return;
-    }
-
-    mouseDown = true;
-    if (e.buttons === 1) {
-      rotationBegin = true;
-    } else if (e.buttons === 4) {
-      scaleBegin = true;
-    }
-  });
-
-  player.canvas.addEventListener('mousemove', async function (e) {
-    if (gestureHandler && mouseDown) {
-      if (e.buttons === 1) {
-        if (rotationBegin) {
-          gestureHandler.onRotatePointBegin(
-            e.clientX,
-            e.clientY,
-            player.canvas.width / 2,
-            player.canvas.height / 2,
-            [0, 0, 0],
-            'extra-camera'
-          );
-          rotationBegin = false;
-        }
-
-        gestureHandler.onRotatingPoint(e.clientX, e.clientY);
-        refreshCamera();
-      } else if (e.buttons === 4) {
-        if (scaleBegin) {
-          gestureHandler.onZMoveBegin(
-            e.clientX,
-            e.clientY,
-            player.canvas.width / 2,
-            player.canvas.height / 2,
-            'extra-camera'
-          );
-          scaleBegin = false;
-        }
-
-        gestureHandler.onZMoving(e.clientX, e.clientY);
-        refreshCamera();
-      }
-    }
-  });
-
-  player.canvas.addEventListener('mouseup', async function (e) {
-    mouseDown = false;
-    if (gestureHandler) {
-      if (e.buttons === 1) {
-        gestureHandler.onRotatePointEnd();
-      } else if (e.buttons === 4) {
-        gestureHandler.onZMoveEnd();
-      }
-    }
-  });
-
-  player.canvas.addEventListener('mouseleave', async function (e) {
-    mouseDown = false;
-    if (gestureHandler) {
-      if (e.buttons === 1) {
-        gestureHandler.onRotatePointEnd();
-      } else if (e.buttons === 4) {
-        gestureHandler.onZMoveEnd();
-      }
-    }
-  });
-
-  player.canvas.addEventListener('wheel', function (e) {
-    if (gestureHandler) {
-      gestureHandler.onKeyEvent({
-        cameraID: 'extra-camera',
-        zAxis: e.deltaY > 0 ? 1 : -1,
-        speed: sceneRadius * 0.15,
-      });
-    }
-  });
-}
-
-function refreshCamera () {
-  const freeCamera = playScene.items.find(item => item.name === 'extra-camera') as spec.VFXItemData;
-  const position = player.getCompositions()[0].camera.position;
-  const rotation = player.getCompositions()[0].camera.rotation;
-
-  if (rotation.x === null) {
-    return;
-  }
-
-  freeCamera.transform!.position = position;
-  // @ts-expect-error
-  freeCamera.transform!.rotation = rotation;
+  return true;
 }
 
 export function createUI () {

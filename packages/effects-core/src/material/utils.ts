@@ -1,7 +1,26 @@
 import * as spec from '@galacean/effects-specification';
 import { glContext } from '../gl';
-import { MaskMode } from './types';
-import type { Material } from './material';
+import { Material } from './material';
+import type { Engine } from '../engine';
+import visualizationVertex from '../shader/visualization.vert.glsl';
+import visualizationFragment from '../shader/visualization.frag.glsl';
+
+export function createVisualizationMaterial (engine: Engine, billboard = false): Material {
+  const material = Material.create(engine, { shader: {
+    name: billboard ? 'Billboard' : 'Visualization', vertex: visualizationVertex, fragment: visualizationFragment,
+    macros: billboard ? [['BILLBOARD', true]] : [],
+  } });
+
+  material.depthTest = true;
+  material.depthFunc = glContext.LEQUAL;
+  material.depthMask = false;
+  material.stencilTest = false;
+  material.culling = false;
+  material.blending = billboard;
+  material.blendFunction = [glContext.ONE, glContext.ONE_MINUS_SRC_ALPHA, glContext.ONE, glContext.ONE_MINUS_SRC_ALPHA];
+
+  return material;
+}
 
 export function valIfUndefined<T> (val: any, def: T): T {
   if (val === undefined || val === null) {
@@ -86,41 +105,6 @@ export function setSideMode (material: Material, side: spec.SideMode) {
     material.culling = true;
     material.frontFace = glContext.CW;
     material.cullFace = side === spec.SideMode.BACK ? glContext.BACK : glContext.FRONT;
-  }
-}
-
-/**
- * @deprecated 2.10 起 runtime 内部已不再通过 `MaskMode` 设置模板测试参数。
- * 仅为兼容旧版本对外导出的接口而保留，新代码请勿使用。
- */
-export function setMaskMode (material: Material, maskMode: MaskMode) {
-  switch (maskMode) {
-    case undefined:
-      material.stencilTest = false;
-
-      break;
-    case MaskMode.MASK:
-      material.stencilTest = true;
-      material.stencilFunc = [glContext.ALWAYS, glContext.ALWAYS];
-      material.stencilOpZPass = [glContext.REPLACE, glContext.REPLACE];
-
-      break;
-    case MaskMode.OBSCURED:
-      material.stencilTest = true;
-      material.stencilFunc = [glContext.EQUAL, glContext.EQUAL];
-
-      break;
-    case MaskMode.REVERSE_OBSCURED:
-      material.stencilTest = true;
-      material.stencilFunc = [glContext.NOTEQUAL, glContext.NOTEQUAL];
-
-      break;
-    case MaskMode.NONE:
-      material.stencilTest = false;
-
-      break;
-    default:
-      console.warn(`MaskMode ${maskMode} not in specification, please set stencil params seperately.`);
   }
 }
 

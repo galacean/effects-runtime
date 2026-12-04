@@ -7,7 +7,6 @@ import { ShapePrimitive } from './shape-primitive';
  * The `Rectangle` object is an area defined by its position, as indicated by its top-left corner
  * point (`x`, `y`) and by its `width` and its `height`, including a `roundness` property that
  * defines the roundness of the rounded corners.
- * @memberof maths
  */
 export class Rectangle extends ShapePrimitive {
   /**

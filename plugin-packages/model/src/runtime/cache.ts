@@ -1,18 +1,14 @@
 import type { Mesh, Geometry, TextureSourceOptions, RenderPass, spec, Engine } from '@galacean/effects';
-import { Texture } from '@galacean/effects';
-import type { ModelSkyboxOptions } from '../index';
+import { Texture, glContext, TextureSourceType, loadImage } from '@galacean/effects';
 import type { PMaterialBase } from './material';
-import type { PSkyboxParams } from './skybox';
-import { PSkyboxCreator } from './skybox';
 import { WebGLHelper, MeshHelper, PluginHelper } from '../utility/plugin-helper';
+import { brdfLutDataURL } from './brdf-lut';
 
 /**
  * 合成缓存类，负责管理插件 WebGL 相关资源加载和创建
  */
 export class CompositionCache {
-  // TODO: 待移除？
-  private loadSkybox = false;
-  // 天空盒依赖的贴图资源
+  // 模型环境光照使用的 BRDF 查询纹理
   private brdfLutTexture?: Texture;
   //
   private meshCache: Map<string, Mesh>;
@@ -21,7 +17,6 @@ export class CompositionCache {
   private renderPassCache: Map<string, RenderPass>;
   //
   private static brdfLutTexOptions?: TextureSourceOptions;
-  private static skyboxOptions?: ModelSkyboxOptions;
 
   /**
    * 加载静态的纹理数据
@@ -33,25 +28,22 @@ export class CompositionCache {
       return;
     }
 
-    this.brdfLutTexOptions = await PSkyboxCreator.getBrdfLutTextureOptions();
-  }
+    const brdfLutImage = await loadImage(brdfLutDataURL);
 
-  /**
-   * 创建天空盒数据，如果传入的 params 为空，会使用内置的天空盒参数
-   * @param engine - 引擎
-   * @param params - 天空盒参数
-   * @returns 天空盒数据
-   */
-  static async genSkyboxOptions (engine: Engine, params?: PSkyboxParams): Promise<ModelSkyboxOptions> {
-    let newParams = params;
-
-    if (newParams === undefined) {
-      newParams = PSkyboxCreator.getSkyboxParams();
-    }
-
-    CompositionCache.skyboxOptions = await PSkyboxCreator.createSkyboxOptions(engine, newParams);
-
-    return CompositionCache.skyboxOptions;
+    this.brdfLutTexOptions = {
+      name: 'brdfLut',
+      wrapS: glContext.CLAMP_TO_EDGE,
+      wrapT: glContext.CLAMP_TO_EDGE,
+      magFilter: glContext.LINEAR,
+      minFilter: glContext.LINEAR,
+      anisotropic: 1,
+      sourceType: TextureSourceType.image,
+      image: brdfLutImage,
+      isRGBD: true,
+      generateMipmap: false,
+      flipY: false,
+      premultiplyAlpha: false,
+    };
   }
 
   constructor (private engine: Engine) {
@@ -62,12 +54,9 @@ export class CompositionCache {
   }
 
   /**
-   * 记录是否加载天空盒，缓存天空盒相关的查询纹理
-   * @param loadSkybox - 是否加载天空盒
+   * 缓存模型光照需要的 BRDF 查询纹理
    */
-  setup (loadSkybox: boolean) {
-    this.loadSkybox = loadSkybox;
-
+  setup () {
     if (this.brdfLutTexture === undefined || this.brdfLutTexture.isDestroyed) {
       if (CompositionCache.brdfLutTexOptions === undefined) {
         // A Composition can be created and played directly without going through
@@ -227,12 +216,4 @@ export class CompositionCache {
     return this.brdfLutTexture;
   }
 
-  /**
-   * 获取天空盒参数
-   * @returns
-   */
-  getSkyboxOptions (): ModelSkyboxOptions | undefined {
-    return CompositionCache.skyboxOptions;
-  }
 }
-

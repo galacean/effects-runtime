@@ -11,7 +11,22 @@
   ],
   "references": [
     {
+      "path": "../model"
+    },
+    {
       "path": "../../packages/effects"
+    },
+    {
+      "path": "../gui"
+    },
+    {
+      "path": "../multimedia"
+    },
+    {
+      "path": "../rich-text"
+    },
+    {
+      "path": "../ffd"
     }
   ]
 }

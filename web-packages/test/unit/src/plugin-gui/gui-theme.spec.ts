@@ -19,7 +19,7 @@ import {
   StyleBoxFlat,
   StyleBoxTexture,
   Theme,
-  GUIWindowComponent,
+  GUIServer,
 } from '@galacean/effects-plugin-gui';
 import type { StyleBox } from '@galacean/effects-plugin-gui';
 
@@ -82,7 +82,7 @@ describe('plugin-gui/GUI Theme and StyleBox', () => {
   it('supports multi-level variations, explicit type queries and rejects bad variation graphs', () => {
     const button = new Button(player.engine);
     const theme = new Theme();
-    const root = player.engine.root.getComponent(GUIWindowComponent).windowRoot;
+    const root = player.engine.getServer(GUIServer).windowRoot;
 
     theme.setTypeVariation('DangerButton', 'Button');
     theme.setTypeVariation('ProminentDangerButton', 'DangerButton');
@@ -118,7 +118,7 @@ describe('plugin-gui/GUI Theme and StyleBox', () => {
     let themeChanges = 0;
     let layoutChanges = 0;
     let lastAffectsLayout = false;
-    const root = player.engine.root.getComponent(GUIWindowComponent).windowRoot;
+    const root = player.engine.getServer(GUIServer).windowRoot;
 
     label.theme = theme;
     label.parent = root;
@@ -153,7 +153,7 @@ describe('plugin-gui/GUI Theme and StyleBox', () => {
     const style = new StyleBoxFlat();
     const borderColor = new math.Color(0.8, 0.2, 0.1, 1);
     const triangles: unknown[][] = [];
-    const graphics = player.engine.graphics;
+    const graphics = player.engine.renderingServer.graphics;
     const originalTriangle = graphics.fillTriangle;
 
     style.setBackgroundColor(new math.Color(0.1, 0.2, 0.3, 0));
@@ -207,7 +207,7 @@ describe('plugin-gui/GUI Theme and StyleBox', () => {
   });
 
   it('assigns Theme owners without notifying outside the tree and notifies on every tree entry', () => {
-    const root = player.engine.root.getComponent(GUIWindowComponent).windowRoot;
+    const root = player.engine.getServer(GUIServer).windowRoot;
     const theme = new Theme();
     const left = new Control(player.engine);
     const right = new Control(player.engine);
@@ -230,7 +230,7 @@ describe('plugin-gui/GUI Theme and StyleBox', () => {
   });
 
   it('keeps explicit Theme owner boundaries while inherited owner chains change', () => {
-    const root = player.engine.root.getComponent(GUIWindowComponent).windowRoot;
+    const root = player.engine.getServer(GUIServer).windowRoot;
     const outerTheme = new Theme();
     const innerTheme = new Theme();
     const branch = new Control(player.engine);
@@ -262,7 +262,7 @@ describe('plugin-gui/GUI Theme and StyleBox', () => {
   });
 
   it('defers and coalesces measurement changes across a nested themed layout', () => {
-    const root = player.engine.root.getComponent(GUIWindowComponent).windowRoot;
+    const root = player.engine.getServer(GUIServer).windowRoot;
     const theme = new Theme();
     const outer = new HBoxContainer(player.engine);
     const inner = new HBoxContainer(player.engine);
@@ -300,10 +300,10 @@ describe('plugin-gui/GUI Theme and StyleBox', () => {
 
       firstTheme.setColor('Label', 'fontColor', color(0.2));
       secondTheme.setColor('Label', 'fontColor', color(0.8));
-      player.engine.root.getComponent(GUIWindowComponent).windowRoot.theme = firstTheme;
-      other.engine.root.getComponent(GUIWindowComponent).windowRoot.theme = secondTheme;
-      first.parent = player.engine.root.getComponent(GUIWindowComponent).windowRoot;
-      second.parent = other.engine.root.getComponent(GUIWindowComponent).windowRoot;
+      player.engine.getServer(GUIServer).windowRoot.theme = firstTheme;
+      other.engine.getServer(GUIServer).windowRoot.theme = secondTheme;
+      first.parent = player.engine.getServer(GUIServer).windowRoot;
+      second.parent = other.engine.getServer(GUIServer).windowRoot;
       expect(first.getThemeColor('fontColor').r).equals(0.2);
       expect(second.getThemeColor('fontColor').r).equals(0.8);
       firstTheme.setColor('Label', 'fontColor', color(0.4));
@@ -315,7 +315,7 @@ describe('plugin-gui/GUI Theme and StyleBox', () => {
   });
 
   it('loads Theme and overrides data and draws Flat and Texture StyleBoxes', () => {
-    const texturePath = { id: player.engine.whiteTexture.getInstanceId() };
+    const texturePath = { id: player.engine.assetServer.whiteTexture.getInstanceId() };
     const theme = Theme.fromData(player.engine, {
       types: {
         Label: {
@@ -364,13 +364,13 @@ describe('plugin-gui/GUI Theme and StyleBox', () => {
     expect(label.getThemeFontSize('fontSize')).equals(20);
     expect(label.getThemeColor('fontColor').toArray()).deep.equals([0.3, 0.4, 0.5, 1]);
     expect(label.getThemeStyleBox('test').getMinimumSize().toArray()).deep.equals([12, 14]);
-    expect(label.getThemeIcon('testIcon')).equals(player.engine.whiteTexture);
+    expect(label.getThemeIcon('testIcon')).equals(player.engine.assetServer.whiteTexture);
     expect((label.getThemeStyleBox('testTexture') as StyleBoxTexture).texture)
-      .equals(player.engine.whiteTexture);
-    expect(theme.getIcon('Button', 'icon')).equals(player.engine.whiteTexture);
+      .equals(player.engine.assetServer.whiteTexture);
+    expect(theme.getIcon('Button', 'icon')).equals(player.engine.assetServer.whiteTexture);
     const dataTextureStyle = theme.getStyleBox('Button', 'textured') as StyleBoxTexture;
 
-    expect(dataTextureStyle.texture).equals(player.engine.whiteTexture);
+    expect(dataTextureStyle.texture).equals(player.engine.assetServer.whiteTexture);
     expect(dataTextureStyle.getSourceRect()).deep.equals({ x: 2, y: 3, width: 4, height: 5 });
     expect(dataTextureStyle.getPatchMargins()).deep.equals({ left: 1, top: 2, right: 3, bottom: 4 });
     expect(dataTextureStyle.getMinimumSize().toArray()).deep.equals([12, 14]);
@@ -384,7 +384,7 @@ describe('plugin-gui/GUI Theme and StyleBox', () => {
     expect((flat as StyleBoxFlat).getCornerRadii()).deep.equals({ left: 9, top: 8, right: 7, bottom: 6 });
     const fillCalls: unknown[][] = [];
     const triangleCalls: unknown[][] = [];
-    const graphics = player.engine.graphics;
+    const graphics = player.engine.renderingServer.graphics;
     const originalFill = graphics.fillRectangle;
     const originalTriangle = graphics.fillTriangle;
 
@@ -432,7 +432,7 @@ describe('plugin-gui/GUI Theme and StyleBox', () => {
     second.setCustomMinimumSize(10, 8);
     box.addChild(first);
     box.addChild(second);
-    root.parent = player.engine.root.getComponent(GUIWindowComponent).windowRoot;
+    root.parent = player.engine.getServer(GUIServer).windowRoot;
     expect(box.getCombinedMinimumSize().x).equals(20);
     theme.setConstant('HBoxContainer', 'separation', 7);
     expect(box.getCombinedMinimumSize().x).equals(27);
@@ -450,7 +450,7 @@ describe('plugin-gui/GUI Theme and StyleBox', () => {
       theme.setStyleBox('Button', name, style);
     }
     button.theme = theme;
-    button.parent = player.engine.root.getComponent(GUIWindowComponent).windowRoot;
+    button.parent = player.engine.getServer(GUIServer).windowRoot;
     const draws: StyleBox[] = [];
 
     button.drawStyleBox = ((style: StyleBox) => draws.push(style)) as typeof button.drawStyleBox;
@@ -528,7 +528,7 @@ describe('plugin-gui/GUI Theme and StyleBox', () => {
     expect(drawnIcon).equals(checkedIcon);
 
     slider.theme = theme;
-    slider.parent = player.engine.root.getComponent(GUIWindowComponent).windowRoot;
+    slider.parent = player.engine.getServer(GUIServer).windowRoot;
     slider.setSize(100, 20);
     const sliderDraws: StyleBox[] = [];
 

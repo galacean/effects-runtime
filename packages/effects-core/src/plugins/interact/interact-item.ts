@@ -1,11 +1,12 @@
 import * as spec from '@galacean/effects-specification';
+import { Box3 } from '@galacean/effects-math/es/core/box3';
 import { clamp } from '@galacean/effects-math/es/core/utils';
 import { Vector3 } from '@galacean/effects-math/es/core/vector3';
 import { PLAYER_OPTIONS_ENV_EDITOR } from '../../constants';
 import { trianglesFromRect } from '../../math';
-import type { BoundingBoxTriangle, HitTestTriangleParams } from './click-handler';
+import type { HitTestTriangleParams } from './click-handler';
 import { HitTestType } from './click-handler';
-import type { EventSystem, TouchEventType } from './event-system';
+import type { InputServer, TouchEventType } from '../../input-server';
 import { InteractMesh } from './interact-mesh';
 import { RendererComponent } from '../../components';
 import type { DragEventType } from './interact-vfx-item';
@@ -172,16 +173,16 @@ export class InteractComponent extends RendererComponent {
     // Trigger messageBegin when item enter
     if (this.lastTime <= this.item.time) {
       if (this.item.time >= 0 && this.lastTime < 0) {
-        const options = this.item.props.content.options as spec.DragInteractOption;
+        const { type } = (this.interactData?.options ?? {}) as spec.DragInteractOption;
 
-        this.item.composition?.addInteractiveItem(this.item, options.type);
+        this.item.composition?.addInteractiveItem(this.item, type);
       }
     } else {
       // Loop trigger, do not trigger when reverse playback
       if (this.item.time >= 0 && dt > 0) {
-        const options = this.item.props.content.options as spec.DragInteractOption;
+        const { type } = (this.interactData?.options ?? {}) as spec.DragInteractOption;
 
-        this.item.composition?.addInteractiveItem(this.item, options.type);
+        this.item.composition?.addInteractiveItem(this.item, type);
       }
     }
 
@@ -250,7 +251,7 @@ export class InteractComponent extends RendererComponent {
     this.item.composition.camera.position = new Vector3(nx, ny, depth);
   }
 
-  beginDragTarget (options: spec.DragInteractOption, eventSystem: EventSystem) {
+  beginDragTarget (options: spec.DragInteractOption, inputServer: InputServer) {
     if (options.target !== 'camera') {
       return;
     }
@@ -302,13 +303,13 @@ export class InteractComponent extends RendererComponent {
     };
 
     Object.keys(handlerMap).forEach(name => {
-      eventSystem.addEventListener(name, handlerMap[name]);
+      inputServer.addEventListener(name, handlerMap[name]);
     });
 
     handlerMap.touchmove({ dx: 0, dy: 0, width: 1, height: 1 } as TouchEventType);
     this.item.getComponent(InteractComponent).endDragTarget = () => {
       Object.keys(handlerMap).forEach(name => {
-        eventSystem.removeEventListener(name, handlerMap[name]);
+        inputServer.removeEventListener(name, handlerMap[name]);
       });
     };
   }
@@ -318,19 +319,6 @@ export class InteractComponent extends RendererComponent {
       return;
     }
     const { behavior } = (this.item.props as spec.InteractItem).content.options as spec.ClickInteractOption;
-    const area = this.getBoundingBox();
-
-    if (area) {
-      return {
-        type: area.type,
-        triangles: area.area,
-        behavior,
-        clipMasks:this.frameClipMasks,
-      };
-    }
-  };
-
-  getBoundingBox (): BoundingBoxTriangle | void {
     const worldMatrix = this.transform.getWorldMatrix();
     const triangles = trianglesFromRect(Vector3.ZERO, 0.5 * this.transform.size.x, 0.5 * this.transform.size.y);
 
@@ -342,8 +330,20 @@ export class InteractComponent extends RendererComponent {
 
     return {
       type: HitTestType.triangle,
-      area: triangles,
+      triangles,
+      behavior,
+      clipMasks: this.frameClipMasks,
     };
+  };
+
+  override getBoundingBox (out = new Box3()): Box3 {
+    const halfWidth = Math.abs(this.transform.size.x) / 2;
+    const halfHeight = Math.abs(this.transform.size.y) / 2;
+
+    out.min.set(-halfWidth, -halfHeight, 0);
+    out.max.set(halfWidth, halfHeight, 0);
+
+    return out;
   }
 
   override fromData (data: spec.InteractComponentData): void {

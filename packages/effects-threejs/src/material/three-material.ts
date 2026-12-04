@@ -1,14 +1,13 @@
 import type {
-  MaterialProps, Texture, UniformValue, UndefinedAble, Engine,
+  MaterialProps, Texture, UndefinedAble, Engine,
   GlobalUniforms, Renderer } from '@galacean/effects-core';
-import { math, Material, Shader, ShaderType, ShaderFactory, generateGUID, spec } from '@galacean/effects-core';
+import { effectsClass, math, Material, ShaderType, ShaderFactory, spec } from '@galacean/effects-core';
 import * as THREE from 'three';
-import type { ThreeTexture } from '../three-texture';
+import type { GPUTextureThree } from '../gpu-texture-three';
 import {
   CONSTANT_MAP_BLEND, CONSTANT_MAP_DEPTH, CONSTANT_MAP_STENCIL_FUNC, CONSTANT_MAP_STENCIL_OP,
-  TEXTURE_UNIFORM_MAP,
 } from './three-material-util';
-import type { ThreeEngine } from '../three-engine';
+import type { RenderingDeviceThree } from '../rendering-device-three';
 
 type Matrix4 = math.Matrix4;
 type Vector2 = math.Vector2;
@@ -21,6 +20,7 @@ type Color = math.Color;
 /**
  * THREE 抽象材质类
  */
+@effectsClass(spec.DataType.Material)
 export class ThreeMaterial extends Material {
   /**
    * 储存纹理类型的 uniform 值
@@ -41,20 +41,11 @@ export class ThreeMaterial extends Material {
    *
    * @param props - 材质属性
    */
-  constructor (engine: Engine, props?: MaterialProps) {
+  constructor (engine: Engine, props: MaterialProps = { shader: { vertex: '', fragment: '' } }) {
     super(engine, props);
 
-    const shader = props?.shader;
-    const level = engine.gpuCapability?.level ?? 1;
-
-    this.shader = new Shader(engine);
-    this.shader.shaderData = {
-      ...shader,
-      id: generateGUID(),
-      dataType: spec.DataType.Shader,
-      vertex: shader?.vertex ?? '',
-      fragment: shader?.fragment ?? '',
-    };
+    const { shader } = props;
+    const level = engine.displayServer.renderingDevice.gpuCapability?.level ?? 1;
 
     this.threeUniforms['_MainTex'] = new THREE.Uniform(null);
     this.threeUniforms['effects_ObjectToWorld'] = new THREE.Uniform(new THREE.Matrix4().identity());
@@ -66,15 +57,15 @@ export class ThreeMaterial extends Material {
       vertexShader: ShaderFactory.genFinalShaderCode({
         level,
         shaderType: ShaderType.vertex,
-        shader: shader?.vertex ?? '',
-        macros: shader?.macros,
+        shader: shader.vertex,
+        macros: shader.macros,
         removeVersion: true,
       }),
       fragmentShader: ShaderFactory.genFinalShaderCode({
         level,
         shaderType: ShaderType.fragment,
-        shader: shader?.fragment ?? '',
-        macros: shader?.macros,
+        shader: shader.fragment,
+        macros: shader.macros,
         removeVersion: true,
       }),
       alphaToCoverage: false,
@@ -93,30 +84,23 @@ export class ThreeMaterial extends Material {
     }
   }
 
-  /**
-   * 设置 uniform 变量值的回调函数
-   *
-   * @param name - uniform 变量名
-   * @param value - uniform 变量值
-   */
-  onSetUniformValue (name: string, value: UniformValue) {
-    let texture;
-
-    if (TEXTURE_UNIFORM_MAP.includes(name)) {
-      texture = (value as ThreeTexture).texture;
-    }
-
-    if (this.material.uniforms[name]) {
-      this.material.uniforms[name].value = texture ? texture : value;
-    } else {
-      this.material.uniforms[name] = new THREE.Uniform(texture ? texture : value);
-    }
-  }
-
   override use (render: Renderer, globalUniforms: GlobalUniforms): void {
-    const engine = this.engine as ThreeEngine;
-    const composition = engine.composition;
-    const threeCamera = engine.threeCamera;
+    const device = this.engine.displayServer.renderingDevice as RenderingDeviceThree;
+    const composition = device.composition;
+    const threeCamera = device.threeCamera;
+
+    for (const name in globalUniforms.textures) {
+      const asset = globalUniforms.textures[name];
+
+      asset.initialize();
+      const texture = (asset.getGPUTexture() as GPUTextureThree).texture;
+
+      if (this.material.uniforms[name]) {
+        this.material.uniforms[name].value = texture;
+      } else {
+        this.material.uniforms[name] = new THREE.Uniform(texture);
+      }
+    }
 
     if (threeCamera) {
       const threeViewProjectionMatrix = new THREE.Matrix4().multiplyMatrices(threeCamera.projectionMatrix, threeCamera.matrixWorldInverse);
@@ -128,17 +112,6 @@ export class ThreeMaterial extends Material {
       // this.setMatrix('effects_MatrixInvV', camera.getInverseProjectionMatrix());
       this.setMatrix('effects_MatrixVP', camera.getViewProjectionMatrix());
       this.setMatrix('effects_MatrixV', camera.getViewMatrix());
-    }
-  }
-
-  /**
-   * 移除 uniform 变量值的回调函数
-   *
-   * @param name - uniform 变量名
-   */
-  onRemoveUniformValue (name: string) {
-    if (this.material.uniforms[name]) {
-      this.material.uniforms[name].value = null;
     }
   }
 
@@ -271,12 +244,24 @@ export class ThreeMaterial extends Material {
   }
 
   /**
-   * 获取模板缓冲区
+   * 获取模板读取掩码
    */
-  override get stencilMask () {
+  override get stencilReadMask () {
+    return [this.material.stencilFuncMask, this.material.stencilFuncMask];
+  }
+  override set stencilReadMask (value: UndefinedAble<[number, number]>) {
+    if (value) {
+      this.material.stencilFuncMask = value[0];
+    }
+  }
+
+  /**
+   * 获取模板写入掩码
+   */
+  override get stencilWriteMask () {
     return [this.material.stencilWriteMask, this.material.stencilWriteMask];
   }
-  override set stencilMask (value: UndefinedAble<[number, number]>) {
+  override set stencilWriteMask (value: UndefinedAble<[number, number]>) {
     if (value) {
       this.material.stencilWriteMask = value[0];
     }
@@ -380,8 +365,14 @@ export class ThreeMaterial extends Material {
     return this.textures[name];
   }
   override setTexture (name: string, texture: Texture): void {
-    this.setUniform(name, (texture as ThreeTexture).texture);
+    texture.initialize();
+    this.setUniform(name, (texture.getGPUTexture() as GPUTextureThree).texture!);
     this.textures[name] = texture;
+  }
+
+  override setVector3Array (name: string, array: Vector3[]): void {
+    super.setVector3Array(name, array);
+    this.setUniform(name, this.getVector3Array(name));
   }
 
   override getVector4Array (name: string): number[] {
@@ -528,9 +519,7 @@ export class ThreeMaterial extends Material {
       return;
     }
 
-    this.material.dispose();
-    this.destroyed = true;
-
     super.dispose();
+    this.material.dispose();
   }
 }

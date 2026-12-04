@@ -1,0 +1,64 @@
+import { COPY_VERTEX_SHADER, Material, Shader, itemFrag, math, spec, type Engine } from '@galacean/effects';
+import * as modelPlugin from '@galacean/effects-plugin-model';
+import outlineFragment from './selection-outline.frag.glsl';
+import selectionFragment from './selection-depth.frag.glsl';
+import modelFragment from './model-selection.frag.glsl';
+import spriteFragment from './sprite-selection.frag.glsl';
+
+/** Cache replacement shaders while retaining each source's vertex code and macros. */
+export class SelectionShaders {
+  private readonly shaders = new Map<spec.ShaderData, Shader>();
+
+  constructor (private readonly engine: Engine) {}
+
+  get (source: Shader): Shader {
+    const data = source.shaderData;
+    let shader = this.shaders.get(data);
+
+    if (!shader) {
+      shader = new Shader(this.engine);
+      const selectionData = {
+        ...data,
+        id: shader.getInstanceId(),
+        name: 'EditorSelection',
+        fragment: this.getFragment(data),
+      };
+
+      shader.fromData(selectionData);
+      this.shaders.set(data, shader);
+    }
+
+    return shader;
+  }
+
+  dispose (): void {
+    this.shaders.forEach(shader => shader.dispose());
+    this.shaders.clear();
+  }
+
+  private getFragment ({ id, fragment }: spec.ShaderData): string {
+    if (fragment === itemFrag) { return spriteFragment; }
+    if (id === spec.BuiltinObjectGUID.PBRShader || id === spec.BuiltinObjectGUID.UnlitShader
+      || fragment === modelPlugin?.fetchPBRShaderCode?.().fragmentShaderCode
+      || fragment === modelPlugin?.fetchUnlitShaderCode?.().fragmentShaderCode) {
+      return modelFragment;
+    }
+
+    return selectionFragment;
+  }
+}
+
+export function createSelectionOutlineMaterial (engine: Engine): Material {
+  const material = Material.create(engine, {
+    shader: { name: 'SelectionOutline', vertex: COPY_VERTEX_SHADER, fragment: outlineFragment },
+  });
+
+  material.setVector3('_OutlineColor', new math.Vector3(0.828, 0.364, 0.003));
+  material.depthTest = false;
+  material.depthMask = false;
+  material.stencilTest = false;
+  material.culling = false;
+  material.blending = false;
+
+  return material;
+}

@@ -16,7 +16,7 @@ const MIN_CHANGE = 1;
 const VALUE_POOL_LENGTH = 5;
 
 /**
- *
+ * 方向数据滤波配置。
  */
 type FilteringOptions = {
   /**

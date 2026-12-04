@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>2D Gizmo 编辑器</title>
+  <style>
+    :root { color-scheme: light; --border: #e8e8e8; --muted: #8a8a8a; --blue: #0d99ff; }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; }
+    body { overflow: hidden; color: #292929; font: 12px/1.5 Inter, system-ui, sans-serif; }
+    button, input, textarea { font: inherit; color: inherit; }
+    button { border: 0; background: transparent; cursor: pointer; }
+    button:focus-visible, a:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+    svg { width: 18px; height: 18px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+    .svg-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+    .editor { display: grid; grid-template-columns: 224px minmax(0, 1fr) 272px; height: 100%; min-width: 900px; }
+    .panel { display: flex; flex-direction: column; min-height: 0; background: white; }
+    .layers-panel { border-right: 1px solid var(--border); }
+    .inspector { border-left: 1px solid var(--border); }
+    .document { padding: 20px 16px 16px; border-bottom: 1px solid var(--border); }
+    .document-title { display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 13px; }
+    .document-title svg { color: var(--blue); }
+    .document-meta { display: flex; align-items: center; gap: 7px; margin-top: 9px; color: var(--muted); font-size: 11px; }
+    .badge { border-radius: 4px; padding: 1px 5px; color: #1684db; background: #ecf6ff; }
+    h2 { margin: 0; font-size: 12px; font-weight: 600; }
+    .layers-heading { position: relative; padding: 16px 16px 8px; display: flex; justify-content: space-between; align-items: center; }
+    .icon-button { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; }
+    .icon-button:hover { background: #f3f3f3; }
+    .tooltip-trigger { position: relative; }
+    .tooltip { position: absolute; left: 50%; bottom: calc(100% + 10px); z-index: 3; width: max-content; height: 30px; display: flex; align-items: center; justify-content: center; gap: 18px; padding: 0 11px; border-radius: 6px; background: #1f1f1f; color: #f5f5f5; box-shadow: 0 8px 22px #0003, 0 2px 8px #0003; font-size: 12px; font-weight: 500; line-height: 16px; white-space: nowrap; pointer-events: none; opacity: 0; transform: translate(-50%, 2px); transition: opacity 80ms ease, transform 80ms ease; }
+    .tooltip::after { content: ''; position: absolute; left: 50%; bottom: -5px; width: 10px; height: 10px; border-radius: 1px; background: #1f1f1f; transform: translateX(-50%) rotate(45deg); }
+    .tooltip kbd { color: #b5b5b5; font: inherit; }
+    .tooltip-trigger:hover > .tooltip, .tooltip-trigger:focus-visible > .tooltip { opacity: 1; transform: translate(-50%, 0); transition-delay: 650ms; }
+    .creation-menu { position: absolute; z-index: 10; min-width: 224px; padding: 5px; border: 1px solid var(--border); border-radius: 8px; background: white; color: #292929; box-shadow: 0 6px 20px #0002; }
+    .creation-menu button { width: 100%; min-height: 36px; padding: 8px; display: flex; align-items: center; gap: 10px; border-radius: 4px; text-align: left; white-space: nowrap; }
+    .creation-menu button:hover, .creation-menu button:focus-visible { background: #f1f7ff; }
+    .creation-menu button[aria-checked="true"] { background: #e5f4ff; }
+    .creation-menu .menu-check { width: 14px; height: 14px; color: var(--blue); visibility: hidden; }
+    .creation-menu button[aria-checked="true"] .menu-check { visibility: visible; }
+    #create-menu { top: 46px; right: 12px; }
+    .shortcut { margin-left: auto; color: var(--muted); font-size: 10px; }
+    #items { overflow: auto; padding: 0 6px 16px; flex: 1; }
+    #items button { width: 100%; min-height: 34px; display: flex; align-items: center; gap: 10px; padding: 7px 12px; border-radius: 5px; text-align: left; }
+    #items button:hover { background: #f5f5f5; }
+    #items button[aria-pressed="true"] { background: #e5f4ff; }
+    #items svg { width: 14px; height: 14px; color: #8b8b8b; }
+    #items .layer-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    .panel-footer { padding: 12px 16px; border-top: 1px solid var(--border); color: var(--muted); font-size: 11px; }
+    .panel-footer a { display: flex; align-items: center; gap: 7px; color: #767676; text-decoration: none; }
+    .panel-footer svg { width: 14px; height: 14px; }
+    .workspace { position: relative; overflow: hidden; background: #f5f5f5; }
+    #viewport { position: absolute; inset: 0; overflow: hidden; }
+    #viewport > canvas { display: block; width: 100% !important; height: 100% !important; }
+    .canvas-status { position: absolute; left: 20px; right: 20px; bottom: 8px; display: flex; justify-content: flex-end; color: #9c9c9c; font-size: 10px; pointer-events: none; }
+    #status[data-error="true"] { color: #ba283d; }
+    .content-tools { position: absolute; top: 12px; left: 12px; display: flex; gap: 8px; padding: 8px; border: 1px solid #e3e3e3; border-radius: 8px; background: white; }
+    .content-tools button { padding: 4px 8px; }
+    .toolbar { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 3px; padding: 7px; border: 1px solid #e3e3e3; border-radius: 13px; background: white; box-shadow: 0 2px 5px #0001, 0 8px 24px #0001; }
+    .toolbar > button, .text-tool > button, .pen-tool > button, .shape-tools > button { width: 38px; height: 38px; padding: 0; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; }
+    .toolbar > button:hover, .text-tool > button:hover, .pen-tool > button:hover, .shape-tools > button:hover { background: #f4f4f4; }
+    .toolbar > button[aria-pressed="true"], .pen-tool > button[aria-pressed="true"], .shape-tools > button[aria-pressed="true"], .text-tool[data-active="true"] { background: var(--blue); color: white; }
+    .text-tool { position: relative; display: flex; align-items: center; border-radius: 7px; }
+    .text-tool > button { color: inherit; }
+    .text-tool #create-text { border-radius: 7px 0 0 7px; }
+    .text-tool #text-tool-toggle { width: 20px; border-radius: 0 7px 7px 0; }
+    #text-tool-toggle > svg { width: 12px; height: 12px; }
+    .text-tool[data-active="true"] > button:hover { background: #ffffff26; }
+    .text-tool[data-menu-open="true"] .tooltip { display: none; }
+    #text-tool-menu { bottom: calc(100% + 14px); left: 50%; transform: translateX(-50%); }
+    .tool-separator { height: 25px; width: 1px; background: var(--border); margin: 0 4px; }
+    .shape-tools { display: flex; align-items: center; gap: 2px; padding-left: 3px; border-left: 1px solid var(--border); }
+    .shape-tools button { width: 30px; height: 30px; }
+    .pen-tool { position: relative; display: flex; align-items: center; }
+    .pen-tool[data-active="true"] > button > .tooltip { display: none; }
+    .pen-tools { position: absolute; bottom: calc(100% + 18px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 6px; border: 1px solid #e3e3e3; border-radius: 12px; background: white; box-shadow: 0 2px 5px #0001, 0 8px 24px #0001; white-space: nowrap; }
+    .pen-tools button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 34px; padding: 0 11px; border-radius: 7px; font-size: 12px; }
+    .pen-tools button:hover { background: #f4f4f4; }
+    .pen-tools button[aria-pressed="true"] { background: #e5f4ff; color: #087cca; }
+    .pen-tools svg { width: 16px; height: 16px; }
+    .pen-tools kbd { color: var(--muted); font: inherit; font-size: 11px; }
+    .zoom-controls { position: absolute; left: 0; bottom: 0; display: flex; align-items: center; gap: 3px; padding: 5px; border: 1px solid #e3e3e3; border-radius: 0 8px 0 0; background: white; box-shadow: 0 2px 5px #0001; }
+    #zoom { min-width: 42px; text-align: center; font-variant-numeric: tabular-nums; }
+    .zoom-controls button { width: 24px; height: 24px; border-radius: 4px; font-size: 16px; color: #666; }
+    .zoom-controls button:hover { background: #f3f3f3; }
+    .inspector-content { overflow: auto; flex: 1; }
+    .inspector section, .inspector details { padding: 18px 16px; border-bottom: 1px solid var(--border); }
+    .selection-heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+    #selection-kind { color: var(--muted); font-size: 11px; }
+    #selection { font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+    .property-label { display: block; margin: 13px 0 7px; color: var(--muted); font-size: 10px; }
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .field { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; background: #f5f5f5; border: 1px solid transparent; border-radius: 5px; }
+    .field:focus-within { border-color: var(--blue); }
+    .field span { min-width: 11px; color: #969696; font-size: 11px; white-space: nowrap; }
+    .field input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; font-variant-numeric: tabular-nums; }
+    .field select { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; }
+    input[type="number"] { appearance: textfield; }
+    input::-webkit-inner-spin-button { appearance: none; }
+    input:disabled { color: #a8a8a8; }
+    .field.wide { margin-top: 8px; }
+    .readout { display: flex; justify-content: space-between; margin-top: 12px; color: #8b8b8b; font-size: 11px; }
+    .readout output { color: #555; font-variant-numeric: tabular-nums; }
+    #rich-text-tools { margin-top: 12px; font-size: 11px; color: var(--muted); }
+    #rich-text-tools button { width: 30px; height: 28px; border: 1px solid var(--border); border-radius: 4px; }
+    #text-value { width: 100%; min-height: 75px; margin-top: 12px; padding: 9px; resize: vertical; border: 1px solid var(--border); border-radius: 5px; outline-color: var(--blue); background: #fafafa; }
+    .fill-row { display: flex; align-items: center; gap: 9px; margin-top: 13px; padding: 5px 8px; border-radius: 5px; background: #f5f5f5; }
+    #fill, #frame-stroke { width: 22px; height: 22px; border: 0; padding: 0; background: transparent; cursor: pointer; flex-shrink: 0; }
+    #fill-value { font-variant-numeric: tabular-nums; }
+    .fill-opacity { margin-left: auto; color: var(--muted); font-size: 10px; }
+    summary { cursor: pointer; font-weight: 600; }
+    #events { margin: 12px 0 0; padding: 0; list-style: none; font: 10px/1.7 ui-monospace, monospace; color: #777; overflow-wrap: anywhere; }
+    #events li { padding: 4px 0; }
+    .media-controls { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0; }
+    #media-play { padding: 6px 16px; border-radius: 5px; color: white; background: var(--blue); }
+    #media-play:disabled { opacity: 0.5; cursor: default; }
+    #media-time { font-variant-numeric: tabular-nums; color: var(--muted); }
+    #media-seek { width: 100%; accent-color: var(--blue); }
+    #media-status { margin: 8px 0 0; color: var(--muted); }
+    [hidden] { display: none !important; }
+    @media (max-width: 1100px) { .editor { grid-template-columns: 190px minmax(0, 1fr) 240px; } }
+  </style>
+</head>
+<body>
+  <svg class="svg-defs" aria-hidden="true"><defs>
+    <symbol id="icon-file" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 3v18M3 12h18"/></symbol>
+    <symbol id="icon-frame" viewBox="0 0 24 24"><path d="M7 3v18M17 3v18M3 7h18M3 17h18"/></symbol>
+    <symbol id="icon-text" viewBox="0 0 24 24"><path d="M4 5h16M12 5v15M8 20h8M4 5v3M20 5v3"/></symbol>
+    <symbol id="icon-richtext" viewBox="0 0 24 24"><path d="M3 7h14M10 7v13M6 20h8M3 7v3M17 7v3M20 1.5v6M17 4.5h6"/></symbol>
+    <symbol id="icon-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="icon-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="icon-rectangle" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/></symbol>
+    <symbol id="icon-video" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></symbol>
+    <symbol id="icon-effects" viewBox="0 0 24 24"><path d="M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5zM20 3v4M18 5h4"/></symbol>
+    <symbol id="icon-move" viewBox="0 0 24 24"><path d="M5 3l14 9-7 1-3 7z"/></symbol>
+    <symbol id="icon-hand" viewBox="0 0 24 24"><path d="M7 12V7a1.5 1.5 0 0 1 3 0V5a1.5 1.5 0 0 1 3 0v1a1.5 1.5 0 0 1 3 0v2a1.5 1.5 0 0 1 3 0v7c0 4-2 6-6 6h-1c-2 0-3-1-4-3l-4-5a1.5 1.5 0 0 1 2-2l3 3M10 7v5M13 6v6M16 8v4"/></symbol>
+    <symbol id="icon-pen" viewBox="0 0 24 24"><path d="M4 20l4.8-1.2L19 8.6a2.2 2.2 0 0 0-3.1-3.1L5.7 16.7zM14.5 7.5l2 2M4 20l1.2-4.8"/></symbol>
+    <symbol id="icon-lasso" viewBox="0 0 24 24"><path d="M6 18C2 15 2 8 6 5s12-2 14 3-2 11-8 11H8" stroke-dasharray="2 3"/><path d="M8 17c-3-2-5 1-3 3 2 2 5-1 3-3ZM5 20l-2 2"/></symbol>
+    <symbol id="icon-pen-edit" viewBox="0 0 24 24"><path d="M5 17L12 6l7 11"/><rect x="3" y="15" width="4" height="4"/><rect x="10" y="4" width="4" height="4"/><rect x="17" y="15" width="4" height="4"/></symbol>
+    <symbol id="icon-shape" viewBox="0 0 24 24"><path d="M5 5h14v14H5zM5 12h14M12 5v14"/></symbol>
+    <symbol id="icon-ellipse" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="8" ry="6"/></symbol>
+    <symbol id="icon-polygon" viewBox="0 0 24 24"><path d="M12 4l7.6 5.5-2.9 8.9H7.3l-2.9-8.9z"/></symbol>
+    <symbol id="icon-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></symbol>
+    <symbol id="icon-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="icon-fit" viewBox="0 0 24 24"><path d="M9 4H4v5M15 4h5v5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="icon-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7M8 12h13"/></symbol>
+  </defs></svg>
+  <main class="editor">
+    <aside class="panel layers-panel" aria-label="图层面板">
+      <header class="document">
+        <div class="document-title"><svg aria-hidden="true"><use href="#icon-file"/></svg>2D Gizmo 编辑器</div>
+        <div class="document-meta">交互示例<span class="badge">本地 Demo</span></div>
+      </header>
+      <div class="layers-heading">
+        <h2>图层</h2>
+        <button id="create-toggle" class="icon-button tooltip-trigger" type="button" aria-label="创建元素" aria-expanded="false" aria-controls="create-menu"><svg aria-hidden="true"><use href="#icon-plus"/></svg><span class="tooltip" aria-hidden="true">创建元素</span></button>
+        <div id="create-menu" class="creation-menu" hidden>
+          <button id="menu-frame" type="button"><svg aria-hidden="true"><use href="#icon-frame"/></svg>拖动创建 Frame<span class="shortcut">F</span></button>
+          <button id="menu-text" type="button"><svg aria-hidden="true"><use href="#icon-text"/></svg>创建文本元素<span class="shortcut">T</span></button>
+          <button id="menu-richtext" type="button"><svg aria-hidden="true"><use href="#icon-richtext"/></svg>创建富文本元素<span class="shortcut">⇧ T</span></button>
+          <button id="menu-pen" type="button"><svg aria-hidden="true"><use href="#icon-pen"/></svg>钢笔工具<span class="shortcut">P</span></button>
+          <button id="menu-shape" type="button"><svg aria-hidden="true"><use href="#icon-shape"/></svg>造型工具<span class="shortcut">S</span></button>
+          <button id="menu-video" type="button"><svg aria-hidden="true"><use href="#icon-video"/></svg>添加 Video</button>
+          <button id="menu-effects" type="button"><svg aria-hidden="true"><use href="#icon-effects"/></svg>添加 Effects</button>
+          <button id="menu-gizmo-ffd" type="button">FFD 与晶格测试案例</button>
+          <button id="menu-gizmo-path" type="button">运动路径编辑测试案例</button>
+          <button id="menu-gizmo-gradient" type="button">渐变色编辑测试案例</button>
+        </div>
+      </div>
+      <div id="items"></div>
+      <footer class="panel-footer"><a href="../index.html"><svg aria-hidden="true"><use href="#icon-back"/></svg>返回 Demo 列表</a></footer>
+    </aside>
+    <div class="workspace">
+      <div id="viewport"></div>
+      <div class="content-tools" role="group" aria-label="内容编辑">
+        <button id="edit-lattice" type="button">编辑晶格</button>
+        <button id="edit-gradient" type="button">编辑渐变</button>
+        <button id="exit-content-edit" type="button">结束编辑</button>
+      </div>
+      <nav class="toolbar" aria-label="编辑工具">
+        <button id="move" class="tooltip-trigger" type="button" aria-label="选择 / 移动" aria-pressed="true"><svg aria-hidden="true"><use href="#icon-move"/></svg><span class="tooltip" aria-hidden="true">选择 / 移动<kbd>V</kbd></span></button>
+        <button id="hand" class="tooltip-trigger" type="button" aria-label="抓手" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-hand"/></svg><span class="tooltip" aria-hidden="true">抓手平移<kbd>H</kbd></span></button>
+        <span class="tool-separator"></span>
+        <button id="create-frame" class="tooltip-trigger" type="button" aria-label="拖动创建 Frame" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-frame"/></svg><span class="tooltip" aria-hidden="true">拖动创建画板<kbd>F</kbd></span></button>
+        <div id="text-tool" class="text-tool" role="group" aria-label="文本工具">
+          <button id="create-text" class="tooltip-trigger" type="button" aria-label="创建文本元素" aria-pressed="false"><svg aria-hidden="true"><use id="text-tool-icon" href="#icon-text"/></svg><span class="tooltip" aria-hidden="true"><span id="text-tool-label">创建文本元素</span><kbd id="text-tool-shortcut">T</kbd></span></button>
+          <button id="text-tool-toggle" class="tooltip-trigger" type="button" aria-label="选择文本类型" aria-haspopup="menu" aria-expanded="false" aria-controls="text-tool-menu"><svg aria-hidden="true"><use href="#icon-chevron-down"/></svg><span class="tooltip" aria-hidden="true">选择文本类型</span></button>
+          <div id="text-tool-menu" class="creation-menu" role="menu" aria-label="文本创建工具" hidden>
+            <button id="text-tool-plain" type="button" role="menuitemradio" aria-checked="true" tabindex="-1"><svg aria-hidden="true"><use href="#icon-text"/></svg><span>创建文本元素</span><span class="shortcut">T</span><svg class="menu-check" aria-hidden="true"><use href="#icon-check"/></svg></button>
+            <button id="text-tool-rich" type="button" role="menuitemradio" aria-checked="false" tabindex="-1"><svg aria-hidden="true"><use href="#icon-richtext"/></svg><span>创建富文本元素</span><span class="shortcut">⇧ T</span><svg class="menu-check" aria-hidden="true"><use href="#icon-check"/></svg></button>
+          </div>
+        </div>
+        <div id="pen-tool" class="pen-tool">
+          <button id="create-pen" class="tooltip-trigger" type="button" aria-label="钢笔工具" aria-pressed="false" aria-controls="pen-tools"><svg aria-hidden="true"><use href="#icon-pen"/></svg><span class="tooltip" aria-hidden="true">钢笔工具<kbd>P</kbd></span></button>
+          <div id="pen-tools" class="pen-tools" role="group" hidden aria-label="钢笔节点编辑">
+            <button id="pen-lasso" type="button" aria-label="套索选择节点" aria-pressed="false" aria-keyshortcuts="Q"><svg aria-hidden="true"><use href="#icon-lasso"/></svg><span>套索</span><kbd>Q</kbd></button>
+            <button id="pen-edit-mode" type="button" aria-label="钢笔工具编辑态" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-pen-edit"/></svg><span>编辑节点</span></button>
+          </div>
+        </div>
+        <button id="create-shape" class="tooltip-trigger" type="button" aria-label="造型工具" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-shape"/></svg><span class="tooltip" aria-hidden="true">造型工具<kbd>S</kbd></span></button>
+        <div id="shape-tools" class="shape-tools" hidden aria-label="造型类型">
+          <button id="shape-rect" class="tooltip-trigger" type="button" aria-label="矩形" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-frame"/></svg><span class="tooltip" aria-hidden="true">矩形</span></button>
+          <button id="shape-ellipse" class="tooltip-trigger" type="button" aria-label="椭圆" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-ellipse"/></svg><span class="tooltip" aria-hidden="true">椭圆</span></button>
+          <button id="shape-polygon" class="tooltip-trigger" type="button" aria-label="多边形" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-polygon"/></svg><span class="tooltip" aria-hidden="true">多边形</span></button>
+          <button id="shape-star" class="tooltip-trigger" type="button" aria-label="星形" aria-pressed="false"><svg aria-hidden="true"><use href="#icon-star"/></svg><span class="tooltip" aria-hidden="true">星形</span></button>
+        </div>
+        <button id="create-video" class="tooltip-trigger" type="button" aria-label="添加 Video"><svg aria-hidden="true"><use href="#icon-video"/></svg><span class="tooltip" aria-hidden="true">添加视频</span></button>
+        <button id="create-effects" class="tooltip-trigger" type="button" aria-label="添加 Effects"><svg aria-hidden="true"><use href="#icon-effects"/></svg><span class="tooltip" aria-hidden="true">添加动效</span></button>
+      </nav>
+      <div class="zoom-controls" role="group" aria-label="画布缩放"><button id="zoom-out" type="button" aria-label="缩小视口">−</button><output id="zoom">100%</output><button id="zoom-in" type="button" aria-label="放大视口">＋</button><button id="fit-view" type="button" aria-label="适应画布" title="适应画布"><svg aria-hidden="true"><use href="#icon-fit"/></svg></button></div>
+      <div class="canvas-status"><span id="status" role="status">正在初始化…</span></div>
+    </div>
+    <aside class="panel inspector" aria-label="属性面板">
+      <div class="inspector-content">
+        <section><div class="selection-heading"><h2>当前选区</h2><span id="selection-kind">—</span></div><div id="selection">未选择</div></section>
+        <section>
+          <h2>位置</h2>
+          <span class="property-label">坐标</span>
+          <div class="field-grid"><label class="field"><span>X</span><input id="position-x" type="number" step="0.1" aria-label="X 坐标" disabled></label><label class="field"><span>Y</span><input id="position-y" type="number" step="0.1" aria-label="Y 坐标" disabled></label></div>
+          <span class="property-label">旋转</span>
+          <label class="field"><span>∠</span><input id="rotation" type="number" step="1" aria-label="旋转角度" disabled><span>°</span></label>
+        </section>
+        <section>
+          <h2>布局</h2>
+          <span class="property-label">尺寸</span>
+          <div class="field-grid"><label class="field"><span>W</span><input id="width" type="number" min="0.01" step="0.1" aria-label="宽度" disabled></label><label class="field"><span>H</span><input id="height" type="number" min="0.01" step="0.1" aria-label="高度" disabled></label></div>
+          <div class="readout"><span>缩放</span><output id="scale">—</output></div>
+        </section>
+        <section id="lattice-properties" hidden>
+          <h2>晶格编辑</h2>
+          <div class="readout"><span>已选择</span><output id="lattice-selection">0 个控制点</output></div>
+          <label><input id="lattice-soft" type="checkbox">软选择（O）</label>
+          <label class="field wide"><span>半径</span><input id="lattice-radius" type="number" min="1" max="200" step="1" aria-label="软选择半径"><span>%</span></label>
+          <p>半径相对于晶格原始尺寸；[ / ] 调整。橙色点会按距离跟随，每个选点均产生影响。</p>
+          <p>Shift 点击增减选，Shift 框选追加；Ctrl / ⌘ 减选，Shift + Ctrl / ⌘ 只加选。</p>
+          <p>方向键微调 1 px，Shift 加速到 10 px。拖动中 X / Y 锁轴；拖角点等比缩放，拖四角外侧旋转。</p>
+        </section>
+        <section id="text-properties" hidden>
+          <h2>文本</h2>
+          <div id="rich-text-tools" hidden>
+            <button id="text-bold" type="button" aria-label="选区加粗" title="选区加粗（⌘/Ctrl B）"><b>B</b></button>
+            <button id="text-italic" type="button" aria-label="选区斜体" title="选区斜体（⌘/Ctrl I）"><i>I</i></button>
+            <span>选择画布文字后调整样式</span>
+          </div>
+          <textarea id="text-value" aria-label="文本内容"></textarea>
+          <label class="field wide"><span>字号</span><input id="font-size" type="number" min="1" step="1" aria-label="字号"></label>
+        </section>
+        <section id="frame-properties" hidden>
+          <h2>画板</h2>
+          <label class="field wide"><span>标题</span><input id="frame-title" type="text" aria-label="画板标题"></label>
+          <div class="fill-row"><input id="frame-stroke" type="color" aria-label="画板描边颜色"><label class="field"><span>描边</span><input id="frame-stroke-width" type="number" min="0" max="32" step="1" aria-label="画板描边宽度"><span>px</span></label></div>
+          <p>点击左上角标题或边框选择画板，拖动标题移动画板。</p>
+        </section>
+        <section id="fill-properties" hidden>
+          <h2>填充</h2>
+          <label id="fill-mode-field" class="field wide" hidden><span>模式</span><select id="fill-mode" aria-label="颜色模式"><option value="solid">纯色</option><option value="radial">径向渐变</option><option value="linear">线性渐变</option><option value="angular">弧向渐变</option></select></label>
+          <label id="gradient-stop-field" class="field wide" hidden><span>色标</span><select id="gradient-stop" aria-label="渐变色标"></select></label>
+          <div class="fill-row"><input id="fill" type="color" aria-label="填充颜色"><span id="fill-value">FFFFFF</span></div>
+          <label id="fill-opacity-field" class="field wide"><span>不透明度</span><input id="fill-opacity" type="number" min="0" max="100" step="1" aria-label="填充不透明度"><span>%</span></label>
+        </section>
+        <section id="media-properties" hidden>
+          <h2>媒体播放</h2>
+          <div class="media-controls"><button id="media-play" type="button">播放</button><output id="media-time">0.00 / 0.00 s</output></div>
+          <input id="media-seek" type="range" min="0" max="0" step="0.01" value="0" aria-label="媒体播放进度">
+          <p id="media-status">素材加载中…</p>
+        </section>
+        <details><summary>最近操作</summary><ol id="events"></ol></details>
+      </div>
+    </aside>
+  </main>
+  <script type="module" src="../src/gizmo-2d.ts"></script>
+</body>
+</html>

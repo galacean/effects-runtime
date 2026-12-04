@@ -8,6 +8,8 @@ import type { RichTextOptions } from '../rich-text-component';
 export interface RichCharDetail {
   char: string,
   x: number,
+  /** 可见文本 UTF-16 偏移。 */
+  index: number,
 }
 
 /**
@@ -36,17 +38,39 @@ export interface WrapResult {
   bboxHeight?: number,      // 边界框高度
 }
 
-/**
- * 溢出策略结果
- * 包含最终画布尺寸和渲染坐标偏移
- */
-export interface OverflowResult {
+/** 纵向绘制区间，单位为逻辑像素。 */
+export interface VerticalBounds {
+  top: number,
+  bottom: number,
+}
+
+/** 画布的逻辑尺寸及帧到画布的坐标偏移。 */
+export interface CanvasBounds {
   canvasWidth: number,
   canvasHeight: number,
   /** 渲染时叠加到所有 X 坐标的偏移（帧→画布坐标系补偿） */
   renderOffsetX: number,
   /** 渲染时叠加到所有 Y 坐标的偏移（帧→画布坐标系补偿） */
   renderOffsetY: number,
+}
+
+/** 文字画布及策略要求额外显示的范围。 */
+export interface OverflowBounds extends CanvasBounds {
+  /** 文字画布坐标系中的越界区间。保留分段，以便纹理受限时跳过不可达区间。 */
+  verticalOverflowBounds?: readonly VerticalBounds[],
+}
+
+/** 本次纹理绘制的像素尺寸和坐标转换参数。 */
+export interface RichTextTextureInfo {
+  physicalW: number,
+  physicalH: number,
+  fontScale: number,
+  flipY: boolean,
+}
+
+/** Overflow 阶段产出的最终画布尺寸、渲染偏移和绘制所需的纹理信息。 */
+export interface OverflowResult extends CanvasBounds {
+  textureInfo: RichTextTextureInfo,
 }
 
 /**
@@ -79,31 +103,27 @@ export interface RichWrapStrategy {
 
 /**
  * 富文本溢出策略接口（画布解析）
- * 根据对齐后的内容位置确定最终画布尺寸和渲染偏移
- * 不依赖对齐模式（textAlign/textVerticalAlign）的枚举值，
- * 仅使用对齐策略输出的位置数据
+ * 按文本框和对齐后的行度量确定文字画布尺寸及偏移。
+ * visible 还返回装饰越界区间，供纹理尺寸计算使用。
  */
 export interface RichOverflowStrategy {
   resolveCanvas (
     lines: RichLine[],
-    frameWidth: number,
-    frameHeight: number,
+    layout: RichTextLayout,
     horizontalResult: HorizontalAlignResult,
     verticalResult: VerticalAlignResult,
-  ): OverflowResult,
+    paintBounds: readonly VerticalBounds[],
+  ): OverflowBounds,
 }
 
-/**
- * 将行数据等比缩小以适配帧尺寸（display 模式使用）
- * 只缩小不放大，就地修改行数据
- */
+/** 将行数据等比缩小以适配帧尺寸（display 模式使用），返回实际缩放倍率。 */
 export function scaleLinesToFit (
   lines: RichLine[],
   contentWidth: number,
   contentHeight: number,
   frameWidth: number,
   frameHeight: number,
-): void {
+): number {
   const safeDiv = (a: number, b: number) =>
     Math.abs(b) > 1e-5 ? a / b : 1;
 
@@ -118,7 +138,7 @@ export function scaleLinesToFit (
 
   // 浮点精度处理
   if (s > 0.9999) {
-    return;
+    return 1;
   }
 
   for (const line of lines) {
@@ -145,6 +165,8 @@ export function scaleLinesToFit (
     if (line.lineAscent != null) { line.lineAscent *= s; }
     if (line.lineDescent != null) { line.lineDescent *= s; }
   }
+
+  return s;
 }
 
 /**

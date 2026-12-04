@@ -45,11 +45,11 @@ export class Player extends EventEmitter<PlayerEvent<Player>> implements Disposa
    * 是否跳过指针移动时的拾取检测, 开启后可以减少移动时的性能消耗，但会导致 pointermove 事件无法触发
    */
   get skipPointerMovePicking () {
-    return this.engine.eventSystem.skipPointerMovePicking;
+    return this.engine.inputServer.skipPointerMovePicking;
   }
 
   set skipPointerMovePicking (value: boolean) {
-    this.engine.eventSystem.skipPointerMovePicking = value;
+    this.engine.inputServer.skipPointerMovePicking = value;
   }
 
   /**
@@ -67,59 +67,51 @@ export class Player extends EventEmitter<PlayerEvent<Player>> implements Disposa
   }
 
   get gpuCapability () {
-    return this.engine.gpuCapability;
+    return this.engine.displayServer.renderingDevice.gpuCapability;
   }
   /**
    * 当前播放的合成对象数组，请不要修改内容
    */
   private get compositions () {
-    return this.engine.compositions;
-  }
-
-  private get assetManagers () {
-    return this.engine.assetManagers;
-  }
-
-  private get assetService () {
-    return this.engine.assetService;
+    return this.engine.sceneServer.compositions;
   }
 
   private get event () {
-    return this.engine.eventSystem;
+    return this.engine.inputServer;
   }
 
   private get displayAspect () {
-    return this.engine.displayAspect;
+    return this.engine.displayServer.displayAspect;
   }
 
   private set displayAspect (value: number) {
-    this.engine.displayAspect = value;
+    this.engine.displayServer.displayAspect = value;
   }
 
   private get displayScale () {
-    return this.engine.displayScale;
+    return this.engine.displayServer.displayScale;
   }
 
   private set displayScale (value: number) {
-    this.engine.displayScale = value;
+    this.engine.displayServer.displayScale = value;
   }
 
   private get offscreenMode () {
-    return this.engine.offscreenMode;
+    return this.engine.displayServer.offscreenMode;
   }
 
   private set offscreenMode (value: boolean) {
-    this.engine.offscreenMode = value;
+    this.engine.displayServer.offscreenMode = value;
   }
   /**
    * 播放器的像素比
    */
   private get pixelRatio () {
-    return this.engine.pixelRatio;
+    return this.engine.displayServer.pixelRatio;
   }
 
   private set pixelRatio (value: number) {
-    this.engine.pixelRatio = value;
+    this.engine.displayServer.pixelRatio = value;
   }
 
   /**
@@ -189,7 +181,7 @@ export class Player extends EventEmitter<PlayerEvent<Player>> implements Disposa
         doNotHandleContextLost,
         ownsCanvas,
       });
-      this.engine.offscreenMode = true;
+      this.engine.displayServer.offscreenMode = true;
 
       // Bind engine events
       this.engine.on('rendererror', (e: Event | Error) => {
@@ -231,7 +223,7 @@ export class Player extends EventEmitter<PlayerEvent<Player>> implements Disposa
         this.emit('pointermove', eventData);
       });
 
-      this.engine.runRenderLoop((dt: number) => {
+      this.engine.on('update', () => {
         if (this.autoPlaying) {
           this.emit('update', {
             player: this,
@@ -300,7 +292,7 @@ export class Player extends EventEmitter<PlayerEvent<Player>> implements Disposa
    * @returns
    */
   getAssetManager (): ReadonlyArray<AssetManager> {
-    return this.assetManagers;
+    return this.engine.assetServer.assetManagers;
   }
 
   /**
@@ -407,11 +399,6 @@ export class Player extends EventEmitter<PlayerEvent<Player>> implements Disposa
   ): Promise<Composition | Composition[]> {
     assertExist(this.renderer, 'Renderer is not exist, maybe the Player has been disabled or in gl \'debug-disable\' mode.');
     const autoplay = options?.autoplay ?? true;
-
-    if (autoplay) {
-      this.autoPlaying = true;
-    }
-
     const sceneUrls: Scene.LoadType[] = [];
     const autoplayFlags: boolean[] = [];
 
@@ -421,16 +408,15 @@ export class Player extends EventEmitter<PlayerEvent<Player>> implements Disposa
       sceneUrls.push(scene);
     }
 
-    for (const assetManager of this.assetManagers) {
-      assetManager.dispose();
-    }
-
-    this.engine.assetManagers = [];
-    const baseOrder = this.engine.compositions.length;
+    const baseOrder = this.engine.sceneServer.compositions.length;
     const compositions = await Promise.all(sceneUrls.map(async (url, index) => {
       const renderOrder = baseOrder + index;
-      const { source, options: compositionOptions } = this.assetService.assembleSceneLoadOptions(url, { autoplay, ...options });
+      const { source, options: compositionOptions } = this.engine.sceneServer.assembleSceneLoadOptions(url, { autoplay, ...options });
       const compositionAutoplay = compositionOptions?.autoplay ?? true;
+
+      if (compositionAutoplay) {
+        this.autoPlaying = true;
+      }
       const composition = await SceneLoader.load(source, this.engine, compositionOptions);
 
       composition.setIndex(renderOrder);
@@ -599,7 +585,7 @@ export class Player extends EventEmitter<PlayerEvent<Player>> implements Disposa
    * 将播放器重新和父容器大小对齐
    */
   resize () {
-    this.engine.resize();
+    this.engine.displayServer.resize();
   }
 
   /**
@@ -656,7 +642,7 @@ export class Player extends EventEmitter<PlayerEvent<Player>> implements Disposa
     if (this.canvas instanceof HTMLCanvasElement) {
       // TODO: 数据模版下掉可以由文本模块单独管理
       canvasPool.dispose();
-      if (this.engine.ownsCanvas) {
+      if (this.engine.displayServer.ownsCanvas) {
         // canvas will become a cry emoji in Android if still in dom
         if (this.canvas.parentNode) {
           this.canvas.parentNode.removeChild(this.canvas);

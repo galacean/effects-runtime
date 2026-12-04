@@ -8,3 +8,8 @@ export * from './post-process-volume';
 export * from './base-render-component';
 export * from './fake-3d-component';
 export * from './frame-component';
+export * from './mask-component';
+export * from './frame-title';
+export * from './billboard-component';
+export * from './arrow-component';
+export * from './draw-frustum-component';

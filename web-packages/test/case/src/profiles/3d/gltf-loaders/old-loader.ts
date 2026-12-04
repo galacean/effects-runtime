@@ -76,8 +76,7 @@ export async function oldLoadGLTFScene (options: LoadGLTFSceneOptions) {
     gltf: {
       resource: options.url,
       compatibleMode: 'tiny3d',
-      skyboxType: 'NFT',
-      skyboxVis: true,
+      ignoreSkybox: true,
     },
     effects: {
       renderer: options.player.renderer,
@@ -123,6 +122,10 @@ export async function oldLoadGLTFScene (options: LoadGLTFSceneOptions) {
     });
 
     const loadResult = loader.loaderImpl.getLoadResult();
+    const timeline = loadResult.jsonScene.miscs.find((asset: spec.EffectsObjectData) => asset.id === loader.loaderImpl.timelineAssetId);
+
+    // The legacy loader omits the track list for its empty timeline.
+    timeline.tracks = [];
 
     return loadResult.jsonScene;
   });

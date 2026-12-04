@@ -1,24 +1,23 @@
 import * as spec from '@galacean/effects-specification';
-import { effectsClass, serialize } from '../decorators';
+import { effectsClass } from '../decorators';
 import { Component } from './component';
 import type { Engine } from '../engine';
+import { PLAYER_OPTIONS_ENV_EDITOR } from '../constants';
+import { BillboardComponent } from './billboard-component';
 
 /**
  * @since 2.1.0
  */
 @effectsClass(spec.DataType.PostProcessVolume)
 export class PostProcessVolume extends Component {
+  private billboard?: BillboardComponent;
 
-  @serialize()
   bloom: spec.Bloom;
 
-  @serialize()
   vignette: spec.Vignette;
 
-  @serialize()
   tonemapping: spec.Tonemapping;
 
-  @serialize()
   colorAdjustments: spec.ColorAdjustments;
 
   constructor (engine: Engine) {
@@ -49,11 +48,31 @@ export class PostProcessVolume extends Component {
     };
   }
 
+  override onAwake (): void {
+    if (this.engine.env !== PLAYER_OPTIONS_ENV_EDITOR) { return; }
+    this.billboard = this.item.addComponent(BillboardComponent);
+    this.billboard.isVisualizationComponent = true;
+    this.billboard.icon = 'post-process-volume';
+  }
+
+  override onDestroy (): void {
+    this.billboard?.dispose();
+    this.billboard = undefined;
+  }
+
+  override fromData (data: spec.PostProcessVolumeData): void {
+    super.fromData(data);
+    if (data.bloom !== undefined) { this.bloom = { ...data.bloom }; }
+    if (data.vignette !== undefined) { this.vignette = { ...data.vignette }; }
+    if (data.tonemapping !== undefined) { this.tonemapping = { ...data.tonemapping }; }
+    if (data.colorAdjustments !== undefined) { this.colorAdjustments = { ...data.colorAdjustments }; }
+  }
+
   override onStart (): void {
     const composition = this.item.composition;
 
     if (composition) {
-      composition.renderFrame.globalVolume = this;
+      composition.globalVolume = this;
     }
   }
 }

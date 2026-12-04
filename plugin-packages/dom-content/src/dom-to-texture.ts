@@ -2,7 +2,7 @@
 import { logger, loadImage, loadBlob } from '@galacean/effects';
 
 export interface RenderOptions {
-  /** 自动内联 @font-face 外部字体，默认 true */
+  /** 自动内联 `@font-face` 外部字体，默认 true */
   inlineFonts?: boolean,
   /** 自动内联外部图片/资源 URL，默认 true */
   inlineImages?: boolean,
@@ -160,7 +160,7 @@ function extractAttrValueFromSection (section: string, attrName: string, out: Se
   }
 }
 
-/** 安全提取 @font-face 块，避免 ReDoS 正则回溯问题 */
+/** 安全提取 `@font-face` 块，避免 ReDoS 正则回溯问题 */
 function extractFontFaces (html: string): string[] {
   const faces: string[] = [];
   const regex = /@font-face\s*\{/gi;
@@ -674,7 +674,7 @@ export async function inlineImageSources (html: string): Promise<string> {
 }
 
 /**
- * 将 @font-face 中的外部字体 URL 转为 base64 内联
+ * 将 `@font-face` 中的外部字体 URL 转为 base64 内联
  */
 export async function inlineFontSources (html: string): Promise<string> {
   const urlSet = new Set<string>();

@@ -9,7 +9,7 @@ import { getStandardInteractContent } from './interact';
 import {
   version21Migration, version22Migration, version24Migration, version30Migration,
   version31Migration, version32Migration, version33Migration, version34Migration,
-  version35Migration, version36Migration, version37Migration,
+  version35Migration, version36Migration, version37Migration, version38Migration,
 } from './migration';
 import { getStandardParticleContent } from './particle';
 import { getStandardNullContent, getStandardSpriteContent } from './sprite';
@@ -27,9 +27,9 @@ export function getStandardJSON (json: any): JSONScene {
     throw new Error('Invalid input: Expected a JSON object.');
   }
 
-  // 如果 JSON 中的 runtime 版本高于当前运行时版本，则发出警告
+  // 如果 JSON 中的 runtime 主、次版本高于当前运行时版本，则抛出错误
   if (checkRuntimeVersion(json)) {
-    console.warn(`The JSON need higher than ${json.playerVersion?.web} runtime version(current: ${version}). Some features may not work as expected.`);
+    throw new Error(`The JSON requires a higher runtime version: ${json.playerVersion?.web} (current: ${version}).`);
   }
 
   // 修正老版本数据中，meshItem 以及 lightItem 结束行为错误问题
@@ -38,16 +38,17 @@ export function getStandardJSON (json: any): JSONScene {
   if (v0.test(json.version)) {
     reverseParticle = (/^(\d+)/).exec(json.version)?.[0] === '0';
 
-    return version37Migration(
-      version36Migration(
-        version35Migration(
-          version34Migration(
-            version33Migration(
-              version32Migration(
-                version31Migration(
-                  version30Migration(
-                    version21Migration(
-                      getStandardJSONFromV0(json))))))))));
+    return version38Migration(
+      version37Migration(
+        version36Migration(
+          version35Migration(
+            version34Migration(
+              version33Migration(
+                version32Migration(
+                  version31Migration(
+                    version30Migration(
+                      version21Migration(
+                        getStandardJSONFromV0(json)))))))))));
   }
 
   reverseParticle = false;
@@ -89,6 +90,9 @@ export function getStandardJSON (json: any): JSONScene {
       }
       if (minorVersion < 8) {
         json = version37Migration(json);
+      }
+      if (minorVersion < 9) {
+        json = version38Migration(json);
       }
     }
 
@@ -357,7 +361,7 @@ export function getStandardItem (item: any, opt: { plugins?: string[], requires?
 }
 
 /**
- * 检查 json.playerVersion.web 的版本号是否低于当前 runtime 的版本
+ * 检查 json.playerVersion.web 的主、次版本是否高于当前 runtime 的版本，忽略 patch
  */
 function checkRuntimeVersion (json: JSONScene) {
   const { web = '' } = json.playerVersion || {};

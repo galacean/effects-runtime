@@ -37,7 +37,7 @@ export class ParticleSystemRenderer extends RendererComponent {
   }
 
   override render (renderer: Renderer): void {
-    this.maskManager.drawStencilMask(renderer, this);
+    this.maskProcessor.applyMasks(renderer, this);
 
     for (const mesh of this.meshes) {
       mesh.render(renderer);
@@ -66,12 +66,14 @@ export class ParticleSystemRenderer extends RendererComponent {
     }
   }
 
-  /**
-   * @internal
-   */
-  rebuild (): void {
-    this.particleMesh.rebuild();
-    this.trailMesh?.rebuild();
+  override onDestroy (): void {
+    this.disposeMeshes();
+  }
+
+  /** @internal */
+  disposeMeshes (): void {
+    this.particleMesh?.dispose();
+    this.trailMesh?.dispose();
   }
 
   reset () {

@@ -1,4 +1,6 @@
 precision highp float;
+
+#include "../../../shader/color-space.glsl"
 #define _MAX_STOPS 8
 #define PI 3.14159265359
 
@@ -146,6 +148,6 @@ void main() {
         finalColor = img;
     }
 
-    finalColor.rgb *= finalColor.a;
+    finalColor.rgb = sRGBToOutput(finalColor.rgb) * finalColor.a;
     gl_FragColor = finalColor;
 }

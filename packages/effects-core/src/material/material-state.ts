@@ -20,7 +20,8 @@ export class MaterialState {
 
   // stencil相关
   stencilTest: boolean;
-  stencilMask: [front: number, back: number];
+  stencilReadMask: [front: number, back: number];
+  stencilWriteMask: [front: number, back: number];
   stencilRef: [front: number, back: number];
   stencilFunc: [front: number, back: number];
   stencilOpFail: [front: number, back: number];
@@ -157,13 +158,30 @@ export class MaterialState {
     this.stencilTest = value;
   }
 
-  setStencilMask (value: [front: number, back: number]) {
-    if (this.stencilMask[0] === value[0] && this.stencilMask[1] === value[1]) {
+  /**
+   * @deprecated 2.11 起请分别使用 `setStencilReadMask` 与 `setStencilWriteMask`。
+   */
+  setStencilMask (value: [front: number, back: number]): void {
+    this.setStencilReadMask(value);
+    this.setStencilWriteMask(value);
+  }
+
+  setStencilReadMask (value: [front: number, back: number]) {
+    if (this.stencilReadMask[0] === value[0] && this.stencilReadMask[1] === value[1]) {
       return;
     }
 
-    this.stencilMask[0] = value[0];
-    this.stencilMask[1] = value[1];
+    this.stencilReadMask[0] = value[0];
+    this.stencilReadMask[1] = value[1];
+  }
+
+  setStencilWriteMask (value: [front: number, back: number]): void {
+    if (this.stencilWriteMask[0] === value[0] && this.stencilWriteMask[1] === value[1]) {
+      return;
+    }
+
+    this.stencilWriteMask[0] = value[0];
+    this.stencilWriteMask[1] = value[1];
   }
 
   setStencilRef (value: [front: number, back: number]) {
@@ -246,7 +264,8 @@ export class MaterialState {
     this.sampleAlphaToCoverage = false;
     this.colorMask = [true, true, true, true];
     this.stencilTest = false;
-    this.stencilMask = [0xFF, 0xFF];
+    this.stencilReadMask = [0xFF, 0xFF];
+    this.stencilWriteMask = [0xFF, 0xFF];
     this.stencilRef = [0, 0];
     this.stencilFunc = [glContext.ALWAYS, glContext.ALWAYS];
     this.stencilOpFail = [glContext.KEEP, glContext.KEEP];
@@ -258,20 +277,22 @@ export class MaterialState {
   }
 
   apply (engine: Engine) {
-    engine.setSampleAlphaToCoverage(this.sampleAlphaToCoverage);
-    engine.setBlending(this.blending);
-    engine.setDepthTest(this.depthTest);
-    engine.setStencilTest(this.stencilTest);
-    engine.setCulling(this.culling);
-    engine.setPolygonOffsetFill(this.polygonOffsetFill);
+    const device = engine.displayServer.renderingDevice;
+
+    device.setSampleAlphaToCoverage(this.sampleAlphaToCoverage);
+    device.setBlending(this.blending);
+    device.setDepthTest(this.depthTest);
+    device.setStencilTest(this.stencilTest);
+    device.setCulling(this.culling);
+    device.setPolygonOffsetFill(this.polygonOffsetFill);
 
     if (this.stencilTest) {
-      engine.stencilMaskSeparate(glContext.BACK, this.stencilMask[1]);
-      engine.stencilMaskSeparate(glContext.FRONT, this.stencilMask[0]);
-      engine.stencilFuncSeparate(glContext.BACK, this.stencilFunc[0], this.stencilRef[0], this.stencilMask[0]);
-      engine.stencilFuncSeparate(glContext.FRONT, this.stencilFunc[1], this.stencilRef[1], this.stencilMask[1]);
-      engine.stencilOpSeparate(glContext.BACK, this.stencilOpFail[0], this.stencilOpZFail[0], this.stencilOpZPass[0]);
-      engine.stencilOpSeparate(glContext.FRONT, this.stencilOpFail[1], this.stencilOpZFail[1], this.stencilOpZPass[1]);
+      device.stencilMaskSeparate(glContext.BACK, this.stencilWriteMask[1]);
+      device.stencilMaskSeparate(glContext.FRONT, this.stencilWriteMask[0]);
+      device.stencilFuncSeparate(glContext.BACK, this.stencilFunc[0], this.stencilRef[0], this.stencilReadMask[1]);
+      device.stencilFuncSeparate(glContext.FRONT, this.stencilFunc[1], this.stencilRef[1], this.stencilReadMask[0]);
+      device.stencilOpSeparate(glContext.BACK, this.stencilOpFail[0], this.stencilOpZFail[0], this.stencilOpZPass[0]);
+      device.stencilOpSeparate(glContext.FRONT, this.stencilOpFail[1], this.stencilOpZFail[1], this.stencilOpZPass[1]);
     }
 
     if (this.blending) {
@@ -281,26 +302,26 @@ export class MaterialState {
         blendFunctionParameters,
       } = this;
 
-      engine.blendColor(blendColor[0], blendColor[1], blendColor[2], blendColor[3]);
-      engine.blendEquationSeparate(blendEquationParameters[0], blendEquationParameters[1]);
-      engine.blendFuncSeparate(blendFunctionParameters[0], blendFunctionParameters[1], blendFunctionParameters[2], blendFunctionParameters[3]);
+      device.blendColor(blendColor[0], blendColor[1], blendColor[2], blendColor[3]);
+      device.blendEquationSeparate(blendEquationParameters[0], blendEquationParameters[1]);
+      device.blendFuncSeparate(blendFunctionParameters[0], blendFunctionParameters[1], blendFunctionParameters[2], blendFunctionParameters[3]);
     }
 
-    engine.colorMask(this.colorMask[0], this.colorMask[1], this.colorMask[2], this.colorMask[3]);
+    device.colorMask(this.colorMask[0], this.colorMask[1], this.colorMask[2], this.colorMask[3]);
 
     if (this.depthTest) {
-      engine.depthMask(this.depthMask);
-      engine.depthFunc(this.depthFunc);
-      engine.depthRange(this.depthRange[0], this.depthRange[1]);
+      device.depthMask(this.depthMask);
+      device.depthFunc(this.depthFunc);
+      device.depthRange(this.depthRange[0], this.depthRange[1]);
     }
 
     if (this.culling) {
-      engine.cullFace(this.cullFace);
-      engine.frontFace(this.frontFace);
+      device.cullFace(this.cullFace);
+      device.frontFace(this.frontFace);
     }
 
     if (this.polygonOffsetFill) {
-      engine.polygonOffset(this.polygonOffset[0], this.polygonOffset[1]);
+      device.polygonOffset(this.polygonOffset[0], this.polygonOffset[1]);
     }
   }
 }

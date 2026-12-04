@@ -361,8 +361,6 @@ export class PMaterialUnlit extends PMaterialBase {
 
     material.setFloat('_MetallicFactor', 0);
     material.setFloat('_RoughnessFactor', 0);
-
-    material.setFloat('_Exposure', 1.0);
   }
 
   /**
@@ -667,8 +665,6 @@ export class PMaterialPBR extends PMaterialBase {
       material.setInt('_EmissiveUVSet', 0);
       material.setMatrix3('_EmissiveUVTransform', this.emissiveTextureTrans);
     }
-
-    material.setFloat('_Exposure', 3.0);
   }
 
   /**
@@ -869,7 +865,7 @@ export type PMaterial = PMaterialUnlit | PMaterialPBR;
  * @returns 材质对象
  */
 export function createPluginMaterial (material: Material): PMaterial {
-  if (material.shader.getInstanceId() === PBRShaderGUID) {
+  if (material.shader.shaderData?.id === PBRShaderGUID) {
     const materialPBR = new PMaterialPBR();
 
     materialPBR.create(material);

@@ -1,0 +1,93 @@
+import { effectsClass } from './decorators';
+import type { Engine } from './engine';
+import type { Composition } from './composition';
+import { EngineServer } from './engine-server';
+import { Graphics } from './render/graphics';
+import { Renderer } from './render/renderer';
+import { RenderingData } from './render/rendering-data';
+import type { CameraData } from './render/camera-data';
+import type { GPUFramebuffer } from './render/gpu-framebuffer';
+import type { SceneRendering } from './render/scene-rendering';
+import { RenderTargetPool } from './render/render-target-pool';
+import type { RenderPassClearAction } from './render/render-pass';
+import { TextureLoadAction } from './texture';
+
+/** Owns per-engine drawing services, after the graphics device is initialized. */
+@effectsClass('RenderingServer')
+export class RenderingServer extends EngineServer {
+  renderer: Renderer;
+  /** Output target for scene rendering. Null renders to the screen; the caller owns the target. */
+  targetTexture: GPUFramebuffer | null = null;
+  /** @internal */
+  renderTargetPool: RenderTargetPool;
+  private _graphics?: Graphics;
+  private disposed = false;
+  private readonly clearAction: RenderPassClearAction = {
+    stencilAction: TextureLoadAction.clear,
+    clearStencil: 0,
+    depthAction: TextureLoadAction.clear,
+    clearDepth: 1,
+    colorAction: TextureLoadAction.clear,
+    clearColor: [0, 0, 0, 0],
+  };
+
+  constructor (engine: Engine) {
+    super(engine, -900);
+  }
+
+  /** Lazily allocate the shared 2D buffers, materials and text cache. */
+  get graphics (): Graphics {
+    if (this.disposed) {
+      throw new Error('RenderingServer is disposed.');
+    }
+
+    return this._graphics ??= new Graphics(this.engine);
+  }
+
+  override onInit (): void {
+    this.renderTargetPool = new RenderTargetPool(this.engine);
+    this.renderer = Renderer.create(this.engine);
+  }
+
+  /** Prepare camera views and submit them in composition order without advancing scene time. */
+  render (compositions: readonly Composition[]): void {
+    for (const composition of compositions) {
+      composition.camera.updateMatrix();
+      composition.sceneTicking.preRender.tick(0);
+    }
+
+    this.renderer.setFramebuffer(this.targetTexture);
+    this.renderer.clear(this.clearAction);
+    for (let index = 0; index < compositions.length; index++) {
+      const composition = compositions[index];
+
+      this.renderCamera(composition.sceneRendering, {
+        camera: composition.camera,
+        targetTexture: this.targetTexture,
+        postProcessEnabled: composition.postProcessingEnabled,
+        isLastCamera: index === compositions.length - 1,
+      });
+    }
+    this.renderTargetPool.flush();
+  }
+
+  /** Collect the scene's registered renderers, then execute the camera's passes. */
+  renderCamera (scene: SceneRendering, cameraData: CameraData): void {
+    const data = new RenderingData(cameraData);
+
+    scene.collect(data);
+    this.renderer.execute(data);
+    data.frameData.dispose();
+  }
+
+  override onDispose (): void {
+    if (this.disposed) {
+      return;
+    }
+    this.disposed = true;
+    this._graphics?.dispose();
+    this._graphics = undefined;
+    this.renderer.dispose();
+    this.renderTargetPool.dispose();
+  }
+}

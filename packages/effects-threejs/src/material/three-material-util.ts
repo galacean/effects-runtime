@@ -1,4 +1,3 @@
-import type { UniformValue } from '@galacean/effects-core';
 import { glContext } from '@galacean/effects-core';
 import * as THREE from 'three';
 
@@ -61,28 +60,3 @@ export const CONSTANT_MAP_DEPTH: Record<string, THREE.DepthModes> = {
   [glContext.GEQUAL]: THREE.GreaterEqualDepth,
   [glContext.NOTEQUAL]: THREE.NotEqualDepth,
 };
-
-/**
- * THREE 中自定义 shader 在 Galacean Effects 中的设置工具类方法
- *
- * @param uniforms - uniform 缓存以及 THREE 的 material 的 uniform 对象
- * @param name - uniform 名称
- * @param value - uniform 值
- */
-export function setUniformValue (uniforms: Record<string, any>, name: string, value: UniformValue | THREE.Matrix4) {
-  if (uniforms[name]) {
-    uniforms[name].value = value;
-  } else {
-    uniforms[name] = new THREE.Uniform(value);
-  }
-}
-
-/**
- * 必须初始化的 uniform 的 map 对象（THREE 必须在初始化的时候赋值）
- */
-export const TEXTURE_UNIFORM_MAP = [
-  'uMaskTex',
-  '_MainTex',
-  'uColorOverLifetime',
-  'uColorOverTrail',
-];

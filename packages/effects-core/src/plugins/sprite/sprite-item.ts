@@ -1,15 +1,14 @@
 import { Color } from '@galacean/effects-math/es/core/color';
 import * as spec from '@galacean/effects-specification';
-import type { ColorPlayableAssetData } from '../../animation';
 import { ColorPlayable } from '../../animation';
 import { effectsClass } from '../../decorators';
 import type { Engine } from '../../engine';
-import { TextureSourceType, type Texture2DSourceOptionsVideo } from '../../texture';
+import type { Texture2DSourceOptionsVideo } from '../../texture';
 import type { FrameContext } from '../timeline';
-import { Playable, PlayableAsset, TrackMixerPlayable, TrackAsset } from '../timeline';
-import type { VFXItem } from '../../vfx-item';
+import { ClipPlayable, TimelineClip, TrackMixerPlayable, TrackAsset } from '../timeline';
+import { VFXItem } from '../../vfx-item';
 import type { Geometry } from '../../render';
-import { VertexBuffer } from '../../render';
+import { BufferUsage, VertexElementType } from '../../render';
 import { rotateVec2 } from '../../shape';
 import { MaskableGraphic, EffectComponent } from '../../components';
 import type { Sprite } from './sprite';
@@ -23,22 +22,13 @@ export type SpriteItemOptions = {
   renderLevel?: spec.RenderLevel,
 };
 
-/**
- * SpriteComponent 数据。扩展 spec.SpriteComponentData，新增可选 sprite 资产引用。
- * spec 包不可改，故本地扩展。
- */
-interface SpriteComponentDataEx extends spec.SpriteComponentData {
-  /** 引用的 Sprite 资产（新版数据流）；老数据经 version37Migration 迁移而来 */
-  sprite?: spec.DataPath,
-}
-
 let seed = 0;
 
 @effectsClass(spec.DataType.SpriteColorPlayableAsset)
-export class SpriteColorPlayableAsset extends PlayableAsset {
-  data: ColorPlayableAssetData;
+export class SpriteColorPlayableAsset extends TimelineClip {
+  data: spec.SpriteColorPlayableAssetData;
 
-  override createPlayable (): Playable {
+  override createPlayable (): ClipPlayable {
     const spriteColorPlayable = new ColorPlayable();
 
     spriteColorPlayable.create(this.data);
@@ -46,7 +36,8 @@ export class SpriteColorPlayableAsset extends PlayableAsset {
     return spriteColorPlayable;
   }
 
-  override fromData (data: ColorPlayableAssetData): void {
+  override fromData (data: spec.SpriteColorPlayableAssetData): void {
+    super.fromData(data);
     this.data = data;
   }
 }
@@ -58,35 +49,32 @@ export class ComponentTimeTrack extends TrackAsset {
 }
 
 export class SpriteComponentTimeTrack extends ComponentTimeTrack {
-  override updateAnimatedObject (boundObject: object): object {
-
-    return (boundObject as VFXItem).getComponent(SpriteComponent);
+  override resolveBoundObject (boundObject: object): object | undefined {
+    return boundObject instanceof VFXItem ? boundObject.getComponent(SpriteComponent) : undefined;
   }
 }
 
 export class EffectComponentTimeTrack extends ComponentTimeTrack {
-  override updateAnimatedObject (boundObject: object): object {
-    return (boundObject as VFXItem).getComponent(EffectComponent);
+  override resolveBoundObject (boundObject: object): object | undefined {
+    return boundObject instanceof VFXItem ? boundObject.getComponent(EffectComponent) : undefined;
   }
 }
 
-export class ComponentTimePlayableAsset extends PlayableAsset {
-  override createPlayable (): Playable {
+export class ComponentTimePlayableAsset extends TimelineClip {
+  override createPlayable (): ClipPlayable {
     const componentTimePlayable = new ComponentTimePlayable();
 
     return componentTimePlayable;
   }
 }
 
-export class ComponentTimePlayable extends Playable {
-  override processFrame (context: FrameContext): void {
-    const boundObject = context.output.getUserData();
-
-    if (!('time' in boundObject)) {
+export class ComponentTimePlayable extends ClipPlayable {
+  override evaluate (boundObject: object | undefined, context: FrameContext): void {
+    if (!boundObject || !('time' in boundObject)) {
       return;
     }
 
-    boundObject.time = this.time;
+    boundObject.time = context.time;
   }
 }
 
@@ -118,7 +106,7 @@ export class SpriteComponent extends MaskableGraphic {
     this.updateGeometry(this.geometry);
   }
 
-  constructor (engine: Engine, props?: SpriteComponentDataEx) {
+  constructor (engine: Engine, props?: spec.SpriteComponentData) {
     super(engine);
 
     this.name = 'MSprite' + seed++;
@@ -200,17 +188,6 @@ export class SpriteComponent extends MaskableGraphic {
     this.time = 0;
   }
 
-  override onDestroy (): void {
-    const texture = this.renderer.texture;
-    const source = texture.source;
-
-    if (source.sourceType === TextureSourceType.video && source?.video) {
-      source.video.pause();
-      source.video.src = '';
-      source.video.load();
-    }
-  }
-
   protected updateGeometry (geometry: Geometry) {
     const sprite = this.sprite;
     // sprite 缺省时按整图 [0,0,1,1] 不旋转处理，等价旧默认 splits=[[0,0,1,1,0]]。
@@ -224,8 +201,8 @@ export class SpriteComponent extends MaskableGraphic {
     const height = isRotate90 ? w : h;
     const angle = isRotate90 ? -Math.PI / 2 : 0;
 
-    const aUV = geometry.getAttributeData(VertexBuffer.UVKind);
-    const aPos = geometry.getAttributeData(VertexBuffer.PositionKind);
+    const aUV = geometry.getAttributeData(VertexElementType.TexCoord0);
+    const aPos = geometry.getAttributeData(VertexElementType.Position);
     const indices = geometry.getIndexData();
 
     const tempPosition: spec.vec2 = [0, 0];
@@ -247,8 +224,8 @@ export class SpriteComponent extends MaskableGraphic {
         aUV[uvOffset + 1] = (tempPosition[1] + 0.5) * height + y;
       }
 
-      this.updateAttributeData(VertexBuffer.PositionKind, aPos.slice(), 3);
-      this.updateAttributeData(VertexBuffer.UVKind, aUV.slice(), 2);
+      this.updateAttributeData(VertexElementType.Position, aPos.slice(), 3);
+      this.updateAttributeData(VertexElementType.TexCoord0, aUV.slice(), 2);
       this.geometry.setIndexData(indices.slice());
       this.geometry.setDrawCount(indices.length);
     }
@@ -263,12 +240,12 @@ export class SpriteComponent extends MaskableGraphic {
     }
   }
 
-  override fromData (data: SpriteComponentDataEx): void {
+  override fromData (data: spec.SpriteComponentData): void {
     super.fromData(data);  // MaskableGraphic: 设 renderer.texture（whiteTexture 或 data.renderer.texture）、_MainTex、_Color
 
     // 单 split / 新数据流：引用 Sprite 资产，渲染读 this.sprite
     if (data.sprite) {
-      const sprite = this.engine.findObject<Sprite>(data.sprite);
+      const sprite = this.findObject<Sprite>(data.sprite);
 
       if (sprite) {
         this.applySpriteToRenderer(sprite);
@@ -277,7 +254,7 @@ export class SpriteComponent extends MaskableGraphic {
 
     this.textureSheetAnimation = data.textureSheetAnimation;
 
-    const geometry = data.geometry ? this.engine.findObject<Geometry>(data.geometry) : this.defaultGeometry;
+    const geometry = data.geometry ? this.findObject<Geometry>(data.geometry) : this.defaultGeometry;
     const splits = data.splits;
 
     if (splits && splits.length > 1) {
@@ -294,7 +271,6 @@ export class SpriteComponent extends MaskableGraphic {
 
     this.material.setColor('_Color', new Color().setFromArray(startColor));
 
-    //@ts-expect-error
     this.duration = data.duration ?? this.item.duration;
   }
 
@@ -361,23 +337,17 @@ export class SpriteComponent extends MaskableGraphic {
         index.push(base, 1 + base, 2 + base, 2 + base, 1 + base, 3 + base);
       }
     }
-    this.updateAttributeData(VertexBuffer.PositionKind, new Float32Array(position), 3);
+    this.updateAttributeData(VertexElementType.Position, new Float32Array(position), 3);
     geometry.setIndexData(new Uint16Array(index));
-    this.updateAttributeData(VertexBuffer.UVKind, new Float32Array(aUV), 2);
+    this.updateAttributeData(VertexElementType.TexCoord0, new Float32Array(aUV), 2);
     geometry.setDrawCount(index.length);
   }
 
   private updateAttributeData (name: string, data: spec.TypedArray, size: number): void {
-    const vertexBuffer = this.geometry.getVertexBuffer(name);
-    const dataBuffer = vertexBuffer?.getBuffer();
+    const buffer = this.geometry.getVertexBuffer(name)?.buffer;
 
-    if (!vertexBuffer || (dataBuffer && data.byteLength > dataBuffer.capacity)) {
-      this.geometry.setVerticesBuffer(new VertexBuffer(
-        this.engine,
-        data,
-        name,
-        { updatable: true, size },
-      ));
+    if (!buffer || data.byteLength > buffer.capacity) {
+      this.geometry.setVerticesData(name, data, { size }, BufferUsage.Dynamic);
 
       return;
     }

@@ -3,6 +3,8 @@ import { Euler, Matrix4, Vector2, Vector3 } from '@galacean/effects-math/es/core
 import type { vec3, vec4 } from '@galacean/effects-specification';
 import * as spec from '@galacean/effects-specification';
 import { Component } from '../../components';
+import { BillboardComponent } from '../../components/billboard-component';
+import { PLAYER_OPTIONS_ENV_EDITOR } from '../../constants';
 import { effectsClass } from '../../decorators';
 import type { Engine } from '../../engine';
 import type { ValueGetter } from '../../math';
@@ -73,12 +75,6 @@ type ParticleEmissionOptions = {
   burstOffsets: Record<string, vec3[] | null>,
 };
 
-interface ParticleTransform {
-  position: Vector3,
-  rotation?: Euler,
-  path?: ValueGetter<vec3>,
-}
-
 type TrailOptions = {
   lifetime: ValueGetter<number>,
   minimumVertexDistance: number,
@@ -137,7 +133,8 @@ export class ParticleSystem extends Component implements Maskable {
   props: ParticleSystemProps;
   time: number;
 
-  readonly maskManager: MaskProcessor;
+  /** @internal */
+  readonly maskProcessor: MaskProcessor;
 
   private generatedCount: number;
   private loopStartTime: number;
@@ -148,8 +145,8 @@ export class ParticleSystem extends Component implements Maskable {
   private frozen: boolean;
   private upDirectionWorld: Vector3 | null;
   private uvs: number[][];
-  private basicTransform: ParticleTransform;
   private clickedPoint: LinkNode<ParticleContent>;
+  private billboard?: BillboardComponent;
 
   private particleMeshProps: ParticleMeshProps | null = null;
   private trailMeshProps: TrailMeshProps | null = null;
@@ -160,12 +157,18 @@ export class ParticleSystem extends Component implements Maskable {
   ) {
     super(engine);
 
-    engine.addParticleSystem(this);
-    this.maskManager = new MaskProcessor();
+    this.maskProcessor = new MaskProcessor();
 
     if (props) {
       this.fromData(props);
     }
+  }
+
+  override onAwake (): void {
+    if (this.engine.env !== PLAYER_OPTIONS_ENV_EDITOR) { return; }
+    this.billboard = this.item.addComponent(BillboardComponent);
+    this.billboard.isVisualizationComponent = true;
+    this.billboard.icon = 'particle';
   }
 
   get timePassed () {
@@ -208,48 +211,7 @@ export class ParticleSystem extends Component implements Maskable {
     return this.ended;
   }
 
-  initEmitterTransform () {
-    const position = this.item.transform.position.clone();
-    const rotation = this.item.transform.rotation.clone();
-    const transformPath = this.props.emitterTransform && this.props.emitterTransform.path;
-    let path;
-
-    if (transformPath) {
-      if (transformPath[0] === spec.ValueType.CONSTANT_VEC3) {
-        position.add(transformPath[1]);
-      } else {
-        path = createValueGetter(transformPath);
-      }
-    }
-    this.basicTransform = {
-      position, rotation, path,
-    };
-
-    const selfPos = position.clone();
-
-    if (path) {
-      selfPos.add(path.getValue(0));
-    }
-    this.transform.setPosition(selfPos.x, selfPos.y, selfPos.z);
-
-    if (this.options.particleFollowParent) {
-      const worldMatrix = this.transform.getWorldMatrix();
-
-      this.renderer.updateWorldMatrix(worldMatrix);
-    }
-  }
-
-  private updateEmitterTransform (time: number) {
-    const { path, position } = this.basicTransform;
-    const selfPos = position.clone();
-
-    if (path) {
-      const duration = this.item.duration;
-
-      selfPos.add(path.getValue(time / duration));
-    }
-    this.transform.setPosition(selfPos.x, selfPos.y, selfPos.z);
-
+  private updateEmitterWorldMatrix () {
     if (this.options.particleFollowParent) {
       const worldMatrix = this.transform.getWorldMatrix();
 
@@ -319,11 +281,11 @@ export class ParticleSystem extends Component implements Maskable {
     this.renderer = this.item.addComponent(ParticleSystemRenderer);
 
     this.renderer.setup(this.particleMeshProps, this.trailMeshProps);
-    this.renderer.maskManager = this.maskManager;
+    this.renderer.maskProcessor = this.maskProcessor;
     this.meshes = this.renderer.meshes;
 
     this.startEmit();
-    this.initEmitterTransform();
+    this.updateEmitterWorldMatrix();
 
     this.item.on('click', ()=>{
       if (this.interaction?.behavior === spec.ParticleInteractionBehavior.removeParticle) {
@@ -387,7 +349,7 @@ export class ParticleSystem extends Component implements Maskable {
           const meshTime = now;
           const maxCount = options.maxCount;
 
-          this.updateEmitterTransform(timePassed);
+          this.updateEmitterWorldMatrix();
           const shouldSkipGenerate = () => {
             const first = link.first;
 
@@ -477,28 +439,16 @@ export class ParticleSystem extends Component implements Maskable {
     }
 
     for (const mesh of this.renderer.meshes) {
-      this.maskManager.drawGeometryMask(this.engine.renderer, mesh.geometry, mesh.worldMatrix, mesh.material, maskRef);
+      this.maskProcessor.drawStencilGeometry(this.engine.renderer, mesh.geometry, mesh.worldMatrix, mesh.material, maskRef);
     }
   }
 
   override onDestroy (): void {
+    this.billboard?.dispose();
+    this.billboard = undefined;
     if (this.item && this.item.composition) {
-      this.meshes.forEach(mesh => mesh.dispose());
+      this.renderer?.disposeMeshes();
     }
-  }
-
-  /**
-   * @hidden
-   * Internal utility.
-   * Not part of the public API — do not rely on this in your code.
-   */
-  rebuild (): void {
-    this.renderer?.rebuild();
-  }
-
-  override dispose (): void {
-    this.engine.removeParticleSystem(this);
-    super.dispose();
   }
 
   getParticleBoxes (): { center: Vector3, size: Vector3 }[] {
@@ -626,7 +576,7 @@ export class ParticleSystem extends Component implements Maskable {
 
   /**
    * 通过索引获取指定index粒子当前时刻的位置
-   * @params index - 粒子索引
+   * @param index - 粒子索引
    */
   getPointPositionByIndex (index: number): Vector3 | null {
     const point = this.particleLink.getNodeByIndex(index);
@@ -992,9 +942,7 @@ export class ParticleSystem extends Component implements Maskable {
       this.options.sizeAspect = createValueGetter(options.sizeAspect || 1);
     }
 
-    if (props.mask) {
-      this.maskManager.setMaskOptions(this.engine, props.mask);
-    }
+    this.maskProcessor.loadTrackMatte(this.engine, props);
 
     const particleMeshProps: ParticleMeshProps = {
       // listIndex: vfxItem.listIndex,
@@ -1016,7 +964,7 @@ export class ParticleSystem extends Component implements Maskable {
       transparentOcclusion: !!renderer.transparentOcclusion,
       maxCount: options.maxCount,
       forceTarget,
-      diffuse: renderer.texture ? this.engine.findObject(renderer.texture) : undefined,
+      diffuse: renderer.texture ? this.findObject(renderer.texture) : undefined,
       sizeOverLifetime: sizeOverLifetimeGetter,
       anchor,
     };
@@ -1032,13 +980,7 @@ export class ParticleSystem extends Component implements Maskable {
         if (color[0] === spec.ValueType.GRADIENT_COLOR) {
           particleMeshProps.colorOverLifetime.color = (colorOverLifetime.color as spec.GradientColor)[1];
         } else if (color[0] === spec.ValueType.RGBA_COLOR) {
-          particleMeshProps.colorOverLifetime.color = Texture.createWithData(
-            this.engine,
-            {
-              data: new Uint8Array(color[1] as unknown as number[]),
-              width: 1,
-              height: 1,
-            });
+          particleMeshProps.colorOverLifetime.color = new Uint8Array(color[1] as unknown as number[]);
         } else if (color instanceof Texture) {
           particleMeshProps.colorOverLifetime.color = color;
         }
@@ -1097,7 +1039,7 @@ export class ParticleSystem extends Component implements Maskable {
         maxTrailCount: options.maxCount,
         pointCountPerTrail: Math.round(trails.maxPointPerTrail) || 32,
         blending: trails.blending,
-        texture: trails.texture ? this.engine.findObject(trails.texture) : undefined,
+        texture: trails.texture ? this.findObject(trails.texture) : undefined,
         opacityOverLifetime: createValueGetter(trails.opacityOverLifetime || 1),
         widthOverTrail: createValueGetter(trails.widthOverTrail || 1),
         // order: vfxItem.listIndex + (trails.orderOffset || 0),
