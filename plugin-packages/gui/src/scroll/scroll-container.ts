@@ -3,6 +3,7 @@ import {
   MouseButton,
   effectsClass,
   math,
+  spec,
 } from '@galacean/effects';
 import type {
   Engine,
@@ -10,7 +11,6 @@ import type {
   InputEventMouseButton,
   InputEventScreenDrag,
   InputEventScreenTouch,
-  spec,
 } from '@galacean/effects';
 import { Container, SizeFlags } from '../core/control';
 import type { Control, ControlEvent, RootControl } from '../core/control';
@@ -35,7 +35,7 @@ type ScrollLayout = {
 const INERTIA_DECELERATION = 1000;
 
 /** Clips and scrolls its content children using two internal Range scroll bars. */
-@effectsClass('ScrollContainer')
+@effectsClass(spec.DataType.ScrollContainer)
 export class ScrollContainer extends Container {
   static override readonly themeType: string = 'ScrollContainer';
   private readonly scrollContainerEventEmitter = new EventEmitter<ScrollContainerEvent>();
@@ -271,32 +271,30 @@ export class ScrollContainer extends Container {
     const horizontalEnabled = this.horizontalScrollMode !== ScrollMode.Disabled;
     const verticalEnabled = this.verticalScrollMode !== ScrollMode.Disabled;
     const swapAxes = this.scrollHorizontalByDefault !== event.shiftPressed;
-    const verticalHidden = !this.verticalBar.visible && this.verticalScrollMode !== ScrollMode.ShowNever;
-    const horizontalHidden = !this.horizontalBar.visible && this.horizontalScrollMode !== ScrollMode.ShowNever;
     const horizontalAmount = this.horizontalBar.page / ScrollBar.pageDivisor * event.factor;
     const verticalAmount = this.verticalBar.page / ScrollBar.pageDivisor * event.factor;
 
     if (event.buttonIndex === MouseButton.WheelUp) {
-      if ((horizontalEnabled && swapAxes) || verticalHidden) {
-        this.horizontalBar.scroll(-horizontalAmount);
+      if (swapAxes) {
+        if (horizontalEnabled) { this.horizontalBar.scroll(-horizontalAmount); }
       } else if (verticalEnabled) {
         this.verticalBar.scroll(-verticalAmount);
       }
     } else if (event.buttonIndex === MouseButton.WheelDown) {
-      if ((horizontalEnabled && swapAxes) || verticalHidden) {
-        this.horizontalBar.scroll(horizontalAmount);
+      if (swapAxes) {
+        if (horizontalEnabled) { this.horizontalBar.scroll(horizontalAmount); }
       } else if (verticalEnabled) {
         this.verticalBar.scroll(verticalAmount);
       }
     } else if (event.buttonIndex === MouseButton.WheelLeft) {
-      if ((verticalEnabled && swapAxes) || horizontalHidden) {
-        this.verticalBar.scroll(-verticalAmount);
+      if (swapAxes) {
+        if (verticalEnabled) { this.verticalBar.scroll(-verticalAmount); }
       } else if (horizontalEnabled) {
         this.horizontalBar.scroll(-horizontalAmount);
       }
     } else if (event.buttonIndex === MouseButton.WheelRight) {
-      if ((verticalEnabled && swapAxes) || horizontalHidden) {
-        this.verticalBar.scroll(verticalAmount);
+      if (swapAxes) {
+        if (verticalEnabled) { this.verticalBar.scroll(verticalAmount); }
       } else if (horizontalEnabled) {
         this.horizontalBar.scroll(horizontalAmount);
       }
@@ -397,21 +395,18 @@ export class ScrollContainer extends Container {
   }
 
   protected override drawChildren (): void {
-    const graphics = this.engine.graphics;
+    const graphics = this.engine.renderingServer.graphics;
 
     if (this.clipContents) {
       graphics.pushClipRect(0, 0, this.viewportWidth, this.viewportHeight);
     }
-    try {
-      for (const child of this.children) {
-        if (child !== this.horizontalBar && child !== this.verticalBar) {
-          child.drawInternal();
-        }
+    for (const child of this.children) {
+      if (child !== this.horizontalBar && child !== this.verticalBar) {
+        child.drawInternal();
       }
-    } finally {
-      if (this.clipContents) {
-        graphics.popClipRect();
-      }
+    }
+    if (this.clipContents) {
+      graphics.popClipRect();
     }
     this.verticalBar.drawInternal();
     this.horizontalBar.drawInternal();

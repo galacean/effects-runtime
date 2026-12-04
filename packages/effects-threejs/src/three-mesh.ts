@@ -5,7 +5,7 @@ import type {
 import { glContext, Mesh } from '@galacean/effects-core';
 import * as THREE from 'three';
 import type { ThreeMaterial } from './material';
-import type { ThreeEngine } from './three-engine';
+import type { RenderingDeviceThree } from './rendering-device-three';
 import { getThreeGeometry } from './three-geometry';
 
 /**
@@ -101,7 +101,6 @@ export class ThreeMesh extends Mesh implements Sortable {
    * 设置 material
    *
    * @param mtl - material 对象
-   * @param destroy 销毁参数
    */
   override setMaterial (mtl: Material): void {
     this.material.dispose();
@@ -111,7 +110,7 @@ export class ThreeMesh extends Mesh implements Sortable {
 
   override onStart (): void {
     super.onStart();
-    (this.engine as ThreeEngine).threeGroup.add(this.mesh);
+    (this.engine.displayServer.renderingDevice as RenderingDeviceThree).threeGroup.add(this.mesh);
   }
 
   /**
@@ -129,7 +128,7 @@ export class ThreeMesh extends Mesh implements Sortable {
     }
     this.mesh.geometry = getThreeGeometry(this.geometry);
     this.material.setMatrix('effects_ObjectToWorld', this.worldMatrix);
-    this.material.use(renderer, renderer.renderingData.currentFrame.globalUniforms);
+    this.material.use(renderer, renderer.renderingData.globalUniforms);
   }
 
   /**

@@ -1,14 +1,21 @@
+import * as spec from '@galacean/effects-specification';
 import { RendererComponent } from '../../../components';
-import { effectsClass, serialize } from '../../../decorators';
+import { effectsClass } from '../../../decorators';
 import { TrackAsset } from '../track';
 
-@effectsClass('MaterialTrack')
+@effectsClass(spec.DataType.MaterialTrack)
 export class MaterialTrack extends TrackAsset {
 
-  @serialize()
   index: number;
 
-  override updateAnimatedObject (boundObject: object): object {
+  override fromData (data: spec.MaterialTrackData): void {
+    super.fromData(data);
+    if (data.index !== undefined) {
+      this.index = data.index;
+    }
+  }
+
+  override resolveBoundObject (boundObject: object): object {
     if (!(boundObject instanceof RendererComponent)) {
       throw new Error('MaterialTrack: expected a RendererComponent bound object.');
     }

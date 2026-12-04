@@ -1,4 +1,4 @@
-import { Matrix4 } from '@galacean/effects-math/es/core/index';
+import { Box3, Matrix4 } from '@galacean/effects-math/es/core/index';
 import type { Engine } from '../engine';
 import type { Material, MaterialDestroyOptions } from '../material';
 import type { Geometry, Renderer } from '../render';
@@ -113,6 +113,10 @@ export class Mesh extends RendererComponent implements Disposable {
     return this.geometry;
   }
 
+  override getBoundingBox (out = new Box3()): Box3 {
+    return this.geometry?.getBoundingBox(out) ?? out.makeEmpty();
+  }
+
   /**
    * 设置当前 Mesh 的材质
    * @param material - 要设置的材质
@@ -147,10 +151,6 @@ export class Mesh extends RendererComponent implements Disposable {
       this.material.dispose();
     }
     this.destroyed = true;
-
-    if (this.engine !== undefined) {
-      this.engine.removeMesh(this);
-    }
 
     super.dispose();
   }

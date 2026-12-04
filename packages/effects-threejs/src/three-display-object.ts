@@ -1,15 +1,16 @@
 import type {
-  EventSystem, SceneLoadOptions, Composition, MessageItem, Scene, Engine,
+  InputServer, SceneLoadOptions, Composition, MessageItem, Scene, AssetServer, AssetManager,
 } from '@galacean/effects-core';
-import { AssetService, assertExist, AssetManager, isArray, logger, PluginSystem } from '@galacean/effects-core';
+import { Engine, isWebGL2, assertExist, isArray, logger } from '@galacean/effects-core';
 import * as THREE from 'three';
 import { ThreeComposition } from './three-composition';
-import { ThreeEngine } from './three-engine';
+import { disposeThreeGeometries } from './three-geometry';
+import type { RenderingDeviceThree } from './rendering-device-three';
 
 export type ThreeDisplayObjectOptions = {
   width: number,
   height: number,
-  event?: EventSystem,
+  event?: InputServer,
   camera?: THREE.Camera,
 };
 
@@ -41,10 +42,9 @@ export class ThreeDisplayObject extends THREE.Group {
   }
 
   private baseCompositionIndex = 0;
-  private assetService: AssetService;
+  private assetServer: AssetServer;
 
   /**
-   *
    * @param context
    */
   constructor (
@@ -55,8 +55,17 @@ export class ThreeDisplayObject extends THREE.Group {
 
     const { width, height, camera } = options;
 
-    this.engine = new ThreeEngine(context);
-    this.assetService = new AssetService(this.engine);
+    this.engine = new Engine(context.canvas as HTMLCanvasElement, {
+      glType: isWebGL2(context) ? 'webgl2' : 'webgl',
+      ownsCanvas: false,
+      manualRender: true,
+    });
+    const device = this.engine.displayServer.renderingDevice as RenderingDeviceThree;
+
+    device.setContext(context);
+    device.threeGroup = this;
+    device.threeCamera = camera;
+    this.assetServer = this.engine.assetServer;
     this.width = width;
     this.height = height;
     this.camera = camera;
@@ -85,6 +94,7 @@ export class ThreeDisplayObject extends THREE.Group {
     const last = performance.now();
     const scenes: Scene.LoadType[] = [];
     const compositions: Composition[] = [];
+    const autoplayFlags: boolean[] = [];
     const autoplay = options?.autoplay ?? true;
     const baseOrder = this.baseCompositionIndex;
 
@@ -96,21 +106,13 @@ export class ThreeDisplayObject extends THREE.Group {
 
     await Promise.all(
       scenes.map(async (url, index) => {
-        const { source, options: opts } = this.assetService.assembleSceneLoadOptions(url, { autoplay, ...options });
-        const assetManager = new AssetManager(opts);
+        const { source, options: opts } = this.engine.sceneServer.assembleSceneLoadOptions(url, { autoplay, ...options });
+        const assetManager = this.assetServer.createAssetManager(opts);
+
         const scene = await assetManager.loadScene(source, this.renderer);
-
-        const engine = this.engine;
-
-        engine.clearResources();
-
-        // 通过 PluginSystem.notifyAssetsLoadFinish 通知所有插件的 onAssetsLoadFinish 回调
-        PluginSystem.notifyAssetsLoadFinish(scene, assetManager.options, engine);
-        this.assetService.prepareAssets(scene, assetManager.getAssets());
-        this.assetService.updateTextVariables(scene, assetManager.options.variables);
-
         const composition = this.createComposition(scene, opts);
 
+        autoplayFlags[index] = opts.autoplay ?? true;
         this.baseCompositionIndex += 1;
         composition.setIndex(baseOrder + index);
         compositions[index] = composition;
@@ -118,7 +120,7 @@ export class ThreeDisplayObject extends THREE.Group {
     );
 
     for (let i = 0; i < compositions.length; i++) {
-      if (autoplay) {
+      if (autoplayFlags[i]) {
         compositions[i].play();
       } else {
         compositions[i].pause();
@@ -150,7 +152,7 @@ export class ThreeDisplayObject extends THREE.Group {
     composition.on('end', () => {
       this.dispatchEvent({ type: 'end', composition });
     });
-    (this.renderer.engine as ThreeEngine).setOptions({
+    (this.engine.displayServer.renderingDevice as RenderingDeviceThree).setOptions({
       threeCamera: this.camera,
       threeGroup: this,
       composition,
@@ -159,6 +161,14 @@ export class ThreeDisplayObject extends THREE.Group {
     this.compositions.push(composition);
 
     return composition;
+  }
+
+  dispose (): void {
+    this.engine.dispose();
+    disposeThreeGeometries(this.engine);
+    this.compositions.length = 0;
+    this.clear();
+    this.removeFromParent();
   }
 
   pause () {
@@ -176,14 +186,28 @@ export class ThreeDisplayObject extends THREE.Group {
   }
 
   /**
-   *
    * @param delta
    */
   update (delta: number) {
-    this.compositions.forEach(composition => {
-      composition.update(delta);
+    const compositions = this.compositions;
 
-      composition.render();
-    });
+    for (const composition of compositions) {
+      composition.sceneTicking.update.tick(delta);
+    }
+    for (const composition of compositions) {
+      composition.sceneTicking.lateUpdate.tick(delta);
+    }
+    this.engine.time.advance(delta);
+    if (this.engine.time.onBeginPhysics()) {
+      const dt = this.engine.time.physics.deltaTime * this.engine.speed;
+
+      this.engine.onFixedUpdate(dt);
+      this.engine.onLateFixedUpdate(dt);
+    }
+    for (const composition of compositions) {
+      composition.camera.updateMatrix();
+      composition.sceneTicking.preRender.tick(0);
+      (this.engine.displayServer.renderingDevice as RenderingDeviceThree).drawComposition(composition);
+    }
   }
 }

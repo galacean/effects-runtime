@@ -1,5 +1,5 @@
 import type { GeometryProps, Engine } from '@galacean/effects';
-import { glContext, Geometry, Material, Mesh, RenderPassAttachmentStorageType, VertexBuffer } from '@galacean/effects';
+import { glContext, Geometry, Material, Mesh, RenderPassAttachmentStorageType, VertexElementType } from '@galacean/effects';
 import type { Matrix4 } from '../runtime/math';
 import { Vector2, Vector3 } from '../runtime/math';
 
@@ -108,7 +108,6 @@ export class BoxMesh {
         shader: {
           vertex: this.vertexShader,
           fragment: this.fragmentShader,
-          shared: true,
         },
       }
     );
@@ -135,11 +134,14 @@ export class BoxMesh {
    */
   update (modelMatrix: Matrix4, viewProjMatrix: Matrix4, positions: Float32Array, lineColor: Vector3) {
     const material = this.mesh.material;
+    const points: Vector3[] = [];
+
+    for (let i = 0; i < positions.length; i += 3) {
+      points.push(Vector3.fromArray(positions, i));
+    }
 
     material.setMatrix('effects_ObjectToWorld', modelMatrix);
-    for (let i = 0; i < positions.length; i += 3) {
-      material.setVector3(`_PositionList[${i / 3}]`, Vector3.fromArray(positions, i));
-    }
+    material.setVector3Array('_PositionList', points);
     material.setVector3('_LineColor', lineColor);
   }
 
@@ -198,7 +200,7 @@ export class BoxMesh {
 
     return {
       attributes: {
-        [VertexBuffer.PositionKind]: {
+        [VertexElementType.Position]: {
           type: glContext.FLOAT,
           size: 1,
           data,

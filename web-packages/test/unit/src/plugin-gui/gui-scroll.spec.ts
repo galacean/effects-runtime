@@ -20,7 +20,7 @@ import {
   StyleBoxEmpty,
   Theme,
   VScrollBar,
-  GUIWindowComponent,
+  GUIServer,
   UICanvas,
 } from '@galacean/effects-plugin-gui';
 
@@ -60,7 +60,7 @@ describe('plugin-gui/GUI clipping and scrolling', () => {
       interactive: true,
     });
     composition = new Composition(player.engine);
-    composition.root.awake();
+    composition.root.initializeHierarchy();
     composition.root.beginPlay();
   });
 
@@ -193,7 +193,7 @@ describe('plugin-gui/GUI clipping and scrolling', () => {
     scroll.setSize(100, 100);
     content.setSizeFlags(SizeFlags.ExpandFill, SizeFlags.ExpandFill);
     scroll.addChild(content);
-    player.engine.root.getComponent(GUIWindowComponent).windowRoot.update(0);
+    player.engine.getServer(GUIServer).windowRoot.update(0);
 
     expect(scroll.clipContents).equals(true);
     expect(scroll.getHScrollBar().visible).equals(true);
@@ -202,7 +202,7 @@ describe('plugin-gui/GUI clipping and scrolling', () => {
 
     scroll.hScroll = 30;
     scroll.vScroll = 40;
-    player.engine.root.getComponent(GUIWindowComponent).windowRoot.update(0);
+    player.engine.getServer(GUIServer).windowRoot.update(0);
     expect([content.x, content.y, content.width, content.height]).deep.equals([-30, -40, 180, 220]);
   });
 
@@ -217,7 +217,7 @@ describe('plugin-gui/GUI clipping and scrolling', () => {
     scroll.addChild(first);
     scroll.addChild(second);
     scroll.changeChildIndex(first, -1);
-    player.engine.root.getComponent(GUIWindowComponent).windowRoot.update(0);
+    player.engine.getServer(GUIServer).windowRoot.update(0);
 
     expect(scroll.children).deep.equals([
       scroll.getHScrollBar(),
@@ -229,14 +229,14 @@ describe('plugin-gui/GUI clipping and scrolling', () => {
     second.drawInternal = () => drawOrder.push('second');
     scroll.getHScrollBar().drawInternal = () => drawOrder.push('horizontal');
     scroll.getVScrollBar().drawInternal = () => drawOrder.push('vertical');
-    player.engine.graphics.begin();
+    player.engine.renderingServer.graphics.begin();
     scroll.drawChildrenForTest();
-    player.engine.graphics.end();
+    player.engine.renderingServer.graphics.end();
     expect(drawOrder).deep.equals(['second', 'first', 'vertical', 'horizontal']);
     const event = mouseButton(94, 60, MouseButton.Left);
 
     event.globalPosition.copyFrom(event.position);
-    player.engine.root.getComponent(GUIWindowComponent).windowRoot.pushInput(event);
+    player.engine.getServer(GUIServer).windowRoot.pushInput(event);
     expect(first.mouseDownCount).equals(0);
     expect(second.mouseDownCount).equals(0);
     expect(scroll.getVScrollBar().value).greaterThan(0);
@@ -251,14 +251,14 @@ describe('plugin-gui/GUI clipping and scrolling', () => {
     scroll.addChild(content);
     scroll.horizontalScrollMode = ScrollMode.ShowAlways;
     scroll.verticalScrollMode = ScrollMode.Reserve;
-    player.engine.root.getComponent(GUIWindowComponent).windowRoot.update(0);
+    player.engine.getServer(GUIServer).windowRoot.update(0);
     expect(scroll.getHScrollBar().visible).equals(true);
     expect(scroll.getVScrollBar().visible).equals(false);
     expect(scroll.getHScrollBar().page).equals(92);
 
     scroll.horizontalScrollMode = ScrollMode.ShowNever;
     scroll.verticalScrollMode = ScrollMode.Disabled;
-    player.engine.root.getComponent(GUIWindowComponent).windowRoot.update(0);
+    player.engine.getServer(GUIServer).windowRoot.update(0);
     expect(scroll.getHScrollBar().visible).equals(false);
     expect(scroll.getVScrollBar().visible).equals(false);
   });
@@ -275,29 +275,32 @@ describe('plugin-gui/GUI clipping and scrolling', () => {
     inner.parent = outerContent;
     inner.setSize(100, 100);
     inner.addChild(innerContent);
-    player.engine.root.getComponent(GUIWindowComponent).windowRoot.update(0);
+    player.engine.getServer(GUIServer).windowRoot.update(0);
     inner.vScroll = 300;
-    player.engine.root.getComponent(GUIWindowComponent).windowRoot.update(0);
+    player.engine.getServer(GUIServer).windowRoot.update(0);
     const innerBoundary = inner.vScroll;
     const wheel = mouseButton(50, 50, MouseButton.WheelDown);
 
     wheel.globalPosition.set(50, 50);
     wheel.factor = 1;
-    player.engine.root.getComponent(GUIWindowComponent).windowRoot.pushInput(wheel);
+    player.engine.getServer(GUIServer).windowRoot.pushInput(wheel);
     expect(inner.vScroll).equals(innerBoundary);
     expect(outer.vScroll).greaterThan(0);
     expect(wheel.isAccepted()).equals(true);
   });
 
   it('normalizes native pixel wheel deltas to one scroll factor', () => {
+    document.body.appendChild(player.canvas);
+    player.canvas.getBoundingClientRect = () => new DOMRect(0, 0, 200, 100);
     const scroll = new ScrollContainer(player.engine);
     const content = new ScrollContent(player.engine, new math.Vector2(40, 500));
 
     scroll.parent = composition.sceneRoot.getComponent(UICanvas).rootControl;
     scroll.setSize(100, 100);
     scroll.addChild(content);
-    player.engine.root.getComponent(GUIWindowComponent).windowRoot.update(0);
+    player.engine.getServer(GUIServer).windowRoot.update(0);
     player.canvas.dispatchEvent(new WheelEvent('wheel', {
+      deltaX: 70,
       deltaY: 100,
       deltaMode: WheelEvent.DOM_DELTA_PIXEL,
       clientX: 50,
@@ -306,6 +309,8 @@ describe('plugin-gui/GUI clipping and scrolling', () => {
       bubbles: true,
     }));
     expect(scroll.vScroll).equals(12.5);
+    expect(scroll.hScroll).equals(0);
+    player.canvas.remove();
   });
 
   it('drags with a deadzone and continues with inertial scrolling', () => {
@@ -319,20 +324,20 @@ describe('plugin-gui/GUI clipping and scrolling', () => {
     scroll.deadzone = 5;
     scroll.on('scrollStarted', () => events.push('start'));
     scroll.on('scrollEnded', () => events.push('end'));
-    player.engine.root.getComponent(GUIWindowComponent).windowRoot.update(0);
+    player.engine.getServer(GUIServer).windowRoot.update(0);
 
     const down = new InputEventScreenTouch();
 
     down.index = 1;
     down.pressed = true;
     down.position.set(50, 50);
-    player.engine.root.getComponent(GUIWindowComponent).windowRoot.pushInput(down);
+    player.engine.getServer(GUIServer).windowRoot.pushInput(down);
     const drag = new InputEventScreenDrag();
 
     drag.index = 1;
     drag.position.set(50, 10);
     drag.relative.set(0, -40);
-    player.engine.root.getComponent(GUIWindowComponent).windowRoot.pushInput(drag);
+    player.engine.getServer(GUIServer).windowRoot.pushInput(drag);
     expect(scroll.vScroll).equals(40);
     expect(events).deep.equals(['start']);
 
@@ -341,7 +346,7 @@ describe('plugin-gui/GUI clipping and scrolling', () => {
 
     up.index = 1;
     up.position.set(50, 10);
-    player.engine.root.getComponent(GUIWindowComponent).windowRoot.pushInput(up);
+    player.engine.getServer(GUIServer).windowRoot.pushInput(up);
     scroll.update(100);
     expect(scroll.vScroll).greaterThan(40);
 
@@ -365,9 +370,9 @@ describe('plugin-gui/GUI clipping and scrolling', () => {
     target.setRect({ position: new math.Vector2(10, 350), size: new math.Vector2(30, 20) });
     target.setRotation(20);
     target.focusMode = FocusMode.All;
-    lateComposition.root.awake();
+    lateComposition.root.initializeHierarchy();
     lateComposition.root.beginPlay();
-    player.engine.root.getComponent(GUIWindowComponent).windowRoot.update(0);
+    player.engine.getServer(GUIServer).windowRoot.update(0);
 
     target.grabFocus();
     expect(scroll.vScroll).greaterThan(250);
@@ -381,11 +386,11 @@ describe('plugin-gui/GUI clipping and scrolling', () => {
 
     control.parent = composition.sceneRoot.getComponent(UICanvas).rootControl;
     control.focusMode = FocusMode.All;
-    player.engine.root.getComponent(GUIWindowComponent).windowRoot.on('guiFocusChanged', focusChanged);
+    player.engine.getServer(GUIServer).windowRoot.on('guiFocusChanged', focusChanged);
     control.grabFocus();
     control.grabFocus();
     control.releaseFocus();
-    player.engine.root.getComponent(GUIWindowComponent).windowRoot.off('guiFocusChanged', focusChanged);
+    player.engine.getServer(GUIServer).windowRoot.off('guiFocusChanged', focusChanged);
     control.grabFocus();
 
     expect(focusChanges).deep.equals([control, null]);

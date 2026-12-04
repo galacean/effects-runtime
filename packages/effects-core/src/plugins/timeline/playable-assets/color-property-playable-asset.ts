@@ -1,21 +1,26 @@
-import { effectsClass, serialize } from '../../../decorators';
-import type { Playable } from '../playable';
-import { PlayableAsset } from '../playable';
+import { effectsClass } from '../../../decorators';
+import type { ClipPlayable } from '../playable';
+import { TimelineClip } from '../timeline-clip';
 import { PropertyClipPlayable } from '../playables';
 import { createValueGetter } from '../../../math';
-import type { Color } from '@galacean/effects-math/es/core';
+import type { ValueGetter } from '../../../math';
+import { Color } from '@galacean/effects-math/es/core/color';
 import * as spec from '@galacean/effects-specification';
 
 @effectsClass(spec.DataType.ColorPropertyPlayableAsset)
-export class ColorPropertyPlayableAsset extends PlayableAsset {
-  @serialize()
-  curveData: spec.ColorCurveValue;
+export class ColorPropertyPlayableAsset extends TimelineClip {
+  curve: ValueGetter<Color>;
 
-  override createPlayable (): Playable {
+  override fromData (data: spec.ColorPropertyPlayableAssetData): void {
+    super.fromData(data);
+    this.curve = createValueGetter(data.curveData);
+  }
+
+  override createPlayable (): ClipPlayable {
     const clipPlayable = new PropertyClipPlayable<Color>();
 
-    clipPlayable.curve = createValueGetter(this.curveData);
-    clipPlayable.value = clipPlayable.curve.getValue(0);
+    clipPlayable.curve = this.curve;
+    clipPlayable.value = clipPlayable.curve.getValue(0, new Color());
 
     return clipPlayable;
   }

@@ -235,7 +235,7 @@ export class TextComponentBase {
   protected disposeTextTexture (): void {
     const texture = this.renderer.texture;
 
-    if (texture && texture !== this.engine.whiteTexture) {
+    if (texture && texture !== this.engine.assetServer.whiteTexture) {
       texture.dispose();
     }
   }
@@ -252,6 +252,11 @@ export class TextComponentBase {
 
     this.canvas = undefined as unknown as HTMLCanvasElement;
     this.context = null;
+  }
+
+  /** Canvas 像素边长上限，同时遵守设备纹理尺寸限制。 */
+  protected getMaxCanvasSize (): number {
+    return Math.min(4096, this.engine.displayServer.renderingDevice.gpuCapability.detail.maxTextureSize);
   }
 
   /**

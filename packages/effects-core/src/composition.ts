@@ -1,18 +1,21 @@
 import * as spec from '@galacean/effects-specification';
+import { Vector4 } from '@galacean/effects-math/es/core/vector4';
 import type { Ray } from '@galacean/effects-math/es/core/ray';
 import type { Matrix4 } from '@galacean/effects-math/es/core/matrix4';
+import type { Asset } from './asset';
 import { Camera } from './camera';
 import type { Component, PostProcessVolume } from './components';
 import { CompositionComponent, UpdateModes } from './components';
 import { setRayFromCamera } from './math';
 import { PluginSystem } from './plugin-system';
-import type { EventSystem, Region } from './plugins';
+import type { InputServer } from './input-server';
+import type { Region } from './plugins';
 import { PlayState } from './plugins';
-import { RenderFrame } from './render';
+import { SceneRendering } from './render';
 import type { Scene } from './scene';
-import { TextureLoadAction, type Texture } from './texture';
+import { TextureLoadAction, Texture } from './texture';
 import type { Constructor, Disposable, LostHandler } from './utils';
-import { assertExist, generateGUID, logger, noop } from './utils';
+import { assertExist } from './utils';
 import { VFXItem } from './vfx-item';
 import type { CompositionEvent } from './events';
 import { EventEmitter } from './events';
@@ -62,21 +65,19 @@ export interface MessageItem {
 }
 
 /**
- *
+ * 合成命中测试选项。
  */
 export interface CompositionHitTestOptions {
   /**
-   *
+   * 命中测试返回结果的最大数量。
    */
   maxCount?: number,
   /**
-   *
    * @param region
    * @returns
    */
   stop?: (region: Region) => boolean,
   /**
-   *
    * @param item
    * @returns
    */
@@ -84,23 +85,22 @@ export interface CompositionHitTestOptions {
 }
 
 /**
- *
+ * 创建合成时的配置。
  */
 export interface CompositionProps {
   /**
-   *
+   * 合成播放完成后是否保留以便再次使用。
    */
   reusable?: boolean,
   /**
-   *
+   * 合成的基础渲染顺序。
    */
   baseRenderOrder?: number,
   /**
-   *
+   * 合成的初始播放速度。
    */
   speed?: number,
   /**
-   *
    * @param message
    * @returns
    */
@@ -110,21 +110,18 @@ export interface CompositionProps {
 /**
  * 合成抽象类：核心对象，通常一个场景只包含一个合成，可能会有多个合成。
  * 合成中包含了相关的 Item 元素，支持对 Item 元素的创建、更新和销毁。
- * 也负责 Item 相关的动画播放控制，和持有渲染帧数据。
+ * 也负责 Item 相关的动画播放控制，和持有场景渲染数据。
  */
 export class Composition extends EventEmitter<CompositionEvent<Composition>> implements Disposable, LostHandler {
   /**
-   *
+   * 合成中组件的生命周期调度器。
    */
   sceneTicking = new SceneTicking();
   /**
-   * 当前帧的渲染数据对象
+   * 场景渲染对象登记
    */
-  renderFrame: RenderFrame;
-  /**
-   * 动画播放速度
-   */
-  speed = 1;
+  sceneRendering = new SceneRendering();
+  editorTransform = new Vector4(1, 1, 0, 0);
   /**
    * 是否卸载纹理贴图，就是将纹理贴图大小设置为1x1
    */
@@ -134,43 +131,14 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
    */
   videoState: (number | undefined)[];
   /**
-   * 合成渲染顺序，默认按升序渲染
-   */
-  get renderOrder (): number {
-    return this._renderOrder;
-  }
-
-  set renderOrder (value: number) {
-    this._renderOrder = value;
-  }
-  /**
    * 播放完成后是否需要再使用，是的话生命周期结束后不会自动 dispose
    * @deprecated
    */
   reusable: boolean;
   /**
-   * 合成内的元素否允许点击、拖拽交互
-   * @since 1.6.0
-   */
-  get interactive (): boolean {
-    return this._interactive;
-  }
-
-  set interactive (value: boolean) {
-    this._interactive = !!value;
-  }
-  /**
-   * 合成是否结束
-   */
-  isEnded = false;
-  /**
-   * 合成id
-   */
-  readonly id: string;
-  /**
    * 鼠标和触屏处理系统
    */
-  readonly event?: EventSystem;
+  readonly event?: InputServer;
   /**
    * 当前合成名称
    */
@@ -184,33 +152,27 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
    */
   readonly statistic: CompositionStatistic;
   /**
-   * 合成对应的 url 或者 JSON
+   * 合成对应的 URL，无来源地址时为空字符串
    */
-  readonly url: Scene.LoadType;
+  readonly url: string;
+  /**
+   * @internal
+   * 合成根元素
+   */
+  readonly root: VFXItem;
   /**
    * 合成场景根元素
    */
   readonly sceneRoot: VFXItem;
   /**
-   * 合成的相机对象
-   */
-  readonly camera: Camera;
-  /**
-   * 合成开始渲染的时间
-   */
-  readonly startTime: number = 0;
-  /**
+   * @internal
    * 插件元素根元素
    */
   readonly pluginRoot: VFXItem;
   /**
-   * 场景中视频列表
+   * 合成的相机对象
    */
-  videos: HTMLVideoElement[] = [];
-  /**
-   * 后处理渲染配置
-   */
-  globalVolume?: PostProcessVolume;
+  readonly camera: Camera;
   /**
    * 是否开启后处理
    */
@@ -224,30 +186,19 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
    */
   protected destroyed = false;
   protected rootComposition: CompositionComponent;
-  /**
-   * 合成暂停/播放 标识
-   */
-  private paused = true;
-  private isEndCalled = false;
   private _renderOrder = 0;
   private _interactive = true;
-  private _textures: Texture[] = [];
-  /**
-   * @internal
-   * 合成根元素
-   */
-  readonly root: VFXItem;
 
   /**
    * Composition 构造函数
    * @param engine - 引擎实例
    * @param props - composition 的创建参数
-   * @param scene
+   * @param scene - 场景资源
    */
   constructor (
     public engine: Engine,
     props?: CompositionProps,
-    scene?: Scene,
+    private scene?: Scene,
   ) {
     super();
 
@@ -258,27 +209,12 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
       onItemMessage,
     } = props ?? {};
 
-    this.engine.addComposition(this);
+    this.engine.sceneServer.addComposition(this);
 
-    let sourceContent: spec.CompositionData | null = null;
+    let sourceContent: spec.CompositionData | undefined;
 
     if (scene) {
-      this.createTexturesFromData(scene.textureOptions);
-
-      for (const key of Object.keys(scene.assets)) {
-        const videoAsset = scene.assets[key];
-
-        if (videoAsset instanceof HTMLVideoElement) {
-          this.videos.push(videoAsset);
-        }
-      }
-
       this.postProcessingEnabled = scene.jsonScene.renderSettings?.postProcessingEnabled ?? false;
-      this.engine.renderLevel = scene.renderLevel;
-
-      if (reusable) {
-        scene.consumed = true;
-      }
 
       sourceContent = scene.jsonScene.compositions[0];
 
@@ -294,44 +230,44 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
     this.root = new VFXItem(this.engine);
     this.root.name = 'root';
     this.root.composition = this;
-    this.root.setParent(this.engine.root);
 
     this.pluginRoot = new VFXItem(this.engine);
     this.pluginRoot.name = 'pluginRoot';
     this.pluginRoot.setParent(this.root);
 
-    // Instantiate composition rootItem
     this.sceneRoot = new VFXItem(this.engine);
+    this.sceneRoot.sourceScene = scene;
+    if (sourceContent) {
+      this.sceneRoot.definition.id = sourceContent.id;
+      this.sceneRoot.name = sourceContent.name;
+      this.sceneRoot.duration = sourceContent.duration;
+      this.sceneRoot.endBehavior = sourceContent.endBehavior;
+    }
     this.sceneRoot.setParent(this.root);
-
-    if (sourceContent) {
-      this.sceneRoot.setInstanceId(sourceContent.id);
-    }
-
     PluginSystem.notifyCompositionCreating(this, scene);
+    scene?.instantiate(this, this.sceneRoot);
 
-    if (sourceContent) {
-      this.sceneRoot.instantiatePreComposition(sourceContent, false);
-    }
-
-    // 在 instantiatePreComposition 后设置 rootItem 的 name，避免 name 被覆盖
+    // 在实例化后设置 rootItem 的 name，避免 name 被覆盖
     this.sceneRoot.name = 'sceneRoot';
 
     this.rootComposition = this.sceneRoot.getComponent(CompositionComponent) ?? this.sceneRoot.addComponent(CompositionComponent);
-    this.rootComposition.updateMode = UpdateModes.Manual;
-    this.rootComposition.play();
+    this.rootComposition.updateMode = UpdateModes.EveryUpdate;
+    this.rootComposition.pause();
+    this.rootComposition.on('end', () => {
+      this.emit('end', { composition: this });
+      if (this.shouldDispose()) {
+        this.dispose();
+      }
+    });
 
     // Bind animation event
     this.sceneRoot.on('animationevent', eventData => {
       this.emit('animationevent', eventData);
     });
 
-    this.sceneRoot.setParent(this.root);
-
     this.renderOrder = baseRenderOrder;
-    this.id = sourceContent?.id ?? generateGUID();
-    this.startTime = sourceContent?.startTime ?? 0;
-    this.event = engine.eventSystem;
+    this.rootComposition.startTime = sourceContent?.startTime ?? 0;
+    this.event = engine.inputServer;
     this.statistic = {
       loadStart: scene?.startTime ?? 0,
       loadTime: scene?.totalTime ?? 0,
@@ -355,9 +291,16 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
       this.onItemMessage = onItemMessage;
     }
 
-    this.createRenderFrame();
-
+    this.root.initializeHierarchy();
+    this.root.beginPlay();
     PluginSystem.notifyCompositionCreated(this, scene);
+  }
+
+  /**
+   * 合成运行时实例 ID，与 sceneRoot 的实例 ID 一致。
+   */
+  get id (): string {
+    return this.sceneRoot.getInstanceId();
   }
 
   /**
@@ -378,6 +321,22 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
     return this.engine.renderer;
   }
 
+  /** 后处理渲染配置。 */
+  get globalVolume (): PostProcessVolume | undefined {
+    return this.sceneRendering.globalVolume;
+  }
+
+  set globalVolume (volume: PostProcessVolume | undefined) {
+    this.sceneRendering.globalVolume = volume;
+  }
+
+  /**
+   * 合成开始渲染的时间
+   */
+  get startTime () {
+    return this.rootComposition.startTime;
+  }
+
   /**
    * @deprecated 2.10.0 Please use `sceneRoot` instead
    */
@@ -393,10 +352,10 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
   }
 
   /**
-   * 获取场景中的纹理数组
+   * 查询当前场景拥有的纹理，返回查询时的快照。
    */
   get textures () {
-    return this._textures;
+    return this.getSceneTextures();
   }
 
   /**
@@ -411,6 +370,46 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
    */
   get time () {
     return this.rootComposition.getTime();
+  }
+
+  /**
+   * 合成内的元素否允许点击、拖拽交互
+   * @since 1.6.0
+   */
+  get interactive (): boolean {
+    return this._interactive;
+  }
+
+  set interactive (value: boolean) {
+    this._interactive = !!value;
+  }
+  /**
+   * 合成是否结束
+   */
+  get isEnded () {
+    return this.rootComposition.isEnded;
+  }
+
+  /**
+   * 动画播放速度
+   */
+  get speed () {
+    return this.rootComposition.speed;
+  }
+
+  set speed (value: number) {
+    this.rootComposition.speed = value;
+  }
+
+  /**
+   * 合成渲染顺序，默认按升序渲染
+   */
+  get renderOrder (): number {
+    return this._renderOrder;
+  }
+
+  set renderOrder (value: number) {
+    this._renderOrder = value;
   }
 
   /**
@@ -440,7 +439,7 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
    */
   restart () {
     this.reset();
-    this.forwardTime(this.startTime);
+    this.setTime(0);
   }
 
   /**
@@ -485,42 +484,34 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
   }
 
   /**
-   *
+   * 开始或恢复合成播放，并更新到当前播放位置。
    */
   play () {
-    if (this.isEnded && this.reusable) {
-      this.restart();
-    }
-    if (this.rootComposition.isStartCalled) {
-      this.setTime(this.time - this.startTime);
-      this.resume();
-    } else {
-      this.setTime(0);
-      this.resume();
-    }
+    this.resume();
+    // Evaluate the first frame at startTime, or keep the current playback position.
+    this.setTime(Math.max(0, this.time - this.startTime));
   }
 
   /**
    * 暂停合成的播放
    */
   pause () {
-    this.paused = true;
+    this.rootComposition.pause();
     this.emit('pause');
   }
 
   /**
-   *
    * @returns
    */
   getPaused () {
-    return this.paused;
+    return this.rootComposition.state !== PlayState.Playing;
   }
 
   /**
    * 恢复合成的播放
    */
   resume () {
-    this.paused = false;
+    this.rootComposition.play();
     if (this.isEnded && this.reusable) {
       this.restart();
     }
@@ -550,34 +541,11 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
   }
 
   /**
-   *
-   */
-  createRenderFrame () {
-    this.renderFrame = new RenderFrame({
-      camera: this.camera,
-      renderer: this.renderer,
-      globalVolume: this.globalVolume,
-      postProcessingEnabled: this.postProcessingEnabled,
-    });
-  }
-
-  /**
    * 跳到指定时间点（不做任何播放行为）
    * @param time - 相对 startTime 的时间
    */
   setTime (time: number) {
-    const speed = this.speed;
-    const pause = this.getPaused();
-
-    if (pause) {
-      this.resume();
-    }
-    this.setSpeed(1);
-    this.forwardTime(time + this.startTime);
-    this.setSpeed(speed);
-    if (pause) {
-      this.paused = true;
-    }
+    this.rootComposition.setTime(time + this.startTime);
   }
 
   addItem (item: VFXItem) {
@@ -595,153 +563,19 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
   }
 
   /**
-   * 前进合成到指定时间
-   * @param time - 相对0时刻的时间
-   */
-  private forwardTime (time: number) {
-    const deltaTime = time * 1000 - this.time * 1000;
-
-    this.update(deltaTime);
-  }
-
-  /**
    * 重置状态函数
    */
   protected reset () {
-    this.isEnded = false;
-    this.isEndCalled = false;
-    this.rootComposition.setTime(0);
-  }
-
-  /** Renders this Composition content. Screen-space UI is rendered by Engine. */
-  render () {
-    this.renderContent();
-  }
-
-  /**
-   * Renders only the Composition scene content.
-   */
-  renderContent () {
-    this.renderer.renderRenderFrame(this.renderFrame);
-  }
-
-  /**
-   * 合成更新，针对所有 item 的更新
-   * @param deltaTime - 更新的时间步长
-   */
-  update (deltaTime: number) {
-    if (this.getPaused()) {
-      return;
-    }
-
-    // Scene VFXItem components lifetime function
-    if (!this.root.isDuringPlay) {
-      this.root.awake();
-      this.root.beginPlay();
-    }
-    const previousCompositionTime = this.time;
-
-    this.updateCompositionTime(deltaTime * this.speed / 1000);
-    const deltaTimeInMs = (this.time - previousCompositionTime) * 1000;
-
-    this.rootComposition.setChildrenRenderOrder(0);
-
-    this.sceneTicking.update.tick(deltaTimeInMs);
-    this.sceneTicking.lateUpdate.tick(deltaTimeInMs);
-
-    this.updateCamera();
-
-    if (this.isEnded && !this.isEndCalled) {
-      this.isEndCalled = true;
-      this.emit('end', { composition: this });
-    }
-    if (this.shouldDispose()) {
-      this.dispose();
-    }
+    this.rootComposition.resetEndState();
   }
 
   private shouldDispose () {
     return this.isEnded && this.sceneRoot.endBehavior === spec.EndBehavior.destroy && !this.reusable;
   }
 
-  /**
-   * 更新相机
-   * @override
-   */
-  private updateCamera () {
-    this.camera.updateMatrix();
-  }
-
-  /**
-   * 更新主合成组件
-   */
-  private updateCompositionTime (deltaTime: number) {
-    if (this.rootComposition.state !== PlayState.Playing || !this.rootComposition.isActiveAndEnabled) {
-      return;
-    }
-
-    // 相对于合成开始时间的时间
-    let localTime = this.time + deltaTime - this.startTime;
-
-    if (deltaTime < 0 && localTime < 0) {
-      localTime = 0;
-    }
-
-    const duration = this.sceneRoot.duration;
-    const endBehavior = this.sceneRoot.endBehavior;
-
-    let isEnded = false;
-
-    if (localTime >= duration) {
-
-      isEnded = true;
-
-      switch (endBehavior) {
-        case spec.EndBehavior.restart: {
-          localTime = localTime % duration;
-          this.restart();
-
-          break;
-        }
-        case spec.EndBehavior.freeze: {
-          localTime = Math.min(duration, localTime);
-
-          break;
-        }
-        case spec.EndBehavior.forward: {
-
-          break;
-        }
-        case spec.EndBehavior.destroy: {
-
-          break;
-        }
-      }
-    }
-
-    this.rootComposition.tick(localTime + this.startTime - this.rootComposition.getTime());
-
-    // end state changed, handle onEnd flags
-    if (this.isEnded !== isEnded) {
-      if (isEnded) {
-        this.isEnded = true;
-      } else {
-        this.isEnded = false;
-        this.isEndCalled = false;
-      }
-    }
-  }
-
-  /**
-   * @internal
-   */
-  createTexturesFromData (textureDataList: Record<string, any>[]) {
-    for (const textureData of textureDataList) {
-      const texture = this.engine.findObject<Texture>({ id: textureData.id });
-
-      texture.initialize();
-      this._textures.push(texture);
-    }
+  /** @internal Take ownership of assets created when loading scene data. */
+  addSceneAssets (assets: Iterable<Asset>): void {
+    this.sceneRoot.addSceneAssets(assets);
   }
 
   /**
@@ -760,15 +594,15 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
    * @returns
    */
   getHitTestRay (x: number, y: number): Ray {
-    const { x: a, y: b, z: c, w: d } = this.renderFrame.editorTransform;
+    const { x: a, y: b, z: c, w: d } = this.editorTransform;
 
     return setRayFromCamera((x - c) / a, (y - d) / b, this.camera);
   }
 
   /**
    * 获取 engine 对象
-   * @deprecated 2.9.0 Please use composition.engine instead.
    * @returns
+   * @deprecated 2.9.0 Please use composition.engine instead.
    */
   getEngine () {
     return this.renderer?.engine;
@@ -875,35 +709,17 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
     }
     this.destroyed = true;
 
-    for (const texture of this.textures) {
-      texture.dispose();
-    }
-
-    this._textures = [];
-
-    for (const video of this.videos) {
-      video.pause();
-      video.removeAttribute('src');
-      video.load();
-    }
-
-    this.videos = [];
-
-    this.sceneRoot.dispose();
-    this.pluginRoot.dispose();
+    this.sceneTicking.setTicking(false);
     this.root.dispose();
-    // FIXME: 注意这里增加了renderFrame销毁
-    this.renderFrame.dispose();
+    this.sceneTicking.clear();
+
+    this.scene?.dispose();
+    this.scene = undefined;
+
+    this.sceneRendering.clear();
     PluginSystem.notifyCompositionDestroy(this);
 
-    this.update = () => {
-      if (!__DEBUG__) {
-        logger.error(`Update disposed composition: ${this.name}.`);
-      }
-    };
-
-    this.dispose = noop;
-    this.renderer.engine.removeComposition(this);
+    this.renderer.engine.sceneServer.removeComposition(this);
 
     if (this.engine.env === PLAYER_OPTIONS_ENV_EDITOR) {
       return;
@@ -927,7 +743,7 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
    * @param dy - y偏移量
    */
   setEditorTransform (scale: number, dx: number, dy: number) {
-    this.renderFrame.editorTransform.set(scale, scale, dx, dy);
+    this.editorTransform.set(scale, scale, dx, dy);
   }
 
   /**
@@ -1006,7 +822,7 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
    */
   offloadTexture () {
     if (!this.textureOffloaded) {
-      this.textures.forEach(tex => tex && tex.offloadData());
+      this.getSceneTextures().forEach(texture => texture.offloadData());
       this.textureOffloaded = true;
     }
   }
@@ -1017,8 +833,22 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
    */
   async reloadTexture () {
     if (this.textureOffloaded) {
-      await Promise.all(this.textures.map(tex => tex?.reloadData()));
+      await Promise.all(this.getSceneTextures().map(texture => texture.reloadData()));
       this.textureOffloaded = false;
     }
+  }
+
+  private getSceneTextures (): Texture[] {
+    const textures: Texture[] = [];
+
+    for (const item of [this.root, ...this.root.getDescendants()]) {
+      item.sceneAssets?.forEach(asset => {
+        if (asset instanceof Texture) {
+          textures.push(asset);
+        }
+      });
+    }
+
+    return textures;
   }
 }

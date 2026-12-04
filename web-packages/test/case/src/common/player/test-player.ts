@@ -11,6 +11,9 @@ export class TestPlayer {
   canvas: HTMLCanvasElement;
   composition!: Composition;
   lastTime = 0;
+  private imageBuffer?: Uint8Array;
+  private imageBufferWidth = 0;
+  private imageBufferHeight = 0;
   private readonly imagePreview = new CaseImagePreview();
 
   constructor (
@@ -51,8 +54,9 @@ export class TestPlayer {
     // @ts-expect-error
     Math.seedrandom('runtime');
     this.clearResource();
+    this.lastTime = 0;
 
-    const assetManager = new this.assetManager({ ...loadOptions, timeout: 100 });
+    const assetManager = new this.assetManager({ ...loadOptions, timeout: 100, autoplay: false });
     let json: spec.JSONScene | string = url;
 
     if (this.is3DCase) {
@@ -68,31 +72,39 @@ export class TestPlayer {
       timeout: 100,
       autoplay: false,
     });
-    // @ts-expect-error
-    Math.seedrandom('runtime');
+    // Keep initialization and the first frame in the same random sequence:
+    // component Start may run during loadScene rather than the first update.
     this.player.gotoAndStop(0);
   }
 
   gotoTime (newtime: number) {
     const time = newtime;
+    const deltaTime = (time - this.lastTime) * 1000;
 
-    this.lastTime = newtime;
+    this.lastTime = time;
     // @ts-expect-error
     Math.seedrandom(`runtime${time}`);
-    this.player.gotoAndStop(time);
+    // Seek the timeline separately from advancing Animator and scripts.
+    this.composition.gotoAndStop(time);
+    this.player.engine.mainLoop(deltaTime);
   }
 
+  // The returned buffer is reused by the next read on this player.
   async readImageBuffer () {
     const ctx = this.canvas.getContext(this.renderFramework) as WebGL2RenderingContext;
-
-    // 强制等待 GPU 完成所有渲染命令
-    ctx.finish();
 
     //使用实际的drawingBuffer读取，而不是使用画布尺寸
     const originalWidth = ctx.drawingBufferWidth;
     const originalHeight = ctx.drawingBufferHeight;
-    const pixels = new Uint8Array(originalWidth * originalHeight * 4);
 
+    if (!this.imageBuffer || this.imageBufferWidth !== originalWidth || this.imageBufferHeight !== originalHeight) {
+      this.imageBuffer = new Uint8Array(originalWidth * originalHeight * 4);
+      this.imageBufferWidth = originalWidth;
+      this.imageBufferHeight = originalHeight;
+    }
+    const pixels = this.imageBuffer;
+
+    // Synchronous readPixels waits for rendering before returning the pixels.
     ctx.readPixels(0, 0, originalWidth, originalHeight, ctx.RGBA, ctx.UNSIGNED_BYTE, pixels);
 
     return pixels;
@@ -205,6 +217,7 @@ export class TestPlayer {
   }
 
   dispose () {
+    this.imageBuffer = undefined;
     this.player.dispose();
     // @ts-expect-error
     this.player = null;

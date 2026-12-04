@@ -1,12 +1,11 @@
 import type { AnimationStateListener, SkeletonData, TextureAtlas, TrackEntry } from '@esotericsoftware/spine-core';
 import { AnimationState, AnimationStateData, Physics, Skeleton } from '@esotericsoftware/spine-core';
 import type {
-  BinaryAsset, BoundingBoxTriangle, Engine, HitTestTriangleParams, Maskable,
-  MaskMode, Renderer, Texture,
+  BinaryAsset, Engine, HitTestTriangleParams, Maskable, Renderer, Texture,
 } from '@galacean/effects';
 import {
   effectsClass, HitTestType, math, PLAYER_OPTIONS_ENV_EDITOR, RendererComponent,
-  serialize, spec,
+  spec,
 } from '@galacean/effects';
 import { SlotGroup } from './slot-group';
 import {
@@ -14,7 +13,7 @@ import {
   getSkinList, readAtlasData,
 } from './utils';
 
-const { Vector2, Vector3 } = math;
+const { Box3, Vector2, Vector3 } = math;
 
 export interface BoundsData {
   x: number,
@@ -52,6 +51,23 @@ export interface SpineDataCache extends SpineBaseData {
   editorResourceID?: string,
 }
 
+interface SpineResourceData extends Omit<SpineResource, 'atlas' | 'skeleton' | 'images'> {
+  atlas: {
+    bins: spec.DataPath,
+    source: [start: number, length?: number],
+  },
+  skeleton: {
+    bins: spec.DataPath,
+    source: [start: number, length?: number],
+  },
+  images: spec.DataPath[],
+}
+
+interface SpineComponentData extends Omit<spec.SpineComponent, 'resource'> {
+  resource?: SpineResourceData,
+  cache?: SpineDataCache,
+}
+
 /**
  * Spine 组件
  * @since 2.0.0
@@ -81,24 +97,10 @@ export class SpineComponent extends RendererComponent implements Maskable {
    * png 是否预乘 alpha
    */
   pma: boolean;
-  /**
-   * renderer 和 mask 数据
-   */
-  rendererOptions: NonNullable<spec.SpineComponent['renderer']> & {
-    /**
-     * @deprecated 2.10 起此字段无实际意义，runtime 不再赋值，仅为兼容旧版本读取保留。
-     */
-    mask?: number,
-    /**
-     * @deprecated 2.10 起此字段无实际意义，runtime 不再赋值，仅为兼容旧版本读取保留。
-     */
-    maskMode?: MaskMode,
-  };
+  rendererOptions: NonNullable<spec.SpineComponent['renderer']>;
   options: spec.PluginSpineOption;
 
-  @serialize()
   resource: SpineResource;
-  @serialize()
   cache: SpineDataCache;
 
   private content: SlotGroup | null;
@@ -120,8 +122,25 @@ export class SpineComponent extends RendererComponent implements Maskable {
     super(engine);
   }
 
-  override fromData (data: spec.SpineComponent) {
+  override fromData (data: SpineComponentData) {
     super.fromData(data);
+    if (data.resource !== undefined) {
+      this.resource = {
+        ...data.resource,
+        atlas: {
+          ...data.resource.atlas,
+          bins: this.findObject<BinaryAsset>(data.resource.atlas.bins),
+        },
+        skeleton: {
+          ...data.resource.skeleton,
+          bins: this.findObject<BinaryAsset>(data.resource.skeleton.bins),
+        },
+        images: data.resource.images.map(image => this.findObject<Texture>(image)),
+      };
+    }
+    if (data.cache !== undefined) {
+      this.cache = { ...data.cache };
+    }
     this.options = data.options;
     this.rendererOptions = {
       renderMode: spec.RenderMode.MESH,
@@ -129,9 +148,6 @@ export class SpineComponent extends RendererComponent implements Maskable {
     };
     this.item.getHitTestParams = this.getHitTestParams.bind(this);
 
-    if (data.mask) {
-      this.maskManager.setMaskOptions(this.engine, data.mask);
-    }
     // 兼容编辑器逻辑
     if (!this.resource || !Object.keys(this.resource).length) {
       return;
@@ -174,7 +190,6 @@ export class SpineComponent extends RendererComponent implements Maskable {
     this.state.apply(this.skeleton);
     this.onUpdate(0);
     this.resize();
-    this.materials = this.content?.meshGroups.map(mg => mg.mesh.material) ?? [];
   }
 
   override onUpdate (dt: number) {
@@ -187,6 +202,10 @@ export class SpineComponent extends RendererComponent implements Maskable {
     this.skeleton.updateWorldTransform(Physics.update);
     if (this.content) {
       this.content.update();
+      this.materials.length = this.content.meshGroups.length;
+      for (let i = 0; i < this.materials.length; i++) {
+        this.materials[i] = this.content.meshGroups[i].mesh.material;
+      }
     }
   }
 
@@ -195,14 +214,8 @@ export class SpineComponent extends RendererComponent implements Maskable {
       return;
     }
 
-    this.maskManager.drawStencilMask(renderer, this);
-
-    for (let i = 0; i < this.content.meshGroups.length; i++) {
-      const material = this.content.meshGroups[i].mesh.material;
-
-      material.setVector2('_Size', new Vector2(this.startSize * this.scaleFactor, this.startSize * this.scaleFactor));
-    }
-
+    this.updateMaterialSize();
+    this.maskProcessor.applyMasks(renderer, this);
     this.content.render(renderer);
   }
 
@@ -214,6 +227,7 @@ export class SpineComponent extends RendererComponent implements Maskable {
       return;
     }
 
+    this.updateMaterialSize();
     const worldMatrix = this.content.transform.getWorldMatrix();
 
     this.content.meshGroups.forEach(spineMesh => {
@@ -221,8 +235,16 @@ export class SpineComponent extends RendererComponent implements Maskable {
 
       mesh.worldMatrix = worldMatrix;
 
-      this.maskManager.drawGeometryMask(this.engine.renderer, mesh.geometry, worldMatrix, mesh.material, maskRef);
+      this.maskProcessor.drawStencilGeometry(this.engine.renderer, mesh.geometry, worldMatrix, mesh.material, maskRef);
     });
+  }
+
+  private updateMaterialSize (): void {
+    const size = this.startSize * this.scaleFactor;
+
+    for (const spineMesh of this.content?.meshGroups ?? []) {
+      spineMesh.mesh.material.setVector2('_Size', new Vector2(size, size));
+    }
   }
 
   override onDestroy () {
@@ -274,68 +296,43 @@ export class SpineComponent extends RendererComponent implements Maskable {
     });
   }
 
-  /**
-   * 返回当前 AABB 包围盒对应的三角形顶点数组
-   * @returns
-   */
-  getBoundingBox (): BoundingBoxTriangle {
+  override getBoundingBox (out = new Box3()): math.Box3 {
     const bounds = this.getBounds();
-    const res: BoundingBoxTriangle = {
-      type: HitTestType.triangle,
-      area: [],
-    };
+    const scale = this.startSize * this.scaleFactor;
 
-    if (!bounds) {
-      return res;
+    if (!bounds || !Number.isFinite(scale) || bounds.width < 0 || bounds.height < 0) {
+      return out.makeEmpty();
     }
     const { x, y, width, height } = bounds;
-    const wm = this.transform.getWorldMatrix();
-    const centerX = x + width / 2;
-    const centerY = y + height / 2;
-    const p0 = new Vector3(centerX - width / 2, centerY - height / 2, 0);
-    const p1 = new Vector3(centerX + width / 2, centerY - height / 2, 0);
-    const p2 = new Vector3(centerX + width / 2, centerY + height / 2, 0);
-    const p3 = new Vector3(centerX - width / 2, centerY + height / 2, 0);
 
-    // TODO: 优化 Spine 初始大小逻辑
-    const startSizeScaleFactor = this.startSize * this.scaleFactor;
-
-    p0.multiply(startSizeScaleFactor);
-    p1.multiply(startSizeScaleFactor);
-    p2.multiply(startSizeScaleFactor);
-    p3.multiply(startSizeScaleFactor);
-
-    wm.projectPoint(p0);
-    wm.projectPoint(p1);
-    wm.projectPoint(p2);
-    wm.projectPoint(p3);
-
-    res.area = [
-      { p0, p1, p2 },
-      { p0: p0, p1: p2, p2: p3 },
-    ];
-
-    return res;
+    return out.setFromCenterAndSize(
+      new Vector3((x + width / 2) * scale, (y + height / 2) * scale, 0),
+      new Vector3(width * Math.abs(scale), height * Math.abs(scale), 0),
+    );
   }
 
   getHitTestParams (force?: boolean): HitTestTriangleParams | void {
-    const box = this.getBoundingBox();
-    const env = this.engine.env;
-
-    if (!box.area.length) {
+    if (!force || this.engine.env !== PLAYER_OPTIONS_ENV_EDITOR) {
       return;
     }
+    const box = this.getBoundingBox();
 
-    // 包围盒的碰撞检测 只在编辑器用
-    if (force && env === PLAYER_OPTIONS_ENV_EDITOR) {
-      return {
-        type: HitTestType.triangle,
-        triangles: box.area,
-        clipMasks:this.frameClipMasks,
-        backfaceCulling: false,
-        behavior: spec.InteractBehavior.NOTIFY,
-      };
+    if (box.isEmpty()) {
+      return;
     }
+    const wm = this.transform.getWorldMatrix();
+    const p0 = wm.transformPoint(box.min.clone());
+    const p1 = wm.transformPoint(new Vector3(box.max.x, box.min.y, 0));
+    const p2 = wm.transformPoint(box.max.clone());
+    const p3 = wm.transformPoint(new Vector3(box.min.x, box.max.y, 0));
+
+    return {
+      type: HitTestType.triangle,
+      triangles: [{ p0, p1, p2 }, { p0, p1: p2, p2: p3 }],
+      clipMasks: this.frameClipMasks,
+      backfaceCulling: false,
+      behavior: spec.InteractBehavior.NOTIFY,
+    };
   }
 
   /**

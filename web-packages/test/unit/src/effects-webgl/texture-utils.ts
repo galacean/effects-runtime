@@ -364,8 +364,7 @@ const compressedTextureFunctions = new Map([
  * Gets the number of bytes per element for a given internalFormat / type
  * @param {number} internalFormat The internalFormat parameter from texImage2D etc..
  * @param {number} type The type parameter for texImage2D etc..
- * @return {number} the number of bytes per element for the given internalFormat, type combo
- * @memberOf module:twgl/textures
+ * @returns {number} the number of bytes per element for the given internalFormat, type combo
  */
 export function getBytesPerElementForInternalFormat (internalFormat, type) {
   const info = getTextureInternalFormatInfo(internalFormat);
@@ -431,7 +430,9 @@ export function getTextureGPUInfo (texture, texOptions) {
       }
     });
   } else {
-    gpuInfo[3].push([texture.width, texture.height]);
+    const gpuTexture = texture.getGPUTexture();
+
+    gpuInfo[3].push([gpuTexture.width, gpuTexture.height]);
   }
 
   return gpuInfo;

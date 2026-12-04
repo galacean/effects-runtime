@@ -1,50 +1,57 @@
-import type { DataBuffer, Geometry, VertexBuffer } from '@galacean/effects-core';
-import { getBytesPerElement } from '@galacean/effects-core';
+import type { GPUBuffer, Engine, Geometry, VertexBuffer } from '@galacean/effects-core';
 import * as THREE from 'three';
-import type { ThreeDataBuffer } from './three-data-buffer';
+import type { GPUBufferThree } from './gpu-buffer-three';
 
 interface ThreeGeometryCache {
-  vertexBuffers: Record<string, VertexBuffer>,
-  indexBuffer?: DataBuffer,
+  vertexBuffers: Readonly<Record<string, VertexBuffer>>,
+  indexBuffer?: GPUBuffer,
   instanced: boolean,
   resource: THREE.BufferGeometry,
 }
 
-const geometryCache = new WeakMap<Geometry, ThreeGeometryCache>();
+const geometryCaches = new WeakMap<Engine, Map<Geometry, ThreeGeometryCache>>();
 
 export function getThreeGeometry (source: Geometry): THREE.BufferGeometry {
   source.flush();
+  let geometryCache = geometryCaches.get(source.engine);
+
+  if (!geometryCache) {
+    geometryCache = new Map();
+    geometryCaches.set(source.engine, geometryCache);
+  }
   let cache = geometryCache.get(source);
-  const attributeNames = source.getAttributeNames();
+  const vertexBuffers = source.getVertexBuffers();
   const indexBuffer = source.getIndexBuffer();
   const instanced = source.instanceCount > 0;
 
-  if (!cache || !isCacheValid(source, cache, attributeNames, indexBuffer, instanced)) {
-    cache?.resource.dispose();
+  if (!cache || !isCacheValid(cache, vertexBuffers, indexBuffer, instanced)) {
+    if (cache) {
+      cache.resource.dispose();
+    }
     const geometry = instanced
       ? new THREE.InstancedBufferGeometry()
       : new THREE.BufferGeometry();
-    const vertexBuffers: Record<string, VertexBuffer> = {};
 
     geometry.name = source.name;
-    attributeNames.forEach(name => {
-      const vertexBuffer = source.getVertexBuffer(name);
-      const dataBuffer = vertexBuffer?.getBuffer() as ThreeDataBuffer | undefined;
-      const nativeBuffer = dataBuffer?.resource;
+    Object.keys(vertexBuffers).forEach(name => {
+      const view = vertexBuffers[name];
+      const nativeBuffer = (view.buffer as GPUBufferThree).getVertexResource(view);
 
-      if (!vertexBuffer || !(nativeBuffer instanceof THREE.InterleavedBuffer)) {
+      if (!nativeBuffer) {
         return;
       }
-      vertexBuffers[name] = vertexBuffer;
+      const bytesPerElement = (nativeBuffer.array as unknown as { BYTES_PER_ELEMENT: number }).BYTES_PER_ELEMENT;
+
+      // Three.js expresses stride and offset in backing-array elements.
       geometry.setAttribute(name, new THREE.InterleavedBufferAttribute(
         nativeBuffer,
-        vertexBuffer.getSize(),
-        vertexBuffer.byteOffset / (nativeBuffer.array as unknown as { BYTES_PER_ELEMENT: number }).BYTES_PER_ELEMENT,
-        vertexBuffer.normalized,
+        view.size,
+        view.byteOffset / bytesPerElement,
+        view.normalized,
       ));
     });
-    const indexDataBuffer = indexBuffer as ThreeDataBuffer | undefined;
-    const nativeIndex = indexDataBuffer?.resource;
+    const indexGPUBuffer = indexBuffer as GPUBufferThree | undefined;
+    const nativeIndex = indexGPUBuffer?.resource;
 
     if (nativeIndex instanceof THREE.BufferAttribute) {
       geometry.setIndex(nativeIndex);
@@ -55,8 +62,8 @@ export function getThreeGeometry (source: Geometry): THREE.BufferGeometry {
   if (cache.resource instanceof THREE.InstancedBufferGeometry) {
     cache.resource.instanceCount = source.instanceCount;
   }
-  const drawStart = source.getIndexBuffer()
-    ? source.getDrawStart() / getBytesPerElement(source.getIndexType())
+  const drawStart = indexBuffer
+    ? source.getDrawStart() / (indexBuffer.is32Bits ? Uint32Array.BYTES_PER_ELEMENT : Uint16Array.BYTES_PER_ELEMENT)
     : source.getDrawStart();
 
   cache.resource.setDrawRange(drawStart, source.getDrawCount());
@@ -65,24 +72,36 @@ export function getThreeGeometry (source: Geometry): THREE.BufferGeometry {
 }
 
 function isCacheValid (
-  source: Geometry,
   cache: ThreeGeometryCache,
-  attributeNames: string[],
-  indexBuffer: DataBuffer | undefined,
+  vertexBuffers: Readonly<Record<string, VertexBuffer>>,
+  indexBuffer: GPUBuffer | undefined,
   instanced: boolean,
 ): boolean {
   if (cache.indexBuffer !== indexBuffer
+    || cache.resource.index !== ((indexBuffer as GPUBufferThree | undefined)?.resource ?? null)
     || cache.instanced !== instanced
-    || Object.keys(cache.vertexBuffers).length !== attributeNames.length) {
+    || cache.vertexBuffers !== vertexBuffers) {
     return false;
   }
 
-  return attributeNames.every(name => cache.vertexBuffers[name] === source.getVertexBuffer(name));
+  return Object.keys(vertexBuffers).every(name => {
+    const view = vertexBuffers[name];
+    const nativeBuffer = (view.buffer as GPUBufferThree).getVertexResource(view);
+    const attribute = cache.resource.getAttribute(name);
+
+    if (!nativeBuffer) {
+      return attribute === undefined;
+    }
+
+    return attribute instanceof THREE.InterleavedBufferAttribute
+      && attribute.data === nativeBuffer;
+  });
 }
 
-export function disposeThreeGeometry (source: Geometry): void {
-  const cache = geometryCache.get(source);
+/** Releases only the native geometries created for this display object's engine. */
+export function disposeThreeGeometries (engine: Engine): void {
+  const geometryCache = geometryCaches.get(engine);
 
-  cache?.resource.dispose();
-  geometryCache.delete(source);
+  geometryCache?.forEach(cache => cache.resource.dispose());
+  geometryCaches.delete(engine);
 }

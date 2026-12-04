@@ -4,8 +4,9 @@ import { Quaternion } from '@galacean/effects-math/es/core/quaternion';
 import { Vector2 } from '@galacean/effects-math/es/core/vector2';
 import { Vector3 } from '@galacean/effects-math/es/core/vector3';
 import * as spec from '@galacean/effects-specification';
+import type { Asset } from './asset';
 import type { Component } from './components';
-import { EffectComponent, RendererComponent } from './components';
+import { CompositionComponent, EffectComponent, RendererComponent } from './components';
 import type { Composition, CompositionHitTestOptions } from './composition';
 import { HELP_LINK } from './constants';
 import { effectsClass } from './decorators';
@@ -13,15 +14,18 @@ import { EffectsObject } from './effects-object';
 import type { Engine } from './engine';
 import type { EventEmitterListener, EventEmitterOptions, ItemEvent } from './events';
 import { EventEmitter } from './events';
+import { SceneLoader } from './scene-loader';
+import type { Scene } from './scene';
 import type { Maskable } from './material';
 import type {
   BoundingBoxData, HitTestBoxParams, HitTestCustomParams, HitTestSphereParams,
   HitTestTriangleParams, Region,
 } from './plugins';
 import { HitTestType } from './plugins';
+import { Texture } from './texture';
 import { Transform } from './transform';
 import type { Constructor, Disposable } from './utils';
-import { generateGUID, removeItem } from './utils';
+import { removeItem } from './utils';
 
 /**
  * VFX 元素，包含元素的变换、组件、子元素等信息。
@@ -61,7 +65,7 @@ export class VFXItem extends EffectsObject implements Disposable {
    */
   name: string;
   /**
-   * 元素 id 唯一
+   * 元素在文件中的 ID
    * @deprecated 2.7.0 Please use `getInstanceId` instead
    */
   id: string;
@@ -86,6 +90,9 @@ export class VFXItem extends EffectsObject implements Disposable {
    * @internal
    */
   isManuallySetRenderOrder = false;
+  /** @internal Assets owned by this item hierarchy. */
+  sceneAssets?: Set<Asset>;
+  sourceScene?: Scene;
   /**
    * 元素是否激活
    */
@@ -98,9 +105,9 @@ export class VFXItem extends EffectsObject implements Disposable {
   private isEnabled = false;
   private eventProcessor: EventEmitter<ItemEvent> = new EventEmitter();
   private _composition: Composition | null;
+  private disposed = false;
 
   /**
-   *
    * @param item
    * @returns
    */
@@ -109,7 +116,6 @@ export class VFXItem extends EffectsObject implements Disposable {
   }
 
   /**
-   *
    * @param item
    * @returns
    */
@@ -118,7 +124,6 @@ export class VFXItem extends EffectsObject implements Disposable {
   }
 
   /**
-   *
    * @param item
    * @returns
    */
@@ -127,7 +132,6 @@ export class VFXItem extends EffectsObject implements Disposable {
   }
 
   /**
-   *
    * @param item
    * @returns
    */
@@ -136,7 +140,6 @@ export class VFXItem extends EffectsObject implements Disposable {
   }
 
   /**
-   *
    * @param item
    * @returns
    */
@@ -145,7 +148,6 @@ export class VFXItem extends EffectsObject implements Disposable {
   }
 
   /**
-   *
    * @param item
    * @returns
    */
@@ -154,7 +156,6 @@ export class VFXItem extends EffectsObject implements Disposable {
   }
 
   /**
-   *
    * @param ancestorCandidate
    * @param descendantCandidate
    * @returns
@@ -176,7 +177,6 @@ export class VFXItem extends EffectsObject implements Disposable {
   }
 
   /**
-   *
    * @param engine
    * @param props
    */
@@ -203,12 +203,36 @@ export class VFXItem extends EffectsObject implements Disposable {
   /**
    * 设置元素的合成
    */
-  set composition (value: Composition) {
-    this._composition = value;
+  set composition (value: Composition | null) {
+    if (this._composition === value) {
+      return;
+    }
+    this.disableInHierarchy();
+    this.setCompositionInHierarchy(value);
+    this.enableInHierarchy();
+  }
 
+  private setCompositionInHierarchy (value: Composition | null) {
+    this._composition = value;
     for (const child of this.children) {
-      if (!child.composition) {
-        child.composition = value;
+      child.setCompositionInHierarchy(value);
+    }
+  }
+
+  private disableInHierarchy () {
+    for (const child of this.children.slice()) {
+      child.disableInHierarchy();
+    }
+    if (this.isEnabled) {
+      this.onDisable();
+    }
+  }
+
+  private enableInHierarchy () {
+    this.onActiveChanged();
+    for (const child of this.children.slice()) {
+      if (child.parent === this) {
+        child.enableInHierarchy();
       }
     }
   }
@@ -326,7 +350,6 @@ export class VFXItem extends EffectsObject implements Disposable {
   addComponent<T extends Component> (classConstructor: Constructor<T>): T {
     const newComponent = new classConstructor(this.engine);
 
-    this.components.push(newComponent);
     newComponent.setVFXItem(this);
 
     return newComponent;
@@ -376,37 +399,42 @@ export class VFXItem extends EffectsObject implements Disposable {
     return results;
   }
 
-  setParent (vfxItem: VFXItem) {
-    if (vfxItem === this || this.parent === vfxItem) {
+  setParent (vfxItem: VFXItem | null) {
+    if (this.disposed || vfxItem?.disposed || vfxItem === this || this.parent === (vfxItem ?? undefined)) {
       return;
     }
 
+    const previousComposition = this.composition;
+
+    // Composition roots own their scene; other items inherit their parent's scene.
+    const composition = previousComposition?.root === this ? previousComposition : vfxItem?.composition ?? null;
+
+    if (composition !== previousComposition) {
+      this.disableInHierarchy();
+    }
     if (this.parent) {
       removeItem(this.parent.children, this);
     }
-
-    this.parent = vfxItem;
-    this.transform.parentTransform = vfxItem.transform;
-    vfxItem.children.push(this);
-
-    if (!this.composition && vfxItem.composition) {
-      this.composition = vfxItem.composition;
-    }
-
+    this.parent = vfxItem ?? undefined;
+    this.transform.parentTransform = vfxItem?.transform ?? null;
+    vfxItem?.children.push(this);
+    this.setCompositionInHierarchy(composition);
     this.onParentChanged();
 
-    if (!this.isDuringPlay && vfxItem.isDuringPlay) {
-      this.awake();
+    if (!this.isDuringPlay && vfxItem?.isDuringPlay) {
+      this.initializeHierarchy();
       this.beginPlay();
+    } else if (composition !== previousComposition) {
+      this.enableInHierarchy();
     }
   }
 
   /**
    * 通过指定 r、g、b、a 值设置元素的颜色
-   * @param {number} r
-   * @param {number} g
-   * @param {number} b
-   * @param {number} a
+   * @param r - 红色分量
+   * @param g - 绿色分量
+   * @param b - 蓝色分量
+   * @param a - Alpha 分量
    * @internal
    * @deprecated 2.6.0 Please use `Component.setColor` instead
    */
@@ -423,7 +451,7 @@ export class VFXItem extends EffectsObject implements Disposable {
   }
 
   /**
-   * 激活或停用 VFXItem
+   * 激活或停用当前 VFXItem，不传播到子节点。
    */
   setActive (value: boolean) {
     if (this.active !== !!value) {
@@ -432,9 +460,7 @@ export class VFXItem extends EffectsObject implements Disposable {
     }
   }
 
-  /**
-   * 当前 VFXItem 是否激活
-   */
+  /** 当前 VFXItem 自身是否激活。 */
   get isActive () {
     return this.active;
   }
@@ -637,8 +663,8 @@ export class VFXItem extends EffectsObject implements Disposable {
           }
         } else if (hitParams.type === HitTestType.box) {
           const { center, size } = hitParams;
-          const boxMin = center.clone().addScaledVector(size, 0.5);
-          const boxMax = center.clone().addScaledVector(size, -0.5);
+          const boxMin = center.clone().addScaledVector(size, -0.5);
+          const boxMax = center.clone().addScaledVector(size, 0.5);
 
           if (ray.intersectBox({ min: boxMin, max: boxMax }, intersectPoint)) {
             success = true;
@@ -697,8 +723,8 @@ export class VFXItem extends EffectsObject implements Disposable {
       }
     }
 
-    // 3. composition 元素：子元素命中时，将自身也加入结果（根元素除外）
-    if (VFXItem.isComposition(this) && hitTestSuccess && this !== this.composition?.sceneRoot) {
+    // 3. 预合成元素：子元素命中时，将自身也加入结果（根元素除外）
+    if (this.getComponent(CompositionComponent) && hitTestSuccess && this !== this.composition?.sceneRoot) {
       regions.push({
         id: this.getInstanceId(),
         name: this.name,
@@ -754,96 +780,158 @@ export class VFXItem extends EffectsObject implements Disposable {
    * @returns 复制的新 VFXItem
    */
   duplicate () {
-    const previousObjectIDMap: Map<EffectsObject, string> = new Map();
+    const definition = this.definition as spec.VFXItemData;
 
-    this.gatherPreviousObjectID(previousObjectIDMap);
-    // 重新设置当前元素和组件的 ID 以及子元素和子元素组件的 ID，避免实例化新的对象时产生碰撞
-    this.refreshGUIDRecursive();
-    const newItem = this.engine.findObject<VFXItem>({ id: this.definition.id });
+    if (definition.id == null) {
+      throw new Error('Cannot duplicate an item without serialized data.');
+    }
+    const sceneRoot = this.composition?.sceneRoot;
+    const newItem = SceneLoader.instantiateItem(definition, this.engine, sceneRoot, this.sourceScene);
 
-    newItem.refreshGUIDRecursive();
-    this.refreshGUIDRecursive(previousObjectIDMap);
-
-    if (this.composition) {
-      newItem.setParent(this.composition.sceneRoot);
+    if (sceneRoot) {
+      newItem.setParent(sceneRoot);
     }
 
     return newItem;
+  }
+
+  /** @internal Finish loading the assets this item will dispose with its hierarchy. */
+  addSceneAssets (assets: Iterable<Asset>): void {
+    for (const asset of assets) {
+      if (asset instanceof Texture) {
+        asset.initialize();
+      }
+      this.sceneAssets ??= new Set<Asset>();
+      this.sceneAssets.add(asset);
+    }
   }
 
   /**
    * @internal
    */
   beginPlay () {
-    this.isDuringPlay = true;
-
-    if (this.composition && this.active && !this.isEnabled) {
-      this.onEnable();
+    if (this.disposed || this.isDuringPlay) {
+      return;
     }
-
-    for (const child of this.children) {
-      if (!child.isDuringPlay) {
+    this.isDuringPlay = true;
+    this.onBeginPlay();
+    for (const component of this.components.slice()) {
+      if (!component.isDuringPlay && this.components.includes(component)) {
+        component.beginPlay();
+      }
+    }
+    for (const child of this.children.slice()) {
+      if (child.parent === this) {
         child.beginPlay();
       }
     }
-  }
-
-  /**
-   * @internal
-   */
-  awake () {
-    for (const component of this.components) {
-      if (!component.isAwakeCalled) {
-        component.onAwake();
-        component.isAwakeCalled = true;
-      }
-    }
-    for (const child of this.children) {
-      child.awake();
+    if (this.isActive && this.composition) {
+      this.onEnable();
     }
   }
 
-  /**
-   * @internal
-   */
-  onActiveChanged () {
-    if (!this.isDuringPlay || !this.composition) {
+  /** Initializes this item without initializing its components or descendants. @internal */
+  initialize () {
+    if (this.parent && this.composition?.root !== this) {
+      this._composition = this.parent.composition;
+    }
+    if (!this.isRegistered) {
+      this.registerObject();
+    }
+  }
+
+  /** Initializes this item, its components, and then its child hierarchies. @internal */
+  initializeHierarchy () {
+    if (this.disposed) {
       return;
     }
-
-    if (this.active) {
-      if (!this.isEnabled) {
-        this.onEnable();
+    this.initialize();
+    for (const component of this.components.slice()) {
+      if (component.item === this && this.components.includes(component)) {
+        component.initialize();
       }
-    } else if (this.isEnabled) {
-      this.onDisable();
+    }
+    for (const child of this.children.slice()) {
+      if (child.parent === this) {
+        child.initializeHierarchy();
+      }
     }
   }
 
-  /**
-   * @internal
-   */
-  onEnable () {
-    this.isEnabled = true;
-    for (const component of this.components) {
-      if (component.enabled && !component.isStartCalled) {
-        component.onStart();
-        component.isStartCalled = true;
+  /** Called after entering play, before attached components and children enter play. */
+  onBeginPlay () {
+    // OVERRIDE
+  }
+
+  /** Called after this item's component Destroy callbacks, before leaving play. */
+  onEndPlay () {
+    // OVERRIDE
+  }
+
+  /** @internal */
+  endPlay () {
+    if (!this.isDuringPlay) {
+      return;
+    }
+    if (this.isActive && this.composition) {
+      this.onDisable();
+    }
+    for (const component of this.components.slice()) {
+      if (component.isAwakeCalled) {
+        component.isAwakeCalled = false;
+        component.onDestroy();
       }
     }
-    for (const component of this.components) {
-      if (component.enabled && !component.isEnableCalled) {
+    this.onEndPlay();
+    this.isDuringPlay = false;
+    for (const child of this.children.slice()) {
+      if (child.parent === this && child.isDuringPlay) {
+        child.endPlay();
+      }
+    }
+    for (const component of this.components.slice()) {
+      if (component.isDuringPlay) {
+        component.endPlay();
+      }
+    }
+    if (this.isRegistered) {
+      this.unregisterObject();
+    }
+  }
+
+  /** @internal */
+  onActiveChanged () {
+    if (this.isDuringPlay && this.composition) {
+      if (this.isActive) {
+        this.onEnable();
+      } else if (this.isEnabled) {
+        this.onDisable();
+      }
+    }
+  }
+
+  /** @internal */
+  onEnable () {
+    if (this.isEnabled || !this.isDuringPlay || !this.isActive || !this.composition) {
+      return;
+    }
+    this.isEnabled = true;
+    for (const component of this.components.slice()) {
+      if (component.item === this && component.enabled && !component.isStartCalled) {
+        component.start();
+      }
+    }
+    for (const component of this.components.slice()) {
+      if (component.item === this && component.enabled && !component.isEnableCalled) {
         component.enable();
       }
     }
   }
 
-  /**
-   * @internal
-   */
+  /** @internal */
   onDisable () {
     this.isEnabled = false;
-    for (const component of this.components) {
+    for (const component of this.components.slice().reverse()) {
       if (component.enabled && component.isEnableCalled) {
         component.disable();
       }
@@ -881,27 +969,15 @@ export class VFXItem extends EffectsObject implements Disposable {
     super.fromData(data);
     const {
       id, name, parentId, endBehavior, transform,
-      duration = 0, visible = true,
+      duration = 0,
     } = data;
 
+    // type 仅作为元数据赋给实例属性，保留给编辑器和用户代码使用，运行时不再读取
     this.type = data.type;
     this.props = data;
     this.id = id.toString(); // TODO 老数据 id 是 number，需要转换
     this.parentId = parentId;
-    this.components.length = 0;
 
-    if (VFXItem.isComposition(this)) {
-      const refId = (this.definition as spec.CompositionItem).content.options.refId;
-      const compositionData = this.engine.findEffectsObjectData(refId) as unknown as spec.CompositionData;
-
-      if (!compositionData) {
-        throw new Error(`Referenced precomposition with Id: ${refId} does not exist.`);
-      }
-
-      this.instantiatePreComposition(compositionData);
-    }
-
-    // 在预合成实例化后赋值，覆盖预合成的属性值
     this.name = name;
     this.duration = duration;
     this.endBehavior = endBehavior;
@@ -913,37 +989,35 @@ export class VFXItem extends EffectsObject implements Disposable {
     this.transform.name = this.name;
     this.transform.engine = this.engine;
 
-    if (!data.content) {
-      data.content = { options: {} };
-    }
-
     if (duration < 0) {
       throw new Error(`Item duration can't be less than 0, see ${HELP_LINK['Item duration can\'t be less than 0']}.`);
     }
 
-    if (data.components) {
-      for (const componentPath of data.components) {
-        const component = this.engine.findObject<Component>(componentPath);
+    const root = this.engine.effectsObjectServer.deserializationContext?.root;
 
-        this.components.push(component);
+    // The caller mounts the hierarchy root after its data has been read.
+    if (root && root !== this && this.findObject({ id }, VFXItem) === this) {
+      const parent = parentId === undefined ? root : this.findObject({ id: parentId }, VFXItem);
+
+      if (parent && parent !== this && this.parent !== parent) {
+        if (this.parent) {
+          removeItem(this.parent.children, this);
+        }
+        this.parent = parent;
+        parent.children.push(this);
+        this._composition = parent.composition ?? null;
+        this.transform.parentTransform = parent.transform;
+        this.onParentChanged();
       }
     }
-
-    for (const child of data.children ?? []) {
-      const childItem = this.engine.findObject<VFXItem>(child);
-
-      childItem.setParent(this);
-    }
-
-    this.setVisible(visible);
   }
 
   override toData (): void {
-    this.definition.id = this.guid;
+    this.definition.id ??= this.id ?? this.guid;
     this.definition.transform = this.transform.toData();
     this.definition.dataType = spec.DataType.VFXItemData;
     if (this.parent?.name !== 'sceneRoot') {
-      this.definition.parentId = this.parent?.guid;
+      this.definition.parentId = this.parent?.definition.id ?? this.parent?.getInstanceId();
     }
 
     // TODO 统一 sprite 等其他组件的序列化逻辑
@@ -962,104 +1036,35 @@ export class VFXItem extends EffectsObject implements Disposable {
    * 销毁元素
    */
   override dispose (): void {
-    if (this.composition) {
-      this.composition.destroyItem(this);
+    if (this.disposed) {
+      return;
     }
-
-    // component.dispose() removes itself from this.components. Use a snapshot
-    // so Engine.root components are also disposed even without a Composition.
+    this.disposed = true;
+    if (this.isDuringPlay) {
+      this.endPlay();
+    } else if (this.isEnabled) {
+      this.onDisable();
+    }
+    this.composition?.destroyItem(this);
+    for (const child of this.children.slice()) {
+      child.dispose();
+    }
     for (const component of this.components.slice()) {
       component.dispose();
     }
+    this.sceneAssets?.forEach(asset => asset.dispose());
+    this.sceneAssets = undefined;
+    this.sourceScene = undefined;
+    this.children = [];
     this.components = [];
     this._composition = null;
     this.transform.setValid(false);
-
-    this.resetChildrenParent();
-
-    super.dispose();
-  }
-
-  private resetChildrenParent () {
-    // GE 父元素销毁子元素继承逻辑
-    // 如果有父对象，销毁时子对象继承父对象。
-    for (const child of this.children) {
-      if (this.parent) {
-        child.setParent(this.parent);
-      }
-    }
-
     if (this.parent) {
-      removeItem(this.parent?.children, this);
+      removeItem(this.parent.children, this);
     }
-  }
-
-  /**
-   * @internal
-   */
-  instantiatePreComposition (compositionData: spec.CompositionData, refreshId = true) {
-    this.name = compositionData.name;
-    this.duration = compositionData.duration;
-    this.endBehavior = compositionData.endBehavior;
-
-    const prevInstanceId = this.getInstanceId();
-
-    // Set the current preComposition item id to the referenced composition id to prevent the composition component from not finding the correct item
-    this.setInstanceId(compositionData.id);
-
-    for (const componentPath of compositionData.components) {
-      const component = this.engine.findObject<Component>(componentPath);
-
-      component.item = this;
-      this.components.push(component);
-    }
-
-    for (const child of compositionData.children ?? []) {
-      const childItem = this.engine.findObject<VFXItem>(child);
-
-      childItem.setParent(this);
-    }
-
-    if (refreshId) {
-      for (const component of this.components) {
-        component.setInstanceId(generateGUID());
-      }
-
-      for (const child of this.children) {
-        child.refreshGUIDRecursive();
-      }
-    }
-
-    this.setInstanceId(prevInstanceId);
-  }
-
-  /**
-   * @internal
-   */
-  refreshGUIDRecursive (previousObjectIDMap?: Map<EffectsObject, string>) {
-    const itemGUID = previousObjectIDMap?.get(this) ?? generateGUID();
-
-    this.setInstanceId(itemGUID);
-    for (const component of this.components) {
-      const componentGUID = previousObjectIDMap?.get(component) ?? generateGUID();
-
-      component.setInstanceId(componentGUID);
-    }
-
-    for (const child of this.children) {
-      child.refreshGUIDRecursive(previousObjectIDMap);
-    }
-  }
-
-  private gatherPreviousObjectID (previousObjectIDMap: Map<EffectsObject, string>) {
-    previousObjectIDMap.set(this, this.getInstanceId());
-    for (const component of this.components) {
-      previousObjectIDMap.set(component, component.getInstanceId());
-    }
-
-    for (const child of this.children) {
-      child.gatherPreviousObjectID(previousObjectIDMap);
-    }
+    this.parent = undefined;
+    this.transform.parentTransform = null;
+    super.dispose();
   }
 
   private getDescendantsInternal (

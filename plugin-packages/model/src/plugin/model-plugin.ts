@@ -1,15 +1,15 @@
 import type { Scene, SceneLoadOptions, Composition, Engine, Component } from '@galacean/effects';
 import {
   VFXItem, Plugin, spec, Behaviour, PLAYER_OPTIONS_ENV_EDITOR, effectsClass,
-  GLSLVersion, Geometry,
+  Geometry,
 } from '@galacean/effects';
 import {
   CompositionCache, PTransform, PSceneManager, PCoordinate, PBRShaderGUID,
-  UnlitShaderGUID, DEG2RAD, Matrix4, Vector3,
+  UnlitShaderGUID, DEG2RAD, Vector3,
 } from '../runtime';
-import { VFX_ITEM_TYPE_3D } from './const';
-import { ModelCameraComponent, ModelLightComponent, ModelMeshComponent } from './model-item';
+import { ModelLightComponent, ModelMeshComponent } from './model-item';
 import { fetchPBRShaderCode, fetchUnlitShaderCode, PluginHelper } from '../utility';
+import { SkyboxRendererFeature } from '../runtime/skybox-renderer-feature';
 
 /**
  * Model 插件类，负责支持播放器中的 3D 功能
@@ -20,6 +20,10 @@ export class ModelPlugin extends Plugin {
    */
   override name = 'model';
 
+  override onEngineCreated (engine: Engine): void {
+    engine.renderer.addRendererFeature(new SkyboxRendererFeature());
+  }
+
   override async onAssetsLoadStart (scene: Scene, options?: SceneLoadOptions | undefined): Promise<void> {
     await CompositionCache.loadStaticResources();
   }
@@ -29,31 +33,13 @@ export class ModelPlugin extends Plugin {
    * @param scene - 场景
    * @param options - 加载选项
    */
-  override onAssetsLoadFinish (scene: Scene, options: SceneLoadOptions, engine: Engine): void {
-    if (options.pluginData !== undefined) {
-      const keyList = [
-        'compatibleMode',
-        'renderSkybox',
-        'visBoundingBox',
-        'autoAdjustScene',
-        'enableDynamicSort',
-        'renderMode3D',
-        'renderMode3DUVGridSize',
-      ];
-      const pluginData = options.pluginData;
-
-      keyList.forEach(key => scene.storage[key] = pluginData[key]);
-    }
-    //
+  override onAssetsLoadFinish (scene: Scene, options: SceneLoadOptions): void {
     const runtimeEnv = options.env ?? '';
-
-    scene.storage['runtimeEnv'] = runtimeEnv;
     const compatibleMode = options.pluginData?.['compatibleMode'] ?? 'gltf';
 
     //
     PluginHelper.preprocessScene(scene, runtimeEnv, compatibleMode);
     // Add PBR and Unlit shader data
-    const isWebGL2 = engine.gpuCapability.level === 2;
     const pbrShaderCode = fetchPBRShaderCode();
     const unlitShaderCode = fetchUnlitShaderCode();
     const pbrShaderData: spec.ShaderData = {
@@ -62,8 +48,6 @@ export class ModelPlugin extends Plugin {
       dataType: spec.DataType.Shader,
       fragment: pbrShaderCode.fragmentShaderCode,
       vertex: pbrShaderCode.vertexShaderCode,
-      // @ts-expect-error
-      glslVersion: isWebGL2 ? GLSLVersion.GLSL3 : GLSLVersion.GLSL1,
     };
     const unlitShaderData: spec.ShaderData = {
       id: UnlitShaderGUID,
@@ -71,12 +55,12 @@ export class ModelPlugin extends Plugin {
       dataType: spec.DataType.Shader,
       fragment: unlitShaderCode.fragmentShaderCode,
       vertex: unlitShaderCode.vertexShaderCode,
-      // @ts-expect-error
-      glslVersion: isWebGL2 ? GLSLVersion.GLSL3 : GLSLVersion.GLSL1,
     };
 
-    engine.addEffectsObjectData(pbrShaderData);
-    engine.addEffectsObjectData(unlitShaderData);
+    const objectsDataCache = scene.objectsDataCache ??= new Map();
+
+    objectsDataCache.set(pbrShaderData.id, pbrShaderData);
+    objectsDataCache.set(unlitShaderData.id, unlitShaderData);
   }
 
   /**
@@ -84,7 +68,7 @@ export class ModelPlugin extends Plugin {
    * @param composition - 合成
    * @param scene - 场景
    */
-  override onCompositionCreated (composition: Composition, scene?: Scene): void {
+  override onCompositionCreating (composition: Composition, scene?: Scene): void {
     const props = {
       id: 'ModelPluginItem',
       name: 'ModelPluginItem',
@@ -93,10 +77,13 @@ export class ModelPlugin extends Plugin {
     } as unknown as spec.Item;
     const item = new VFXItem(composition.engine, props);
 
-    composition.addItem(item);
     const modelPluginComponent = item.addComponent(ModelPluginComponent);
 
-    modelPluginComponent.sceneParams = scene?.storage ?? {};
+    modelPluginComponent.sceneParams = scene ? {
+      ...scene.options.pluginData,
+      runtimeEnv: scene.options.env ?? '',
+    } : {};
+    composition.addItem(item);
   }
 }
 
@@ -141,7 +128,6 @@ export class ModelPluginComponent extends Behaviour {
   /**
    * 构造函数，创建场景管理器
    * @param engine - 引擎
-   * @param options - Mesh 参数
    */
   constructor (engine: Engine) {
     super(engine);
@@ -149,7 +135,7 @@ export class ModelPluginComponent extends Behaviour {
 
   override onAwake (): void {
     this.cache = new CompositionCache(this.engine);
-    this.cache.setup(false);
+    this.cache.setup();
     this.scene = new PSceneManager(this.engine);
     this.initial(this.sceneParams);
   }
@@ -182,25 +168,7 @@ export class ModelPluginComponent extends Behaviour {
       const offset = finalHeight / Math.tan(cameraFov * 0.5 * DEG2RAD);
       const position = center.clone().add(cameraDirection.clone().multiply(offset + newSize.z));
 
-      // 更新相机的位置，主要是composition的camera数据，以及camera item数据
       composition.camera.position = position;
-      composition.items?.forEach(item => {
-        if (item.type === VFX_ITEM_TYPE_3D) {
-          const component = item.getComponent(ModelCameraComponent);
-
-          if (component?.content) {
-            const worldMatrix = item.transform.parentTransform?.getWorldMatrix() || Matrix4.IDENTITY.clone();
-            const invWorldMatrix = worldMatrix.invert();
-            const newPosition = invWorldMatrix.transformPoint(position);
-
-            component.setTransform(newPosition);
-
-            // 正式版本不会走到这个流程，只在测试时使用
-            console.info(`Scene AABB [${sceneAABB.min.toArray()}], [${sceneAABB.max.toArray()}].`);
-            console.info(`Update camera position [${newPosition.toArray()}].`);
-          }
-        }
-      });
     }
 
     this.updateSceneCamera(composition);
@@ -256,7 +224,6 @@ export class ModelPluginComponent extends Behaviour {
    * 更新 SceneManager 中渲染用的相机，相机参数来自 composition.camera
    *
    * @param composition - 当前合成对象
-   * @param sceneManager - 当前合成对象绑定的 SceneManager
    */
   private updateSceneCamera (composition: Composition) {
     this.scene.updateDefaultCamera(composition.camera.getOptions(), composition.camera.getViewportMatrix());

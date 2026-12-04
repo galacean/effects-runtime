@@ -1,37 +1,34 @@
+import { ResourceData } from './resource-data';
 import type * as spec from '@galacean/effects-specification';
 import { Vector2 } from '@galacean/effects-math/es/core/vector2';
 import { Vector3 } from '@galacean/effects-math/es/core/vector3';
 import { GLSLVersion } from './shader';
 import { glContext } from '../gl';
 import { Material } from '../material';
-import { TextureLoadAction, type Texture } from '../texture';
 import { Geometry } from './geometry';
-import { VertexBuffer } from './vertex-buffer';
+import { VertexElementType } from './vertex-element-type';
 import { Mesh } from './mesh';
-import { getTextureSize } from './render-frame';
+import { getTextureSize } from './rendering-data';
+import type { RenderingData } from './rendering-data';
 import type { RenderPassDestroyOptions } from './render-pass';
-import { RenderTargetHandle, RenderPass } from './render-pass';
+import { RenderPass, RenderPassEvent } from './render-pass';
 import type { Renderer } from './renderer';
 import { colorGradingFrag, gaussianDownHFrag, gaussianDownVFrag, gaussianUpFrag, screenMeshVert, thresholdFrag } from '../shader';
-import { FilterMode, type Framebuffer, RenderTextureFormat } from './framebuffer';
+import { FilterMode, type GPUFramebuffer, RenderTextureFormat } from './gpu-framebuffer';
 
 // Bloom Pass - 包含阈值提取、高斯模糊（Down Sample 和 Up Sample）
 export class BloomPass extends RenderPass {
-  sceneTextureHandle: RenderTargetHandle;
-
   private readonly iterationCount: number;
   private thresholdMaterial: Material;
   private downSampleHMaterial: Material;
   private downSampleVMaterial: Material;
   private upSampleMaterial: Material;
-  private tempRTs: Framebuffer[] = [];
-  private thresholdRT: Framebuffer;
-  private mainTexture: Texture;
 
   constructor (renderer: Renderer, iterationCount = 4) {
     super(renderer);
     this.iterationCount = iterationCount;
-
+    this.renderPassEvent = RenderPassEvent.BeforeRenderingPostProcessing;
+    this.name = 'BloomPass';
     const engine = this.renderer.engine;
 
     // Threshold material
@@ -81,34 +78,35 @@ export class BloomPass extends RenderPass {
     this.upSampleMaterial.blending = false;
     this.upSampleMaterial.depthTest = false;
     this.upSampleMaterial.culling = false;
-
-    this.priority = 5000;
-    this.name = 'BloomPass';
   }
 
-  override configure (renderer: Renderer): void {
-    // 获取场景纹理用于 ToneMappingPass
-    this.mainTexture = renderer.getFramebuffer().getColorTextures()[0];
-    this.sceneTextureHandle.texture = this.mainTexture;
-  }
+  override execute (renderer: Renderer, data: RenderingData): void {
+    const resourceData = data.frameData.get(ResourceData);
 
-  override execute (renderer: Renderer): void {
-    const baseWidth = renderer.getWidth();
-    const baseHeight = renderer.getHeight();
+    if (!data.globalVolume?.bloom?.active) {
+      return;
+    }
+    const sceneColor = resourceData.cameraColor!;
+    const tempRTs: GPUFramebuffer[] = [];
+    const baseWidth = Math.max(1, sceneColor.getWidth());
+    const baseHeight = Math.max(1, sceneColor.getHeight());
+    const iterationCount = Math.max(1, Math.min(this.iterationCount, Math.floor(Math.log2(Math.min(baseWidth, baseHeight)))));
 
     // 1. Threshold pass - 提取高亮区域
-    const threshold = renderer.renderingData.currentFrame.globalVolume?.bloom?.threshold ?? 1.0;
+    const threshold = data.globalVolume?.bloom?.threshold ?? 1.0;
 
-    this.thresholdRT = renderer.getTemporaryRT('_BloomThreshold', baseWidth, baseHeight, 0, FilterMode.Linear, RenderTextureFormat.RGBAHalf);
+    const thresholdRT = renderer.getTemporaryRT('_BloomThreshold', baseWidth, baseHeight, 0, FilterMode.Linear, RenderTextureFormat.RGBAHalf);
+
     this.thresholdMaterial.setFloat('_Threshold', threshold);
-    renderer.blit(this.mainTexture, this.thresholdRT, this.thresholdMaterial);
+    renderer.blit(sceneColor, thresholdRT, this.thresholdMaterial);
 
-    let currentTexture = this.thresholdRT.getColorTextures()[0];
+    let currentRT = thresholdRT;
+    let currentTexture = currentRT.getColorTextures()[0];
 
     // 2. Down sample passes
-    for (let i = 0; i < this.iterationCount; i++) {
-      const downWidth = Math.floor(baseWidth / Math.pow(2, i + 1));
-      const downHeight = Math.floor(baseHeight / Math.pow(2, i + 1));
+    for (let i = 0; i < iterationCount; i++) {
+      const downWidth = Math.max(1, Math.floor(baseWidth / Math.pow(2, i + 1)));
+      const downHeight = Math.max(1, Math.floor(baseHeight / Math.pow(2, i + 1)));
 
       // Horizontal pass
       const tempH = renderer.getTemporaryRT(`_BloomDownH${i}`, downWidth, downHeight, 0, FilterMode.Linear, RenderTextureFormat.RGBAHalf);
@@ -124,45 +122,62 @@ export class BloomPass extends RenderPass {
 
       // 释放 H pass RT，保留 V pass RT 用于 up sample
       renderer.releaseTemporaryRT(tempH);
-      this.tempRTs.push(tempV);
-      currentTexture = tempV.getColorTextures()[0];
+      tempRTs.push(tempV);
+      currentRT = tempV;
+      currentTexture = currentRT.getColorTextures()[0];
     }
 
     // 释放 threshold RT
-    renderer.releaseTemporaryRT(this.thresholdRT);
+    renderer.releaseTemporaryRT(thresholdRT);
 
     // 3. Up sample passes
-    for (let i = this.iterationCount - 1; i > 0; i--) {
+    for (let i = iterationCount - 1; i > 0; i--) {
       const upWidth = Math.floor(baseWidth / Math.pow(2, i - 1));
       const upHeight = Math.floor(baseHeight / Math.pow(2, i - 1));
 
       const tempUp = renderer.getTemporaryRT(`_BloomUp${i}`, upWidth, upHeight, 0, FilterMode.Linear, RenderTextureFormat.RGBAHalf);
 
       // 获取下一层的 down sample 结果
-      const downSampleTexture = this.tempRTs[i - 1].getColorTextures()[0];
+      const downSampleTexture = tempRTs[i - 1].getColorTextures()[0];
 
       this.upSampleMaterial.setTexture('_GaussianDownTex', downSampleTexture);
       this.upSampleMaterial.setVector2('_GaussianDownTextureSize', getTextureSize(downSampleTexture));
       renderer.blit(currentTexture, tempUp, this.upSampleMaterial);
 
-      currentTexture = tempUp.getColorTextures()[0];
-      this.tempRTs.push(tempUp);
+      currentRT = tempUp;
+      currentTexture = currentRT.getColorTextures()[0];
+      tempRTs.push(tempUp);
     }
 
-    // 设置最终输出到当前 framebuffer
-    renderer.setFramebuffer(this.tempRTs[this.tempRTs.length - 1]);
+    // Keep the final output until camera cleanup so later passes can sample it.
+    resourceData.bloom = currentRT;
+    for (const rt of tempRTs) {
+      if (rt !== currentRT) {
+        renderer.releaseTemporaryRT(rt);
+      }
+    }
   }
 
-  override onCameraCleanup (renderer: Renderer): void {
-    // 释放所有临时 RT
-    for (let i = 0; i < this.tempRTs.length; i++) {
-      renderer.releaseTemporaryRT(this.tempRTs[i]);
-    }
+  override onCameraCleanup (renderer: Renderer, data: RenderingData): void {
+    const resourceData = data.frameData.get(ResourceData);
 
-    this.tempRTs = [];
+    const empty = renderer.engine.assetServer.transparentTexture;
+
+    this.thresholdMaterial.setTexture('_MainTex', empty);
+    this.downSampleHMaterial.setTexture('_MainTex', empty);
+    this.downSampleVMaterial.setTexture('_MainTex', empty);
+    this.upSampleMaterial.setTexture('_MainTex', empty);
+    this.upSampleMaterial.setTexture('_GaussianDownTex', empty);
+    if (resourceData.bloom) {
+      renderer.releaseTemporaryRT(resourceData.bloom);
+      resourceData.bloom = undefined;
+    }
   }
 
   override dispose (options?: RenderPassDestroyOptions): void {
+    if (this.isDisposed) {
+      return;
+    }
     this.thresholdMaterial.dispose();
     this.downSampleHMaterial.dispose();
     this.downSampleVMaterial.dispose();
@@ -174,20 +189,19 @@ export class BloomPass extends RenderPass {
 // 合并Bloom的高斯模糊结果，并应用ACES Tonemapping
 export class ToneMappingPass extends RenderPass {
   private screenMesh: Mesh;
-  private sceneTextureHandle: RenderTargetHandle;
-  private mainTexture: Texture;
 
-  constructor (renderer: Renderer, sceneTextureHandle?: RenderTargetHandle) {
+  constructor (renderer: Renderer) {
     super(renderer);
+    this.renderPassEvent = RenderPassEvent.BeforeRenderingPostProcessing;
+    this.name = 'ToneMappingPass';
     const name = 'PostProcess';
     const engine = this.renderer.engine;
 
-    this.sceneTextureHandle = sceneTextureHandle ? sceneTextureHandle : new RenderTargetHandle(engine);
     const geometry = Geometry.create(engine, {
       name,
       mode: glContext.TRIANGLE_STRIP,
       attributes: {
-        [VertexBuffer.PositionKind]: {
+        [VertexElementType.Position]: {
           type: glContext.FLOAT,
           size: 2,
           data: new Float32Array([-1, 1, -1, -1, 1, 1, 1, -1]),
@@ -205,33 +219,25 @@ export class ToneMappingPass extends RenderPass {
       },
     });
 
-    material.blending = false;
+    // Scene RT stores premultiplied color; preserve earlier compositions when presenting it.
+    material.blending = true;
+    material.blendFunction = [glContext.ONE, glContext.ONE_MINUS_SRC_ALPHA, glContext.ONE, glContext.ONE_MINUS_SRC_ALPHA];
     material.depthTest = false;
+    material.depthMask = false;
     material.culling = false;
 
     this.screenMesh = Mesh.create(engine, {
       name, geometry, material,
       priority: 0,
     });
-    this.priority = 5000;
-    this.name = 'ToneMappingPass';
   }
 
-  override configure (renderer: Renderer): void {
-    this.mainTexture = renderer.getFramebuffer().getColorTextures()[0];
-    if (!this.sceneTextureHandle.texture) {
-      this.sceneTextureHandle.texture = this.mainTexture;
-    }
-    renderer.setFramebuffer(null);
-  }
+  override execute (renderer: Renderer, data: RenderingData): void {
+    const resourceData = data.frameData.get(ResourceData);
 
-  override execute (renderer: Renderer): void {
-    renderer.clear({
-      colorAction: TextureLoadAction.clear,
-      depthAction: TextureLoadAction.clear,
-      stencilAction: TextureLoadAction.clear,
-    });
-    const globalVolume = renderer.renderingData.currentFrame.globalVolume;
+    renderer.setFramebuffer(data.cameraData?.targetTexture ?? null);
+
+    const globalVolume = data.globalVolume;
 
     const bloom: spec.Bloom = {
       threshold: 0,
@@ -261,25 +267,37 @@ export class ToneMappingPass extends RenderPass {
       ...globalVolume?.tonemapping,
     };
 
-    this.screenMesh.material.setTexture('_SceneTex', this.sceneTextureHandle.texture);
+    this.screenMesh.material.setTexture('_SceneTex', resourceData.cameraColor!);
+    this.screenMesh.material.setTexture('_GaussianTex', resourceData.bloom?.getColorTextures()[0] ?? resourceData.cameraColor!);
+    this.screenMesh.material.setFloat('_BloomIntensity', bloom.active ? bloom.intensity : 0);
 
-    this.screenMesh.material.setFloat('_Brightness', Math.pow(2, colorAdjustments.brightness));
-    this.screenMesh.material.setFloat('_Saturation', (colorAdjustments.saturation * 0.01) + 1);
-    this.screenMesh.material.setFloat('_Contrast', (colorAdjustments.contrast * 0.01) + 1);
+    this.screenMesh.material.setFloat('_Brightness', colorAdjustments.active ? Math.pow(2, colorAdjustments.brightness) : 1);
+    this.screenMesh.material.setFloat('_Saturation', colorAdjustments.active ? (colorAdjustments.saturation * 0.01) + 1 : 1);
+    this.screenMesh.material.setFloat('_Contrast', colorAdjustments.active ? (colorAdjustments.contrast * 0.01) + 1 : 1);
 
     this.screenMesh.material.setInt('_UseBloom', Number(bloom.active));
-    if (bloom.active) {
-      this.screenMesh.material.setTexture('_GaussianTex', this.mainTexture);
-      this.screenMesh.material.setFloat('_BloomIntensity', bloom.intensity);
-    }
-    if (vignette.intensity > 0) {
-      this.screenMesh.material.setFloat('_VignetteIntensity', vignette.intensity);
+    this.screenMesh.material.setFloat('_VignetteIntensity', vignette.active ? vignette.intensity : 0);
+    if (vignette.active && vignette.intensity > 0) {
       this.screenMesh.material.setFloat('_VignetteSmoothness', vignette.smoothness);
       this.screenMesh.material.setFloat('_VignetteRoundness', vignette.roundness);
       this.screenMesh.material.setVector2('_VignetteCenter', new Vector2(0.5, 0.5));
       this.screenMesh.material.setVector3('_VignetteColor', new Vector3(0.0, 0.0, 0.0));
     }
     this.screenMesh.material.setInt('_UseToneMapping', Number(tonemapping.active));
-    renderer.renderMeshes([this.screenMesh]);
+    renderer.drawRenderers([this.screenMesh]);
   }
+
+  override onCameraCleanup (renderer: Renderer): void {
+    this.screenMesh.material.setTexture('_SceneTex', renderer.engine.assetServer.transparentTexture);
+    this.screenMesh.material.setTexture('_GaussianTex', renderer.engine.assetServer.transparentTexture);
+  }
+
+  override dispose (options?: RenderPassDestroyOptions): void {
+    if (this.isDisposed) {
+      return;
+    }
+    this.screenMesh.dispose();
+    super.dispose(options);
+  }
+
 }

@@ -1,18 +1,14 @@
-import type { TrackAssetData } from '@galacean/effects-specification';
-import { serialize } from '../../../decorators';
+import type * as spec from '@galacean/effects-specification';
 import { TrackAsset } from '../track';
 
 export abstract class PropertyTrack extends TrackAsset {
 
-  protected propertyNames: string[] = [];
-
-  @serialize()
   protected path = '';
 
-  override fromData (data: TrackAssetData): void {
+  override fromData (data: spec.PropertyTrackData): void {
     super.fromData(data);
-    const propertyNames = this.path.split('.');
-
-    this.propertyNames = propertyNames;
+    if (data.path !== undefined) {
+      this.path = data.path;
+    }
   }
 }

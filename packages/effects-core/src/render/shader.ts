@@ -1,7 +1,8 @@
 import * as spec from '@galacean/effects-specification';
 import type { Color, Matrix3, Matrix4, Quaternion, Vector2, Vector3, Vector4 } from '@galacean/effects-math/es/core/index';
+import { Asset } from '../asset';
+import type { GPUProgram } from './gpu-program';
 import { effectsClass } from '../decorators';
-import { EffectsObject } from '../effects-object';
 import type { Engine } from '../engine';
 import type { Texture } from '../texture';
 
@@ -16,9 +17,7 @@ export enum ShaderCompileResultStatus {
 
 export interface ShaderCompileResult {
   status: ShaderCompileResultStatus,
-  cacheId?: string,
   error?: string | null,
-  shared?: boolean,
   compileTime?: number,
 }
 
@@ -27,7 +26,7 @@ export enum GLSLVersion {
   'GLSL3' = '300 es',
 }
 
-export interface SharedShaderWithSource {
+export interface ShaderWithSource {
   /**
    * fragment shader字符串
    */
@@ -48,96 +47,174 @@ export interface SharedShaderWithSource {
    * shader的宏定义
    */
   macros?: ShaderMacros,
-  /**
-   * 是否共用GLProgram
-   * shared为true时，
-   * 如果提供了cacheId，cacheId相同的shader会共用一个GLProgram
-   * 如果没有提供cacheId，会根据字符串hash计算出cacheId，字符串相同的shader将会使用同一个GLProgram
-   */
-  shared?: boolean,
-  /**
-   * 相同cacheId的shader会使用同一个GLProgram
-   */
-  cacheId?: string,
 }
 
-export type ShaderWithSource = SharedShaderWithSource;
-
-export abstract class ShaderVariant extends EffectsObject {
+export class ShaderVariant extends Asset {
   shader: Shader;
+  private disposed = false;
 
   constructor (
     engine: Engine,
     public readonly source: ShaderWithSource,
-    public readonly key: string,
+    public readonly program: GPUProgram,
+    private readonly library: ShaderLibrary,
   ) {
     super(engine);
   }
 
+  get key (): string { return this.program.key; }
+  get compileResult (): ShaderCompileResult { return this.program.compileResult; }
+  get initialized (): boolean { return this.program.isReady; }
+
   initialize (): void {
-    // OVERRIDE
+    if (!this.initialized) {
+      this.library.compileShader(this);
+    }
   }
 
-  // uniform 设置接口
-  abstract setFloat (name: string, value: number): void;
-  abstract setInt (name: string, value: number): void;
-  abstract setFloats (name: string, value: number[]): void;
-  abstract setTexture (name: string, texture: Texture): void;
-  abstract setVector2 (name: string, value: Vector2): void;
-  abstract setVector3 (name: string, value: Vector3): void;
-  abstract setVector4 (name: string, value: Vector4): void;
-  abstract setColor (name: string, value: Color): void;
-  abstract setQuaternion (name: string, value: Quaternion): void;
-  abstract setMatrix (name: string, value: Matrix4): void;
-  abstract setMatrix3 (name: string, value: Matrix3): void;
-  abstract setVector4Array (name: string, array: number[]): void;
-  abstract setMatrixArray (name: string, array: number[]): void;
+  setFloat (name: string, value: number) {
+    this.program.setFloat(name, value);
+  }
+  setInt (name: string, value: number) {
+    this.program.setInt(name, value);
+  }
+  setFloats (name: string, value: number[]) {
+    this.program.setFloats(name, value);
+  }
+  setTexture (name: string, texture: Texture) {
+    this.program.setTexture(name, texture);
+  }
+  setVector2 (name: string, value: Vector2) {
+    this.program.setVector2(name, value);
+  }
+  setVector3 (name: string, value: Vector3) {
+    this.program.setVector3(name, value);
+  }
+  setVector4 (name: string, value: Vector4) {
+    this.program.setVector4(name, value);
+  }
+  setColor (name: string, value: Color) {
+    this.program.setColor(name, value);
+  }
+  setQuaternion (name: string, value: Quaternion) {
+    this.program.setQuaternion(name, value);
+  }
+  setMatrix (name: string, value: Matrix4) {
+    this.program.setMatrix(name, value);
+  }
+  setMatrix3 (name: string, value: Matrix3) {
+    this.program.setMatrix3(name, value);
+  }
+  setVector3Array (name: string, array: number[]) {
+    this.program.setVector3Array(name, array);
+  }
+  setVector4Array (name: string, array: number[]) {
+    this.program.setVector4Array(name, array);
+  }
+  setMatrixArray (name: string, array: number[]) {
+    this.program.setMatrixArray(name, array);
+  }
 
-  // shader 信息填充（uniform location 查找）
-  abstract fillShaderInformation (uniformNames: string[], samplers: string[]): void;
+  override toData (): void {
+    const shaderData = this.definition as spec.ShaderData;
 
-  // program 绑定与就绪检查
-  abstract bind (): void;
-  abstract isReady (): boolean;
+    shaderData.dataType = spec.DataType.Shader;
+    shaderData.id = this.guid;
+    shaderData.vertex = this.source.vertex;
+    shaderData.fragment = this.source.fragment;
+  }
+
+  override dispose (): void {
+    if (this.disposed) { return; }
+    this.disposed = true;
+    this.shader?.removeVariant(this);
+    this.library.deleteShader(this.key);
+    super.dispose();
+  }
+
+  bind () {
+    this.program.bind();
+  }
+
+  isReady () {
+    return this.program.isReady;
+  }
 }
 
 @effectsClass(spec.DataType.Shader)
-export class Shader extends EffectsObject {
+export class Shader extends Asset {
   shaderData: spec.ShaderData;
+  private readonly variants = new Map<string, ShaderVariant>();
 
-  createVariant (macros?: Record<string, number | boolean>) {
+  constructor (engine: Engine, private readonly library?: ShaderLibrary) {
+    super(engine);
+  }
+
+  createVariant (macros?: Record<string, number | boolean>): ShaderVariant {
     const shaderMacros: ShaderMacros = [];
 
     if (macros) {
-      for (const key of Object.keys(macros)) {
-        shaderMacros.push([key, macros[key]]);
+      for (const name of Object.keys(macros).sort()) {
+        shaderMacros.push([name, macros[name]]);
       }
     }
-    const shaderVariant = this.engine.getShaderLibrary()!.createShader(this.shaderData, shaderMacros);
+    const key = JSON.stringify(shaderMacros);
+    let variant = this.variants.get(key);
 
-    shaderVariant.shader = this;
+    if (!variant) {
+      const library = this.library ?? this.engine.displayServer.renderingDevice.getShaderLibrary()!;
 
-    return shaderVariant;
+      variant = library.createShader(this.shaderData, shaderMacros);
+      variant.shader = this;
+      this.variants.set(key, variant);
+    }
+
+    return variant;
+  }
+
+  /** @internal */
+  removeVariant (variant: ShaderVariant): void {
+    for (const [key, cached] of this.variants) {
+      if (cached === variant) {
+        this.variants.delete(key);
+        this.eventEmitter.emit('changed', this);
+
+        return;
+      }
+    }
   }
 
   override fromData (data: spec.ShaderData): void {
     super.fromData(data);
+    this.clearVariants();
     this.shaderData = data;
+  }
+
+  override dispose (): void {
+    this.clearVariants();
+    super.dispose();
+  }
+
+  private clearVariants (): void {
+    const variants = Array.from(this.variants.values());
+
+    this.variants.clear();
+    for (const variant of variants) { variant.dispose(); }
   }
 }
 
-// TODO: 临时用，待移除
 export interface ShaderLibrary {
-  readonly shaderResults: { [cacheId: string]: ShaderCompileResult },
+  readonly shaderResults: { [key: string]: ShaderCompileResult },
 
-  addShader (shader: ShaderWithSource): void,
+  /** Acquire a program for precompilation. Release it with deleteShader. */
+  addShader (shader: ShaderWithSource, macros?: ShaderMacros): string,
+
+  compileShader (shader: ShaderVariant, asyncCallback?: (result: ShaderCompileResult) => void): void,
 
   createShader (shaderSource: ShaderWithSource, macros?: ShaderMacros): ShaderVariant,
 
-  /**
-   * @param cacheId
-   */
-  deleteShader (cacheId: string): void,
+  /** Release one program reference acquired by addShader or createShader. */
+  deleteShader (key: string): void,
 
   /***
    * 编译现有的所有shader

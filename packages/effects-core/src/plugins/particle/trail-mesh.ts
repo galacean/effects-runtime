@@ -9,8 +9,8 @@ import { glContext } from '../../gl';
 import type { MaterialProps } from '../../material';
 import { Material, getPreMultiAlpha, setBlendMode } from '../../material';
 import { createKeyFrameMeta, createValueGetter, getKeyFrameMetaByRawValue, ValueGetter } from '../../math';
-import type { Buffer, GPUCapability, GeometryProps, ShaderMacros, ShaderWithSource } from '../../render';
-import { GLSLVersion, Geometry, Mesh, VertexBuffer } from '../../render';
+import type { GPUCapability, GeometryProps, ShaderMacros, ShaderWithSource } from '../../render';
+import { GLSLVersion, Geometry, Mesh, VertexElementType } from '../../render';
 import { particleFrag, trailVert } from '../../shader';
 import { Texture, generateHalfFloatTexture } from '../../texture';
 import { assertExist, imageDataFromGradient } from '../../utils';
@@ -56,7 +56,7 @@ export class TrailMesh {
 
   private pointStart: Vector3[] = [];
   private trailCursors: Uint16Array;
-  private readonly attributeData = new Map<Buffer, Float32Array>();
+  private readonly ownedTextures: Texture[] = [];
 
   constructor (
     engine: Engine,
@@ -78,7 +78,7 @@ export class TrailMesh {
       matrix,
     } = props;
 
-    const { detail, level } = engine.gpuCapability;
+    const { detail, level } = engine.displayServer.renderingDevice.gpuCapability;
     const pointCountPerTrail = Math.max(props.pointCountPerTrail, 2);
     const keyFrameMeta = createKeyFrameMeta();
     const enableVertexTexture = detail.maxVertexTextures > 0;
@@ -92,21 +92,22 @@ export class TrailMesh {
       ['ENV_EDITOR', env === PLAYER_OPTIONS_ENV_EDITOR],
     ];
     const useAttributeTrailStart = maxTrailCount > 64;
-    let shaderCacheId = 0;
+    const colorLookupFilters = { minFilter: glContext.NEAREST, magFilter: glContext.NEAREST };
 
     if (colorOverLifetime) {
       macros.push(['COLOR_OVER_LIFETIME', true]);
-      shaderCacheId |= 1;
-      uniformValues.uColorOverLifetime = Texture.createWithData(engine, imageDataFromGradient(colorOverLifetime));
+      uniformValues.uColorOverLifetime = this.ownTexture(Texture.createWithData(
+        engine, imageDataFromGradient(colorOverLifetime), colorLookupFilters,
+      ));
     }
     if (colorOverTrail) {
       macros.push(['COLOR_OVER_TRAIL', true]);
-      shaderCacheId |= 1 << 2;
-      uniformValues.uColorOverTrail = Texture.createWithData(engine, imageDataFromGradient(colorOverTrail));
+      uniformValues.uColorOverTrail = this.ownTexture(Texture.createWithData(
+        engine, imageDataFromGradient(colorOverTrail), colorLookupFilters,
+      ));
     }
     if (useAttributeTrailStart) {
       macros.push(['ATTR_TRAIL_START', 1]);
-      shaderCacheId |= 1 << 3;
     } else {
       uniformValues.uTrailStart = new Float32Array(maxTrailCount);
     }
@@ -121,7 +122,7 @@ export class TrailMesh {
     if (enableVertexTexture && lookUpTexture) {
       const tex = generateHalfFloatTexture(engine, ValueGetter.getAllData(keyFrameMeta, true) as Uint16Array, keyFrameMeta.index, 1);
 
-      uniformValues.uVCurveValueTexture = tex;
+      uniformValues.uVCurveValueTexture = this.ownTexture(tex);
     } else {
       uniformValues.uVCurveValues = ValueGetter.getAllData(keyFrameMeta);
     }
@@ -134,9 +135,7 @@ export class TrailMesh {
         fragment,
         macros,
         glslVersion: level === 1 ? GLSLVersion.GLSL1 : GLSLVersion.GLSL3,
-        shared: true,
         name: `trail#${name}`,
-        cacheId: `-t:+${shaderCacheId}+${keyFrameMeta.index}+${keyFrameMeta.max}`,
       },
     });
 
@@ -146,10 +145,10 @@ export class TrailMesh {
     const v12 = 12 * bpe;
     const geometryOptions: GeometryProps = {
       attributes: {
-        [VertexBuffer.ColorKind]: { size: 4, stride: v12, data: new Float32Array(maxVertexCount * 12) },
-        aSeed: { size: 1, stride: v12, offset: 4 * bpe, dataSource: VertexBuffer.ColorKind },
-        aInfo: { size: 3, stride: v12, offset: 5 * bpe, dataSource: VertexBuffer.ColorKind },
-        [VertexBuffer.PositionKind]: { size: 4, stride: v12, offset: 8 * bpe, dataSource: VertexBuffer.ColorKind },
+        [VertexElementType.Color]: { size: 4, stride: v12, data: new Float32Array(maxVertexCount * 12) },
+        aSeed: { size: 1, stride: v12, offset: 4 * bpe, dataSource: VertexElementType.Color },
+        aInfo: { size: 3, stride: v12, offset: 5 * bpe, dataSource: VertexElementType.Color },
+        [VertexElementType.Position]: { size: 4, stride: v12, offset: 8 * bpe, dataSource: VertexElementType.Color },
         //
         aTime: { size: 1, data: new Float32Array(maxVertexCount) },
         //
@@ -194,7 +193,7 @@ export class TrailMesh {
         // priority: order,
       }
     );
-    const uMaskTex = texture ?? Texture.createWithData(engine);
+    const uMaskTex = texture ?? this.ownTexture(Texture.createWithData(engine));
 
     Object.keys(uniformValues).map(name => {
       const value = uniformValues[name];
@@ -236,14 +235,6 @@ export class TrailMesh {
       this.mesh.worldMatrix = matrix;
     }
     this.geometry = mesh.firstGeometry();
-    this.geometry.getAttributeNames().forEach(name => {
-      const vertexBuffer = this.geometry.getVertexBuffer(name);
-      const data = this.geometry.getAttributeData(name);
-
-      if (vertexBuffer && data instanceof Float32Array) {
-        this.attributeData.set(vertexBuffer.getWrapperBuffer(), data);
-      }
-    });
     this.trailCursors = new Uint16Array(maxTrailCount);
   }
 
@@ -301,7 +292,7 @@ export class TrailMesh {
     colorData.set(positionData, 20);
     colorData[23] = -0.5 * size;
 
-    this.setAttributeSubData(VertexBuffer.ColorKind, pointStartIndex * 24, colorData);
+    this.setAttributeSubData(VertexElementType.Color, pointStartIndex * 24, colorData);
 
     if (previousIndex >= 0) {
       const bPreviousPoint = this.getTrailPosition(trailIndex, bpreviousIndex, tmp1) as Vector3;
@@ -357,7 +348,7 @@ export class TrailMesh {
 
     if (index >= 0 && index < pointCountPerTrail) {
       const startIndex = (trail * pointCountPerTrail + index) * 24 + 8;
-      const data = this.getAttributeData(VertexBuffer.ColorKind);
+      const data = this.getAttributeData(VertexElementType.Color);
 
       out.x = data[startIndex];
       out.y = data[1 + startIndex];
@@ -413,8 +404,7 @@ export class TrailMesh {
   }
 
   private getAttributeData (name: string): Float32Array {
-    const vertexBuffer = this.geometry.getVertexBuffer(name);
-    const data = vertexBuffer && this.attributeData.get(vertexBuffer.getWrapperBuffer());
+    const data = this.geometry.getAttributeData(name) as Float32Array | undefined;
 
     assertExist(data);
 
@@ -422,32 +412,23 @@ export class TrailMesh {
   }
 
   private setAttributeData (name: string, data: Float32Array) {
-    const vertexBuffer = this.geometry.getVertexBuffer(name);
-
-    assertExist(vertexBuffer);
-    this.attributeData.set(vertexBuffer.getWrapperBuffer(), data);
     this.geometry.setAttributeData(name, data);
   }
 
   private setAttributeSubData (name: string, offset: number, data: Float32Array) {
-    const target = this.getAttributeData(name);
-
-    target.set(data, offset);
     this.geometry.setAttributeSubData(name, offset, data);
   }
 
-  /**
-   * @internal
-   */
-  rebuild (): void {
-    if (!this.geometry.isInitialized || this.geometry.isDisposed()) {
-      return;
-    }
-    this.attributeData.forEach((data, buffer) => {
-      if (!buffer.getData()) {
-        buffer.update(data);
-      }
-    });
+  dispose (): void {
+    this.mesh.dispose();
+    this.ownedTextures.forEach(texture => texture.dispose());
+    this.ownedTextures.length = 0;
+  }
+
+  private ownTexture (texture: Texture): Texture {
+    this.ownedTextures.push(texture);
+
+    return texture;
   }
 
 }
@@ -484,7 +465,6 @@ export function getTrailMeshShader (
   gpuCapability: GPUCapability,
   env = '',
 ): ShaderWithSource {
-  let shaderCacheId = 0;
   const lookUpTexture = getConfig(RENDER_PREFER_LOOKUP_TEXTURE) ? 1 : 0;
   const enableVertexTexture = gpuCapability.detail.maxVertexTextures > 0;
   const macros: ShaderMacros = [
@@ -496,18 +476,15 @@ export function getTrailMeshShader (
 
   if (trails.colorOverLifetime) {
     macros.push(['COLOR_OVER_LIFETIME', true]);
-    shaderCacheId |= 1;
   }
   if (trails.colorOverTrail) {
     macros.push(['COLOR_OVER_TRAIL', true]);
-    shaderCacheId |= 1 << 2;
   }
 
   const useAttributeTrailStart = particleMaxCount > 64;
 
   if (useAttributeTrailStart) {
     macros.push(['ATTR_TRAIL_START', 1]);
-    shaderCacheId |= 1 << 3;
   }
   getKeyFrameMetaByRawValue(keyFrameMeta, trails.opacityOverLifetime);
   getKeyFrameMetaByRawValue(keyFrameMeta, trails.widthOverTrail);
@@ -519,8 +496,6 @@ export function getTrailMeshShader (
     vertex: trailVert,
     fragment: particleFrag,
     macros,
-    shared: true,
     name: 'trail#' + name,
-    cacheId: `-t:+${shaderCacheId}+${keyFrameMeta.index}+${keyFrameMeta.max}`,
   };
 }

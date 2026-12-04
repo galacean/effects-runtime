@@ -9,7 +9,7 @@ export type AccelerMotionData = {
 };
 
 /**
- *
+ * 设备方向适配器。
  */
 export class OrientationAdapterAcceler {
   private transformers: CompositionTransformerAcceler[] = [];
@@ -52,7 +52,6 @@ export class OrientationAdapterAcceler {
   }
 
   /**
-   *
    * @param motion
    */
   dispatchMotion (motion: AccelerMotionData) {

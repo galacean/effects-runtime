@@ -1,10 +1,10 @@
-import { AssetManager } from './asset-manager';
-import { Composition } from './composition';
-import { PLAYER_OPTIONS_ENV_EDITOR } from './constants';
+import type * as spec from '@galacean/effects-specification';
+import type { Composition } from './composition';
 import type { Engine } from './engine';
 import type { Scene, SceneLoadOptions } from './scene';
-import { logger } from './utils';
-import { PluginSystem } from './plugin-system';
+import { SceneInstantiationContext } from './scene-instantiation-context';
+import { SceneObjectsFactory } from './scene-objects-factory';
+import { VFXItem } from './vfx-item';
 
 /**
  * @hidden
@@ -12,60 +12,61 @@ import { PluginSystem } from './plugin-system';
  * Not part of the public API — do not rely on this in your code.
  */
 export class SceneLoader {
+  private constructor () { }
+
   static async load (scene: Scene.LoadType, engine: Engine, options: SceneLoadOptions = {}): Promise<Composition> {
-    const last = performance.now();
-    const asyncShaderCompile = engine.gpuCapability?.detail?.asyncShaderCompile;
-    const compositionIndex = engine.compositions.length;
-
-    const assetManager = new AssetManager(options);
-
-    // TODO 多 json 之间目前不共用资源，如果后续需要多 json 共用，这边缓存机制需要额外处理
-    engine.assetManagers.push(assetManager);
-
-    const loadedScene = await assetManager.loadScene(scene, engine.renderer);
-
-    engine.clearResources();
-
-    // 通过 PluginSystem.notifyAssetsLoadFinish 通知所有插件的 onAssetsLoadFinish 回调
-    PluginSystem.notifyAssetsLoadFinish(loadedScene, assetManager.options, engine);
-
-    engine.assetService.prepareAssets(loadedScene, loadedScene.assets);
-    engine.assetService.updateTextVariables(loadedScene, options.variables);
-
-    const composition = this.createComposition(loadedScene, engine, options);
-
-    composition.setIndex(compositionIndex);
-    const compileStart = performance.now();
-
-    await new Promise(resolve => {
-      engine.getShaderLibrary()?.compileAllShaders(() => resolve(null));
-    });
-
-    const compileTime = performance.now() - compileStart;
-
-    engine.ticker?.start();
-
-    const compositionName = composition.name;
-    const firstFrameTime = performance.now() - last;
-
-    composition.statistic.compileTime = compileTime;
-    composition.statistic.firstFrameTime = firstFrameTime;
-    logger.info(`First frame [${compositionName}]: ${firstFrameTime.toFixed(4)}ms.`);
-    logger.info(`Shader ${asyncShaderCompile ? 'async' : 'sync'} compile [${compositionName}]: ${compileTime.toFixed(4)}ms.`);
-
-    return composition;
+    return engine.sceneServer.loadScene(scene, options);
   }
 
-  private static createComposition (scene: Scene, engine: Engine, options: SceneLoadOptions = {}): Composition {
-    const composition = new Composition(engine, {
-      ...options,
-    }, scene);
+  /** Instantiate a main scene or precomposition, creating the root when one is not supplied. */
+  static instantiateComposition (
+    data: spec.CompositionData | undefined,
+    engine: Engine,
+    scene?: Scene,
+    root?: VFXItem,
+  ): VFXItem {
+    const rootItem = root ?? new VFXItem(engine);
 
-    // TODO 目前编辑器会每帧调用 loadScene, 在这编译会导致闪帧，待编辑器渲染逻辑优化后移除。
-    if (engine.env !== PLAYER_OPTIONS_ENV_EDITOR) {
-      engine.assetService.createShaderVariant();
+    if (!root) {
+      rootItem.sourceScene = scene;
+      if (data) {
+        rootItem.definition.id = data.id;
+        rootItem.name = data.name;
+        rootItem.duration = data.duration;
+        rootItem.endBehavior = data.endBehavior;
+      }
     }
 
-    return composition;
+    if (!data) {
+      return rootItem;
+    }
+    const context = new SceneInstantiationContext(rootItem, scene);
+
+    context.withSceneData(() => {
+      SceneObjectsFactory.spawnComposition(context, data);
+      this.finish(context);
+    });
+
+    return rootItem;
+  }
+
+  static instantiateItem (data: spec.VFXItemData, engine: Engine, assetRoot?: VFXItem, scene = assetRoot?.sourceScene): VFXItem {
+    const item = new VFXItem(engine);
+    const context = new SceneInstantiationContext(item, scene);
+
+    context.withSceneData(() => {
+      SceneObjectsFactory.spawnItem(context, data);
+      this.finish(context, assetRoot);
+    });
+
+    return item;
+  }
+
+  private static finish (context: SceneInstantiationContext, assetRoot?: VFXItem): void {
+    // Every scene object must exist before any object reads its references.
+    for (const object of context.objects) {
+      SceneObjectsFactory.deserialize(context, object, object.definition as spec.EffectsObjectData);
+    }
+    context.registerSceneAssets(assetRoot);
   }
 }

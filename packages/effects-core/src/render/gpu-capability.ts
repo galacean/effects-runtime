@@ -17,7 +17,7 @@ export interface GPUCapabilityDetail {
   maxTextureAnisotropy: number,
   shaderTextureLod: boolean,
   instanceDraw?: boolean,
-  /** @hide */
+  /** @hidden */
   vertexArrayObject?: boolean,
   ktx2Support: boolean,
   drawBuffers?: boolean,
@@ -140,6 +140,7 @@ export class GPUCapability {
     index: number,
     textarget: number,
     texture: WebGLTexture | null,
+    mipLevel = 0,
   ) {
     const ext = this.drawBufferExtension;
 
@@ -151,7 +152,7 @@ export class GPUCapability {
       gl[`COLOR_ATTACHMENT${index}` as keyof WebGLRenderingContext] as number;
 
     if (attachment) {
-      gl.framebufferTexture2D(target, attachment, textarget, texture, 0);
+      gl.framebufferTexture2D(target, attachment, textarget, texture, mipLevel);
     } else {
       console.error(`Invalid color attachment index: ${index}.`);
     }

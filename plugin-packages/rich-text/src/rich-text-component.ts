@@ -4,24 +4,51 @@ import {
   assertExist, math, effectsClass, spec, MaskableGraphic, applyMixins, TextStyle,
   TextComponentBase,
 } from '@galacean/effects';
+import { resolveCanvasSize } from './canvas-utils';
 import { RichTextLayout } from './rich-text-layout';
+import { RichTextStyle } from './rich-text-style';
+import {
+  createRichTextLayoutResult,
+  type RichTextEditingLayout,
+  type RichTextLayoutResult,
+} from './rich-text-layout-result';
+import { drawUnderlines, getVisibleUnderlineBounds, layoutUnderlines, resolveUnderlineStyle, type RichTextUnderline } from './rich-text-underline';
 import { generateProgram } from './rich-text-parser';
 import { toRGBA } from './color-utils';
 import { RichTextStrategyFactory } from './strategies/rich-text-factory';
 import type {
-  RichWrapStrategy, RichOverflowStrategy, RichHorizontalAlignStrategy, RichLine,
-  RichVerticalAlignStrategy, OverflowResult, HorizontalAlignResult, VerticalAlignResult,
+  RichWrapStrategy, RichOverflowStrategy, RichHorizontalAlignStrategy,
+  RichVerticalAlignStrategy, RichLine, HorizontalAlignResult, VerticalAlignResult, OverflowResult, RichTextTextureInfo,
 } from './strategies/rich-text-interfaces';
 import { scaleLinesToFit } from './strategies/rich-text-interfaces';
 
+export type { RichTextCharacterBox, RichTextEditingLayout } from './rich-text-layout-result';
+
+/** 富文本标记解析后，供换行和绘制使用的单个样式片段。 */
 export interface RichTextOptions {
   text: string,
+  /** 在可见文本中的 UTF-16 起始偏移，供布局结果映射。 */
+  textOffset?: number,
   fontSize: number,
   fontFamily?: string,
   fontWeight?: spec.TextWeight,
   fontStyle?: spec.FontStyle,
   fontColor?: spec.vec4,
+  /** 片段启用下划线时的样式；解析时已填入显式线色或继承的文字颜色。 */
+  underlineStyle?: spec.RichTextUnderlineStyle,
   isNewLine: boolean,
+}
+
+/** 以逻辑像素更新富文本的内容和排版约束。 */
+export interface RichTextLayoutProperties {
+  text?: string,
+  fontSize?: number,
+  lineHeight?: number,
+  letterSpace?: number,
+  maxTextWidth?: number,
+  maxTextHeight?: number,
+  autoResize?: spec.TextSizeMode,
+  wrapEnabled?: boolean,
 }
 
 interface CharDetail {
@@ -56,6 +83,61 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
   textLayout: RichTextLayout;
 
   processedTextOptions: RichTextOptions[] = [];
+  private richTextStyle: RichTextStyle;
+  /** 仅在编辑器消费期间保留的最终布局，避免播放期常驻逐字坐标。 */
+  private _resolvedLayout: RichTextLayoutResult | undefined;
+  private _retainEditingLayout = false;
+
+  /** 返回布局管线产出的字符坐标；Legacy 富文本不支持编辑布局。 */
+  getEditingLayout (): RichTextEditingLayout {
+    if (this.textLayout.useLegacyRichText) {
+      return { width: this.textLayout.width, height: this.textLayout.height, characters: [] };
+    }
+    this._retainEditingLayout = true;
+    // 正常渲染后会释放逐字布局；进入编辑态时按需重建一次。
+    if (!this._resolvedLayout) { this.isDirty = true; }
+    this.ensureLayout();
+    const resolved = this._resolvedLayout;
+
+    return {
+      width: resolved?.width ?? this.textLayout.width,
+      height: resolved?.height ?? this.textLayout.height,
+      characters: resolved?.characters ?? [],
+    };
+  }
+
+  /** 编辑结束后释放逐字布局；下次进入编辑态再按需重建。 */
+  releaseEditingLayout (): void {
+    this._retainEditingLayout = false;
+    this._resolvedLayout = undefined;
+  }
+
+  /** 批量更新基础属性；尺寸仍由排版回写，不改变元素的 scale。 */
+  setLayoutProperties (properties: RichTextLayoutProperties): void {
+    if (this.textLayout.useLegacyRichText) { return; }
+    const { text, fontSize, ...layoutProperties } = properties;
+    const { maxTextWidth, maxTextHeight, lineHeight, letterSpace } = layoutProperties;
+
+    if ([fontSize, maxTextWidth, maxTextHeight, lineHeight, letterSpace]
+      .some(value => value !== undefined && !Number.isFinite(value))
+      || (fontSize !== undefined && fontSize <= 0)
+      || (maxTextWidth !== undefined && maxTextWidth <= 0)
+      || (maxTextHeight !== undefined && maxTextHeight <= 0)
+      || (lineHeight !== undefined && lineHeight < 0)) {
+      return;
+    }
+
+    if (text !== undefined) { this.text = text; }
+    if (fontSize !== undefined) { this.textStyle.fontSize = fontSize; }
+    Object.assign(this.textLayout, layoutProperties);
+    this.isDirty = true;
+  }
+
+  /** 完成排版和纹理刷新，不开启编辑字符几何收集。 */
+  ensureLayout (): void {
+    this.updateTexture();
+  }
+
   /** @deprecated Use for legacy mode*/
   private singleLineHeight: number = 1.571;
   /** @deprecated Use for legacy mode*/
@@ -103,14 +185,19 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
     this.interaction = interaction;
 
     this.textStyle = new TextStyle(options);
+    this.richTextStyle = new RichTextStyle(options);
     this.textLayout = new RichTextLayout(options);
-    this.text = options.text ? options.text.toString() : ' ';
+    this.text = this.textLayout.useLegacyRichText
+      ? (options.text ? options.text.toString() : ' ')
+      : (options.text?.toString() ?? ' ');
 
     if (this.textLayout.useLegacyRichText) {
       this.textLayout.textVerticalAlign = spec.TextVerticalAlign.middle;
     }
 
     this.updateStrategies();
+    // fromData 也可能用于历史恢复；此前已经渲染过的实例需要强制生成新纹理。
+    this.isDirty = true;
     this.updateTexture();
 
     // 设置默认颜色（math.Color）
@@ -131,19 +218,30 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
 
   private generateTextProgram (text: string) {
     this.processedTextOptions = [];
+    const useLegacy = this.textLayout.useLegacyRichText;
+    let textOffset = 0;
+
     const program = generateProgram((text, context) => {
-      if (/^\n+$/.test(text)) {
+      const fontColor = context.color ? toRGBA(context.color) : undefined;
+      const underlineStyle = useLegacy ? undefined : resolveUnderlineStyle(this.richTextStyle.underline, this.richTextStyle.underlineStyle, context);
+
+      if (underlineStyle) { underlineStyle.color ??= fontColor ?? this.textStyle.textColor; }
+
+      // 旧版布局保留换行占位空格。
+      if (useLegacy && /^\n+$/.test(text)) {
         text = text.replace(/\n/g, '\n ');
       }
       const textArr = text.split('\n');
 
       textArr.forEach((text, index) => {
+        if (index > 0) { textOffset++; }
         const options: RichTextOptions = {
           text,
           fontSize: this.textStyle.fontSize,
           isNewLine: false,
         };
 
+        if (!useLegacy) { options.textOffset = textOffset; }
         if (index > 0) {
           options.isNewLine = true;
         }
@@ -154,24 +252,39 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
           options.fontStyle = spec.FontStyle.italic;
         }
         if ('size' in context && context.size) {
-          options.fontSize = parseInt(context.size, 10);
+          // 沿用已导出场景的字号解析规则，保持原有排版。
+          const size = parseInt(context.size, 10);
+
+          if (useLegacy || (Number.isFinite(size) && size > 0)) {
+            options.fontSize = size;
+          }
         }
-        if ('color' in context && context.color) {
-          options.fontColor = toRGBA(context.color);
+        if (fontColor) {
+          options.fontColor = fontColor;
+        }
+        if (underlineStyle && text.length > 0) {
+          options.underlineStyle = underlineStyle;
         }
         this.processedTextOptions.push(options);
+        textOffset += text.length;
       });
     });
 
     program(text);
+    if (!useLegacy && this.processedTextOptions.length === 0) {
+      this.processedTextOptions.push({ text: '', textOffset: 0, fontSize: this.textStyle.fontSize, isNewLine: false });
+    }
   }
   /**
    * 根据配置更新文本样式和布局
    */
   protected updateWithOptions (options: spec.RichTextContentOptions): void {
     this.textStyle = new TextStyle(options);
+    this.richTextStyle = new RichTextStyle(options);
     this.textLayout = new RichTextLayout(options);
-    this.text = options.text ? options.text.toString() : ' ';
+    this.text = this.textLayout.useLegacyRichText
+      ? (options.text ? options.text.toString() : ' ')
+      : (options.text?.toString() ?? ' ');
     // TextLayout 构造函数已经正确处理了 textVerticalAlign，这里不需要再设置
     if (this.textLayout.useLegacyRichText) {
       this.textLayout.textVerticalAlign = spec.TextVerticalAlign.middle;
@@ -196,6 +309,8 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
 
     // 根据useLegacyRichText字段来判断使用哪种渲染模式
     if (useLegacy) {
+      layout.frame = undefined;
+      this._resolvedLayout = undefined;
       this.updateTextureLegacy(flipY);
     } else {
       this.updateTextureWithStrategies(flipY);
@@ -388,21 +503,15 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
       return;
     }
 
-    const fontScale = this.textStyle.fontScale;
-
     // autoWidth 模式下先去掉宽度约束，避免内容被提前换行
     if (layout.autoResize === spec.TextSizeMode.autoWidth) {
       layout.maxTextWidth = Number.MAX_SAFE_INTEGER;
     }
 
     // ── 步骤 1: 换行策略（逻辑坐标系，fontScale 不参与排版）──
-    const wrapResult = this.richWrapStrategy.computeLines(
-      this.processedTextOptions,
-      context,
-      this.textStyle,
-      layout,
-      letterSpace,
-    );
+    const wrap = (options: RichTextOptions[]) =>
+      this.richWrapStrategy.computeLines(options, context, this.textStyle, layout, letterSpace);
+    const wrapResult = wrap(this.processedTextOptions);
 
     // ── 步骤 2: SizeMode → 帧尺寸（逻辑单位）──
     // fontScale 不参与排版，全部在逻辑坐标系中完成。
@@ -410,11 +519,22 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
     let frameH: number;
 
     switch (layout.autoResize) {
-      case spec.TextSizeMode.autoWidth:
-        frameW = Math.max(1, wrapResult.maxLineWidth || 0);
+      case spec.TextSizeMode.autoWidth: {
+        let width = wrapResult.maxLineWidth;
+
+        // 空文本和纯换行沿用占位空格的自动宽度，实际行和插入点仍使用原文。
+        if (!width && this.processedTextOptions.every(run => !run.text)) {
+          const placeholders = this.processedTextOptions.map(run => ({
+            ...run, text: !this.text || run.isNewLine ? ' ' : '',
+          }));
+
+          width = wrap(placeholders).maxLineWidth;
+        }
+        frameW = Math.max(1, width || 0);
         frameH = Math.max(1, wrapResult.totalHeight || 0);
 
         break;
+      }
       case spec.TextSizeMode.autoHeight:
         frameW = layout.maxTextWidth;
         frameH = Math.max(1, wrapResult.totalHeight || 0);
@@ -428,12 +548,17 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
         break;
     }
 
+    layout.maxTextWidth = frameW;
+    layout.maxTextHeight = frameH;
+
     // ── 步骤 3: 内容缩放（display 模式缩小以适配帧，其他模式跳过）──
+    let contentScale = 1;
+
     if (layout.overflow === spec.TextOverflow.display) {
       const contentW = Math.max(1, wrapResult.maxLineWidth || 0);
       const contentH = Math.max(1, wrapResult.totalHeight || 0);
 
-      scaleLinesToFit(wrapResult.lines, contentW, contentH, frameW, frameH);
+      contentScale = scaleLinesToFit(wrapResult.lines, contentW, contentH, frameW, frameH);
     }
 
     // ── 步骤 4: 对齐（在帧坐标系中，不依赖 overflow 模式）──
@@ -450,93 +575,77 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
       layout,
     );
 
+    const underlines = layoutUnderlines(wrapResult.lines, horizontalAlignResult, verticalAlignResult, contentScale);
+
     // ── 步骤 5: 溢出 / 画布解析（不依赖对齐模式枚举）──
-    const overflowResult = this.richOverflowStrategy.resolveCanvas(
-      wrapResult.lines,
-      frameW,
-      frameH,
-      horizontalAlignResult,
-      verticalAlignResult,
+    const overflowResult = this.resolveOverflow(
+      wrapResult.lines, horizontalAlignResult, verticalAlignResult, underlines, flipY,
     );
 
-    // 排版结果（逻辑单位）→ 物理像素画布
-    const physicalW = Math.max(1, Math.ceil(overflowResult.canvasWidth * fontScale));
-    const physicalH = Math.max(1, Math.ceil(overflowResult.canvasHeight * fontScale));
-
-    // 渲染尺寸不随 fontScale 改变
+    // 组件显示尺寸使用逻辑单位。
     this.item.transform.size.set(
       overflowResult.canvasWidth * this.SCALE_FACTOR * this.SCALE_FACTOR,
       overflowResult.canvasHeight * this.SCALE_FACTOR * this.SCALE_FACTOR
     );
 
     // 统一回写布局属性（逻辑单位）
-    layout.maxTextWidth = frameW;
-    layout.maxTextHeight = frameH;
     layout.width = overflowResult.canvasWidth;
     layout.height = overflowResult.canvasHeight;
+    layout.frame = {
+      x: overflowResult.renderOffsetX, y: overflowResult.renderOffsetY,
+      width: frameW, height: frameH,
+    };
+    // ── 步骤 6: 使用最终画布坐标生成绘制数据并更新纹理 ──
+    const layoutResult = createRichTextLayoutResult(
+      wrapResult.lines,
+      horizontalAlignResult,
+      verticalAlignResult,
+      overflowResult,
+      this.textStyle,
+      underlines,
+    );
 
-    this.renderToTexture(physicalW, physicalH, flipY, context => {
-      // fontScale 仅作为渲染分辨率倍率，排版坐标全部为逻辑单位
-      context.scale(fontScale, fontScale);
-      // ── 步骤 6: 绘制 ──
-      this.drawTextWithStrategies(
-        context,
-        wrapResult.lines,
-        horizontalAlignResult,
-        verticalAlignResult,
-        overflowResult,
-        this.textStyle,
-      );
+    this._resolvedLayout = this._retainEditingLayout ? layoutResult : undefined;
+
+    const { textureInfo } = overflowResult;
+    const { physicalW, physicalH } = textureInfo;
+
+    this.renderToTexture(physicalW, physicalH, textureInfo.flipY, context => {
+      this.drawTextWithStrategies(context, layoutResult, textureInfo);
     });
 
     this.isDirty = false;
   }
 
+  /** 溢出策略给出逻辑边界，再按设备纹理上限确定最终尺寸与偏移。 */
+  private resolveOverflow (
+    lines: RichLine[], horizontal: HorizontalAlignResult, vertical: VerticalAlignResult,
+    underlines: readonly RichTextUnderline[], flipY: boolean,
+  ): OverflowResult {
+    const bounds = this.richOverflowStrategy.resolveCanvas(
+      lines, this.textLayout, horizontal, vertical, getVisibleUnderlineBounds(underlines),
+    );
+
+    return resolveCanvasSize(bounds, this.textStyle.fontScale, this.getMaxCanvasSize(), flipY);
+  }
+
   /**
-   * 使用策略结果绘制文本
-   * 坐标 = 帧坐标（对齐结果） + 渲染偏移（溢出结果）
+   * 仅消费布局管线生成的最终字形位置，不参与编辑器坐标收集。
    */
   private drawTextWithStrategies (
     context: CanvasRenderingContext2D,
-    lines: RichLine[],
-    horizontalAlignResult: HorizontalAlignResult,
-    verticalAlignResult: VerticalAlignResult,
-    overflowResult: OverflowResult,
-    textStyle: TextStyle
+    layoutResult: RichTextLayoutResult,
+    textureInfo: RichTextTextureInfo,
   ): void {
-    const { renderOffsetX, renderOffsetY } = overflowResult;
-    let currentBaselineY = verticalAlignResult.baselineY + renderOffsetY;
-    const { lineOffsets } = horizontalAlignResult;
+    context.scale(textureInfo.fontScale, textureInfo.fontScale);
+    layoutResult.drawRuns.forEach(run => {
+      context.font = `${run.fontStyle} ${run.fontWeight} ${run.fontSize}px ${run.fontFamily}`;
+      const [r, g, b, a] = run.fontColor;
 
-    lines.forEach((line, index) => {
-      const { richOptions, chars } = line;
-      const xOffset = lineOffsets[index] + renderOffsetX;
-      const yOffset = currentBaselineY;
-
-      richOptions.forEach((options, segIndex) => {
-        const { textColor, fontFamily: textFamily, textWeight, fontStyle: richStyle } = textStyle;
-        const { fontSize, fontColor = textColor, fontFamily = textFamily, fontWeight = textWeight, fontStyle = richStyle } = options;
-
-        const textSize = fontSize;
-
-        context.font = `${fontStyle} ${fontWeight} ${textSize}px ${fontFamily}`;
-        const [r, g, b, a] = fontColor;
-
-        context.fillStyle = `rgba(${r}, ${g}, ${b}, ${a})`;
-
-        const segStartX = (line.offsetX && line.offsetX[segIndex]) ? line.offsetX[segIndex] : 0;
-        const charArr = chars[segIndex];
-
-        charArr.forEach(charDetail => {
-          context.fillText(charDetail.char, xOffset + segStartX + charDetail.x, yOffset);
-        });
-      });
-
-      // 推进到下一行
-      if (index < lines.length - 1) {
-        currentBaselineY += lines[index + 1].lineHeight;
-      }
+      context.fillStyle = `rgba(${r}, ${g}, ${b}, ${a})`;
+      run.glyphs.forEach(glyph => context.fillText(glyph.char, glyph.x, glyph.baselineY));
     });
+    drawUnderlines(context, layoutResult.drawRuns, layoutResult.underlines, textureInfo);
   }
 
   private unsupported (name: string): never {
@@ -594,10 +703,21 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
   }
 
   /**
-   * 该方法富文本组件不支持
+   * 设置策略富文本的全文下划线。局部标签可覆盖开关和样式；旧版富文本忽略此调用。
+   * @param enabled - 全文下划线开关。关闭时，带 `<u>` 的片段仍可显示下划线。
+   * @param style - 替换当前的全文默认样式。省略时清除先前设置，恢复实线、自动线粗与偏移、跟随字色，并关闭字形避让。
    */
+  setUnderline (enabled: boolean, style?: spec.RichTextUnderlineStyle): void {
+    if (!this.richTextStyle || this.textLayout.useLegacyRichText) { return; }
+    this.richTextStyle.underline = enabled;
+    this.richTextStyle.underlineStyle = style;
+    this.isDirty = true;
+  }
+
+  /** 设置默认字号；局部 size 标签保留自身字号。 */
   setFontSize (value: number): void {
-    this.unsupported('setFontSize');
+    if (this.textLayout.useLegacyRichText) { return; }
+    this.setLayoutProperties({ fontSize: value });
   }
 
   /**

@@ -1,5 +1,6 @@
 import type * as spec from '@galacean/effects-specification';
 import type { Engine } from './engine';
+import type { AbstractConstructor } from './utils';
 import { generateGUID } from './utils';
 
 /**
@@ -7,7 +8,6 @@ import { generateGUID } from './utils';
  */
 export abstract class EffectsObject {
   /**
-   *
    * @param obj
    * @returns
    */
@@ -15,14 +15,14 @@ export abstract class EffectsObject {
     return obj instanceof EffectsObject && 'guid' in obj;
   }
 
-  protected guid: string;
+  protected readonly guid: string;
+  private _isRegistered = false;
   /**
    * 存储需要序列化的数据
    */
   definition: Record<string, any>;
 
   /**
-   *
    * @param engine
    */
   constructor (
@@ -30,47 +30,58 @@ export abstract class EffectsObject {
   ) {
     this.guid = generateGUID();
     this.definition = {};
-    this.engine.addInstance(this);
+    this.registerObject();
   }
 
-  /**
-   *
-   * @returns
-   */
+  /** Whether this object is registered for lookup by its instance ID. */
+  get isRegistered (): boolean {
+    return this._isRegistered;
+  }
+
+  /** Resolve an object reference. Returns undefined if the object is missing or the type does not match. */
+  findObject<T> (dataPath: spec.DataPath, type?: AbstractConstructor<T>): T {
+    return this.engine.effectsObjectServer.findObject<T>(dataPath, type);
+  }
+
+  /** @internal */
+  registerObject (): void {
+    if (this._isRegistered) {
+      return;
+    }
+    this._isRegistered = true;
+    this.engine.effectsObjectServer.registerObject(this);
+  }
+
+  /** @internal */
+  unregisterObject (): void {
+    if (!this._isRegistered) {
+      return;
+    }
+    this._isRegistered = false;
+    this.engine.effectsObjectServer.unregisterObject(this);
+  }
+
+  /** Returns the runtime ID assigned when this object was constructed. */
   getInstanceId () {
     return this.guid;
   }
 
   /**
-   *
-   * @param guid
-   */
-  setInstanceId (guid: string) {
-    this.engine.removeInstance(this.guid);
-    this.guid = guid;
-    this.engine.addInstance(this);
-  }
-
-  /**
-   *
+   * 序列化对象数据的扩展入口，由子类实现。
    */
   toData () { }
 
   /**
    * 反序列化函数
    *
-   * @param data - 对象的序列化的数据
+   * @param _data - 对象的序列化数据
    */
-  fromData (data: spec.EffectsObjectData) {
-    if (data.id !== undefined) {
-      this.setInstanceId(data.id);
-    }
-  }
+  fromData (_data: spec.EffectsObjectData): void { }
 
   /**
    * 销毁当前对象
    */
   dispose () {
-    this.engine.removeInstance(this.guid);
+    this.unregisterObject();
   }
 }

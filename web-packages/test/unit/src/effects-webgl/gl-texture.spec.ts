@@ -1,10 +1,14 @@
+import type { GPUTextureWebGL } from '@galacean/effects-webgl';
+import { Texture } from '@galacean/effects-core';
+import { Engine } from '@galacean/effects-core';
 import type {
   Renderer,
   Texture2DSourceOptionsCompressed, Texture2DSourceOptionsData, Texture2DSourceOptionsImage,
   Texture2DSourceOptionsImageMipmaps, TextureCubeSourceOptionsImage, TextureSourceOptions,
 } from '@galacean/effects-core';
 import { TextureSourceType, getDefaultTextureFactory, loadImage } from '@galacean/effects-core';
-import { GLEngine, GLTexture } from '@galacean/effects-webgl';
+import type { RenderingDeviceWebGL } from '@galacean/effects-webgl';
+
 import { getTextureGPUInfo, getTextureMemory } from './texture-utils';
 import { registerKTX2Loader } from '@galacean/effects-plugin-ktx2';
 const COMPRESSED_RGBA_ASTC_4x4_KHR = 0x93b0;
@@ -14,13 +18,13 @@ describe('webgl/gl-texture', () => {
   let renderer: Renderer;
   let gl: WebGLRenderingContext | WebGL2RenderingContext;
   let canvas: HTMLCanvasElement;
-  let engine: GLEngine;
+  let engine: Engine;
 
   before(() => {
     canvas = document.createElement('canvas');
-    engine = new GLEngine(canvas, { glType: 'webgl' });
+    engine = new Engine(canvas, { glType: 'webgl' });
     renderer = engine.renderer;
-    gl = engine.context.gl as WebGLRenderingContext;
+    gl = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).context.gl as WebGLRenderingContext;
     registerKTX2Loader();
   });
 
@@ -36,6 +40,72 @@ describe('webgl/gl-texture', () => {
     canvas = null;
     // @ts-expect-error
     gl = null;
+  });
+
+  it('keeps asset identity separate from lazy GPU allocation', () => {
+    const texture = new Texture(engine, {
+      data: { width: 1, height: 1, data: new Uint8Array([12, 34, 56, 255]) },
+    });
+    const gpu = texture.getGPUTexture() as GPUTextureWebGL;
+    const id = texture.getInstanceId();
+
+    expect(gpu).not.to.be.instanceOf(Texture);
+    expect(gpu.textureBuffer).to.equal(undefined);
+    texture.initialize();
+    const handle = gpu.textureBuffer;
+
+    texture.initialize();
+    expect(texture.getGPUTexture()).to.equal(gpu);
+    expect(texture.getInstanceId()).to.equal(id);
+    expect(gpu.textureBuffer).to.equal(handle);
+    expect(gl.isTexture(handle)).to.equal(true);
+    const previousFramebuffer = gl.getParameter(gl.FRAMEBUFFER_BINDING);
+    const framebuffer = gl.createFramebuffer();
+    const pixel = new Uint8Array(4);
+
+    try {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, handle, 0);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      expect(Array.from(pixel)).to.deep.equal([12, 34, 56, 255]);
+      texture.updateSource({ data: { width: 1, height: 1, data: new Uint8Array([78, 90, 12, 255]) } });
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      expect(Array.from(pixel)).to.deep.equal([78, 90, 12, 255]);
+      expect(gpu.textureBuffer).to.equal(handle);
+    } finally {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, previousFramebuffer);
+      gl.deleteFramebuffer(framebuffer);
+    }
+    texture.dispose();
+    texture.dispose();
+    expect(gpu.textureBuffer).to.equal(null);
+    expect(gl.isTexture(handle)).to.equal(false);
+    expect(() => texture.update({})).not.to.throw();
+    expect(() => texture.updateSource({ flipY: true })).not.to.throw();
+    expect(texture.source.flipY).to.equal(true);
+    expect(() => texture.initialize()).to.throw('Destroyed item cannot be used again.');
+    expect(() => gpu.initialize({})).to.throw();
+  });
+
+  it('preserves source-based updates and upload-time source mutation', () => {
+    const device = engine.displayServer.renderingDevice;
+    const previous = device.doNotHandleContextLost;
+    const sourceData = { width: 1, height: 1, data: new Uint8Array(4) };
+    const texture = new Texture(engine, { data: sourceData });
+
+    device.doNotHandleContextLost = false;
+    try {
+      texture.initialize();
+      texture.update({ data: { width: 2, height: 2, data: new Uint8Array(16) }, flipY: true });
+      expect(texture.width).to.equal(1);
+      expect(texture.height).to.equal(1);
+      expect((texture.source as Texture2DSourceOptionsData).data).to.equal(sourceData);
+      expect(texture.source.flipY).to.equal(false);
+      expect(texture.source.premultiplyAlpha).to.equal(false);
+    } finally {
+      texture.dispose();
+      device.doNotHandleContextLost = previous;
+    }
   });
 
   it('load binary cube texture', async () => {
@@ -57,7 +127,7 @@ describe('webgl/gl-texture', () => {
       mipmaps: [[[0, 24661], [24664, 26074], [50740, 26845], [77588, 24422], [102012, 24461], [126476, 27099]], [[153576, 7699], [161276, 7819], [169096, 8919], [178016, 7004], [185020, 7657], [192680, 8515]], [[201196, 2305], [203504, 2388], [205892, 2789], [208684, 2147], [210832, 2351], [213184, 2541]], [[215728, 755], [216484, 810], [217296, 902], [218200, 727], [218928, 775], [219704, 835]], [[220540, 292], [220832, 301], [221136, 317], [221456, 285], [221744, 301], [222048, 307]], [[222356, 147], [222504, 147], [222652, 149], [222804, 149], [222956, 149], [223108, 149]], [[223260, 96], [223356, 96], [223452, 96], [223548, 97], [223648, 97], [223748, 97]], [[223848, 83], [223932, 83], [224016, 83], [224100, 83], [224184, 83], [224268, 83]]],
     });
     gl.getError();//clear last error
-    const texture = new GLTexture(engine, cube);
+    const texture = new Texture(engine, cube);
 
     texture.initialize();
     expect(gl.getError()).to.eql(0);
@@ -66,8 +136,8 @@ describe('webgl/gl-texture', () => {
     expect(texture.height).to.eql(128);
 
     texture.offloadData();
-    expect(texture.width).to.eql(1);
-    expect(texture.height).to.eql(1);
+    expect(texture.width).to.eql(128);
+    expect(texture.height).to.eql(128);
     expect(gl.getError()).to.eql(0);
     await getDefaultTextureFactory().reload(texture);
     expect(gl.getError()).to.eql(0);
@@ -104,7 +174,7 @@ describe('webgl/gl-texture', () => {
 
     cpuDecodeTimes.png = performance.now() - start;
     start = performance.now();
-    const texPNG = new GLTexture(engine, retPNG);
+    const texPNG = new Texture(engine, retPNG);
 
     texPNG.initialize();
     gpuUploadTimes.png = performance.now() - start;
@@ -118,7 +188,7 @@ describe('webgl/gl-texture', () => {
 
     cpuDecodeTimes.webp = performance.now() - start;
     start = performance.now();
-    const texWebP = new GLTexture(engine, retWebP);
+    const texWebP = new Texture(engine, retWebP);
 
     texWebP.initialize();
     gpuUploadTimes.webp = performance.now() - start;
@@ -132,7 +202,7 @@ describe('webgl/gl-texture', () => {
 
     cpuDecodeTimes.ktx2 = performance.now() - start;
     start = performance.now();
-    const texKTX2 = new GLTexture(engine, retKTX2);
+    const texKTX2 = new Texture(engine, retKTX2);
 
     texKTX2.initialize();
     gpuUploadTimes.ktx2 = performance.now() - start;
@@ -205,7 +275,7 @@ describe('webgl/gl-texture', () => {
   it('create GL Texture 2D with one pixel value [255, 100, 50, 0]', () => {
     const writePixelData = [255, 100, 50, 0];
     const buffer = new Uint8Array([1, 2, ...writePixelData, 3, 4]);
-    const texture = new GLTexture(engine, {
+    const texture = new Texture(engine, {
       data: { width: 1, height: 1, data: new Uint8Array(buffer.buffer, 2 * Uint8Array.BYTES_PER_ELEMENT, 4) },
       format: gl.RGBA,
       type: gl.UNSIGNED_BYTE,
@@ -240,7 +310,7 @@ describe('webgl/gl-texture', () => {
     const writePixelData = [255, 100, 50, 0];
     const buffer = new Uint8Array([1, 2, ...writePixelData, 3, 4]);
     const data = { width: 1, height: 1, data: new Uint8Array(buffer.buffer, 2 * Uint8Array.BYTES_PER_ELEMENT, 4) };
-    const texture = new GLTexture(engine, {
+    const texture = new Texture(engine, {
       cube: [data, data, data, data, data, data],
       sourceType: TextureSourceType.data,
       format: gl.RGBA,
@@ -262,7 +332,7 @@ describe('webgl/gl-texture', () => {
     expect(texture.source.type).is.eql(gl.UNSIGNED_BYTE);
     expect(texture.source.target).is.eql(gl.TEXTURE_CUBE_MAP);
     expect((texture.source as Texture2DSourceOptionsData).data).is.undefined;
-    expect(texture.textureBuffer).is.eql(gl.getParameter(gl.TEXTURE_BINDING_CUBE_MAP));
+    expect((texture.getGPUTexture() as GPUTextureWebGL).textureBuffer).is.eql(gl.getParameter(gl.TEXTURE_BINDING_CUBE_MAP));
     expect(gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL)).to.eql(true);
   });
 
@@ -277,14 +347,14 @@ describe('webgl/gl-texture', () => {
       type: TextureSourceType.image,
       url: 'https://gw.alipayobjects.com/mdn/lifeNews_f/afts/img/A*drkFS6EDl_8AAAAAAAAAAAAAARQnAQ',
     }) as Texture2DSourceOptionsImage;
-    const texture = new GLTexture(engine, texOptions);
+    const texture = new Texture(engine, texOptions);
 
     expect(texOptions.image).is.instanceof(HTMLImageElement);
     expect(texOptions.image?.width).is.eql(128);
     expect(texOptions.image?.height).is.eql(128);
     expect(texture.source.target).to.eql(gl.TEXTURE_2D);
-    expect(texture.width).is.undefined;
-    expect(texture.height).is.undefined;
+    expect(texture.width).is.eql(128);
+    expect(texture.height).is.eql(128);
     texture.initialize();
     const gpuInfo = getTextureGPUInfo(texture, texOptions);
 
@@ -320,7 +390,7 @@ describe('webgl/gl-texture', () => {
       type: TextureSourceType.mipmaps,
       urls: [mipmap0, mipmap1, mipmap2, mipmap3, mipmap4],
     }, filter);
-    const texture = new GLTexture(engine, texOptions);
+    const texture = new Texture(engine, texOptions);
 
     expect(texture.source.target).is.eql(gl.TEXTURE_2D);
     texture.initialize();
@@ -331,7 +401,7 @@ describe('webgl/gl-texture', () => {
     expect(gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL)).to.eql(true);
     expect((texture.source as Texture2DSourceOptionsImageMipmaps).mipmaps).is.undefined;
     expect([texture.width, texture.height]).to.deep.equal([64, 64]);
-    checkTextureBinding(gl, texture.textureBuffer, gl.TEXTURE_2D, filter);
+    checkTextureBinding(gl, (texture.getGPUTexture() as GPUTextureWebGL).textureBuffer, gl.TEXTURE_2D, filter);
   });
 
   it('create GL TextureCube mipmap images', async () => {
@@ -354,7 +424,7 @@ describe('webgl/gl-texture', () => {
       target: gl.TEXTURE_CUBE_MAP,
       maps,
     }, filter);
-    const texture = new GLTexture(engine, texOptions);
+    const texture = new Texture(engine, texOptions);
 
     expect(texture.source.target).is.eql(gl.TEXTURE_CUBE_MAP);
     texture.initialize();
@@ -365,7 +435,7 @@ describe('webgl/gl-texture', () => {
     expect(gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL)).to.eql(false);
     expect((texture.source as Texture2DSourceOptionsImageMipmaps).mipmaps).is.undefined;
     expect([texture.width, texture.height]).to.deep.equal([64, 64]);
-    checkTextureBinding(gl, texture.textureBuffer, gl.TEXTURE_CUBE_MAP, filter);
+    checkTextureBinding(gl, (texture.getGPUTexture() as GPUTextureWebGL).textureBuffer, gl.TEXTURE_CUBE_MAP, filter);
   });
 
   it('create GL TextureCube pot cube image', async () => {
@@ -382,7 +452,7 @@ describe('webgl/gl-texture', () => {
       target: gl.TEXTURE_CUBE_MAP,
       map: [image, image, image, image, image, image],
     }, filter);
-    const texture = new GLTexture(engine, texOptions);
+    const texture = new Texture(engine, texOptions);
 
     expect(texture.source.target).is.eql(gl.TEXTURE_CUBE_MAP);
     texture.initialize();
@@ -393,7 +463,7 @@ describe('webgl/gl-texture', () => {
     expect(gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL)).to.eql(false);
     expect((texture.source as TextureCubeSourceOptionsImage).cube).is.undefined;
     expect([texture.width, texture.height]).to.deep.equal([128, 128]);
-    checkTextureBinding(gl, texture.textureBuffer, gl.TEXTURE_CUBE_MAP, filter);
+    checkTextureBinding(gl, (texture.getGPUTexture() as GPUTextureWebGL).textureBuffer, gl.TEXTURE_CUBE_MAP, filter);
   });
 
   function checkTextureBinding (
@@ -433,16 +503,16 @@ describe('webgl/gl-texture', () => {
       type: TextureSourceType.image,
       url: 'https://gw.alipayobjects.com/mdn/lifeNews_f/afts/img/A*WBQXT6fanRgAAAAAAAAAAAAAARQnAQ',
     });
-    const texture = new GLTexture(engine, texOptions);
+    const texture = new Texture(engine, texOptions);
     const image = (texOptions as Texture2DSourceOptionsImage).image;
 
     expect(image).is.instanceof(HTMLImageElement);
     expect(image.width).is.eql(1063);
     expect(image.height).is.eql(256);
-    expect(texture.width).is.undefined;
-    expect(texture.height).is.undefined;
-    expect(texture.source.minFilter).is.eql(gl.NEAREST);
-    expect(texture.source.magFilter).is.eql(gl.NEAREST);
+    expect(texture.width).is.eql(1063);
+    expect(texture.height).is.eql(256);
+    expect(texture.source.minFilter).is.eql(gl.LINEAR);
+    expect(texture.source.magFilter).is.eql(gl.LINEAR);
     expect(texture.source.wrapS).is.eql(gl.CLAMP_TO_EDGE);
     expect(texture.source.wrapT).is.eql(gl.CLAMP_TO_EDGE);
     texture.initialize();
@@ -479,14 +549,14 @@ describe('webgl/gl-texture', () => {
       wrapS: gl.MIRRORED_REPEAT,
       wrapT: gl.REPEAT,
     });
-    const texture = new GLTexture(engine, texOptions);
+    const texture = new Texture(engine, texOptions);
     const image = (texOptions as Texture2DSourceOptionsImage).image;
 
     expect(image).is.instanceof(HTMLImageElement);
     expect(image.width).is.eql(1063);
     expect(image.height).is.eql(256);
-    expect(texture.width).is.undefined;
-    expect(texture.height).is.undefined;
+    expect(texture.width).is.eql(1063);
+    expect(texture.height).is.eql(256);
     expect(texture.source.minFilter).is.eql(gl.LINEAR_MIPMAP_LINEAR);
     expect(texture.source.magFilter).is.eql(gl.LINEAR);
     expect(texture.source.wrapS).is.eql(gl.MIRRORED_REPEAT);
@@ -527,10 +597,11 @@ describe('webgl/gl-texture', () => {
       wrapS: gl.MIRRORED_REPEAT,
       wrapT: gl.REPEAT,
     });
-    const texture = new GLTexture(engine, texOptions);
+    const texture = new Texture(engine, texOptions);
 
     texture.initialize();
-    const glTex = texture.textureBuffer;
+    const gpuTexture = texture.getGPUTexture() as GPUTextureWebGL;
+    const glTex = gpuTexture.textureBuffer;
 
     expect(glTex).to.be.an.instanceof(WebGLTexture);
     const spy = chai.spy(() => {
@@ -540,7 +611,7 @@ describe('webgl/gl-texture', () => {
     texture.dispose();
     expect(getTextureMemory(texture, {})).to.eql(0);
     expect(spy).to.been.called.with(glTex);
-    expect(texture.textureBuffer).to.not.exist;
+    expect(gpuTexture.textureBuffer).to.not.exist;
     expect(texture.isDestroyed).to.equal(true);
   });
 
@@ -549,7 +620,7 @@ describe('webgl/gl-texture', () => {
       type: TextureSourceType.image,
       url: 'https://gw.alipayobjects.com/mdn/lifeNews_f/afts/img/A*drkFS6EDl_8AAAAAAAAAAAAAARQnAQ',
     });
-    const texture = new GLTexture(engine, texOptions);
+    const texture = new Texture(engine, texOptions);
 
     texture.initialize();
     let gpuInfo = getTextureGPUInfo(texture, texOptions);
@@ -561,8 +632,8 @@ describe('webgl/gl-texture', () => {
     gpuInfo = getTextureGPUInfo(texture, texOptions);
 
     expect(getTextureMemory(texture, gpuInfo)).to.eql(1 ** 2 * 4);
-    expect(texture.width).to.eql(1);
-    expect(texture.height).to.eql(1);
+    expect(texture.width).to.eql(128);
+    expect(texture.height).to.eql(128);
     await texture.reloadData();
     gpuInfo = getTextureGPUInfo(texture, texOptions);
 
@@ -580,7 +651,7 @@ describe('webgl/gl-texture', () => {
     texOptions.premultiplyAlpha = true;
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
     expect(gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL)).to.eql(false);
-    new GLTexture(engine, texOptions).initialize();
+    new Texture(engine, texOptions).initialize();
     expect(gl.getParameter(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL)).to.eql(true);
   });
 
@@ -593,7 +664,7 @@ describe('webgl/gl-texture', () => {
     texOptions.premultiplyAlpha = true;
     texOptions.generateMipmap = true;
 
-    const texture = new GLTexture(engine, texOptions);
+    const texture = new Texture(engine, texOptions);
     const spy = chai.spy(() => { });
 
     gl.generateMipmap = spy;
@@ -617,7 +688,7 @@ describe('webgl/gl-texture', () => {
       cube: [image, image, image, image, image, image],
       generateMipmap: true,
     } as TextureSourceOptions;
-    const tex = new GLTexture(engine, texOptions);
+    const tex = new Texture(engine, texOptions);
     const spy = chai.spy(() => { });
 
     gl.generateMipmap = spy;
@@ -654,7 +725,7 @@ describe('webgl/gl-texture', () => {
     expect(cube).to.be.an('array').with.lengthOf(6);
     expect(!!texOptions.keepImageSource).to.be.false;
 
-    const texture = new GLTexture(engine, texOptions);
+    const texture = new Texture(engine, texOptions);
 
     texture.initialize();
 
@@ -662,18 +733,188 @@ describe('webgl/gl-texture', () => {
     expect(cube.every(c => c.width === 128 && c.height === 128)).to.be.true;
     texture.dispose();
   });
+
+  describe('video frames', () => {
+    let textures: Texture[];
+
+    beforeEach(() => {
+      textures = [];
+    });
+
+    afterEach(() => {
+      textures.forEach(texture => texture.dispose());
+    });
+
+    function createVideo (callbacks = true, cancel = true) {
+      // Canvas 提供真实可上传的像素；补齐媒体属性，确定性地模拟视频换帧。
+      const canvas = document.createElement('canvas');
+      const pending = new Map<number, VideoFrameRequestCallback>();
+      const cancelled: number[] = [];
+      let id = 0;
+
+      canvas.width = canvas.height = 4;
+      Object.defineProperties(canvas, {
+        videoWidth: { value: 4, writable: true },
+        videoHeight: { value: 4, writable: true },
+        readyState: { value: 2, writable: true },
+        seeking: { value: false, writable: true },
+        currentTime: { value: 0, writable: true },
+      });
+      const video = canvas as unknown as HTMLVideoElement;
+
+      if (callbacks) {
+        video.requestVideoFrameCallback = callback => {
+          pending.set(++id, callback);
+
+          return id;
+        };
+      }
+      if (cancel) {
+        video.cancelVideoFrameCallback = callbackId => {
+          cancelled.push(callbackId);
+          pending.delete(callbackId);
+        };
+      }
+
+      return {
+        video, pending, cancelled,
+        frame () {
+          const callbacks = Array.from(pending.values());
+
+          pending.clear();
+          callbacks.forEach(callback => callback(0, {} as VideoFrameCallbackMetadata));
+        },
+      };
+    }
+
+    function createTexture (video: HTMLVideoElement) {
+      const texture = new Texture(engine, { sourceType: TextureSourceType.video, video });
+      const gpu = texture.getGPUTexture();
+      const update = gpu.update.bind(gpu);
+      let uploads = 0;
+
+      gpu.update = (source, options) => {
+        update(source, options);
+        uploads++;
+      };
+      textures.push(texture);
+      texture.initialize();
+
+      return { texture, get uploads () { return uploads; } };
+    }
+
+    it('coalesces new frames independently for textures sharing a video', () => {
+      const media = createVideo();
+      const entry = createTexture(media.video);
+      const shared = createTexture(media.video);
+
+      expect(entry.uploads).to.equal(1);
+      expect(entry.texture.uploadCurrentVideoFrame()).to.equal(false);
+      media.frame();
+      media.frame();
+      expect(entry.uploads).to.equal(1);
+      expect(media.pending.size).to.equal(2);
+      expect(entry.texture.uploadCurrentVideoFrame()).to.equal(true);
+      expect(entry.texture.uploadCurrentVideoFrame()).to.equal(false);
+      expect(shared.texture.uploadCurrentVideoFrame()).to.equal(true);
+      expect(shared.texture.uploadCurrentVideoFrame()).to.equal(false);
+      expect(entry.uploads).to.equal(2);
+    });
+
+    it('uploads only ready frames and refreshes seeks, reloads and size changes', () => {
+      const { video } = createVideo();
+      const entry = createTexture(video);
+
+      Object.defineProperty(video, 'readyState', { value: 1 });
+      expect(entry.texture.uploadCurrentVideoFrame(true)).to.be.false;
+      Object.defineProperty(video, 'readyState', { value: 2 });
+      Object.defineProperty(video, 'seeking', { value: true });
+      expect(entry.texture.uploadCurrentVideoFrame(true)).to.be.false;
+      Object.defineProperty(video, 'seeking', { value: false });
+
+      video.currentTime = 5;
+      video.dispatchEvent(new Event('seeked'));
+      expect(entry.texture.uploadCurrentVideoFrame()).to.equal(true);
+      expect(entry.texture.uploadCurrentVideoFrame()).to.equal(false);
+      video.dispatchEvent(new Event('loadeddata'));
+      expect(entry.texture.uploadCurrentVideoFrame()).to.equal(true);
+      expect(entry.texture.uploadCurrentVideoFrame(true)).to.equal(true);
+      (video as unknown as HTMLCanvasElement).width = 8;
+      Object.defineProperty(video, 'videoWidth', { value: 8 });
+      expect(entry.texture.uploadCurrentVideoFrame()).to.be.true;
+      expect(entry.texture.width).to.equal(8);
+      expect(entry.uploads).to.equal(5);
+    });
+
+    it('uploads on every update when frame callbacks are missing or fail', () => {
+      for (const failure of ['missing', 'initial', 'later']) {
+        const media = createVideo(failure !== 'missing');
+        const { video } = media;
+        const fail = () => { throw new Error('rVFC unavailable'); };
+
+        if (failure === 'initial') {
+          video.requestVideoFrameCallback = fail;
+        }
+        const entry = createTexture(video);
+
+        if (failure === 'later') {
+          video.requestVideoFrameCallback = fail;
+          media.frame();
+        }
+        for (const time of [0, 0, 1 / 120, 2 / 120]) {
+          video.currentTime = time;
+          expect(entry.texture.uploadCurrentVideoFrame()).to.equal(true);
+        }
+        expect(entry.uploads).to.equal(5);
+      }
+    });
+
+    it('stops stale callbacks after source replacement and texture disposal', () => {
+      const oldMedia = createVideo();
+      const newMedia = createVideo(true, false);
+      const { texture } = createTexture(oldMedia.video);
+      const oldCallback = Array.from(oldMedia.pending.values())[0];
+
+      texture.updateSource({ sourceType: TextureSourceType.video, video: newMedia.video });
+      expect(oldMedia.cancelled).to.have.length(1);
+      expect(oldMedia.pending.size).to.equal(0);
+      oldCallback(0, {} as VideoFrameCallbackMetadata);
+      expect(oldMedia.pending.size).to.equal(0);
+      expect(texture.uploadCurrentVideoFrame()).to.equal(false);
+      newMedia.frame();
+      expect(texture.uploadCurrentVideoFrame()).to.equal(true);
+      texture.dispose();
+      newMedia.frame();
+      expect(newMedia.pending.size).to.equal(0);
+      expect(texture.uploadCurrentVideoFrame(true)).to.be.false;
+    });
+
+    it('restores the current frame even when no new callback has arrived', () => {
+      const { video } = createVideo();
+      const entry = createTexture(video);
+
+      // 无需触发整套 context lost 流程，释放旧句柄后验证纹理恢复会强制重传。
+      const device = engine.displayServer.renderingDevice as RenderingDeviceWebGL;
+      const gpu = entry.texture.getGPUTexture() as GPUTextureWebGL;
+
+      device.gl.deleteTexture(gpu.textureBuffer);
+      entry.texture.restore();
+      expect(entry.uploads).to.equal(2);
+      expect(entry.texture.uploadCurrentVideoFrame()).to.equal(false);
+    });
+  });
 });
 
 function bindFramebuffer (
   gl: WebGLRenderingContext,
-  texture: GLTexture,
+  texture: Texture,
   callback: (gl: WebGLRenderingContext) => void,
 ) {
   const framebuffer = gl.createFramebuffer();
 
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
   // attach texture to framebuffer
-  const glTexture = texture.textureBuffer;
+  const glTexture = (texture.getGPUTexture() as GPUTextureWebGL).textureBuffer;
 
   if (glTexture) {
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, glTexture, 0);
@@ -703,14 +944,14 @@ describe('webgl2/gl-texture', () => {
   let gl: WebGLRenderingContext;
   let renderer: Renderer;
   let imageHTMLElement: HTMLImageElement;
-  let engine: GLEngine;
+  let engine: Engine;
 
   before(() => {
     canvas = document.createElement('canvas');
-    engine = new GLEngine(canvas, { glType: 'webgl2' });
+    engine = new Engine(canvas, { glType: 'webgl2' });
     renderer = engine.renderer;
 
-    gl = engine.gl;
+    gl = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;
     imageHTMLElement = document.createElement('img');
     imageHTMLElement.src = '../../../assets/colors.png';
   });
@@ -729,7 +970,7 @@ describe('webgl2/gl-texture', () => {
   });
 
   it('GLTexture2D default value', () => {
-    const defaultTexture = new GLTexture(engine, {
+    const defaultTexture = new Texture(engine, {
       sourceType: TextureSourceType.framebuffer,
       data: { width: 0, height: 0 },
     });
@@ -737,14 +978,14 @@ describe('webgl2/gl-texture', () => {
     defaultTexture.initialize();
     assert.equal(defaultTexture.width, 0);
     assert.equal(defaultTexture.height, 0);
-    expect(defaultTexture.textureBuffer).is.instanceof(WebGLTexture);
+    expect((defaultTexture.getGPUTexture() as GPUTextureWebGL).textureBuffer).is.instanceof(WebGLTexture);
 
     defaultTexture.dispose();
   });
 
   it('create GLTexture2D with one pixel value [255, 100, 50, 0]', () => {
     const writePixelData = new Uint8Array([255, 100, 50, 0]);
-    const onePixelTexture2D = new GLTexture(engine, {
+    const onePixelTexture2D = new Texture(engine, {
       format: gl.RGBA,
       internalFormat: gl.RGBA,
       data: { data: writePixelData, width: 1, height: 1 },
@@ -755,7 +996,7 @@ describe('webgl2/gl-texture', () => {
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
     // attach texture to framebuffer
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, onePixelTexture2D.textureBuffer, 0);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, (onePixelTexture2D.getGPUTexture() as GPUTextureWebGL).textureBuffer, 0);
     const canRead = (gl.checkFramebufferStatus(gl.FRAMEBUFFER) == gl.FRAMEBUFFER_COMPLETE);
 
     const gpuInfo = getTextureGPUInfo(onePixelTexture2D, {});
@@ -779,7 +1020,7 @@ describe('webgl2/gl-texture', () => {
   });
 
   it('create GLTexture2D from HTMLImageElement', () => {
-    const imgeElementTexture = new GLTexture(engine, { image: imageHTMLElement });
+    const imgeElementTexture = new Texture(engine, { image: imageHTMLElement });
 
     imgeElementTexture.initialize();
     imgeElementTexture.dispose();

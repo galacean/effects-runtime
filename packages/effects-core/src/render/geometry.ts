@@ -1,12 +1,16 @@
+import type { RenderingDevice } from '../rendering-device';
 import * as spec from '@galacean/effects-specification';
+import { Box3 } from '@galacean/effects-math/es/core/box3';
+import { Vector3 } from '@galacean/effects-math/es/core/vector3';
+import { Asset } from '../asset';
+import { effectsClass } from '../decorators';
 import type { Engine } from '../engine';
-import { EffectsObject } from '../effects-object';
-import { Buffer } from './buffer';
-import type { DataBuffer, IndexData, IndicesArray } from './data-buffer';
+import type { GPUBuffer, GPUBufferOptions, IndexData, IndicesArray } from './gpu-buffer';
 import {
   BufferDataType, BufferUsage, createTypedArray, getBytesPerElement, getDataType,
-} from './data-buffer';
-import { VertexBuffer } from './vertex-buffer';
+} from './gpu-buffer';
+import type { VertexBuffer } from './vertex-buffer';
+import { VertexElementType } from './vertex-element-type';
 import type { ShaderVariant } from './shader';
 
 export type GeometryDrawMode = number;
@@ -42,19 +46,24 @@ export interface SkinProps {
   inverseBindMatrices?: number[],
 }
 
+interface GeometryBufferData {
+  data: spec.TypedArray,
+  options: GPUBufferOptions,
+}
+
 let geometryId = 1;
 
 type VertexArrayObject = object;
 
-interface VertexArrayObjectEngine {
+interface VertexArrayObjectDevice {
   recordVertexArrayObject: (
-    vertexBuffers: Record<string, VertexBuffer>,
-    indexBuffer: DataBuffer | null,
+    vertexBuffers: Readonly<Record<string, VertexBuffer>>,
+    indexBuffer: GPUBuffer | null,
     shader: ShaderVariant,
   ) => VertexArrayObject | undefined,
   bindVertexArrayObject: (
     vertexArrayObject: VertexArrayObject,
-    indexBuffer: DataBuffer | null,
+    indexBuffer: GPUBuffer | null,
   ) => void,
   releaseVertexArrayObject: (vertexArrayObject: VertexArrayObject) => void,
 }
@@ -62,32 +71,35 @@ interface VertexArrayObjectEngine {
 /**
  * 几何数据、属性布局和绘制范围的后端无关实现。
  */
-export class Geometry extends EffectsObject {
+@effectsClass(spec.DataType.Geometry)
+export class Geometry extends Asset {
   static create = (engine: Engine, props?: GeometryProps): Geometry => new Geometry(engine, props);
 
   name = '';
   subMeshes: spec.SubMesh[] = [];
-  /** @hide */
+  /** @hidden */
   mode: GeometryDrawMode = 4;
-  /** @hide */
+  /** @hidden */
   instanceCount = 0;
 
-  private vertexBuffers: Record<string, VertexBuffer> = {};
+  private vertexBuffers: Readonly<Record<string, VertexBuffer>> = {};
+  private readonly ownedBuffers = new Set<GPUBuffer>();
+  private readonly bufferData = new Map<GPUBuffer, GeometryBufferData>();
   private indices: IndexData = new Uint16Array(0);
   private drawCount = 0;
   private drawStart = 0;
   private skin: SkinProps = {};
-  private indexBuffer?: DataBuffer;
+  private indexBuffer?: GPUBuffer;
   private disposed = false;
   private initialized = false;
   private options?: GeometryProps;
   private bufferUsage = BufferUsage.Static;
   private vertexArrayObjects?: Record<string, VertexArrayObject>;
 
-  /** @hide */
+  /** @hidden */
   constructor (engine: Engine, props?: GeometryProps) {
     super(engine);
-    if (supportsVertexArrayObjects(engine)) {
+    if (supportsVertexArrayObjects(engine.displayServer.renderingDevice)) {
       this.vertexArrayObjects = {};
     }
     if (props) {
@@ -95,7 +107,7 @@ export class Geometry extends EffectsObject {
     }
   }
 
-  /** @hide */
+  /** @hidden */
   isDisposed (): boolean {
     return this.disposed;
   }
@@ -114,89 +126,168 @@ export class Geometry extends EffectsObject {
     return this.options ? { ...this.options } : undefined;
   }
 
-  /** @hide */
-  getVertexBuffer (name: string): VertexBuffer | undefined {
-    return this.vertexBuffers[name];
+  /** @hidden */
+  getVertexBuffer (kind: string): VertexBuffer | undefined {
+    return this.vertexBuffers[kind];
   }
 
-  /**
-   * @internal
-   */
+  /** @hidden */
   getVertexBuffers (): Readonly<Record<string, VertexBuffer>> {
     return this.vertexBuffers;
   }
 
-  /** @hide */
-  setVerticesBuffer (vertexBuffer: VertexBuffer, disposeExistingBuffer = true): void {
-    const kind = vertexBuffer.getKind();
-    const current = this.vertexBuffers[kind];
+  /**
+   * Bind one attribute view by kind. External buffers are borrowed by default.
+   * @hidden
+   */
+  setVerticesBuffer (
+    view: VertexBuffer,
+    disposeExistingBuffer = true,
+    takeBufferOwnership = false,
+  ): void {
+    const previous = this.vertexBuffers[view.kind];
 
-    if (current && disposeExistingBuffer) {
-      current.dispose();
-    }
-    if (vertexBuffer.ownsBuffer) {
-      vertexBuffer.buffer.increaseReferences();
-    }
-    this.vertexBuffers[kind] = vertexBuffer;
     this.disposeVertexArrayObjects();
+    this.vertexBuffers = { ...this.vertexBuffers, [view.kind]: view };
+    if (takeBufferOwnership) {
+      this.ownedBuffers.add(view.buffer);
+    }
+    if (previous && disposeExistingBuffer) {
+      this.releaseUnusedBuffer(previous.buffer);
+    }
   }
 
-  /** @hide */
-  getAttributeBuffer (name: string): Buffer | undefined {
-    return this.vertexBuffers[name]?.getWrapperBuffer();
+  /**
+   * Creates or replaces an attribute's owned buffer and vertex format.
+   * Retains its CPU data for queries and rebuilding.
+   * @hidden
+   */
+  setVerticesData (
+    kind: string,
+    data: spec.TypedArray,
+    attribute: Omit<spec.AttributeWithData, 'data'>,
+    usage = this.bufferUsage,
+  ): void {
+    const type = attribute.type ?? getDataType(data);
+    const byteStride = attribute.stride || attribute.size * getBytesPerElement(type);
+    const divisor = attribute.instanceDivisor ?? 0;
+    const buffer = this.createOwnedBuffer(data, {
+      usage, type, byteStride, instanceDivisor: divisor, label: kind,
+    });
+
+    this.setVerticesBuffer({
+      kind, buffer, type, size: attribute.size, byteStride,
+      byteOffset: attribute.offset ?? 0,
+      normalized: attribute.normalize ?? false,
+      divisor,
+    });
   }
 
   getAttributeData (name: string): spec.TypedArray | undefined {
-    return this.vertexBuffers[name]?.getData() as spec.TypedArray | undefined;
+    const buffer = this.getVertexBuffer(name)?.buffer;
+
+    return buffer ? this.bufferData.get(buffer)?.data : undefined;
   }
 
-  setAttributeData (name: string, data: spec.TypedArray): void {
-    const vertexBuffer = this.vertexBuffers[name];
+  /** 由绘制范围内的顶点计算几何体的局部边界。 */
+  getBoundingBox (out = new Box3()): Box3 {
+    out.makeEmpty();
+    const position = this.getVertexBuffer(VertexElementType.Position);
+    const data = this.getAttributeData(VertexElementType.Position);
 
-    if (!vertexBuffer) {
+    if (!position || !data) { return out; }
+    const bytes = getBytesPerElement(position.type);
+    const stride = position.byteStride || position.size * bytes;
+
+    if (!bytes || !stride || !position.size) { return out; }
+    const vertexCount = 1 + Math.floor((data.byteLength - position.byteOffset - position.size * bytes) / stride);
+    const read = vertexValueReader(new DataView(data.buffer, data.byteOffset, data.byteLength), position);
+    const indexed = this.indices.length > 0;
+    const point = new Vector3();
+    const expandRange = (offset: number, count: number) => {
+      // Indexed draw offsets are bytes. Non-indexed draw offsets are vertex numbers.
+      const start = indexed ? offset / this.indices.BYTES_PER_ELEMENT : offset;
+      const end = Math.min(start + count, indexed ? this.indices.length : vertexCount);
+
+      for (let i = start; i < end; i++) {
+        const vertex = indexed ? this.indices[i] : i;
+
+        if (vertex < 0 || vertex >= vertexCount) { continue; }
+        const at = position.byteOffset + vertex * stride;
+
+        point.set(
+          read(at),
+          position.size > 1 ? read(at + bytes) : 0,
+          position.size > 2 ? read(at + 2 * bytes) : 0,
+        );
+        out.expandByPoint(point);
+      }
+    };
+
+    if (this.subMeshes.length) {
+      for (const subMesh of this.subMeshes) {
+        expandRange(subMesh.offset, indexed ? subMesh.indexCount ?? 0 : subMesh.vertexCount);
+      }
+    } else {
+      expandRange(this.drawStart, this.drawCount);
+    }
+
+    return out;
+  }
+
+  /** Updates an existing dynamic buffer, preserving its vertex format and capacity. */
+  setAttributeData (name: string, data: spec.TypedArray): void {
+    const buffer = this.getVertexBuffer(name)?.buffer;
+    const source = buffer && this.bufferData.get(buffer);
+
+    if (!buffer || source?.options.usage === BufferUsage.Static) {
       return;
     }
-    vertexBuffer.update(data);
+    this.engine.displayServer.renderingDevice.updateDynamicVertexBuffer(buffer, data);
+    if (source) {
+      if (source.data.byteLength === data.byteLength) {
+        source.data = data;
+      } else {
+        new Uint8Array(source.data.buffer, source.data.byteOffset, source.data.byteLength)
+          .set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+      }
+    }
     this.disposeVertexArrayObjects();
   }
 
+  /** Offset retains the existing API's Float32 element units. */
   setAttributeSubData (name: string, offset: number, data: spec.TypedArray): void {
-    const vertexBuffer = this.vertexBuffers[name];
+    const buffer = this.getVertexBuffer(name)?.buffer;
+    const source = buffer && this.bufferData.get(buffer);
 
-    if (!vertexBuffer) {
+    if (!buffer || source?.options.usage === BufferUsage.Static) {
       return;
     }
-    const buffer = vertexBuffer.getWrapperBuffer();
-    const vertexCount = buffer.byteStride > 0
-      ? Math.ceil(data.byteLength / buffer.byteStride)
-      : 0;
+    const byteOffset = offset * Float32Array.BYTES_PER_ELEMENT;
 
-    buffer.updateDirectly(data, offset, vertexCount);
+    this.engine.displayServer.renderingDevice.updateDynamicVertexBuffer(buffer, data, byteOffset);
+    if (source) {
+      new Uint8Array(source.data.buffer, source.data.byteOffset, source.data.byteLength)
+        .set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), byteOffset);
+    }
     this.disposeVertexArrayObjects();
   }
 
   getAttributeStride (name: string): number {
-    return this.vertexBuffers[name]?.byteStride ?? 0;
+    return this.getVertexBuffer(name)?.byteStride ?? 0;
   }
 
   getAttributeNames (): string[] {
     return Object.keys(this.vertexBuffers);
   }
 
-  /** @hide */
-  getIndexBuffer (): DataBuffer | undefined {
+  /** @hidden */
+  getIndexBuffer (): GPUBuffer | undefined {
     return this.indexBuffer;
   }
 
   getIndexData (): IndexData {
     return this.indices;
-  }
-
-  /** @hide */
-  getIndexType (): number {
-    return this.indexBuffer?.is32Bits || shouldUse32Bits(this.indices)
-      ? BufferDataType.UnsignedInt
-      : BufferDataType.UnsignedShort;
   }
 
   setIndexData (data: IndicesArray): void {
@@ -224,7 +315,7 @@ export class Geometry extends EffectsObject {
     if (this.indexBuffer) {
       const updatedData = indices.slice(offset, offset + data.length) as IndicesArray;
 
-      this.engine.updateDynamicIndexBuffer(
+      this.engine.displayServer.renderingDevice.updateDynamicIndexBuffer(
         this.indexBuffer,
         updatedData,
         offset * (this.indexBuffer.is32Bits ? Uint32Array.BYTES_PER_ELEMENT : Uint16Array.BYTES_PER_ELEMENT),
@@ -253,20 +344,20 @@ export class Geometry extends EffectsObject {
     return this.skin;
   }
 
-  /** @hide */
+  /** @hidden */
   bind (shader: ShaderVariant): void {
     const vertexArrayObjects = this.vertexArrayObjects;
-    const engine = this.engine;
+    const device = this.engine.displayServer.renderingDevice;
 
-    if (!vertexArrayObjects || !supportsVertexArrayObjects(engine)) {
-      engine.bindBuffers(this.vertexBuffers, this.indexBuffer ?? null, shader);
+    if (!vertexArrayObjects || !supportsVertexArrayObjects(device)) {
+      device.bindBuffers(this.vertexBuffers, this.indexBuffer ?? null, shader);
 
       return;
     }
     let vertexArrayObject: VertexArrayObject | undefined = vertexArrayObjects[shader.key];
 
     if (!vertexArrayObject) {
-      vertexArrayObject = engine.recordVertexArrayObject(
+      vertexArrayObject = device.recordVertexArrayObject(
         this.vertexBuffers,
         this.indexBuffer ?? null,
         shader,
@@ -276,9 +367,9 @@ export class Geometry extends EffectsObject {
       }
     }
     if (vertexArrayObject) {
-      engine.bindVertexArrayObject(vertexArrayObject, this.indexBuffer ?? null);
+      device.bindVertexArrayObject(vertexArrayObject, this.indexBuffer ?? null);
     } else {
-      engine.bindBuffers(this.vertexBuffers, this.indexBuffer ?? null, shader);
+      device.bindBuffers(this.vertexBuffers, this.indexBuffer ?? null, shader);
     }
   }
 
@@ -290,8 +381,8 @@ export class Geometry extends EffectsObject {
     }
     const vertexArrayObject = vertexArrayObjects[key];
 
-    if (vertexArrayObject && hasVertexArrayObjectMethods(this.engine)) {
-      this.engine.releaseVertexArrayObject(vertexArrayObject);
+    if (vertexArrayObject && hasVertexArrayObjectMethods(this.engine.displayServer.renderingDevice)) {
+      this.engine.displayServer.renderingDevice.releaseVertexArrayObject(vertexArrayObject);
     }
     delete vertexArrayObjects[key];
   }
@@ -300,11 +391,8 @@ export class Geometry extends EffectsObject {
     if (this.initialized || this.disposed) {
       return;
     }
-    this.forEachVertexBuffer(buffer => {
-      buffer.create();
-    });
     this.createIndexBuffer();
-    this.engine.addGeometry(this);
+    this.engine.effectsObjectServer.addGeometry(this);
     this.initialized = true;
     this.options = undefined;
   }
@@ -314,10 +402,9 @@ export class Geometry extends EffectsObject {
       return;
     }
     this.initialize();
-    this.forEachVertexBuffer(buffer => buffer.create());
   }
 
-  /** @hide */
+  /** @hidden */
   restore (): void {
     if (!this.initialized || this.disposed) {
       return;
@@ -325,22 +412,23 @@ export class Geometry extends EffectsObject {
     if (this.vertexArrayObjects) {
       this.vertexArrayObjects = {};
     }
-    this.forEachVertexBuffer(buffer => buffer.rebuild());
+    for (const [buffer, source] of this.bufferData) {
+      buffer.initialize({ ...source.options, data: source.data });
+    }
     if (this.indices.length > 0) {
-      this.indexBuffer = undefined;
       this.createIndexBuffer();
     }
   }
 
   override fromData (data: spec.GeometryData): void {
     super.fromData(data);
-    this.subMeshes = data.subMeshes;
+    this.subMeshes = data.subMeshes?.map(subMesh => ({ ...subMesh })) ?? [];
     let buffer: Uint8Array | undefined;
 
     if (data.buffer) {
       buffer = new Uint8Array(decodeBase64ToArrayBuffer(data.buffer));
     } else if (data.binaryData) {
-      buffer = data.binaryData;
+      buffer = data.binaryData.slice();
     }
     if (!buffer) {
       return;
@@ -369,9 +457,9 @@ export class Geometry extends EffectsObject {
       const normalChannel = data.vertexData.channels[2];
 
       props.attributes = {
-        [VertexBuffer.PositionKind]: createAttributeFromChannel(positionChannel, buffer, vertexCount, 3),
-        [VertexBuffer.UVKind]: createAttributeFromChannel(uvChannel, buffer, vertexCount, 2),
-        [VertexBuffer.NormalKind]: createAttributeFromChannel(normalChannel, buffer, vertexCount, 3),
+        [VertexElementType.Position]: createAttributeFromChannel(positionChannel, buffer, vertexCount, 3),
+        [VertexElementType.TexCoord0]: createAttributeFromChannel(uvChannel, buffer, vertexCount, 2),
+        [VertexElementType.Normal]: createAttributeFromChannel(normalChannel, buffer, vertexCount, 3),
       };
     }
     if (data.indexFormat !== spec.IndexFormatType.None) {
@@ -384,9 +472,9 @@ export class Geometry extends EffectsObject {
     }
     this.processProps(props);
     this.skin = {
-      boneNames: data.boneNames,
+      boneNames: data.boneNames?.slice(),
       rootBoneName: data.rootBoneName,
-      inverseBindMatrices: data.inverseBindMatrices,
+      inverseBindMatrices: data.inverseBindMatrices?.slice(),
     };
   }
 
@@ -395,7 +483,11 @@ export class Geometry extends EffectsObject {
       return;
     }
     this.disposeVertexArrayObjects();
-    Object.keys(this.vertexBuffers).forEach(name => this.vertexBuffers[name].dispose());
+    for (const buffer of this.ownedBuffers) {
+      buffer.dispose();
+    }
+    this.ownedBuffers.clear();
+    this.bufferData.clear();
     this.releaseIndexBuffer();
     this.vertexBuffers = {};
     this.indices = new Uint16Array(0);
@@ -403,7 +495,7 @@ export class Geometry extends EffectsObject {
     this.drawStart = 0;
     this.drawCount = 0;
     if (this.initialized) {
-      this.engine.removeGeometry(this);
+      this.engine.effectsObjectServer.removeGeometry(this);
     }
     this.initialized = false;
     this.disposed = true;
@@ -413,7 +505,7 @@ export class Geometry extends EffectsObject {
   private processProps (props: GeometryProps): void {
     this.releaseCurrentBuffers();
     const usage = props.bufferUsage ?? BufferUsage.Static;
-    const sourceBuffers: Record<string, Buffer> = {};
+    const sourceBuffers: Record<string, GPUBuffer> = {};
     const sourceDivisors: Record<string, number> = {};
     const sourceTypes: Record<string, number> = {};
 
@@ -443,17 +535,13 @@ export class Geometry extends EffectsObject {
       const instanceDivisor = sourceDivisors[name] ?? 0;
 
       sourceTypes[name] = type;
-      sourceBuffers[name] = new Buffer(
-        this.engine,
-        data,
-        usage !== (BufferUsage.Static as number),
+      sourceBuffers[name] = this.createOwnedBuffer(data, {
+        usage,
+        type,
         byteStride,
-        false,
-        instanceDivisor > 0,
-        true,
         instanceDivisor,
-        name,
-      );
+        label: name,
+      });
     });
     Object.keys(props.attributes).forEach(name => {
       const attribute = props.attributes[name];
@@ -465,22 +553,15 @@ export class Geometry extends EffectsObject {
       }
       const type = attribute.type ?? sourceTypes[source] ?? BufferDataType.Float;
 
-      const byteStride = attribute.stride || buffer.byteStride;
+      const byteStride = attribute.stride || this.bufferData.get(buffer)!.options.byteStride;
       const instanceDivisor = attribute.instanceDivisor ?? 0;
 
-      const vertexBuffer = new VertexBuffer(this.engine, buffer, name, {
-        size: attribute.size,
-        type,
-        stride: byteStride,
-        offset: attribute.offset ?? 0,
+      this.setVerticesBuffer({
+        kind: name, buffer, size: attribute.size, type, byteStride,
+        byteOffset: attribute.offset ?? 0,
         normalized: attribute.normalize ?? false,
-        instanced: instanceDivisor > 0,
         divisor: instanceDivisor,
-        useBytes: true,
-        takeBufferOwnership: true,
       });
-
-      this.setVerticesBuffer(vertexBuffer);
     });
     this.name = props.name ?? `effectsGeometry:${geometryId++}`;
     this.drawStart = props.drawStart ?? 0;
@@ -507,12 +588,16 @@ export class Geometry extends EffectsObject {
     const wasInitialized = this.initialized;
 
     this.disposeVertexArrayObjects();
-    Object.keys(this.vertexBuffers).forEach(name => this.vertexBuffers[name].dispose());
+    for (const buffer of this.ownedBuffers) {
+      buffer.dispose();
+    }
+    this.ownedBuffers.clear();
+    this.bufferData.clear();
     this.releaseIndexBuffer();
     this.vertexBuffers = {};
     this.indices = new Uint16Array(0);
     if (wasInitialized) {
-      this.engine.removeGeometry(this);
+      this.engine.effectsObjectServer.removeGeometry(this);
       this.initialized = false;
     }
   }
@@ -523,25 +608,23 @@ export class Geometry extends EffectsObject {
     if (!vertexArrayObjects) {
       return;
     }
-    Object.keys(vertexArrayObjects).forEach(key => {
-      const vertexArrayObject = vertexArrayObjects[key];
-
-      if (vertexArrayObject && hasVertexArrayObjectMethods(this.engine)) {
-        this.engine.releaseVertexArrayObject(vertexArrayObject);
-      }
-    });
-    this.vertexArrayObjects = {};
+    for (const key in vertexArrayObjects) {
+      this.releaseVertexArrayObject(key);
+    }
   }
 
   private createIndexBuffer (): void {
     const indices = this.indices;
 
-    if (indices.length === 0 || this.indexBuffer) {
+    if (indices.length === 0) {
       return;
     }
-    this.indexBuffer = this.engine.createIndexBuffer(indices, {
+    this.indexBuffer ??= this.engine.displayServer.renderingDevice.createBuffer();
+    this.indexBuffer.initialize({
+      data: indices,
+      index: true,
       usage: this.bufferUsage,
-      type: this.getIndexType(),
+      type: shouldUse32Bits(indices) ? BufferDataType.UnsignedInt : BufferDataType.UnsignedShort,
       byteStride: 0,
       instanceDivisor: 0,
       label: `${this.name}##index`,
@@ -552,21 +635,48 @@ export class Geometry extends EffectsObject {
     if (!this.indexBuffer) {
       return;
     }
-    this.engine.releaseBuffer(this.indexBuffer);
+    this.indexBuffer.dispose();
     this.indexBuffer = undefined;
   }
 
-  private forEachVertexBuffer (callback: (buffer: Buffer) => void): void {
-    const visited = new Set<Buffer>();
+  private createOwnedBuffer (data: spec.TypedArray, options: GPUBufferOptions): GPUBuffer {
+    const buffer = this.engine.displayServer.renderingDevice.createBuffer();
 
-    Object.keys(this.vertexBuffers).forEach(name => {
-      const buffer = this.vertexBuffers[name].getWrapperBuffer();
+    buffer.initialize({ ...options, data });
+    this.ownedBuffers.add(buffer);
+    this.bufferData.set(buffer, { data, options });
 
-      if (!visited.has(buffer)) {
-        visited.add(buffer);
-        callback(buffer);
-      }
-    });
+    return buffer;
+  }
+
+  private releaseUnusedBuffer (buffer: GPUBuffer): void {
+    if (Object.values(this.vertexBuffers).some(view => view.buffer === buffer)) {
+      return;
+    }
+    if (this.ownedBuffers.delete(buffer)) {
+      buffer.dispose();
+    }
+    this.bufferData.delete(buffer);
+  }
+
+}
+
+function vertexValueReader (data: DataView, { type, normalized }: VertexBuffer): (offset: number) => number {
+  switch (type as BufferDataType) {
+    case BufferDataType.Byte:
+      return normalized ? i => Math.max(-1, data.getInt8(i) / 127) : i => data.getInt8(i);
+    case BufferDataType.UnsignedByte:
+      return normalized ? i => data.getUint8(i) / 255 : i => data.getUint8(i);
+    case BufferDataType.Short:
+      return normalized ? i => Math.max(-1, data.getInt16(i, true) / 32767) : i => data.getInt16(i, true);
+    case BufferDataType.UnsignedShort:
+      return normalized ? i => data.getUint16(i, true) / 65535 : i => data.getUint16(i, true);
+    case BufferDataType.Int:
+      return normalized ? i => Math.max(-1, data.getInt32(i, true) / 2147483647) : i => data.getInt32(i, true);
+    case BufferDataType.UnsignedInt:
+      return normalized ? i => data.getUint32(i, true) / 4294967295 : i => data.getUint32(i, true);
+    default:
+      return i => data.getFloat32(i, true);
   }
 }
 
@@ -574,15 +684,15 @@ function isTypedArray (value: unknown): value is spec.TypedArray {
   return ArrayBuffer.isView(value) && !(value instanceof DataView);
 }
 
-function hasVertexArrayObjectMethods (engine: Engine): engine is Engine & VertexArrayObjectEngine {
-  const candidate = engine as Engine & Partial<VertexArrayObjectEngine>;
+function hasVertexArrayObjectMethods (engine: RenderingDevice): engine is RenderingDevice & VertexArrayObjectDevice {
+  const candidate = engine as RenderingDevice & Partial<VertexArrayObjectDevice>;
 
   return typeof candidate.recordVertexArrayObject === 'function'
     && typeof candidate.bindVertexArrayObject === 'function'
     && typeof candidate.releaseVertexArrayObject === 'function';
 }
 
-function supportsVertexArrayObjects (engine: Engine): engine is Engine & VertexArrayObjectEngine {
+function supportsVertexArrayObjects (engine: RenderingDevice): engine is RenderingDevice & VertexArrayObjectDevice {
   return engine.gpuCapability?.detail.vertexArrayObject === true
     && hasVertexArrayObjectMethods(engine);
 }
@@ -701,17 +811,17 @@ function decodeBase64ToArrayBuffer (value: string): ArrayBuffer {
 }
 
 const vertexBufferSemanticMap: Record<string, string> = {
-  POSITION: VertexBuffer.PositionKind,
-  TEXCOORD0: VertexBuffer.UVKind,
-  TEXCOORD_0: VertexBuffer.UVKind,
-  TEXCOORD1: VertexBuffer.UV2Kind,
-  NORMAL: VertexBuffer.NormalKind,
-  TANGENT: VertexBuffer.TangentKind,
-  COLOR: VertexBuffer.ColorKind,
-  JOINTS: VertexBuffer.JointsKind,
-  JOINTS_0: VertexBuffer.JointsKind,
-  WEIGHTS: VertexBuffer.WeightsKind,
-  WEIGHTS_0: VertexBuffer.WeightsKind,
+  POSITION: VertexElementType.Position,
+  TEXCOORD0: VertexElementType.TexCoord0,
+  TEXCOORD_0: VertexElementType.TexCoord0,
+  TEXCOORD1: VertexElementType.TexCoord1,
+  NORMAL: VertexElementType.Normal,
+  TANGENT: VertexElementType.Tangent,
+  COLOR: VertexElementType.Color,
+  JOINTS: VertexElementType.BlendIndices,
+  JOINTS_0: VertexElementType.BlendIndices,
+  WEIGHTS: VertexElementType.BlendWeights,
+  WEIGHTS_0: VertexElementType.BlendWeights,
   POSITION_BS0: 'aTargetPosition0',
   POSITION_BS1: 'aTargetPosition1',
   POSITION_BS2: 'aTargetPosition2',

@@ -1,16 +1,17 @@
 import type {
-  Engine, HitTestBoxParams, HitTestCustomParams, HitTestSphereParams, Renderer, VFXItem,
+  Engine, HitTestBoxParams, HitTestCustomParams, HitTestSphereParams, Renderer,
 } from '@galacean/effects';
 import {
-  HitTestType, Behaviour, RendererComponent, effectsClass, spec, AnimationClip,
+  HitTestType, Behaviour, RendererComponent, Texture, VFXItem, effectsClass, spec, AnimationClip, math,
+  ArrowComponent, BillboardComponent, PLAYER_OPTIONS_ENV_EDITOR,
 } from '@galacean/effects';
 import type {
-  ModelCameraComponentData, ModelItemBounding, ModelLightComponentData,
+  ModelItemBounding, ModelLightComponentData,
   ModelMeshComponentData, ModelSkyboxComponentData, AnimationComponentData,
 } from '../index';
-import { VFX_ITEM_TYPE_3D } from '../index';
-import type { PSceneManager, Euler, Ray, Vector2 } from '../runtime';
-import { PCamera, PLight, PMesh, PSkybox, Vector3 } from '../runtime';
+import type { PSceneManager, Ray, Vector2 } from '../runtime';
+import { PLight, PMesh, PSkybox, Vector3 } from '../runtime';
+import { SKYBOX_RENDER_GROUP } from '../runtime/skybox-renderer-feature';
 import { RayIntersectsBoxWithRotation } from '../utility';
 import { getSceneManager } from './model-plugin';
 
@@ -61,7 +62,6 @@ export class ModelMeshComponent extends RendererComponent {
   override onStart (): void {
     this.sceneManager = getSceneManager(this);
     this.createContent();
-    this.item.type = VFX_ITEM_TYPE_3D;
     this.priority = this.item.renderOrder;
     this.sceneManager?.addItem(this.content);
     if (this.item.parentId && this.item.parent) {
@@ -106,7 +106,7 @@ export class ModelMeshComponent extends RendererComponent {
       return;
     }
 
-    this.maskManager.drawStencilMask(renderer, this);
+    this.maskProcessor.applyMasks(renderer, this);
 
     this.content.render(this.sceneManager, renderer);
   }
@@ -131,12 +131,12 @@ export class ModelMeshComponent extends RendererComponent {
       materials: [],
     };
 
-    this.data.rootBone = data.rootBone ? this.engine.findObject(data.rootBone) : undefined;
-    this.data.geometry = this.engine.findObject(data.geometry);
+    this.data.rootBone = data.rootBone ? this.findObject(data.rootBone, VFXItem) : undefined;
+    this.data.geometry = this.findObject(data.geometry);
 
     if (data.materials) {
       for (let i = 0; i < data.materials.length; i++) {
-        this.data.materials[i] = this.engine.findObject(data.materials[i]);
+        this.data.materials[i] = this.findObject(data.materials[i]);
       }
     }
   }
@@ -234,14 +234,16 @@ export class ModelMeshComponent extends RendererComponent {
     }
   };
 
-  /**
-   * 计算元素包围盒，只针对 Mesh 对象
-   * @returns 包围盒
-   */
+  override getBoundingBox (out = new math.Box3()): math.Box3 {
+    return this.content
+      ? out.copyFrom(this.content.computeBoundingBox(this.transform.getWorldMatrix()))
+      : out.makeEmpty();
+  }
+
+  /** 根据当前网格的几何边界更新交互碰撞盒。 */
   computeBoundingBox (): ModelItemBounding | undefined {
     if (this.content && this.content instanceof PMesh) {
-      const worldMatrix = this.transform.getWorldMatrix();
-      const bbox = this.content.computeBoundingBox(worldMatrix);
+      const bbox = this.getBoundingBox();
       const center = bbox.getCenter(new Vector3());
       const size = bbox.getSize(new Vector3());
 
@@ -265,6 +267,8 @@ export class ModelMeshComponent extends RendererComponent {
  */
 @effectsClass(spec.DataType.SkyboxComponent)
 export class ModelSkyboxComponent extends RendererComponent {
+  private billboard?: BillboardComponent;
+
   /**
    * 内部天空盒对象
    */
@@ -273,6 +277,10 @@ export class ModelSkyboxComponent extends RendererComponent {
    * 天空盒参数
    */
   data?: ModelSkyboxComponentData;
+  /** Shared background, reflection and irradiance resource. */
+  environmentTexture?: Texture;
+  /** Linear intensity applied when displaying an HDR background. */
+  backgroundIntensity = 1;
   /**
    * 场景管理器
    */
@@ -291,66 +299,64 @@ export class ModelSkyboxComponent extends RendererComponent {
   }
 
   /**
-   * 组件开始，需要创建内部对象和添加到场景管理器中
+   * 创建本次进入场景时使用的天空盒数据
    */
-  override onStart (): void {
+  override onAwake (): void {
     this.createContent();
-    this.item.type = VFX_ITEM_TYPE_3D;
     this.priority = this.item.renderOrder;
+    this.setVisible(true);
+    if (this.engine.env === PLAYER_OPTIONS_ENV_EDITOR) {
+      this.billboard = this.item.addComponent(BillboardComponent);
+      this.billboard.isVisualizationComponent = true;
+      this.billboard.icon = 'skybox';
+    }
+  }
+
+  override onEnable (): void {
+    this.item.composition?.sceneRendering.addRenderer(this, SKYBOX_RENDER_GROUP);
     this.sceneManager = getSceneManager(this);
     this.sceneManager?.addItem(this.content);
-    this.setVisible(true);
-
-    if (this.content.skyboxMesh) {
-      this.materials = [this.content.skyboxMesh.material];
-    }
   }
 
-  /**
-   * 组件渲染，需要检查可见性
-   * @param renderer - 渲染器
-   * @returns
-   */
-  override render (renderer: Renderer) {
-    if (!this.getVisible() || !this.sceneManager) {
-      return;
-    }
-
-    this.maskManager.drawStencilMask(renderer, this);
-
-    this.content.render(this.sceneManager, renderer);
-  }
-
-  /**
-   * 组件销毁，需要重场景管理器中删除
-   */
-  override onDestroy (): void {
+  override onDisable (): void {
     this.sceneManager?.removeItem(this.content);
     this.sceneManager = undefined;
-    this.content.dispose();
+    this.item.composition?.sceneRendering.removeRenderer(this, SKYBOX_RENDER_GROUP);
   }
 
-  /**
-   * 反序列化，记录传入参数
-   * @param data - 组件参数
-   */
+  override render (renderer: Renderer) {
+    const scene = this.sceneManager;
+
+    if (!scene || scene.skybox !== this.content || !this.getVisible() || !this.content.renderable) { return; }
+
+    this.material = this.content.build(scene).material;
+    this.maskProcessor.applyMasks(renderer, this);
+    this.content.render(scene, renderer);
+  }
+
+  override onDestroy (): void {
+    this.billboard?.dispose();
+    this.billboard = undefined;
+    this.content?.dispose();
+  }
+
   override fromData (data: ModelSkyboxComponentData): void {
     super.fromData(data);
+    this.environmentTexture = this.findObject(data.environmentTexture, Texture);
+    this.backgroundIntensity = data.backgroundIntensity ?? 1;
 
-    data.diffuseImage = data.diffuseImage ? this.engine.findObject(data.diffuseImage) : undefined;
-    data.specularImage = this.engine.findObject(data.specularImage);
-    this.data = data;
+    this.data = {
+      ...data,
+      environmentTexture: this.environmentTexture,
+    };
+    if (this.content) {
+      this.content.setSource(this.data);
+      this.sceneManager?.configureSkybox(this.content);
+    }
   }
 
-  /**
-   * 创建内部对象
-   */
   createContent () {
-    if (this.data) {
-      const skyboxData = this.data;
-
-      this.content = new PSkybox(this.item.name, skyboxData, this);
-    }
+    this.content = new PSkybox(this.item.name, this.data, this);
   }
 
   /**
@@ -375,6 +381,9 @@ export class ModelSkyboxComponent extends RendererComponent {
  */
 @effectsClass(spec.DataType.LightComponent)
 export class ModelLightComponent extends Behaviour {
+  private billboard?: BillboardComponent;
+  private arrow?: ArrowComponent;
+
   /**
    * 内部灯光对象
    */
@@ -396,12 +405,53 @@ export class ModelLightComponent extends Behaviour {
     }
   }
 
-  /**
-   * 组件开始，需要创建内部对象和添加到场景管理器中
-   */
+  override onAwake (): void {
+    if (this.engine.env !== PLAYER_OPTIONS_ENV_EDITOR) { return; }
+    this.billboard = this.item.addComponent(BillboardComponent);
+    this.billboard.isVisualizationComponent = true;
+    this.updateVisualization();
+  }
+
+  override onEnable (): void {
+    this.updateArrowColor();
+  }
+
+  override onDisable (): void {
+    this.updateArrowColor();
+  }
+
+  private updateArrowColor (): void {
+    if (!this.arrow || !this.data) { return; }
+    if (!this.enabled) {
+      this.arrow.color.set(135 / 255, 116 / 255, 50 / 255);
+
+      return;
+    }
+    const color = this.content?.color ?? new math.Vector3(this.data.color.r, this.data.color.g, this.data.color.b);
+
+    this.arrow.color.set(math.Color.linearToGamma(color.x), math.Color.linearToGamma(color.y), math.Color.linearToGamma(color.z));
+  }
+
+  private updateVisualization (): void {
+    if (!this.billboard || !this.data) { return; }
+    this.billboard.icon = 'light-' + this.data.lightType;
+    if (this.data.lightType === spec.LightType.directional || this.data.lightType === spec.LightType.spot) {
+      this.arrow ??= this.item.addComponent(ArrowComponent);
+      this.arrow.isVisualizationComponent = true;
+      this.updateArrowColor();
+    } else {
+      this.arrow?.dispose();
+      this.arrow = undefined;
+    }
+  }
+
+  override onApplyAnimationProperties (): void {
+    this.updateVisualization();
+  }
+
+  /** 组件开始时创建运行时对象并添加到场景管理器。 */
   override onStart (): void {
     this.createContent();
-    this.item.type = VFX_ITEM_TYPE_3D;
     const scene = getSceneManager(this);
 
     scene?.addItem(this.content);
@@ -414,13 +464,21 @@ export class ModelLightComponent extends Behaviour {
    */
   override onUpdate (dt: number): void {
     this.content.update();
+    this.updateArrowColor();
   }
 
   /**
    * 组件销毁
    */
   override onDestroy (): void {
-    this.content.dispose();
+    this.billboard?.dispose();
+    this.arrow?.dispose();
+    this.billboard = undefined;
+    this.arrow = undefined;
+    if (this.content) {
+      getSceneManager(this)?.removeItem(this.content);
+      this.content.dispose();
+    }
   }
 
   /**
@@ -431,6 +489,7 @@ export class ModelLightComponent extends Behaviour {
     super.fromData(data);
 
     this.data = data;
+    this.updateVisualization();
   }
 
   /**
@@ -461,116 +520,6 @@ export class ModelLightComponent extends Behaviour {
 }
 
 /**
- * 插件相机组件类，支持 3D 相机能力
- * @since 2.0.0
- */
-@effectsClass(spec.DataType.CameraComponent)
-export class ModelCameraComponent extends Behaviour {
-  /**
-   * 内部相机对象
-   */
-  content: PCamera;
-  /**
-   * 参数
-   */
-  data?: ModelCameraComponentData;
-  /**
-   * 构造函数，只保存传入参数，不在这里创建内部对象
-   * @param engine - 引擎
-   * @param data - Mesh 参数
-   */
-  constructor (engine: Engine, data?: ModelCameraComponentData) {
-    super(engine);
-    if (data) {
-      this.fromData(data);
-    }
-  }
-
-  /**
-   * 组件开始，需要创建内部对象和添加到场景管理器中
-   */
-  override onStart (): void {
-    this.createContent();
-    this.item.type = VFX_ITEM_TYPE_3D;
-    const scene = getSceneManager(this);
-
-    scene?.addItem(this.content);
-    this.updateMainCamera();
-  }
-
-  /**
-   * 组件更新，更新内部对象状态
-   * @param dt - 更新间隔
-   */
-  override onUpdate (dt: number): void {
-    this.content.update();
-    this.updateMainCamera();
-  }
-
-  /**
-   * 组件销毁
-   */
-  override onDestroy (): void {
-    this.content?.dispose();
-  }
-
-  /**
-   * 反序列化，记录传入参数
-   * @param data - 组件参数
-   */
-  override fromData (data: ModelCameraComponentData): void {
-    super.fromData(data);
-
-    this.data = data;
-  }
-
-  /**
-   * 创建内部对象
-   */
-  createContent () {
-    if (this.data) {
-      const cameraData = this.data;
-
-      const width = this.engine.renderer.getWidth();
-      const height = this.engine.renderer.getHeight();
-
-      this.content = new PCamera(this.item.name, width, height, cameraData, this);
-    }
-  }
-
-  /**
-   * 更新合成主相机，更加当前相机元素状态
-   */
-  updateMainCamera () {
-    this.content.matrix = this.transform.getWorldMatrix();
-    const composition = this.item.composition;
-
-    if (composition) {
-      composition.camera.near = this.content.nearPlane;
-      composition.camera.far = this.content.farPlane;
-      composition.camera.fov = this.content.fov;
-
-      composition.camera.setTransform(this.transform);
-    }
-  }
-
-  /**
-   * 设置变换
-   * @param position - 位置
-   * @param rotation - 旋转
-   */
-  setTransform (position?: Vector3, rotation?: Euler): void {
-    if (position) {
-      this.transform.setPosition(position.x, position.y, position.z);
-    }
-    if (rotation) {
-      this.transform.setRotation(rotation.x, rotation.y, rotation.z);
-    }
-    this.updateMainCamera();
-  }
-}
-
-/**
  * 插件动画组件类，支持 3D 动画能力
  * @since 2.0.0
  */
@@ -597,7 +546,6 @@ export class AnimationComponent extends Behaviour {
    */
   override onStart (): void {
     this.elapsedTime = 0;
-    this.item.type = VFX_ITEM_TYPE_3D;
   }
 
   /**
@@ -631,7 +579,7 @@ export class AnimationComponent extends Behaviour {
     this.clips = [];
     data.animationClips.forEach(clipData => {
       const clipObj = new ModelAnimationClip(this.engine);
-      const animationClip = this.engine.findObject<AnimationClip>(clipData);
+      const animationClip = this.findObject<AnimationClip>(clipData);
 
       clipObj.setFromAnimationClip(animationClip);
       this.clips.push(clipObj);

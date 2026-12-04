@@ -1,10 +1,10 @@
 /* eslint-disable padding-line-between-statements */
-import type { Geometry, Scene, VertexBuffer } from '@galacean/effects';
-import { Player, Texture, spec, math, Engine, Material, SerializationHelper, VFXItem } from '@galacean/effects';
-import type { ModelCameraComponent, ModelLightComponent, ModelSkyboxComponent } from '@galacean/effects-plugin-model';
+import type { Geometry, VertexBuffer, SphericalPolynomial } from '@galacean/effects';
+import { AssetManager, Player, Texture, spec, math, Engine, Material, SceneLoader, TextureSourceType } from '@galacean/effects';
+import type { ModelLightComponent, ModelSkyboxComponent } from '@galacean/effects-plugin-model';
 import {
   PEntity, PObject, PLightType, PMaterialType, PObjectType, PTransform, PCamera, PLight,
-  PSkybox, PCameraManager, PLightManager, PMaterialPBR, PMaterialUnlit, RayBoxTesting,
+  PSkybox, PLightManager, PMaterialPBR, PMaterialUnlit, RayBoxTesting,
   RayTriangleTesting, JSONConverter, AnimationComponent, ModelMeshComponent,
 } from '@galacean/effects-plugin-model';
 import { LoaderImplEx } from '../../src/helper';
@@ -13,11 +13,11 @@ import { generateComposition } from './utilities';
 const { Matrix4, Quaternion, Vector3, Vector4, RAD2DEG } = math;
 const { expect } = chai;
 
-function getVertexBufferLayout (buffer: VertexBuffer) {
+function getVertexBufferLayout (kind: string, buffer: VertexBuffer) {
   return {
-    kind: buffer.getKind(),
+    kind,
     normalized: buffer.normalized,
-    size: buffer.getSize(),
+    size: buffer.size,
     type: buffer.type,
   };
 }
@@ -316,21 +316,15 @@ describe('渲染插件单测', function () {
     const params1 = {
       id: '1',
       item: { id: '1' },
-      dataType: spec.DataType.CameraComponent,
-      type: spec.CameraType.perspective,
       aspect: 2,
       near: 0.01,
       far: 996,
       fov: 35,
       clipMode: 0,
     };
-    const owner1 = {
-      transform: {
-        position: [3.21, 6.54, 9.87],
-        rotation: [-27, 69, 35],
-      },
-    } as any as ModelCameraComponent;
-    const camera1 = new PCamera('camera1', 800, 600, params1, owner1);
+    const camera1 = new PCamera('camera1', 800, 600, params1);
+    camera1.transform.fromEffectsTransform({ position: [3.21, 6.54, 9.87], rotation: [-27, 69, 35] });
+    camera1.update();
     expect(camera1.name).to.eql('camera1');
     expect(camera1.type).to.eql(PObjectType.camera);
     expect(camera1.width).to.eql(800);
@@ -370,20 +364,14 @@ describe('渲染插件单测', function () {
     const params2 = {
       id: '2',
       item: { id: '1' },
-      dataType: spec.DataType.CameraComponent,
-      type: spec.CameraType.perspective,
       near: 0.03,
       far: 1007,
       fov: 48,
       clipMode: 1,
     };
-    const owner2 = {
-      transform: {
-        position: [13.5, 33.6, 56.2],
-        rotation: [0, 45, 30],
-      },
-    } as any as ModelCameraComponent;
-    const camera2 = new PCamera('camera2', 1080, 960, params2, owner2);
+    const camera2 = new PCamera('camera2', 1080, 960, params2);
+    camera2.transform.fromEffectsTransform({ position: [13.5, 33.6, 56.2], rotation: [0, 45, 30] });
+    camera2.update();
     expect(camera2.name).to.eql('camera2');
     expect(camera2.type).to.eql(PObjectType.camera);
     expect(camera2.width).to.eql(1080);
@@ -417,54 +405,6 @@ describe('渲染插件单测', function () {
         0, 2.5267913341522217, 0, 0,
         0, 0, -1.0000596046447754, -1,
         0, 0, -0.060001786798238754, 0,
-      ][i]).closeTo(v, 1e-6);
-    });
-    //=======================================
-    const cameraManager = new PCameraManager();
-    cameraManager.initial(1024, 768);
-    cameraManager.remove(0);
-    const cam1 = cameraManager.insert('camera1', params1);
-    const cam2 = cameraManager.insert('camera2', params2);
-    expect(cameraManager.getDefaultCamera()).not.eql(cam1);
-    expect(cameraManager.getDefaultCamera()).not.eql(cam2);
-    expect(cameraManager.getDefaultCamera()).to.eql(cameraManager.getActiveCamera());
-    expect(cameraManager.getCameraList()).to.eql([cam1, cam2]);
-    const viewportMatrix = Matrix4.IDENTITY.clone();
-    cameraManager.updateDefaultCamera(
-      45, viewportMatrix, 1, 0.001, 606,
-      new Vector3(30.5, 100, 77),
-      Quaternion.fromAxisAngle(new Vector3(10, -15, 33), 0.3),
-      0,
-    );
-    const acam = cameraManager.getActiveCamera();
-    expect(acam.width).to.eql(1024);
-    expect(acam.height).to.eql(768);
-    expect(acam.farPlane).to.eql(606);
-    expect(acam.nearPlane).to.eql(0.001);
-    expect(acam.fov).to.eql(45);
-    expect(acam.clipMode).to.eql(0);
-    expect(acam.aspect).to.eql(1);
-    acam.position.toArray().forEach((v, i) => {
-      expect([30.5, 100, 77][i]).closeTo(v, 1e-5);
-    });
-    expect(acam.scale.toArray()).to.eql([1, 1, 1]);
-    acam.rotation.toArray().forEach((v, i) => {
-      expect([0.03974081203341484, -0.05961121991276741, 0.1311446875333786, 0.9887710809707642][i]).closeTo(v, 1e-6);
-    });
-    acam.viewMatrix.toArray().forEach((v, i) => {
-      expect([
-        0.9584951400756836, -0.2640821635723114, -0.10746011137962341, 0,
-        0.254606157541275, 0.962443470954895, -0.09422452002763748, 0,
-        0.1283072978258133, 0.06295374035835266, 0.9897343516349792, -0,
-        -64.57437896728516, -93.03727722167969, -63.509559631347656, 1,
-      ][i]).closeTo(v, 1e-5);
-    });
-    acam.projectionMatrix.toArray().forEach((v, i) => {
-      expect([
-        2.414213562373095, 0, 0, 0,
-        0, 2.4142136573791504, 0, 0,
-        0, 0, -1.0000033378601074, -1,
-        0, 0, -0.0020000033546239138, 0,
       ][i]).closeTo(v, 1e-6);
     });
   });
@@ -715,7 +655,17 @@ describe('渲染插件单测', function () {
   it('Skybox 测试', () => {
     const canvas = document.createElement('canvas');
     const engine = new Engine(canvas);
-    const specularTexture = Texture.create(engine, { data: { data: new Uint8Array(), width: 2, height: 2 } });
+    const sphericalPolynomial: SphericalPolynomial = {
+      x: [1, 2, 3], y: [4, 5, 6], z: [0, 0, 0],
+      xx: [1, 1, 1], yy: [1, 1, 1], zz: [1, 1, 1],
+      yz: [0, 0, 0], zx: [0, 0, 0], xy: [0, 0, 0],
+    };
+    const face = { data: new Uint8Array(16), width: 2, height: 2 };
+    const environmentTexture = Texture.create(engine, {
+      target: 34067, sourceType: TextureSourceType.data, isRGBD: false,
+      cube: [face, face, face, face, face, face],
+      environment: { sphericalPolynomial, lodGenerationScale: 0.8, lodGenerationOffset: 0 },
+    });
     const brdfLUTTexture = Texture.create(engine, { data: { data: new Uint8Array(), width: 2, height: 2 } });
     const options = {
       id: '003',
@@ -725,10 +675,7 @@ describe('渲染插件单测', function () {
       renderable: true,
       intensity: 3.45,
       reflectionsIntensity: 1.23,
-      irradianceCoeffs: [1, 2, 3, 4, 5, 6],
-      specularImage: specularTexture,
-      specularImageSize: 128,
-      specularMipCount: 6,
+      environmentTexture,
     };
     const skybox = new PSkybox('skybox1', options, { item: { renderOrder: 123 } } as unknown as ModelSkyboxComponent);
     skybox.setup(brdfLUTTexture);
@@ -737,10 +684,9 @@ describe('渲染插件单测', function () {
     expect(skybox.name).to.eql('skybox1');
     expect(skybox.intensity).to.eql(3.45);
     expect(skybox.reflectionsIntensity).to.eql(1.23);
-    expect(skybox.irradianceCoeffs).to.eql([[1, 2, 3], [4, 5, 6]]);
-    expect(skybox.specularImage).to.eql(specularTexture);
-    expect(skybox.specularImageSize).to.eql(128);
-    expect(skybox.specularMipCount).to.eql(6);
+    expect(skybox.sphericalPolynomial).to.eql(sphericalPolynomial);
+    expect(skybox.environmentTexture).to.equal(environmentTexture);
+    expect(skybox.mipCount).to.eql(2);
 
     engine.dispose();
   });
@@ -771,11 +717,12 @@ describe('渲染插件单测', function () {
     const jsonScene = loadResult.jsonScene;
     const itemList = jsonScene.items;
     expect(itemList.length).to.eql(23);
-    engine.addPackageDatas({ jsonScene } as Scene);
+    const preparedScene = await AssetManager.loadScene(jsonScene);
 
-    const animComp = new AnimationComponent(engine);
+    const animationItem = itemList.find(item => item.id === jsonScene.components[1].item?.id)!;
+    const animatedRoot = SceneLoader.instantiateItem(animationItem, engine, undefined, preparedScene);
+    const animComp = animatedRoot.getComponent(AnimationComponent);
 
-    SerializationHelper.deserialize(jsonScene.components[1], animComp);
     expect(animComp.clips.length).to.eql(1);
     const animClip = animComp.clips[0];
     expect(animClip.duration).to.eql(2);
@@ -996,8 +943,7 @@ describe('渲染插件单测', function () {
       expect(scale17_7.getElement(i)).closeTo(v, 1e-5);
     });
     expect(itemList[22].type).to.eql('mesh');
-    const itemMesh = new VFXItem(engine);
-    SerializationHelper.deserialize(itemList[22], itemMesh);
+    const itemMesh = SceneLoader.instantiateItem(itemList[22], engine, undefined, preparedScene);
     const meshComp = itemMesh.getComponent(ModelMeshComponent);
     const meshData = meshComp.data as spec.ModelMeshComponentData;
     expect(meshData.name).to.eql('Cesium_Man');
@@ -1055,31 +1001,31 @@ describe('渲染插件单测', function () {
 
     expect(vertexBuffers).not.to.eql(undefined);
     if (vertexBuffers !== undefined) {
-      expect(getVertexBufferLayout(vertexBuffers['aJoints'])).to.eql({
+      expect(getVertexBufferLayout('aJoints', vertexBuffers['aJoints'])).to.eql({
         kind: 'aJoints',
         normalized: false,
         size: 4,
         type: 5123,
       });
-      expect(getVertexBufferLayout(vertexBuffers['aNormal'])).to.eql({
+      expect(getVertexBufferLayout('aNormal', vertexBuffers['aNormal'])).to.eql({
         kind: 'aNormal',
         normalized: false,
         size: 3,
         type: 5126,
       });
-      expect(getVertexBufferLayout(vertexBuffers['aPos'])).to.eql({
+      expect(getVertexBufferLayout('aPos', vertexBuffers['aPos'])).to.eql({
         kind: 'aPos',
         normalized: false,
         size: 3,
         type: 5126,
       });
-      expect(getVertexBufferLayout(vertexBuffers['aUV'])).to.eql({
+      expect(getVertexBufferLayout('aUV', vertexBuffers['aUV'])).to.eql({
         kind: 'aUV',
         normalized: false,
         size: 2,
         type: 5126,
       });
-      expect(getVertexBufferLayout(vertexBuffers['aWeights'])).to.eql({
+      expect(getVertexBufferLayout('aWeights', vertexBuffers['aWeights'])).to.eql({
         kind: 'aWeights',
         normalized: false,
         size: 4,
@@ -1100,6 +1046,12 @@ describe('渲染插件单测', function () {
     expect(meshMaterial.getFloat('_RoughnessFactor')).to.eql(1);
     expect(meshMaterial.getFloat('_SpecularAA')).to.eql(0);
 
+    engine.dispose();
+  });
+
+  it('WaterBottle Mesh 测试', async () => {
+    const engine = new Engine(document.createElement('canvas'));
+    const loader = new LoaderImplEx();
     const scene = await loader.loadScene({
       gltf: {
         resource: 'https://gw.alipayobjects.com/os/gltf-asset/89748482160728/WaterBottle.glb',
@@ -1117,11 +1069,10 @@ describe('渲染插件单测', function () {
       const jsonScene = loadResult.jsonScene;
       const itemList = jsonScene.items;
       expect(itemList.length).to.eql(2);
-      engine.addPackageDatas({ jsonScene } as Scene);
+      const preparedScene = await AssetManager.loadScene(jsonScene);
       //
       expect(itemList[1].type).to.eql('mesh');
-      const itemMesh = new VFXItem(engine);
-      SerializationHelper.deserialize(itemList[1], itemMesh);
+      const itemMesh = SceneLoader.instantiateItem(itemList[1], engine, undefined, preparedScene);
       const meshComp = itemMesh.getComponent(ModelMeshComponent);
       const meshData = meshComp.data as spec.ModelMeshComponentData;
       expect(meshData.name).to.eql('WaterBottle');
@@ -1147,25 +1098,25 @@ describe('渲染插件单测', function () {
 
       expect(vertexBuffers).not.to.eql(undefined);
       if (vertexBuffers !== undefined) {
-        expect(getVertexBufferLayout(vertexBuffers['aNormal'])).to.eql({
+        expect(getVertexBufferLayout('aNormal', vertexBuffers['aNormal'])).to.eql({
           kind: 'aNormal',
           normalized: false,
           size: 3,
           type: 5126,
         });
-        expect(getVertexBufferLayout(vertexBuffers['aPos'])).to.eql({
+        expect(getVertexBufferLayout('aPos', vertexBuffers['aPos'])).to.eql({
           kind: 'aPos',
           normalized: false,
           size: 3,
           type: 5126,
         });
-        expect(getVertexBufferLayout(vertexBuffers['aTangent'])).to.eql({
+        expect(getVertexBufferLayout('aTangent', vertexBuffers['aTangent'])).to.eql({
           kind: 'aTangent',
           normalized: false,
           size: 4,
           type: 5126,
         });
-        expect(getVertexBufferLayout(vertexBuffers['aUV'])).to.eql({
+        expect(getVertexBufferLayout('aUV', vertexBuffers['aUV'])).to.eql({
           kind: 'aUV',
           normalized: false,
           size: 2,
@@ -1513,19 +1464,19 @@ describe('渲染插件单测', function () {
     const uv1 = vertexBuffers.aUV;
     const joint = vertexBuffers.aJoints;
     const weight = vertexBuffers.aWeights;
-    expect(position.getSize()).to.eql(3);
+    expect(position.size).to.eql(3);
     expect(position.type).to.eql(5126);
     expect(position.normalized).to.eql(false);
-    expect(normal.getSize()).to.eql(3);
+    expect(normal.size).to.eql(3);
     expect(normal.type).to.eql(5126);
     expect(normal.normalized).to.eql(false);
-    expect(uv1.getSize()).to.eql(2);
+    expect(uv1.size).to.eql(2);
     expect(uv1.type).to.eql(5126);
     expect(uv1.normalized).to.eql(false);
-    expect(joint.getSize()).to.eql(4);
+    expect(joint.size).to.eql(4);
     expect(joint.type).to.eql(5123);
     expect(joint.normalized).to.eql(false);
-    expect(weight.getSize()).to.eql(4);
+    expect(weight.size).to.eql(4);
     expect(weight.type).to.eql(5126);
     expect(weight.normalized).to.eql(false);
     const positionBuffer = geometry.getAttributeData('aPos');

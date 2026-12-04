@@ -1,5 +1,5 @@
 /**
- *
+ * 事件监听回调，参数由对应事件的参数列表指定。
  */
 export type EventEmitterListener<P extends any[]> = (...callbackArgs: P) => void;
 

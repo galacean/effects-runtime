@@ -1,15 +1,27 @@
-import type { Constructor } from './utils';
-
-type PropertyDescriptor = { type?: Constructor, sourceName?: string };
-type SerializableMemberStoreType = Map<Function, Record<string | symbol, PropertyDescriptor>>;
-
-const decoratorInitialStore: SerializableMemberStoreType = new Map();
-const mergedStore: SerializableMemberStoreType = new Map();
+import type { AbstractConstructor, Constructor } from './utils';
 
 export const effectsClassStore: Record<string, any> = {};
 
 export function getClass (className: string) {
   return effectsClassStore[className];
+}
+
+/**
+ * Returns registered classes that directly or indirectly extend the constructor.
+ * The constructor itself is excluded.
+ */
+export function getClassesDerivedFrom<T> (constructor: AbstractConstructor<T>): Constructor<T>[] {
+  const classes: Constructor<T>[] = [];
+
+  for (const className of Object.keys(effectsClassStore)) {
+    const registeredClass = effectsClassStore[className];
+
+    if (registeredClass.prototype instanceof constructor && !classes.includes(registeredClass)) {
+      classes.push(registeredClass);
+    }
+  }
+
+  return classes;
 }
 
 export function effectsClass (className: string) {
@@ -21,64 +33,3 @@ export function effectsClass (className: string) {
     effectsClassStore[className] = target;
   };
 }
-
-export function serialize (type?: Constructor, sourceName?: string) {
-  return generateSerializableMember(type, sourceName); // value member
-}
-
-export function getMergedStore (target: Object): Record<string, any> | undefined {
-  const classKey = target.constructor;
-
-  if (mergedStore.get(classKey)) {
-    return mergedStore.get(classKey);
-  }
-
-  const store: Record<string | symbol, PropertyDescriptor> = {};
-
-  mergedStore.set(classKey, store);
-
-  let currentTarget = target;
-  let currentKey = classKey;
-
-  while (currentKey) {
-    const initialStore = decoratorInitialStore.get(currentKey);
-
-    for (const property in initialStore) {
-      store[property] = initialStore[property];
-    }
-
-    const parent = Object.getPrototypeOf(currentTarget);
-
-    currentKey = Object.getPrototypeOf(parent).constructor;
-    if (currentKey === Object) {
-      break;
-    }
-    currentTarget = parent;
-  }
-
-  return store;
-}
-
-function generateSerializableMember (type?: Constructor, sourceName?: string) {
-  return (target: Object, propertyKey: string | symbol) => {
-    const classStore = getDirectStore(target);
-
-    if (!classStore) {
-      return;
-    }
-    if (!classStore[propertyKey]) {
-      classStore[propertyKey] = { type, sourceName };
-    }
-  };
-}
-
-function getDirectStore (target: Object) {
-  const classKey = target.constructor;
-
-  if (!decoratorInitialStore.get(classKey)) {
-    decoratorInitialStore.set(classKey, {});
-  }
-
-  return decoratorInitialStore.get(classKey);
-}
-

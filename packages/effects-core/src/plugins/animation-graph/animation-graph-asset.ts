@@ -1,13 +1,13 @@
-import type * as spec from '@galacean/effects-specification';
+import * as spec from '@galacean/effects-specification';
+import { Asset } from '../../asset';
 import { effectsClass } from '../../decorators';
-import { EffectsObject } from '../../effects-object';
 import { GraphDataSet } from './graph-data-set';
 import { getNodeDataClass } from './node-asset-type';
 import { InvalidIndex, type GraphNodeData } from './graph-node';
 import type { AnimationClip } from '../../animation/animation-clip';
 
-@effectsClass('AnimationGraphAsset')
-export class AnimationGraphAsset extends EffectsObject {
+@effectsClass(spec.DataType.AnimationGraphAsset)
+export class AnimationGraphAsset extends Asset {
   nodeDatas: GraphNodeData[] = [];
   graphDataSet = new GraphDataSet();
   controlParameterIDs: string[] = [];
@@ -53,7 +53,7 @@ export class AnimationGraphAsset extends EffectsObject {
     this.graphDataSet = new GraphDataSet();
     this.graphDataSet.resources = [];
     for (const animationClipData of graphAssetData.graphDataSet.resources) {
-      const animationClip = this.engine.findObject<AnimationClip>(animationClipData);
+      const animationClip = this.findObject<AnimationClip>(animationClipData);
 
       this.graphDataSet.resources.push(animationClip);
     }

@@ -20,6 +20,7 @@ describe('core/interact/item', () => {
     canvas,
     pixelRatio: 1,
     interactive: true,
+    manualRender: true,
   };
 
   before(() => {
@@ -438,19 +439,7 @@ describe('core/interact/item', () => {
           'velocityOverLifetime': {
             'asMovement': false,
             'linearX': 0.2,
-            'linearY': [
-              'lines',
-              [
-                [
-                  0,
-                  0,
-                ],
-                [
-                  1,
-                  1,
-                ],
-              ],
-            ],
+            'linearY': ['lines', [[0, 0], [1, 1]]],
           },
         },
       },
@@ -472,13 +461,14 @@ describe('core/interact/item', () => {
       },
     ];
     const composition = await generateComposition(items, player, currentTime);
+    const sampleTime = currentTime + 0.01;
     const vp = composition.camera.getViewProjectionMatrix();
     const edgePoints = [[width / 2, height / 2], [-width / 2, height / 2], [width / 2, -height / 2], [-width / 2, -height / 2]];
 
     clicked = false;
     edgePoints.forEach(p => {
-      const inPos = vp.projectPoint(new Vector3(p[0] + 0.2 * currentTime, p[1] + currentTime * currentTime / 2 / duration, 0), new Vector3());
-      const outPos = vp.projectPoint(new Vector3(p[1] + 0.2 * currentTime, p[0] + currentTime * currentTime / 2 / duration, 0), new Vector3());
+      const inPos = vp.projectPoint(new Vector3(p[0] + 0.2 * sampleTime, p[1] + sampleTime * sampleTime / 2 / duration, 0), new Vector3());
+      const outPos = vp.projectPoint(new Vector3(p[1] + 0.2 * sampleTime, p[0] + sampleTime * sampleTime / 2 / duration, 0), new Vector3());
 
       composition.event?.dispatchEvent(EVENT_TYPE_CLICK, { x: outPos.x, y: outPos.y } as TouchEventType);
       expect(clicked).to.be.false;
@@ -501,9 +491,11 @@ describe('core/interact/item', () => {
     comp.play();
 
     player?.gotoAndStop(0.1);
+    player.engine.mainLoop(100);
     expect(messagePhrase).to.eql(spec.MESSAGE_ITEM_PHRASE_BEGIN, 'MESSAGE_ITEM_PHRASE_BEGIN');
 
     player?.gotoAndStop(0.3);
+    player.engine.mainLoop(200);
     expect(messagePhrase).to.eql(spec.MESSAGE_ITEM_PHRASE_END, 'MESSAGE_ITEM_PHRASE_END');
     expect(messageSpy).to.have.been.called.twice;
     comp?.dispose();
@@ -568,29 +560,33 @@ describe('core/interact/item', () => {
     expect(cvsBounding.height).to.be.closeTo(200, 0.0001);
     const clickSpy = chai.spy();
 
-    container.addEventListener('mouseup', clickSpy);
-    const createMouseEvent = (type: 'mousedown' | 'mouseup') => {
-      // Focusing the canvas on mousedown may scroll a long Mocha report, so
+    container.addEventListener('pointerup', clickSpy);
+    const createPointerEvent = (type: 'pointerdown' | 'pointerup') => {
+      // Focusing the canvas on pointerdown may scroll a long Mocha report, so
       // read its current position for every synthetic event.
       const bounding = player.canvas.getBoundingClientRect();
 
-      return new MouseEvent(type, {
+      return new PointerEvent(type, {
         cancelable: true,
         bubbles: true,
+        pointerId: 1,
+        pointerType: 'mouse',
+        button: 0,
+        buttons: type === 'pointerdown' ? 1 : 0,
         clientX: bounding.left + bounding.width / 2,
         clientY: bounding.top + bounding.height / 2,
       });
     };
 
-    player.canvas.dispatchEvent(createMouseEvent('mouseup'));
+    player.canvas.dispatchEvent(createPointerEvent('pointerup'));
     expect(clickSpy).to.has.been.called.once;
     player.gotoAndPlay(0.01);
-    player.canvas.dispatchEvent(createMouseEvent('mousedown'));
-    const mouseUpEvent = createMouseEvent('mouseup');
+    player.canvas.dispatchEvent(createPointerEvent('pointerdown'));
+    const pointerUpEvent = createPointerEvent('pointerup');
 
-    player.canvas.dispatchEvent(mouseUpEvent);
+    player.canvas.dispatchEvent(pointerUpEvent);
     expect(spy).to.has.been.called.once;
-    expect(mouseUpEvent.defaultPrevented).to.be.true;
+    expect(pointerUpEvent.defaultPrevented).to.be.true;
     expect(clickSpy).to.has.been.called.once;
     container.remove();
   });
