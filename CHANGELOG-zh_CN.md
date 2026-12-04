@@ -8,6 +8,12 @@
 
 ---
 
+## 2.10.7
+
+`2026-12-04`
+
+- Fix(core): avoid quadratic backtracking in colorToArr rgba regex. [#1619](https://github.com/galacean/effects-runtime/pull/1619) @ofri-peretz
+
 ## 2.10.6
 
 `2026-11-09`
