@@ -3,12 +3,18 @@ import type { AnimationGraphAsset, StateMachineNode } from '../plugins/animation
 import { GraphInstance } from '../plugins/animation-graph';
 import { Component } from './component.js';
 import { effectsClass } from '../decorators';
+import { VFXItem } from '../vfx-item';
+import { ParticleSystem } from '../plugins/particle/particle-system';
 
 /**
  * @since 2.6.0
  */
 @effectsClass(spec.DataType.Animator)
 export class Animator extends Component {
+  /** Particle activation bindings restart on clip entry. @internal */
+  static readonly supportsParticleClipRestart = true;
+
+  private particleActivations = new Map<ParticleSystem, { owner: object, active: boolean }>();
   /**
    * @internal
    */
@@ -144,6 +150,40 @@ export class Animator extends Component {
 
       if (animatedObject.target instanceof Component) {
         animatedObject.target.onApplyAnimationProperties();
+      }
+    }
+
+    // A layer can stop contributing without emitting another activation owner.
+    for (const [particle, previous] of this.particleActivations) {
+      if (!particle.item) {
+        this.particleActivations.delete(particle);
+      } else if (!particle.item.isActive) {
+        previous.active = false;
+      }
+    }
+
+    // Restart only contributing particle bindings after the complete pose has been applied.
+    for (const [i, owner] of result.pose.activationOwners) {
+      const animatedObject = floatAnimatedObjects[i];
+      const property = animatedObject.propertyName;
+
+      if (owner && property === 'isActive' && animatedObject.target instanceof VFXItem) {
+        const particle = animatedObject.target.getComponent(ParticleSystem);
+
+        if (particle) {
+          const active = animatedObject.target.isActive;
+          const previous = this.particleActivations.get(particle);
+
+          // Initialization and all transform/property bindings have to run before emission starts.
+          if (!active) {
+            if (previous) {
+              previous.owner = owner;
+              previous.active = false;
+            }
+          } else if ((previous?.owner !== owner || !previous.active) && particle.restart()) {
+            this.particleActivations.set(particle, { owner, active });
+          }
+        }
       }
     }
 

@@ -149,6 +149,21 @@ export class Blender {
     for (let i = 0; i < sourcePose.floatPropertyValues.length; i++) {
       const sourceFloat = sourcePose.floatPropertyValues[i];
       const targetFloat = targetPose.floatPropertyValues[i];
+      // Read before writing: layered blends may reuse the source as their output.
+      const sourceOwner = sourcePose.activationOwners.get(i);
+      const targetOwner = targetPose.activationOwners.get(i);
+      const additive = blendFunction === Blender.additiveBlendFunction;
+      const owner = targetOwner && targetFloat && blendWeight > 0
+        ? targetOwner
+        : sourceOwner && sourceFloat && (additive || blendWeight < 1)
+          ? sourceOwner
+          : blendWeight > 0 ? targetOwner : sourceOwner;
+
+      if (owner) {
+        resultPose.activationOwners.set(i, owner);
+      } else {
+        resultPose.activationOwners.delete(i);
+      }
 
       resultPose.floatPropertyValues[i] = blendFunction.blendFloat(sourceFloat, targetFloat, blendWeight);
     }

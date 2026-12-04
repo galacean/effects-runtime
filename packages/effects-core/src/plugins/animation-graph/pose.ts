@@ -33,6 +33,8 @@ export class Pose {
   parentSpaceTransforms: NodeTransform[] = [];
   floatPropertyValues: number[] = [];
   colorPropertyValues: Color[] = [];
+  /** Playback instance owning each explicitly animated activation property. @internal */
+  activationOwners = new Map<number, object>();
 
   constructor (
     public skeleton: Skeleton,
@@ -91,6 +93,12 @@ export class Pose {
   }
 
   copyFrom (pose: Pose) {
+    if (pose !== this) {
+      this.activationOwners.clear();
+      for (const [index, owner] of pose.activationOwners) {
+        this.activationOwners.set(index, owner);
+      }
+    }
     for (let i = 0;i < this.parentSpaceTransforms.length;i++) {
       this.parentSpaceTransforms[i].copyFrom(pose.parentSpaceTransforms[i]);
     }

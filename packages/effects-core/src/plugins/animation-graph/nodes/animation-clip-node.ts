@@ -59,6 +59,7 @@ export class AnimationClipNode extends PoseNode {
     } else {
       if (this.currentTime > 1) {
         this.currentTime = this.currentTime % 1;
+        this.animatable.restartActivation();
       }
     }
 
@@ -147,6 +148,12 @@ export class Animatable {
   private transformCurveInfos: TransformCurveInfo[] = [];
   private floatCurveInfos: FloatCurveInfo[] = [];
   private colorCurveInfos: ColorCurveInfo[] = [];
+  private activationOwner: object = {};
+
+  /** A loop or a new node initialization starts a distinct playback instance. @internal */
+  restartActivation () {
+    this.activationOwner = {};
+  }
 
   constructor (
     private skeleton: Skeleton,
@@ -183,6 +190,8 @@ export class Animatable {
   getPose (time: number, outPose: Pose) {
     const life = clamp(time, 0, this.animationClip.duration);
 
+    outPose.activationOwners.clear();
+
     for (const curveInfo of this.transformCurveInfos) {
       const curveValue = curveInfo.curve.keyFrames.getValue(life);
       const outTransform = outPose.parentSpaceTransforms[curveInfo.boneIndex];
@@ -211,6 +220,9 @@ export class Animatable {
       const floatValue = curveInfo.curve.keyFrames.getValue(life);
 
       outPose.floatPropertyValues[curveInfo.animatedObjectIndex] = floatValue;
+      if (curveInfo.curve.className === 'VFXItem' && curveInfo.curve.property === 'isActive') {
+        outPose.activationOwners.set(curveInfo.animatedObjectIndex, this.activationOwner);
+      }
     }
 
     for (const curveInfo of this.colorCurveInfos) {

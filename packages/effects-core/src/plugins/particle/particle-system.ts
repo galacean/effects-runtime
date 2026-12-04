@@ -256,6 +256,21 @@ export class ParticleSystem extends Component implements Maskable {
     }
   }
 
+  /**
+   * Restart emission and discard particles, trails and burst progress from the previous run.
+   * @returns false until the renderer has been initialized by onStart.
+   */
+  restart (): boolean {
+    // An inactive item may not have created its renderer yet. Let the caller retry after activation.
+    if (!this.renderer) {
+      return false;
+    }
+    this.reset();
+    this.started = true;
+
+    return true;
+  }
+
   stop () {
     this.ended = true;
     this.started = false;
