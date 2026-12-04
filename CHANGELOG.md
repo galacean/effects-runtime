@@ -7,6 +7,84 @@
 
 ---
 
+## 2.11.0
+
+`2026-12-04`
+
+### Feat
+- Feat: add EngineServer and GUIServer, with a unified engine server architecture. [#1546](https://github.com/galacean/effects-runtime/pull/1546) @wumaolinmaoan
+  - Refactor: move timeline playback control into `CompositionComponent`. [#1542](https://github.com/galacean/effects-runtime/pull/1542) @wumaolinmaoan
+  - Refactor: improve effects object registration and lifecycle management. [#1540](https://github.com/galacean/effects-runtime/pull/1540) @wumaolinmaoan
+  - Refactor: update the render pipeline and engine server architecture. [#1548](https://github.com/galacean/effects-runtime/pull/1548) @wumaolinmaoan
+  - Refactor: unify GPU resource abstractions across rendering backends. [#1549](https://github.com/galacean/effects-runtime/pull/1549) @wumaolinmaoan
+  - Refactor: replace serialization decorators with explicit `toData` and `fromData`. [#1534](https://github.com/galacean/effects-runtime/pull/1534) @wumaolinmaoan
+- Feat: implement fixed update and late fixed update stages in engine and components. [#1556](https://github.com/galacean/effects-runtime/pull/1556) @wumaolinmaoan
+- Feat: support dynamic timeline track bindings. [#1571](https://github.com/galacean/effects-runtime/pull/1571) @wumaolinmaoan
+  - Refactor: migrate transform animations to absolute keyframes. [#1567](https://github.com/galacean/effects-runtime/pull/1567) @wumaolinmaoan
+  - Refactor: drive particle emitter transforms through `TransformTrack`. [#1541](https://github.com/galacean/effects-runtime/pull/1541) @wumaolinmaoan
+  - Refactor: reuse curve instances in property playable assets. [#1566](https://github.com/galacean/effects-runtime/pull/1566) @wumaolinmaoan
+  - Refactor: merge `PlayableAsset` into `TimelineClip`. [#1575](https://github.com/galacean/effects-runtime/pull/1575) @wumaolinmaoan
+  - Refactor: replace `SpritePropertyTrack` with `ObjectReferencePropertyTrack`. [#1576](https://github.com/galacean/effects-runtime/pull/1576) @wumaolinmaoan
+  - Refactor: remove runtime playable wrappers and simplify timeline evaluation. [#1568](https://github.com/galacean/effects-runtime/pull/1568) @wumaolinmaoan
+  - Refactor: separate runtime instance IDs from serialized IDs. [#1600](https://github.com/galacean/effects-runtime/pull/1600) @wumaolinmaoan
+  - Refactor: decouple item behaviors from item type. [#1552](https://github.com/galacean/effects-runtime/pull/1552) @wumaolinmaoan
+- Feat: add 2D editor gizmo plugin. [#1553](https://github.com/galacean/effects-runtime/pull/1553) @wumaolinmaoan
+  - Feat: add gizmo focus change events and update effects item naming. [#1561](https://github.com/galacean/effects-runtime/pull/1561) @wumaolinmaoan
+  - Feat: add 2D vector shape and pen path editing. [#1599](https://github.com/galacean/effects-runtime/pull/1599) @Fzc09
+  - Feat: add persistent rulers and guide snapping. [#1591](https://github.com/galacean/effects-runtime/pull/1591) @Fzc09
+  - Feat: add configurable editing tools and host integration. [#1613](https://github.com/galacean/effects-runtime/pull/1613) @Fzc09
+  - Feat: persist edits and complete vertex keyframes. [#1615](https://github.com/galacean/effects-runtime/pull/1615) @Fzc09
+  - Feat: add rich text editing. [#1603](https://github.com/galacean/effects-runtime/pull/1603) @Fzc09
+  - Feat: notify edit mode changes and unify gizmo types. [#1625](https://github.com/galacean/effects-runtime/pull/1625) @Fzc09
+  - Fix: use bounding boxes for 2D gizmo effects hit testing. [#1587](https://github.com/galacean/effects-runtime/pull/1587) @wumaolinmaoan
+  - Fix: preserve drag sessions across mouse button changes. [#1596](https://github.com/galacean/effects-runtime/pull/1596) @wumaolinmaoan
+  - Fix: prevent dropped mouse releases during multi-button input. [#1584](https://github.com/galacean/effects-runtime/pull/1584) @wumaolinmaoan
+  - Perf: optimize gizmo selection and transform interactions. [#1598](https://github.com/galacean/effects-runtime/pull/1598) @wumaolinmaoan
+- Feat: add frame fills, strokes and styled title rendering. [#1585](https://github.com/galacean/effects-runtime/pull/1585) @wumaolinmaoan
+  - Feat: add variable-width strokes. [#1589](https://github.com/galacean/effects-runtime/pull/1589) @wumaolinmaoan
+  - Feat(rich-text): support underlines for strategy rich text. [#1618](https://github.com/galacean/effects-runtime/pull/1618) @Fryt1
+  - Fix: limit font scaling. [#1573](https://github.com/galacean/effects-runtime/pull/1573) @wumaolinmaoan
+- Feat: add layer-owned path masks and explicit track matte support. [#1602](https://github.com/galacean/effects-runtime/pull/1602) @ChengYi996
+  - Fix: handle missing composition components after render-level fallback. [#1555](https://github.com/galacean/effects-runtime/pull/1555) @wumaolinmaoan
+  - Fix: preserve global render order when updating subcompositions. [#1564](https://github.com/galacean/effects-runtime/pull/1564) @wumaolinmaoan
+- Feat: add RGBD environment textures and a skybox render pass. [#1623](https://github.com/galacean/effects-runtime/pull/1623) @wumaolinmaoan
+  - Refactor: decouple skybox background rendering from IBL. [#1620](https://github.com/galacean/effects-runtime/pull/1620) @wumaolinmaoan
+  - Refactor: separate camera scheduling and move GUI into a pass. [#1617](https://github.com/galacean/effects-runtime/pull/1617) @wumaolinmaoan
+- Feat: add element tagging and tag management. [#1550](https://github.com/galacean/effects-runtime/pull/1550) @wumaolinmaoan
+  - Revert: remove the VFX item tagging system. [#1551](https://github.com/galacean/effects-runtime/pull/1551) @wumaolinmaoan
+- Feat(multimedia): add video replacement and optimize texture uploads. [#1597](https://github.com/galacean/effects-runtime/pull/1597) @ChengYi996
+  - Fix: prevent video autoplay during text editing. [#1577](https://github.com/galacean/effects-runtime/pull/1577) @wumaolinmaoan
+- Feat: add selection outlines to the 3D gizmo. [#1616](https://github.com/galacean/effects-runtime/pull/1616) @wumaolinmaoan
+
+### Refactor
+- Refactor: decouple scene preparation from engine state. [#1605](https://github.com/galacean/effects-runtime/pull/1605) @wumaolinmaoan
+  - Refactor: remove redundant scene storage. [#1607](https://github.com/galacean/effects-runtime/pull/1607) @wumaolinmaoan
+- Refactor: integrate the runtime 2D/3D editor gizmo. [#1614](https://github.com/galacean/effects-runtime/pull/1614) @wumaolinmaoan
+- Refactor: replace `GPUVertexLayout` with `VertexBuffer`. [#1594](https://github.com/galacean/effects-runtime/pull/1594) @wumaolinmaoan
+  - Refactor(spine): upload active vertices through geometry. [#1595](https://github.com/galacean/effects-runtime/pull/1595) @chenmo0204
+- Refactor: unify renderer bounds and decouple mesh picking. [#1609](https://github.com/galacean/effects-runtime/pull/1609) @wumaolinmaoan
+- Refactor: render component markers with core visualization components. [#1626](https://github.com/galacean/effects-runtime/pull/1626) @wumaolinmaoan
+
+### Perf
+- Perf: reuse graphics buffers and streamline draw submission. [#1580](https://github.com/galacean/effects-runtime/pull/1580) @wumaolinmaoan
+- Perf(spine): reduce per-frame mesh buffer uploads. [#1588](https://github.com/galacean/effects-runtime/pull/1588) @chenmo0204
+
+### Fix
+- Fix: reject JSON requiring a newer runtime version. [#1624](https://github.com/galacean/effects-runtime/pull/1624) @wumaolinmaoan
+- Fix: default texture filtering to `LINEAR`. [#1608](https://github.com/galacean/effects-runtime/pull/1608) @wumaolinmaoan
+- Fix: fix the `toColor` parameter. [#1604](https://github.com/galacean/effects-runtime/pull/1604) @Fzc09
+- Fix: use the closed-form solver from `bezier-easing` 3.2 in `BezierEasing`. [#1554](https://github.com/galacean/effects-runtime/pull/1554) @gre
+- Fix: remove final scene version assertions from mask tests. [#1563](https://github.com/galacean/effects-runtime/pull/1563) @ChengYi996
+- Fix: avoid redundant framebuffer resolves and scene-color copies. [#1631](https://github.com/galacean/effects-runtime/pull/1631) @wumaolinmaoan
+
+### Chore
+- Chore: integrate 2D gizmos into dev tools and redesign the Scene and Sequencer panels. [#1578](https://github.com/galacean/effects-runtime/pull/1578) @wumaolinmaoan
+  - Chore: reorganize the dev tools file structure. [#1579](https://github.com/galacean/effects-runtime/pull/1579) @wumaolinmaoan
+- Chore: upgrade the toolchain to Node 24 and pnpm 10. [#1581](https://github.com/galacean/effects-runtime/pull/1581) @yiiqii
+- Chore: replace local release scripts with `@galacean/release-tools`. [#1582](https://github.com/galacean/effects-runtime/pull/1582) @yiiqii
+- Chore(deps): add `only-allow` as an explicit dev dependency. [#1583](https://github.com/galacean/effects-runtime/pull/1583) @yiiqii
+- Chore: bump `@galacean/effects-specification` to 2.10.1. [#1610](https://github.com/galacean/effects-runtime/pull/1610) @wumaolinmaoan
+
 ## 2.10.7
 
 `2026-12-04`
