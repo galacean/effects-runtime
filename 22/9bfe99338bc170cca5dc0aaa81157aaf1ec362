@@ -1,0 +1,14 @@
+packages/effects-core/src/fallback/rotation-axes.ts
+  h_f2571758b99ad7 90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "229bfe99338bc170cca5dc0aaa81157aaf1ec362",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
