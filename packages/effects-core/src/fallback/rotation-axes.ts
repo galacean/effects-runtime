@@ -87,7 +87,7 @@ function bakeRotation (
 
   knots.push(end);
   // Small angular errors are visible on glossy surfaces.
-  const minDot = Math.cos(0.0001 * Math.PI / 360);
+  const minDot = Math.cos(0.001 * Math.PI / 360);
   const far = (angles: spec.Vector3Data) => axes.some(axis => Math.abs(angles[axis] - previous[axis]) > 75);
   const append = (until: number, angles: spec.Vector3Data, depth: number): void => {
     const last = samples[samples.length - 1];
