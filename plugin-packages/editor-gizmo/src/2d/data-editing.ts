@@ -2,7 +2,7 @@ import {
   Animator, BezierCurve, Component, CompositionComponent, InterpolationMode, PropertyTrack, ShapeComponent,
   TransformPlayableAsset, TransformTrack, WeightedMode, createValueGetter,
   Vector2PropertyPlayableAsset, Vector2PropertyTrack, Vector3ropertyPlayableAsset, Vector3PropertyTrack,
-  VFXItem, math, spec, type EffectsObject, type Keyframe, type TimelineClip, type TrackAsset,
+  VFXItem, spec, type EffectsObject, type Keyframe, type TimelineClip, type TrackAsset,
 } from '@galacean/effects';
 import type { GizmoDataChange, GizmoDataValue } from './gizmo-action';
 import { cloneConfigValue as copy } from './configs/config-definition';
@@ -21,7 +21,6 @@ interface PropertyEdit {
   target: EffectsObject,
   path: string,
   before: Value,
-  previous: Value,
   base: unknown,
   touched: boolean,
   binding?: { source: ClipEdit, path: string },
@@ -86,21 +85,7 @@ function equal (a: Value, b: Value, tolerance = 1e-7): boolean {
   return left.length === right.length && left.every((v, i) => v === right[i] || Math.abs(v - right[i]) < tolerance);
 }
 
-function readValue (property: Pick<PropertyEdit, 'target' | 'path' | 'previous'>): Value {
-  if (property.target instanceof VFXItem && property.path.startsWith('transform.rotation.')) {
-    const transform = property.target.transform;
-    const rotation = transform.rotation.clone();
-    const expected = new math.Quaternion().setFromEuler(rotation).conjugate();
-    const axis = property.path.slice(-1) as 'x' | 'y' | 'z';
-
-    if (Math.abs(expected.dot(transform.quat)) < 1 - 1e-8) {
-      rotation.setFromQuaternion(transform.quat.clone().conjugate());
-      rotation[axis] += Math.round(((property.previous as number) - rotation[axis]) / 360) * 360;
-    }
-
-    return rotation[axis];
-  }
-
+function readValue (property: Pick<PropertyEdit, 'target' | 'path'>): Value {
   return valueOf(read(property.target, property.path));
 }
 
@@ -177,10 +162,8 @@ export function beginDataEdit (targets: DataEditTarget[], pause = true): DataEdi
       if (initial === undefined) {
         continue;
       }
-      const value = valueOf(initial);
-      const property: PropertyEdit = { item, target, path, before: value, previous: value, base: undefined, touched: false, blocked: false };
+      const property: PropertyEdit = { item, target, path, before: valueOf(initial), base: undefined, touched: false, blocked: false };
 
-      property.before = property.previous = readValue(property);
       property.base = copy(read(target.definition, definitionPath(property)));
       const slot = field(target, path)!;
       const drivenByAnimator = skeletons.some(skeleton => {
@@ -413,7 +396,7 @@ export function updateDataEdit (state: DataEditState | undefined, canceled = fal
     for (const property of state.properties) {
       const value = values.get(property)!, different = !equal(value, property.before);
 
-      if (canceled && restoreValues && !equal(readValue({ ...property, previous: property.before }), property.before)) {
+      if (canceled && restoreValues && !equal(readValue(property), property.before)) {
         restoreValue(property);
       }
       // FFD and resize setters write every base, including unchanged animated vertices.
@@ -437,7 +420,6 @@ export function updateDataEdit (state: DataEditState | undefined, canceled = fal
         throw new Error('Invalid edited value.');
       }
       property.touched = true;
-      property.previous = value;
       const binding = property.binding;
 
       if (binding) {

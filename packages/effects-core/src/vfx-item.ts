@@ -521,11 +521,7 @@ export class VFXItem extends EffectsObject implements Disposable {
    * 设置元素在 3D 坐标轴上相对旋转（角度）
    */
   rotate (x: number, y: number, z: number) {
-    const euler = new Euler(x, y, z);
-    const q = Quaternion.fromEuler(euler);
-
-    q.conjugate();
-    this.transform.rotateByQuat(q);
+    this.transform.rotateByQuat(Quaternion.fromEuler(new Euler(x, y, z)));
   }
   /**
    * 设置元素在 3D 坐标轴上相对缩放

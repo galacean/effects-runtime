@@ -1,5 +1,5 @@
 import type { Composition, TimelineInstance } from '@galacean/effects';
-import { CompositionComponent, Player, spec, TransformMixerPlayable } from '@galacean/effects';
+import { CompositionComponent, math, Player, spec, TransformMixerPlayable } from '@galacean/effects';
 import { sanitizeNumbers } from '../../../utils';
 
 const { expect } = chai;
@@ -36,11 +36,12 @@ describe('core/plugins/calculate/transform-clip-mix', () => {
     spriteScale = { x: 1, y: 1, z: 1 },
     version = '3.6',
   ) => {
+    const directClips = version === '3.9' || version === '3.11';
     const transformTrack = {
       id: 'transform_track_1',
       dataType: 'TransformTrack',
       children: [],
-      clips: clips.map(clip => version === '3.9' ? { id: clip.assetId } : {
+      clips: clips.map(clip => directClips ? { id: clip.assetId } : {
         start: clip.start ?? 0,
         duration: clip.duration ?? 5,
         endBehavior: clip.endBehavior ?? 4,
@@ -51,7 +52,7 @@ describe('core/plugins/calculate/transform-clip-mix', () => {
       id: clip.assetId,
       dataType: 'TransformPlayableAsset',
       ...clip.asset,
-      ...(version === '3.9' ? {
+      ...(directClips ? {
         start: clip.start ?? 0,
         duration: clip.duration ?? 5,
         endBehavior: clip.endBehavior ?? 4,
@@ -126,14 +127,14 @@ describe('core/plugins/calculate/transform-clip-mix', () => {
         { id: 'timeline_1', dataType: 'TimelineAsset', tracks: [{ id: 'obt_1' }] },
         {
           id: 'activation_asset_1', dataType: 'ActivationPlayableAsset',
-          ...(version === '3.9' ? { start: 0, duration: 5, endBehavior: 4 } : {}),
+          ...(directClips ? { start: 0, duration: 5, endBehavior: 4 } : {}),
         },
         ...assetNodes,
         {
           id: 'activation_track_1',
           dataType: 'ActivationTrack',
           children: [],
-          clips: version === '3.9'
+          clips: directClips
             ? [{ id: 'activation_asset_1' }]
             : [{ start: 0, duration: 5, endBehavior: 4, asset: { id: 'activation_asset_1' } }],
         },
@@ -268,7 +269,7 @@ describe('core/plugins/calculate/transform-clip-mix', () => {
         assetId: 'asset_r2', duration: 1, endBehavior: spec.EndBehavior.destroy,
         asset: { rotationOverLifetime: { asRotation: true, z: 70 } },
       },
-    ], undefined, undefined, '3.9');
+    ], undefined, undefined, '3.11');
 
     // 绝对曲线只包含 Z，缺失的 X/Y 通道不参与混合。
     scene.items[0].transform.eulerHint.x = 15;
@@ -292,6 +293,25 @@ describe('core/plugins/calculate/transform-clip-mix', () => {
     sprite.transform.setRotation(15, 20, 80);
     comp.gotoAndStop(2);
     expect(sprite.transform.rotation.z).to.equal(80);
+  });
+
+  it('3.8 单片段多轴旋转迁移后保留原姿态', async () => {
+    const scene = buildScene([{
+      assetId: 'rotation', duration: 1,
+      asset: { rotationOverLifetime: { asRotation: true, z: [spec.ValueType.LINE, [[0, 0], [1, 720]]] } },
+    }], undefined, undefined, '3.8');
+
+    scene.items[0].transform.eulerHint = { x: 25, y: -40, z: 70 };
+    const comp = await player.loadScene(scene);
+    const sprite = comp.getItemByName('sprite_1')!;
+
+    expect(sprite.parent).to.equal(comp.sceneRoot);
+    for (const time of [0, 0.13, 0.37, 0.75, 1]) {
+      const expected = math.Quaternion.fromEuler(new math.Euler(25, -40, 70 + 720 * time)).conjugate();
+
+      comp.gotoAndStop(time);
+      expect(Math.abs(sprite.transform.quat.dot(expected))).to.be.greaterThan(Math.cos(0.004 * Math.PI / 360));
+    }
   });
 
   it('多 clip position 混合常量和分段绝对路径', async () => {
@@ -382,18 +402,18 @@ describe('core/plugins/calculate/transform-clip-mix', () => {
 
     evaluateMixer(comp, [0.25, 0.5]);
     expect(sprite.transform.position.x).to.be.closeTo(fullPosition, 1e-5);
-    expect(sanitizeNumbers(sprite.transform.rotation.toArray())).to.deep.equals([0, 0, 45]);
+    expect(sanitizeNumbers(sprite.transform.rotation.toArray())).to.deep.equals([0, 0, -45]);
 
     comp.gotoAndStop(1.5);
     const pos = sprite.transform.position;
 
     expect(pos.x).to.be.closeTo(fullPosition, 1e-5);
-    expect(sanitizeNumbers(sprite.transform.rotation.toArray())).to.deep.equals([0, 0, 45]);
+    expect(sanitizeNumbers(sprite.transform.rotation.toArray())).to.deep.equals([0, 0, -45]);
     sprite.transform.setPosition(20, 30, 40);
     comp.gotoAndStop(2);
     expect(pos.toArray()).to.deep.equal([20, 30, 40]);
     comp.sceneRoot.getComponent(CompositionComponent).stop();
     expect(pos.toArray()).to.deep.equal([20, 30, 40]);
-    expect(sanitizeNumbers(sprite.transform.rotation.toArray())).to.deep.equals([0, 0, 45]);
+    expect(sanitizeNumbers(sprite.transform.rotation.toArray())).to.deep.equals([0, 0, -45]);
   });
 });

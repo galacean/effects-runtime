@@ -1468,7 +1468,7 @@ export class SequencerDocument {
     const id = (object: EffectsObject) => this.sceneDocument?.serializer.id(object) ?? object.getInstanceId();
 
     return {
-      version: '3.9',
+      version: '3.11' as spec.JSONSceneVersion,
       timelineAsset: { id: id(this.timeline) },
       miscs: [
         { id: id(this.timeline), dataType: spec.DataType.TimelineAsset, tracks: this.timeline.tracks.map(track => ({ id: id(track) })) },

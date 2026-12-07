@@ -56,7 +56,7 @@ describe('plugin-editor-gizmo/corner-rotation-gizmo', () => {
 
     return {
       quat: rotation,
-      rotation: new Euler().setFromQuaternion(rotation.clone().conjugate()),
+      rotation: new Euler().setFromQuaternion(rotation),
       updateLocalMatrix: () => {},
       getWorldMatrix: () => worldMatrix,
       assignWorldTRS: (position?: Vector3, quaternion?: Quaternion, scale?: Vector3) => {
@@ -67,10 +67,10 @@ describe('plugin-editor-gizmo/corner-rotation-gizmo', () => {
 
   function createContext (rotationDegrees = 0, selectionItems?: VFXItem[]) {
     const rotate = chai.spy();
-    // 与 Transform.setRotation 一致，GE 角度通过共轭四元数写入世界矩阵。
+    // 视口中的顺时针角度对应世界空间的负 Z 旋转。
     const itemWorldMatrix = new Matrix4().compose(
       new Vector3(),
-      new Quaternion().setFromEuler(new Euler(0, 0, rotationDegrees)).conjugate(),
+      new Quaternion().setFromEuler(new Euler(0, 0, -rotationDegrees)),
       new Vector3(1, 1, 1),
     );
     const item = {
@@ -290,7 +290,7 @@ describe('plugin-editor-gizmo/corner-rotation-gizmo', () => {
 
       context.gizmo.onMouseDrag(secondDrag);
       expect(context.rotate).to.have.been.called.once;
-      expect(getSpyCalls(context.rotate)[0][2]).to.equal(15);
+      expect(getSpyCalls(context.rotate)[0][2]).to.equal(-15);
       expect(context.gizmo.rotationAngle).to.equal(15);
     });
 
@@ -298,7 +298,7 @@ describe('plugin-editor-gizmo/corner-rotation-gizmo', () => {
       const rotate = chai.spy();
       const itemWorldMatrix = new Matrix4().compose(
         new Vector3(),
-        new Quaternion().setFromEuler(new Euler(0, 0, 8)).conjugate(),
+        new Quaternion().setFromEuler(new Euler(0, 0, -8)),
         new Vector3(1, 1, 1),
       );
       const group = {
@@ -320,7 +320,7 @@ describe('plugin-editor-gizmo/corner-rotation-gizmo', () => {
 
       // 最终方向应从 8° 吸到 15°，本次只需再应用 7°，而不是按 AABB 从 0° 计算。
       expect(rotate).to.have.been.called.once;
-      expect(getSpyCalls(rotate)[0][2]).to.equal(7);
+      expect(getSpyCalls(rotate)[0][2]).to.equal(-7);
       expect(context.gizmo.rotationAngle).to.equal(7);
     });
 
@@ -334,7 +334,7 @@ describe('plugin-editor-gizmo/corner-rotation-gizmo', () => {
       const fourDegrees = start.clone().rotateAround(context.anchor, 4 * Math.PI / 180);
 
       context.gizmo.onMouseDrag(mouseMotion(fourDegrees, MouseButtonMask.Left));
-      expect(getSpyCalls(context.rotate)[0][2]).to.be.closeTo(4, 0.5 * 10 ** -(3));
+      expect(getSpyCalls(context.rotate)[0][2]).to.be.closeTo(-4, 0.5 * 10 ** -(3));
 
       const shiftDownReplay = mouseMotion(fourDegrees, MouseButtonMask.Left, true);
 
@@ -342,7 +342,7 @@ describe('plugin-editor-gizmo/corner-rotation-gizmo', () => {
         shiftDownReplay,
         () => context.gizmo.onMouseDrag(shiftDownReplay),
       )).to.equal(true);
-      expect(getSpyCalls(context.rotate)[1][2]).to.be.closeTo(3, 0.5 * 10 ** -(3));
+      expect(getSpyCalls(context.rotate)[1][2]).to.be.closeTo(-3, 0.5 * 10 ** -(3));
       expect(context.gizmo.rotationAngle).to.be.closeTo(7, 0.5 * 10 ** -(3));
 
       const shiftUpReplay = mouseMotion(fourDegrees, MouseButtonMask.Left);
@@ -351,7 +351,7 @@ describe('plugin-editor-gizmo/corner-rotation-gizmo', () => {
         shiftUpReplay,
         () => context.gizmo.onMouseDrag(shiftUpReplay),
       )).to.equal(true);
-      expect(getSpyCalls(context.rotate)[2][2]).to.be.closeTo(-3, 0.5 * 10 ** -(3));
+      expect(getSpyCalls(context.rotate)[2][2]).to.be.closeTo(3, 0.5 * 10 ** -(3));
       expect(context.gizmo.rotationAngle).to.be.closeTo(4, 0.5 * 10 ** -(3));
     });
   });

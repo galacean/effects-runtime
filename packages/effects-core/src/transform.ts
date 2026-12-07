@@ -32,17 +32,13 @@ let seed = 1;
  */
 export class Transform implements Disposable {
   /**
-   * 转换右手坐标系左手螺旋对应的四元数到对应的旋转角
+   * 将四元数转换为欧拉角
    * @param quat - 四元数
    * @param out - 欧拉角
    * @returns
    */
   static getRotation (quat: Quaternion, out: Euler): Euler {
-    const newQuat = tempQuat.copyFrom(quat);
-
-    newQuat.conjugate();
-
-    return out.setFromQuaternion(newQuat);
+    return out.setFromQuaternion(quat);
   }
 
   engine: Engine;
@@ -53,7 +49,7 @@ export class Transform implements Disposable {
    */
   readonly position = new Vector3(0, 0, 0);
   /**
-   * 自身旋转对应的四元数，右手坐标系，旋转正方向左手螺旋（轴向的顺时针），旋转欧拉角的顺序为 ZYX
+   * 与 rotation 表示同一本地姿态的单位四元数
    */
   readonly quat = new Quaternion(0, 0, 0, 1);
   /**
@@ -81,10 +77,6 @@ export class Transform implements Disposable {
    * 父变换，只能有一个
    */
   private parent: Transform | null;
-  /**
-   * 所有父变换对应的联合矩阵
-   */
-  private parentMatrix: Matrix4;
   /**
    * 包含父变换的最终模型矩阵
    */
@@ -245,12 +237,8 @@ export class Transform implements Disposable {
    */
   setRotation (x: number, y: number, z: number) {
     if (this.rotation.x !== x || this.rotation.y !== y || this.rotation.z !== z) {
-      this.rotation.x = x;
-      this.rotation.y = y;
-      this.rotation.z = z;
+      this.rotation.set(x, y, z);
       this.quat.setFromEuler(this.rotation);
-      // TODO 修正 GE 四元数旋转共轭问题
-      this.quat.conjugate();
       this.dirtyFlags.localData = true;
       this.dispatchValueChange();
     }
@@ -262,14 +250,10 @@ export class Transform implements Disposable {
    * @param y
    * @param z
    * @param w
-   * @private
    */
   setQuaternion (x: number, y: number, z: number, w: number) {
     if (this.quat.x !== x || this.quat.y !== y || this.quat.z !== z || this.quat.w !== w) {
-      this.quat.x = x;
-      this.quat.y = y;
-      this.quat.z = z;
-      this.quat.w = w;
+      this.quat.set(x, y, z, w);
       this.rotation.setFromQuaternion(this.quat);
       this.dirtyFlags.localData = true;
       this.dispatchValueChange();
@@ -412,7 +396,7 @@ export class Transform implements Disposable {
    * @returns
    */
   getRotation (): Euler {
-    return Transform.getRotation(this.quat, new Euler());
+    return this.rotation.clone();
   }
 
   /**
@@ -475,11 +459,7 @@ export class Transform implements Disposable {
    * @returns
    */
   getParentMatrix (): Matrix4 | undefined {
-    if (this.parent) {
-      this.parentMatrix = this.parent.getWorldMatrix();
-    }
-
-    return this.parentMatrix;
+    return this.parent?.getWorldMatrix();
   }
 
   /**
@@ -598,7 +578,7 @@ export class Transform implements Disposable {
    */
   cloneFromMatrix (m4: Matrix4, scale?: Vector3) {
     m4.decompose(this.position, this.quat, this.scale);
-    this.rotation.setFromQuaternion(this.quat.clone().conjugate());
+    this.rotation.setFromQuaternion(this.quat);
     if (scale) {
       scale.copyFrom(this.scale);
     }
@@ -635,28 +615,35 @@ export class Transform implements Disposable {
 
     transformData.position = this.position.clone();
     transformData.eulerHint = { x: this.rotation.x, y: this.rotation.y, z: this.rotation.z };
+    if (transformData.quat) {
+      transformData.quat = this.quat.clone();
+    }
     transformData.scale = this.scale.clone();
 
     return transformData;
   }
 
   fromData (data: spec.TransformData) {
-    const transformProps: TransformProps = {};
+    const { position, scale, quat, eulerHint, size, anchor } = data;
 
-    transformProps.position = new Vector3().copyFrom(data.position);
-    if (data.quat) {
-      transformProps.quat = new Quaternion(data.quat.x, data.quat.y, data.quat.z, data.quat.w);
+    this.setPosition(position.x, position.y, position.z);
+    this.taggedProperties.quat = quat;
+    if (quat) {
+      this.setQuaternion(quat.x, quat.y, quat.z, quat.w);
+      if (eulerHint) {
+        const hint = new Euler(eulerHint.x, eulerHint.y, eulerHint.z);
+
+        // A quaternion alone cannot recover authored full turns.
+        if (Math.abs(tempQuat.setFromEuler(hint).dot(this.quat)) >= this.quat.length() * (1 - 1e-12)) {
+          this.rotation.copyFrom(hint);
+        }
+      }
     } else {
-      transformProps.rotation = new Euler(data.eulerHint.x, data.eulerHint.y, data.eulerHint.z);
+      this.setRotation(eulerHint.x, eulerHint.y, eulerHint.z);
     }
-    transformProps.scale = new Vector3().copyFrom(data.scale);
-    if (data.size) {
-      transformProps.size = new Vector2().copyFrom(data.size);
-    }
-    if (data.anchor) {
-      transformProps.anchor = new Vector2().copyFrom(data.anchor);
-    }
-    this.setTransform(transformProps);
+    this.setScale(scale.x, scale.y, scale.z);
+    if (size) { this.setSize(size.x, size.y); }
+    if (anchor) { this.setAnchor(anchor.x, anchor.y); }
   }
 
   dispose (): void { }

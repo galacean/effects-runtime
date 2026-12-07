@@ -60,7 +60,9 @@ export class TestPlayer {
     let json: spec.JSONScene | string = url;
 
     if (this.is3DCase) {
-      const converter = new JSONConverter(this.player.renderer);
+      // Keep scene migration paired with the player that consumes the resulting JSON.
+      const Converter: typeof JSONConverter = this.oldVersion ? window.ge.modelPlugin.JSONConverter : JSONConverter;
+      const converter = new Converter(this.player.renderer);
 
       json = await converter.processScene(url as string);
     }

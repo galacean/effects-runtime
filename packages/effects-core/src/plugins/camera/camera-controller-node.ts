@@ -41,7 +41,7 @@ export class CameraController extends Component {
     this.frustum.fov = this.options.fov;
     this.frustum.aspect = this.item.composition!.camera.aspect;
     this.frustum.clipMode = this.options.clipMode ?? spec.CameraClipMode.landscape;
-    this.frustum.localMatrix.compose(this.transform.position, this.transform.getQuaternion().clone().conjugate(), Vector3.ONE);
+    this.frustum.localMatrix.compose(this.transform.position, this.transform.getQuaternion(), Vector3.ONE);
   };
 
   override onDestroy (): void {
@@ -63,8 +63,7 @@ export class CameraController extends Component {
 
       camera.transform.parentTransform = this.transform.parentTransform;
       camera.position = this.transform.position;
-      // TODO 修正 GE 四元数旋转共轭问题
-      camera.setQuat(this.transform.getQuaternion().clone().conjugate());
+      camera.setQuat(this.transform.getQuaternion());
     }
   }
 

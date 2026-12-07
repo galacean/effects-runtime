@@ -3123,12 +3123,12 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
           gizmo.onMouseDrag(drag(start.clone().add(delta), false, true));
           const rotation = item.transform.rotation;
 
-          expect(rotation.x).closeTo(axis === 'x' ? -amount : 0, 1e-5);
-          expect(rotation.y).closeTo(axis === 'y' ? -amount : 0, 1e-5);
+          expect(rotation.x).closeTo(axis === 'x' ? amount : 0, 1e-5);
+          expect(rotation.y).closeTo(axis === 'y' ? amount : 0, 1e-5);
           expect(rotation.z).closeTo(30, 1e-5);
           const expected = new math.Quaternion().setFromEuler(new math.Euler(
-            axis === 'x' ? -amount : 0, axis === 'y' ? -amount : 0, 30,
-          )).conjugate();
+            axis === 'x' ? amount : 0, axis === 'y' ? amount : 0, 30,
+          ));
 
           expect(Math.abs(item.transform.quat.dot(expected))).closeTo(1, 1e-8);
         }
@@ -3263,9 +3263,9 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
         for (const distance of [10, 20, 40, 80, 280, 380, 360]) {
           const angle = Math.sign(initialY) * distance;
 
-          gizmo.onMouseDrag(drag(start.clone().add(new Vector2(-angle, 0)), false, true));
+          gizmo.onMouseDrag(drag(start.clone().add(new Vector2(angle, 0)), false, true));
           const angles = [15, initialY + angle, 30] as const;
-          const expected = new math.Quaternion().setFromEuler(new math.Euler(...angles)).conjugate();
+          const expected = new math.Quaternion().setFromEuler(new math.Euler(...angles));
 
           expect(Math.abs(item.transform.quat.dot(expected))).closeTo(1, 1e-8);
           item.transform.rotation.toArray().forEach((value, index) => expect(value).closeTo(angles[index], 1e-5));
@@ -3290,8 +3290,8 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     const gizmo = new TransformHandlesGizmo(handler, resize);
     const expectRotation = (amount: number) => {
       items.forEach((item, index) => {
-        const angles = index === 0 ? [5, 80 + amount, 25] as const : [-10, 100 + amount, -15] as const;
-        const expected = new math.Quaternion().setFromEuler(new math.Euler(...angles)).conjugate();
+        const angles = index === 0 ? [5, 80 - amount, 25] as const : [-10, 100 - amount, -15] as const;
+        const expected = new math.Quaternion().setFromEuler(new math.Euler(...angles));
 
         item.transform.rotation.toArray().forEach((value, axis) => expect(value).closeTo(angles[axis], 1e-5));
         expect(Math.abs(item.transform.quat.dot(expected))).closeTo(1, 1e-8);
@@ -3353,7 +3353,7 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     expect(item.transform.position.toArray()).deep.equals(position.toArray());
     expect(item.transform.rotation.x).equals(0);
     gizmo.onMouseDrag(drag(start.clone().add(new Vector2(30, 40)), false, true));
-    expect(item.transform.rotation.x).closeTo(-20, 1e-5);
+    expect(item.transform.rotation.x).closeTo(20, 1e-5);
     gizmo.onKeyDown(key());
     expect(item.transform.position.length()).equals(0);
     expect(item.transform.rotation.x).closeTo(0, 1e-5);
@@ -3797,7 +3797,7 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
       press.altPressed = true;
       gizmo.onMouseDown(press);
       gizmo.onMouseDrag(drag(start.clone().add(new Vector2(18, 24)), false, true));
-      expect(item.transform.rotation[axis]).closeTo(axis === 'x' ? -24 : -18, 1e-5);
+      expect(item.transform.rotation[axis]).closeTo(axis === 'x' ? 24 : 18, 1e-5);
       expect(item.transform.rotation[axis === 'x' ? 'y' : 'x']).equals(0);
       gizmo.onKeyDown(key());
       resize.dispose();

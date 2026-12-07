@@ -145,7 +145,7 @@ describe('core/fallback/mask', () => {
     };
     const scene = getStandardJSON(createScene('3.8', [component]));
 
-    expect(scene.version).equals('3.9');
+    expect(scene.version).equals('3.11');
     expect(component).not.to.have.property('mask');
     expect(component).to.have.property('trackMatte').that.deep.equals({
       isTrackMatte: false, sourceVisible: true, alphaMaskEnabled: false,
