@@ -11,6 +11,7 @@ import { generateGUID } from '../utils';
 import { convertAnchor, ensureFixedNumber, ensureFixedVec3 } from './utils';
 import { getGeometryByShape } from '../shape/geometry';
 import { migrateTransformAnimations } from './transform';
+import { migrateSceneRotations } from './rotation';
 
 let currentMaskComponentId: string | undefined;
 const componentMap: Map<string, spec.ComponentData> = new Map();
@@ -945,6 +946,14 @@ export function version38Migration (json: JSONScene): JSONScene {
   migrateTransformAnimations(json);
   migrateTimelineClips(json);
   json.version = '3.9' as unknown as JSONSceneVersion;
+
+  return json;
+}
+
+/** 将 3.9 和 3.10 素材的旋转转换为 3.11 的本地姿态。 */
+export function version310Migration (json: JSONScene): JSONScene {
+  migrateSceneRotations(json);
+  json.version = '3.11' as JSONSceneVersion;
 
   return json;
 }

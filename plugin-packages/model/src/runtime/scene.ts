@@ -1,12 +1,11 @@
 import type { Mesh, Renderer, Texture, Engine, math, CameraOptionsEx } from '@galacean/effects';
-import { Transform, spec, addItem, removeItem, PLAYER_OPTIONS_ENV_EDITOR } from '@galacean/effects';
+import { spec, addItem, removeItem, PLAYER_OPTIONS_ENV_EDITOR } from '@galacean/effects';
 import { PMesh } from './mesh';
 import { PCamera } from './camera';
 import { PLight, PLightManager } from './light';
-import type { Vector3 } from './math';
-import { Matrix4, Box3 } from './math';
+import { Matrix4, Box3, Quaternion, Vector3 } from './math';
 import { PSkybox } from './skybox';
-import { PTransform, PGlobalState, PObjectType } from './common';
+import { PGlobalState, PObjectType } from './common';
 import type { CompositionCache } from './cache';
 import type { PEntity } from './object';
 import { WebGLHelper } from '../utility/plugin-helper';
@@ -362,14 +361,13 @@ export class PSceneManager {
   /**
    * 更新默认相机状态，根据传入的相机参数
    * @param camera - 相机参数
+   * @param viewportMatrix - 视口变换
+   * @param worldMatrix - 相机节点的世界变换
    */
-  updateDefaultCamera (camera: CameraOptionsEx, viewportMatrix: Matrix4) {
-    const effectsTransfrom = new Transform({
-      ...camera,
-      valid: true,
-    });
-
-    const newTransform = new PTransform().fromEffectsTransform(effectsTransfrom);
+  updateDefaultCamera (
+    camera: CameraOptionsEx, viewportMatrix: Matrix4,
+    worldMatrix = new Matrix4().compose(camera.position, camera.quat ?? Quaternion.fromEuler(camera.rotation), Vector3.ONE),
+  ) {
     const activeCamera = this.activeCamera;
 
     activeCamera.fov = camera.fov;
@@ -377,10 +375,9 @@ export class PSceneManager {
     activeCamera.aspect = camera.aspect;
     activeCamera.nearPlane = camera.near;
     activeCamera.farPlane = camera.far;
-    activeCamera.position = newTransform.getPosition();
-    activeCamera.rotation = newTransform.getRotation();
+    activeCamera.matrix = worldMatrix;
     activeCamera.clipMode = camera.clipMode;
-    activeCamera.update();
+    activeCamera.update(worldMatrix);
   }
 
   /**

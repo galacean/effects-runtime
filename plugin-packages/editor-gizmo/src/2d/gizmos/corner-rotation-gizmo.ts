@@ -12,8 +12,9 @@ import { Gizmo } from '../gizmo';
 import type { GizmoOwner } from '../gizmo-owner';
 import { GizmoType } from '../gizmo-type';
 import { decomposeItemTransform } from '../items';
+import { getContinuousRotation } from '../../3d/math/rotation';
 import type { Euler, Quaternion } from '../../math';
-import { DEG2RAD, RAD2DEG, Vector2, Vector3, getAngleByVectors, getTransformedBoxCorners, getVector2Angle } from '../../math';
+import { DEG2RAD, RAD2DEG, Vector2, getAngleByVectors, getTransformedBoxCorners, getVector2Angle } from '../../math';
 import { roundNumber } from '@galacean/effects-math/es/extension/index';
 import type {
   ResizeSelectionGizmo } from './resize-selection-gizmo';
@@ -275,10 +276,12 @@ export class CornerRotationGizmo extends Gizmo {
     }
 
     this._owner.setSelectionTransformKind('resize');
-    const rotation = new Vector3(0, 0, angle);
 
     this.rotationItems.forEach(item => {
-      item.rotate(...rotation.toArray());
+      const previous = item.transform.rotation.clone();
+
+      item.rotate(0, 0, -angle);
+      item.transform.rotation.copyFrom(getContinuousRotation(item.transform.quat, previous));
     });
     this.rotationAngle = targetAngle;
     this._owner.emit('actionupdate', {
@@ -415,7 +418,7 @@ export class CornerRotationGizmo extends Gizmo {
       return 0;
     }
 
-    // 世界矩阵以逆时针为正，鼠标视图坐标和 VFXItem.rotate 以顺时针为正。
+    // 鼠标角度在 Y 轴向下的视图中计算。
     const angles = this.rotationItems.map(item => (
       roundNumber(-decomposeItemTransform(item).rotation.z, 3)
     ));

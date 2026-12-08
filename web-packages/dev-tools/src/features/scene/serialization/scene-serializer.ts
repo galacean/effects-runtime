@@ -7,7 +7,6 @@ import { UICanvas, UIControl } from '@galacean/effects-plugin-gui';
 import type { Resource, ResourceKind } from '../../assets/model/resource-identity';
 import { isPersistentResource, isResource, resourceIdentity } from '../../assets/model/resource-identity';
 import type { SceneEditorData } from '../document/scene-types';
-import { getEditorRotation } from '../operations/editor-transform';
 import type { Data } from './scene-values';
 import { jsonData, patchData, sameData } from './scene-values';
 import { readShapeComponentData } from './shape-component-data';
@@ -421,10 +420,13 @@ export class SceneSerializer {
       }
     }
     if (object instanceof VFXItem) {
+      const { x, y, z } = object.transform.rotation;
+
       Object.assign(data, { name: object.name, type: object.type, duration: object.duration, endBehavior: object.endBehavior,
         transform: { ...jsonData(object.definition.transform ?? {}), position: jsonData(object.transform.position),
-          eulerHint: jsonData(getEditorRotation(object.transform)), scale: jsonData(object.transform.scale),
+          eulerHint: { x, y, z }, scale: jsonData(object.transform.scale),
           size: jsonData(object.transform.size), anchor: jsonData(object.transform.anchor) } });
+      if (data.transform.quat) { data.transform.quat = jsonData(object.transform.quat); }
       extras.active = object.isActive;
       extras.renderOrder = object.renderOrder;
       extras.visible = object.isVisible;
@@ -565,6 +567,11 @@ export class SceneSerializer {
 
       if (old && next) {
         next.parent[next.key] = jsonData(old.parent[old.key]);
+        if (data.transform?.quat && path.startsWith('transform.eulerHint.')) {
+          const { x, y, z } = data.transform.eulerHint;
+
+          data.transform.quat = jsonData(math.Quaternion.fromEuler(new math.Euler(x, y, z)));
+        }
       }
     });
   }

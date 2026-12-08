@@ -226,7 +226,9 @@ export class ModelPluginComponent extends Behaviour {
    * @param composition - 当前合成对象
    */
   private updateSceneCamera (composition: Composition) {
-    this.scene.updateDefaultCamera(composition.camera.getOptions(), composition.camera.getViewportMatrix());
+    const { camera } = composition;
+
+    this.scene.updateDefaultCamera(camera, camera.getViewportMatrix(), camera.getInverseViewMatrix());
   }
 
   private getLightItemCount (): number {

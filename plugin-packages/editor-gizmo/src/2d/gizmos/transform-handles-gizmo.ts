@@ -13,7 +13,7 @@ import type { GizmoOwner } from '../gizmo-owner';
 import { Gizmo } from '../gizmo';
 import { GizmoType } from '../gizmo-type';
 import { GestureCursorType } from '../cursor';
-import { Euler, Matrix4, Quaternion, Vector2, Vector3, getTransformedBoxCorners } from '../../math';
+import { type Euler, Matrix4, Quaternion, Vector2, Vector3, getTransformedBoxCorners } from '../../math';
 import { toColor } from '../drawing';
 import { transformHandlesConfig } from '../configs/builtin-configs';
 import type { TransformHandlesConfig } from '../configs/types';
@@ -226,12 +226,7 @@ export class TransformHandlesGizmo extends Gizmo {
     this.session = {
       ...hit,
       snapshots,
-      axisRotations: snapshots.map(({ item, quat, rotation }) => {
-        // 保留 setRotation 的未折叠角度；四元数操作可能使用不同约定更新 rotation 缓存。
-        const rotationQuat = new Quaternion().setFromEuler(rotation).conjugate();
-
-        return Math.abs(rotationQuat.dot(quat)) > 1 - 1e-12 ? rotation.clone() : item.transform.getRotation();
-      }),
+      axisRotations: snapshots.map(({ rotation }) => rotation.clone()),
       center: fixed,
       pivot,
       start: event.position.clone(),
@@ -306,7 +301,7 @@ export class TransformHandlesGizmo extends Gizmo {
         return;
       }
       if (event.altPressed) {
-        const angle = handle === 'x' ? -step.y : -step.x;
+        const angle = handle === 'x' ? step.y : step.x;
 
         if (angle !== 0) {
           for (const [index, { item }] of snapshots.entries()) {
@@ -426,7 +421,7 @@ export class TransformHandlesGizmo extends Gizmo {
       const { item, position, quat, scaling } = pose!;
 
       item.transform.setPosition(position.x, position.y, position.z);
-      item.transform.setRotation(...new Euler().setFromQuaternion(quat.clone().conjugate()).toArray());
+      item.transform.setQuaternion(quat.x, quat.y, quat.z, quat.w);
       item.transform.setScale(scaling.x, scaling.y, scaling.z);
     }
 

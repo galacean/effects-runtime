@@ -2,7 +2,7 @@ import { PrimitiveType } from '../geometry/primitives';
 import { GizmoBoundsType, type GizmoBounds } from './gizmo-bounds';
 import { createGizmoDrawing, createGizmoMesh, updateGizmoMatrices, drawGizmo, disposeGizmoDrawing, type GizmoDrawing, type GizmoMesh } from './gizmo-drawing';
 import { createTransparentGizmoMaterial, createGizmoLineMaterial } from './gizmo-materials';
-import { math, MouseButton, BufferUsage, Geometry, Transform, CameraController, glContext, type Engine, type spec, type Composition, type InputEventMouseButton, type InputEventMouseMotion, type Renderer, type VFXItem } from '@galacean/effects';
+import { math, MouseButton, BufferUsage, Geometry, Transform, glContext, type Engine, type spec, type Composition, type InputEventMouseButton, type InputEventMouseMotion, type Renderer, type VFXItem } from '@galacean/effects';
 import type { Editor3D } from '../editor-3d';
 import { rayPlanePoint } from '../../math/plane';
 import type { Point2, Point3 } from '../../math/types';
@@ -508,14 +508,10 @@ export class TransformGizmo extends Gizmo3D {
 
       rotation = initial.rotation.clone().multiply(local).multiply(initial.rotation.clone().conjugate());
     }
-    const cameraController = initial.item.getComponent(CameraController);
     const quat = initial.before.quat.clone();
 
-    // A scene camera controller stores the inverse of its local viewing rotation.
-    if (cameraController) { quat.conjugate(); }
     // Convert through the parent quaternion independently of its scale.
     quat.multiply(initial.rotation.clone().conjugate()).multiply(rotation).multiply(initial.rotation);
-    if (cameraController) { quat.conjugate(); }
     const position = initial.anchor.clone().applyMatrix(initial.world);
 
     if (this.pivotType !== 'object-center') {
@@ -604,8 +600,8 @@ function createRotationMeshes (
     const normal = new Vector3();
 
     normal.setElement(index, 1);
-    if (index === 0) { local.setRotation(0, 90, 0); }
-    if (index === 1) { local.setRotation(-90, 0, 0); }
+    if (index === 0) { local.setRotation(0, -90, 0); }
+    if (index === 1) { local.setRotation(90, 0, 0); }
     result.set(mesh, local);
     boundingMap.set(name, [{ type: GizmoBoundsType.circle, normal, radius, frontOnly: true }]);
   }
@@ -729,9 +725,9 @@ function createTranslationMeshes (engine: Engine, boundingMap: Map<string, Gizmo
     valid: true,
   });
 
-  xArrowTransform.setRotation(0, 0, 90);
+  xArrowTransform.setRotation(0, 0, -90);
   yArrowTransform.setRotation(0, 0, 0);
-  zArrowTransform.setRotation(-90, 0, 0);
+  zArrowTransform.setRotation(90, 0, 0);
   xArrowTransform.translate(axisLength * 1.02, 0, 0);
   yArrowTransform.translate(0, axisLength * 1.02, 0);
   zArrowTransform.translate(0, 0, axisLength * 1.02);
@@ -767,9 +763,9 @@ function createTranslationMeshes (engine: Engine, boundingMap: Map<string, Gizmo
   });
 
   xyPlaneTransform.translate(planeSize.width / 2 + planeOffset, planeSize.height / 2 + planeOffset, 0);
-  yzPlaneTransform.setRotation(0, 90, 0);
+  yzPlaneTransform.setRotation(0, -90, 0);
   yzPlaneTransform.translate(0, planeSize.height / 2 + planeOffset, planeSize.width / 2 + planeOffset);
-  zxPlaneTransform.setRotation(-90, 0, 0);
+  zxPlaneTransform.setRotation(90, 0, 0);
   zxPlaneTransform.translate(planeSize.width / 2 + planeOffset, 0, planeSize.height / 2 + planeOffset);
 
   result.set(xArrow, xArrowTransform);
@@ -900,8 +896,8 @@ function createAxisMeshes (engine: Engine, length: number): Map<GizmoMesh, Trans
     valid: true,
   });
 
-  yAxisTransform.setRotation(0, 0, -90);
-  zAxisTransform.setRotation(0, 90, 0);
+  yAxisTransform.setRotation(0, 0, 90);
+  zAxisTransform.setRotation(0, -90, 0);
   result.set(xAxis, xAxisTransform);
   result.set(yAxis, yAxisTransform);
   result.set(zAxis, zAxisTransform);
@@ -1078,7 +1074,6 @@ function getHandleRenderPosition (cameraPosition: Vector3, pivot: Vector3): Vect
 function getWorldRotation (item: VFXItem): Quaternion {
   const rotation = item.transform.getQuaternion().clone();
 
-  if (item.getComponent(CameraController)) { rotation.conjugate(); }
   for (let transform = item.transform.parentTransform; transform; transform = transform.parentTransform) {
     rotation.copyFrom(transform.getQuaternion().clone().multiply(rotation));
   }

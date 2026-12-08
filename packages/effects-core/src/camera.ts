@@ -1,7 +1,7 @@
 import { Vector3 } from '@galacean/effects-math/es/core/vector3';
-import { Quaternion } from '@galacean/effects-math/es/core/quaternion';
+import type { Quaternion } from '@galacean/effects-math/es/core/quaternion';
 import { Matrix4 } from '@galacean/effects-math/es/core/matrix4';
-import { Euler } from '@galacean/effects-math/es/core/euler';
+import type { Euler } from '@galacean/effects-math/es/core/euler';
 import { DEG2RAD } from '@galacean/effects-math/es/core/utils';
 import * as spec from '@galacean/effects-specification';
 import { Transform } from './transform';
@@ -63,8 +63,6 @@ export interface CameraOptionsEx extends CameraOptionsBase {
   quat?: Quaternion,
 }
 
-const tmpScale = new Vector3(1, 1, 1);
-
 /**
  * 合成的相机对象，采用透视投影
  */
@@ -106,14 +104,9 @@ export class Camera {
       rotation = [0, 0, 0],
     } = options;
 
-    const euler = new Euler(rotation[0], rotation[1], rotation[2]);
-    const quat = new Quaternion().setFromEuler(euler);
-
     this.options = { near, far, fov, aspect, clipMode };
-
-    this.transform.setPosition(position[0], position[1], position[2]);
-    this.transform.setQuaternion(quat.x, quat.y, quat.z, quat.w);
-    this.dirty = true;
+    this.transform.on('changed', () => { this.dirty = true; });
+    this.transform.setTransform({ position, rotation, quat: options.quat });
     this.updateMatrix();
   }
 
@@ -183,7 +176,7 @@ export class Camera {
       this.dirty = true;
     }
   }
-  get clipMode () {
+  get clipMode (): spec.CameraClipMode {
     return this.options.clipMode;
   }
 
@@ -192,10 +185,7 @@ export class Camera {
    * @param value
    */
   set position (value: Vector3) {
-    if (!this.transform.position.equals(value)) {
-      this.transform.setPosition(value.x, value.y, value.z);
-      this.dirty = true;
-    }
+    this.transform.setPosition(value.x, value.y, value.z);
   }
   /**
    * 获取相机的本地位置
@@ -217,10 +207,7 @@ export class Camera {
    * @param value
    */
   set rotation (value: Euler) {
-    if (!this.transform.rotation.equals(value)) {
-      this.transform.setRotation(value.x, value.y, value.z);
-      this.dirty = true;
-    }
+    this.transform.setRotation(value.x, value.y, value.z);
   }
   get rotation () {
     return this.transform.rotation.clone();
@@ -234,7 +221,7 @@ export class Camera {
   setTransform (transform: Transform) {
     this.transform.parentTransform = transform.parentTransform;
     this.transform.cloneFromMatrix(transform.getMatrix());
-    this.dirty = true;
+    this.transform.setScale(1, 1, 1);
   }
 
   setViewportMatrix (matrix: Matrix4) {
@@ -315,6 +302,8 @@ export class Camera {
    * @param model - 模型变换矩阵
    */
   getModelViewProjection (out: Matrix4, model: Matrix4) {
+    this.updateMatrix();
+
     return out.multiplyMatrices(this.viewProjectionMatrix, model);
   }
 
@@ -346,10 +335,7 @@ export class Camera {
    * @param value - 旋转四元数
    */
   setQuat (value: Quaternion) {
-    if (!this.transform.getQuaternion().equals(value)) {
-      this.transform.setQuaternion(value.x, value.y, value.z, value.w);
-      this.dirty = true;
-    }
+    this.transform.setQuaternion(value.x, value.y, value.z, value.w);
   }
 
   /**
@@ -409,8 +395,7 @@ export class Camera {
         clipMode === spec.CameraClipMode.portrait
       );
       this.projectionMatrix.premultiply(this.viewportMatrix);
-      this.inverseViewMatrix.compose(this.position, this.getQuat(), tmpScale);
-      this.inverseViewMatrix.premultiply(this.transform.getParentMatrix() ?? Matrix4.IDENTITY);
+      this.inverseViewMatrix.copyFrom(this.transform.getWorldMatrix());
       this.viewMatrix.copyFrom(this.inverseViewMatrix).invert();
       this.viewProjectionMatrix.multiplyMatrices(this.projectionMatrix, this.viewMatrix);
       this.inverseViewProjectionMatrix = null;

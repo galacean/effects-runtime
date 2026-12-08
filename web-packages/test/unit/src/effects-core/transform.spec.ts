@@ -42,9 +42,18 @@ describe('core/transform', () => {
 
     r.setRotation(0, 30, 0);
     expect(new Float32Array(r.rotation.toArray())).to.deep.equal(new Float32Array([0, 30, 0]));
-    expect(new Float32Array(r.quat.toArray())).to.deep.equal(new Float32Array([-0, -0.25881904510252074, -0, 0.9659258262890683]));
+    expect(new Float32Array(r.quat.toArray())).to.deep.equal(new Float32Array([0, 0.25881904510252074, 0, 0.9659258262890683]));
     r.setQuaternion(0, 0, 0, 1);
     expect(new Float32Array(r.rotation.toArray())).to.deep.equal(new Float32Array([0, -0, 0]));
+    const authored = new Euler(23, -47, 750);
+    const q = Quaternion.fromEuler(authored);
+    const saved = new Transform();
+
+    r.fromData({ ...r.toData(), eulerHint: { x: authored.x, y: authored.y, z: authored.z }, quat: q });
+    saved.fromData(r.toData());
+    expect(saved.rotation.equals(authored)).to.be.true;
+    expect(saved.quat.equals(q)).to.be.true;
+    expect(saved.toData().eulerHint).to.deep.equal({ x: 23, y: -47, z: 750 });
   });
 
   it('decompose negative scale', () => {

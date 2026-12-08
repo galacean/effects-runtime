@@ -213,7 +213,7 @@ describe('渲染插件单测', function () {
     expect(light1.visible).to.eql(false);
     expect(light1.transform.getPosition().toArray()).to.eql([123, 456, 789]);
     light1.transform.getRotation().toArray().forEach((v, index) => {
-      expect(v).closeTo([-0.0833304226398468, -0.06886117160320282, -0.02214544080197811, 0.9938932657241821][index], 1e-6);
+      expect(v).closeTo([0.0833304226398468, 0.06886117160320282, 0.02214544080197811, 0.9938932657241821][index], 1e-6);
     });
     light1.transform.getScale().toArray().forEach((v, index) => {
       expect(v).closeTo([3.4, 5.7, 6.9][index], 1e-6);
@@ -286,9 +286,8 @@ describe('渲染插件单测', function () {
     expect(light3.name).to.eql('light3');
     expect(light3.visible).to.eql(false);
     expect(light3.transform.getPosition().toArray()).to.eql([0, 0, 0]);
-    light3.transform.getRotation().toArray().forEach((v, index) => {
-      expect(v).closeTo([0.16855104267597198, -0.3602624833583832, -0.5503277778625488, 0.7341259121894836][index], 1e-6);
-    });
+    const directionRotation = Quaternion.fromEuler(new math.Euler(12.3, 45.6, 78.9));
+    expect(Math.abs(light3.transform.getRotation().dot(directionRotation))).closeTo(1, 1e-6);
     light3.transform.getScale().toArray().forEach((v, index) => {
       expect(v).closeTo([1, 1, 1][index], 1e-6);
     });
@@ -296,9 +295,7 @@ describe('渲染插件单测', function () {
       expect(v).closeTo([128, 0, 177, 33][index] / 255.0, 1e-6);
     });
     expect(light3.intensity).to.eql(868);
-    light3.getWorldDirection().toArray().forEach((v, index) => {
-      expect(v).closeTo([0.7144727110862732, -0.1490495204925537, -0.6836029887199402][index], 1e-6);
-    });
+    expect(light3.getWorldDirection().distance(new Vector3(0, 0, -1).applyQuaternion(directionRotation))).closeTo(0, 1e-6);
     //
     const manager = new PLightManager();
     expect(manager.lightCount).to.eql(0);
@@ -341,17 +338,10 @@ describe('渲染插件单测', function () {
     camera1.scale.toArray().forEach((v, i) => {
       expect([1, 1, 1][i]).closeTo(v, 1e-6);
     });
-    camera1.rotation.toArray().forEach((v, i) => {
-      expect([0.3490997552871704, -0.46741336584091187, -0.36707738041877747, 0.7245055437088013][i]).closeTo(v, 1e-6);
-    });
-    camera1.viewMatrix.toArray().forEach((v, i) => {
-      expect([
-        0.29355788230895996, 0.20555143058300018, -0.9335804581642151, 0,
-        -0.8582470417022705, 0.48676711320877075, -0.16269566118717194, 0,
-        0.4209939241409302, 0.849003255367279, 0.31930822134017944, -0,
-        0.5154047012329102, -12.222938537597656, 0.9092508554458618, 1,
-      ][i]).closeTo(v, 1e-6);
-    });
+    const rotation1 = Quaternion.fromEuler(new math.Euler(-27, 69, 35));
+    expect(Math.abs(camera1.rotation.dot(rotation1))).closeTo(1, 1e-6);
+    const world1 = new Matrix4().compose(new Vector3(3.21, 6.54, 9.87), rotation1, Vector3.ONE);
+    world1.premultiply(camera1.viewMatrix).elements.forEach((v, i) => expect(v).closeTo(i % 5 === 0 ? 1 : 0, 1e-6));
     camera1.projectionMatrix.toArray().forEach((v, i) => {
       expect([
         1.5857974290847778, 0, 0, 0,
@@ -388,17 +378,10 @@ describe('渲染插件单测', function () {
     camera2.scale.toArray().forEach((v, i) => {
       expect([1, 1, 1][i]).closeTo(v, 1e-6);
     });
-    camera2.rotation.toArray().forEach((v, i) => {
-      expect([0.0990457609295845, -0.36964380741119385, -0.23911762237548828, 0.8923990726470947][i]).closeTo(v, 1e-6);
-    });
-    camera2.viewMatrix.toArray().forEach((v, i) => {
-      expect([
-        0.6123723983764648, 0.3535534143447876, -0.7071068286895752, 0,
-        -0.5000000596046448, 0.866025447845459, 0, 0, 0.6123724579811096,
-        0.35355344414711, 0.7071068286895752, 0, -25.882360458374023,
-        -53.741127014160156, -30.193462371826172, 1,
-      ][i]).closeTo(v, 1e-5);
-    });
+    const rotation2 = Quaternion.fromEuler(new math.Euler(0, 45, 30));
+    expect(Math.abs(camera2.rotation.dot(rotation2))).closeTo(1, 1e-6);
+    const world2 = new Matrix4().compose(new Vector3(13.5, 33.6, 56.2), rotation2, Vector3.ONE);
+    world2.premultiply(camera2.viewMatrix).elements.forEach((v, i) => expect(v).closeTo(i % 5 === 0 ? 1 : 0, 1e-5));
     camera2.projectionMatrix.toArray().forEach((v, i) => {
       expect([
         2.2460367679595947, 0, 0, 0,

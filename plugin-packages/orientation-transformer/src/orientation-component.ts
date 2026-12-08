@@ -1,12 +1,12 @@
 import { Behaviour, effectsClass, spec } from '@galacean/effects';
-import type { CompositionTransformerAcceler } from './composition-transformer-acceler';
+import type { CompositionTransformerAcceler, OrientationTarget } from './composition-transformer-acceler';
 
 /**
  * Orientation component class
  */
 @effectsClass(spec.DataType.OrientationComponent)
 export class OrientationComponent extends Behaviour {
-  private targets: spec.PluginGyroscopeTarget[];
+  private targets: OrientationTarget[];
 
   override fromData (data: spec.OrientationComponentData): void {
     super.fromData(data);
@@ -14,7 +14,8 @@ export class OrientationComponent extends Behaviour {
     const { targets } = data.options;
 
     if (targets) {
-      this.targets = targets.map(t => ({
+      this.targets = targets.map((t: OrientationTarget) => ({
+        rotationAxes: t.rotationAxes,
         name: t.name,
         xMin: +t.xMin || 0,
         yMin: +t.yMin || 0,

@@ -80,12 +80,12 @@ export class PCamera extends PEntity {
   /**
    * 更新相机矩阵和投影矩阵
    */
-  override update () {
+  override update (worldMatrix = this.matrix) {
     const reverse = this.clipMode === spec.CameraClipMode.portrait;
 
     this.projectionMatrix.perspective(this.fov * deg2rad, this.aspect, this.nearPlane, this.farPlane, reverse);
     this.projectionMatrix.premultiply(this.viewportMatrix);
-    this.viewMatrix = this.matrix.invert();
+    this.viewMatrix.copyFrom(worldMatrix).invert();
   }
 
   /**

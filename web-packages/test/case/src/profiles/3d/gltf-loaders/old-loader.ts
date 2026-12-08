@@ -96,17 +96,14 @@ export async function oldLoadGLTFScene (options: LoadGLTFSceneOptions) {
     const cameraPosition = options.camera?.position ?? position.toArray();
     const cameraRotation = options.camera?.rotation ?? [0, 0, 0];
 
-    loader.loaderImpl.addCamera({
+    loader.loaderImpl.composition.camera = {
       near: 0.2,
       far: 500,
       fov: 60,
       clipMode: 0,
-      name: 'extra-camera',
-      endBehavior: 5,
-      duration: duration,
       position: cameraPosition,
       rotation: cameraRotation,
-    });
+    };
 
     loader.loaderImpl.addLight({
       lightType: 'ambient',
@@ -125,7 +122,7 @@ export async function oldLoadGLTFScene (options: LoadGLTFSceneOptions) {
     const timeline = loadResult.jsonScene.miscs.find((asset: spec.EffectsObjectData) => asset.id === loader.loaderImpl.timelineAssetId);
 
     // The legacy loader omits the track list for its empty timeline.
-    timeline.tracks = [];
+    timeline.tracks ??= [];
 
     return loadResult.jsonScene;
   });

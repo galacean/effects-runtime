@@ -185,7 +185,11 @@ export class ShapeDetailsCustomization extends DefaultObjectDetails {
       write: values => {
         const value = read();
 
-        if (value) { value[key] = count === 3 ? { x: values[0], y: values[1], z: values[2] } : { x: values[0], y: values[1] }; write(value); }
+        if (value) {
+          value[key] = count === 3 ? { x: values[0], y: values[1], z: values[2] } : { x: values[0], y: values[1] };
+          if (key === 'eulerHint') { delete value.quat; }
+          write(value);
+        }
       } }, count, { enabled: () => !!read() });
     }
   }

@@ -2,7 +2,7 @@ import * as spec from '@galacean/effects-specification';
 import { Vector3 } from '@galacean/effects-math/es/core/vector3';
 import { calculateTranslation } from '../math/translate';
 import { BezierCurve, createValueGetter, InterpolationMode, LineSegments } from '../math/value-getters';
-import { Transform } from '../transform';
+import { LegacyTransform as Transform } from './legacy-transform';
 import { ensureFixedNumber, ensureFixedVec3 } from './utils';
 
 const { ValueType, BezierKeyframeType, DataType } = spec;
@@ -323,3 +323,5 @@ export function migrateTransformAnimations (json: spec.JSONScene): void {
     }
   }
 }
+
+export { mapTransformCurve };

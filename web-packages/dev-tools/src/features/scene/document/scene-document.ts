@@ -421,6 +421,7 @@ export class SceneDocument {
           keyed.push({ item: object, before: previous, after: current });
         }
         for (const key of ['position', 'eulerHint', 'scale']) { state.data.transform[key] = old.data.transform[key]; }
+        if (old.data.transform.quat) { state.data.transform.quat = old.data.transform.quat; }
       }
       changed = this.recordObject(label, old, state) || changed;
     }
