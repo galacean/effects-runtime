@@ -355,7 +355,7 @@ export class PMaterialUnlit extends PMaterialBase {
     super.updateUniforms(material);
 
     if (this.baseColorTexture !== undefined) {
-      material.setInt('_BaseColorUVSet', 0);
+      material.setInt('_BaseColorUVSet', material.getInt('_BaseColorUVSet') ?? 0);
       material.setMatrix3('_BaseColorUVTransform', this.baseColorTextureTrans);
     }
 
@@ -642,27 +642,27 @@ export class PMaterialPBR extends PMaterialBase {
     super.updateUniforms(material);
 
     if (this.baseColorTexture !== undefined) {
-      material.setInt('_BaseColorUVSet', 0);
+      material.setInt('_BaseColorUVSet', material.getInt('_BaseColorUVSet') ?? 0);
       material.setMatrix3('_BaseColorUVTransform', this.baseColorTextureTrans);
     }
     //
     if (this.metallicRoughnessTexture !== undefined) {
-      material.setInt('_MetallicRoughnessUVSet', 0);
+      material.setInt('_MetallicRoughnessUVSet', material.getInt('_MetallicRoughnessUVSet') ?? 0);
       material.setMatrix3('_MetallicRoughnessUVTransform', this.metallicRoughnessTextureTrans);
     }
     //
     if (this.normalTexture !== undefined) {
-      material.setInt('_NormalUVSet', 0);
+      material.setInt('_NormalUVSet', material.getInt('_NormalUVSet') ?? 0);
       material.setMatrix3('_NormalUVTransform', this.normalTextureTrans);
     }
     //
     if (this.occlusionTexture !== undefined) {
-      material.setInt('_OcclusionUVSet', 0);
+      material.setInt('_OcclusionUVSet', material.getInt('_OcclusionUVSet') ?? 0);
       material.setMatrix3('_OcclusionUVTransform', this.occlusionTextureTrans);
     }
     //
     if (this.emissiveTexture !== undefined) {
-      material.setInt('_EmissiveUVSet', 0);
+      material.setInt('_EmissiveUVSet', material.getInt('_EmissiveUVSet') ?? 0);
       material.setMatrix3('_EmissiveUVTransform', this.emissiveTextureTrans);
     }
   }

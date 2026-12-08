@@ -188,13 +188,11 @@ export class PMesh extends PEntity {
 
     this.subMeshes.forEach((subMesh, index) => {
       const material = subMesh.getEffectsMaterial();
+      const geometry = subMesh.getEffectsGeometry();
 
-      renderer.drawGeometry(
-        subMesh.getEffectsGeometry(),
-        this.matrix,
-        material,
-        index
-      );
+      material.enableMacro('HAS_UV_SET1', geometry.getVertexBuffer(VertexElementType.TexCoord0) !== undefined);
+      material.enableMacro('HAS_UV_SET2', geometry.getVertexBuffer(VertexElementType.TexCoord1) !== undefined);
+      renderer.drawGeometry(geometry, this.matrix, material, index);
     });
 
     if (this.visBoundingBox && this.boundingBoxMesh !== undefined) {
@@ -543,12 +541,6 @@ export class PSubMesh {
     if (this.geometry.hasTangents()) {
       featureList.push('HAS_TANGENTS 1');
     }
-    if (this.geometry.hasUVCoords(1)) {
-      featureList.push('HAS_UV_SET1 1');
-    }
-    if (this.geometry.hasUVCoords(2)) {
-      featureList.push('HAS_UV_SET2 1');
-    }
 
     if (this.morph !== undefined && this.morph.hasMorph()) {
       // 存在 Morph 动画，需要配置 Morph 动画相关的 Shader 宏定义
@@ -617,12 +609,6 @@ export class PSubMesh {
     if (this.geometry.hasTangents()) {
       macroList.push({ name: 'HAS_TANGENTS' });
     }
-    if (this.geometry.hasUVCoords(1)) {
-      macroList.push({ name: 'HAS_UV_SET1' });
-    }
-    if (this.geometry.hasUVCoords(2)) {
-      macroList.push({ name: 'HAS_UV_SET2' });
-    }
 
     if (this.morph !== undefined && this.morph.hasMorph()) {
       // 存在 Morph 动画，需要配置 Morph 动画相关的 Shader 宏定义
@@ -639,16 +625,6 @@ export class PSubMesh {
         if (this.morph.hasTangentMorph) {
           macroList.push({ name: `HAS_TARGET_TANGENT${i}` });
         }
-      }
-    }
-
-    if (this.skin !== undefined) {
-      macroList.push({ name: 'USE_SKINNING' });
-      macroList.push({ name: 'JOINT_COUNT', value: this.skin.maxJointCount });
-      macroList.push({ name: 'HAS_JOINT_SET1' });
-      macroList.push({ name: 'HAS_WEIGHT_SET1' });
-      if (this.skin.textureDataMode) {
-        macroList.push({ name: 'USE_SKINNING_TEXTURE' });
       }
     }
 
@@ -804,12 +780,18 @@ export class PSubMesh {
 
   private updateUniformsByAnimation (worldMatrix: Matrix4, normalMatrix: Matrix4) {
     const material = this.getEffectsMaterial();
+    const skin = this.skin;
+    const hasSkin = skin !== undefined;
 
     material.setMatrix('_NormalMatrix', normalMatrix);
-    //
-    const skin = this.skin;
+    // 静态网格与蒙皮网格可以共用材质，绘制时按当前网格选择蒙皮变体。
+    material.enableMacro('USE_SKINNING', hasSkin);
+    material.enableMacro('HAS_JOINT_SET1', hasSkin);
+    material.enableMacro('HAS_WEIGHT_SET1', hasSkin);
+    material.enableMacro('JOINT_COUNT', hasSkin && skin.maxJointCount);
+    material.enableMacro('USE_SKINNING_TEXTURE', hasSkin && skin.isTextureDataMode());
 
-    if (skin !== undefined) {
+    if (hasSkin) {
       const jointMatrixList = this.jointMatrixList as Float32Array;
       const jointNormalMatList = this.jointNormalMatList as Float32Array;
 

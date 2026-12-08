@@ -365,10 +365,9 @@ void main()
     perceptualRoughness = 1.0 - _GlossinessFactor;
 #endif // ! HAS_SPECULAR_GLOSSINESS_MAP
 
+    baseColor = _DiffuseFactor;
 #ifdef HAS_DIFFUSE_MAP
-    baseColor = sRGBToLinear(texture2D(_DiffuseSampler, getDiffuseUV())) * _DiffuseFactor;
-#else
-    baseColor = sRGBToLinear(_DiffuseFactor);
+    baseColor *= sRGBToLinear(texture2D(_DiffuseSampler, getDiffuseUV()));
 #endif // !HAS_DIFFUSE_MAP
 
     baseColor *= getVertexColor();
@@ -400,11 +399,9 @@ void main()
     perceptualRoughness = _RoughnessFactor;
 #endif
 
-    // The albedo may be defined from a base texture or a flat color
+    baseColor = _BaseColorFactor;
 #ifdef HAS_BASE_COLOR_MAP
-    baseColor = sRGBToLinear(texture2D(_BaseColorSampler, getBaseColorUV())) * _BaseColorFactor;
-#else
-    baseColor = sRGBToLinear(_BaseColorFactor);
+    baseColor *= sRGBToLinear(texture2D(_BaseColorSampler, getBaseColorUV()));
 #endif
 
     baseColor *= getVertexColor();
