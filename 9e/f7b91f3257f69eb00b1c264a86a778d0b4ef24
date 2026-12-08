@@ -1,0 +1,65 @@
+packages/effects-core/src/fallback/rotation-axes.ts
+  s_095eb2d1f84173::t_74271906c3d252 157-160,163-170
+  s_095eb2d1f84173::t_b0530dfc018fba 161-162
+  s_095eb2d1f84173::t_48967a4f647422 149
+  s_095eb2d1f84173::t_6b9dad34c2b0ed 171
+packages/effects-core/src/fallback/rotation.ts
+  s_095eb2d1f84173::t_b0530dfc018fba 42,70,74,76,78,85,92
+  s_095eb2d1f84173::t_83f0752b3658f6 98
+  s_095eb2d1f84173::t_bdf0626f8d7c32 3-4,32-35,37-41,43-45,54-57,60-68,72,75,79-84,86-91,93
+  s_095eb2d1f84173::t_7d85574dbd27a9 25-29,31,168,172-216,229,231,238-248,265-272
+  s_095eb2d1f84173::t_8ad1727053524c 30
+packages/effects-core/src/transform.ts
+  s_095eb2d1f84173::t_45b29a9f7e88e8 26
+  s_095eb2d1f84173::t_e1596409a813a2 256,261-271,641-642,644,647,649,652-654
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9ef7b91f3257f69eb00b1c264a86a778d0b4ef24",
+  "prompts": {},
+  "sessions": {
+    "s_095eb2d1f84173": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24f31-4035-7a20-bfd9-00009b167740",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_185584522c2421": 15,
+    "t_21ab7aebcc8752": 12,
+    "t_27246525c66f67": 14,
+    "t_285cafcf667d92": 16,
+    "t_2ff20166a06deb": 12,
+    "t_3848a4581412d1": 12,
+    "t_402c5e3524b43a": 17,
+    "t_44fb2a44d744cc": 12,
+    "t_45b29a9f7e88e8": 14,
+    "t_48967a4f647422": 14,
+    "t_51bae7623a52ad": 12,
+    "t_60f11d1ab9838d": 16,
+    "t_6773570cec1be0": 12,
+    "t_74271906c3d252": 15,
+    "t_752338412db38f": 12,
+    "t_7d85574dbd27a9": 14,
+    "t_8239e6c3841f5c": 13,
+    "t_83f0752b3658f6": 15,
+    "t_87f716a9c177b0": 16,
+    "t_8ad1727053524c": 12,
+    "t_9c04eeca2be363": 12,
+    "t_a98d5c7fcac832": 12,
+    "t_b0530dfc018fba": 17,
+    "t_bdf0626f8d7c32": 15,
+    "t_c60050cb3d6095": 16,
+    "t_d2eefb8fa07727": 14,
+    "t_e1596409a813a2": 16,
+    "t_e2f2080290665d": 14,
+    "t_e32632ccda63b8": 14,
+    "t_ecb353cc8c0fad": 12,
+    "t_fc96185acb7101": 16,
+    "t_ff665e3b22692c": 12
+  }
+}
