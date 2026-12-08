@@ -23,6 +23,7 @@ export type TransformEvent = {
 };
 
 const tempQuat = new Quaternion();
+const tempEuler = new Euler();
 const tempVector3 = new Vector3();
 const tempVector3Second = new Vector3();
 let seed = 1;
@@ -252,12 +253,20 @@ export class Transform implements Disposable {
    * @param w
    */
   setQuaternion (x: number, y: number, z: number, w: number) {
-    if (this.quat.x !== x || this.quat.y !== y || this.quat.z !== z || this.quat.w !== w) {
-      this.quat.set(x, y, z, w);
-      this.rotation.setFromQuaternion(this.quat);
-      this.dirtyFlags.localData = true;
+    if (this.updateQuaternion(x, y, z, w)) {
       this.dispatchValueChange();
     }
+  }
+
+  private updateQuaternion (x: number, y: number, z: number, w: number): boolean {
+    if (this.quat.x === x && this.quat.y === y && this.quat.z === z && this.quat.w === w) {
+      return false;
+    }
+    this.quat.set(x, y, z, w);
+    this.rotation.setFromQuaternion(this.quat);
+    this.dirtyFlags.localData = true;
+
+    return true;
   }
 
   /**
@@ -629,14 +638,19 @@ export class Transform implements Disposable {
     this.setPosition(position.x, position.y, position.z);
     this.taggedProperties.quat = quat;
     if (quat) {
-      this.setQuaternion(quat.x, quat.y, quat.z, quat.w);
+      let changed = this.updateQuaternion(quat.x, quat.y, quat.z, quat.w);
+
       if (eulerHint) {
-        const hint = new Euler(eulerHint.x, eulerHint.y, eulerHint.z);
+        const hint = tempEuler.set(eulerHint.x, eulerHint.y, eulerHint.z);
 
         // A quaternion alone cannot recover authored full turns.
-        if (Math.abs(tempQuat.setFromEuler(hint).dot(this.quat)) >= this.quat.length() * (1 - 1e-12)) {
+        if (!this.rotation.equals(hint) && Math.abs(tempQuat.setFromEuler(hint).dot(this.quat)) >= this.quat.length() * (1 - 1e-12)) {
           this.rotation.copyFrom(hint);
+          changed = true;
         }
+      }
+      if (changed) {
+        this.dispatchValueChange();
       }
     } else {
       this.setRotation(eulerHint.x, eulerHint.y, eulerHint.z);

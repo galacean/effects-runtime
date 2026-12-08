@@ -146,10 +146,26 @@ export function convertEulerCurves (curves: EulerCurves, endTime?: number): Conv
   const knots = Array.from(times.knots);
   const start = knots.reduce((edge, time) => Math.min(edge, time), 0);
   const end = endTime ?? knots.reduce((edge, time) => Math.max(edge, time), 0);
+
   const samples = bakeRotation(time => ({ x: x(time), y: y(time), z: z(time) }), start, end, times);
   const keys = (axis: typeof axes[number]): spec.BezierValue => [
     spec.ValueType.BEZIER_CURVE, samples.map(({ time, value }) => [spec.BezierKeyframeType.LINE, [time, value[axis]]]),
   ];
 
   return [keys('x'), keys('y'), keys('z')];
+}
+
+export function convertTimelineRotation (
+  rotation: spec.RotationOverLifetime, initial: spec.Vector3Data, endTime: number,
+): spec.RotationOverLifetime | undefined {
+  const { separateAxes, x, y, z } = rotation;
+  const channels = [separateAxes ? x : undefined, separateAxes ? y : undefined, z] as const;
+
+  if (channels.every(channel => channel === undefined)) { return; }
+  const curves: EulerCurves = [channels[0] ?? initial.x, channels[1] ?? initial.y, channels[2] ?? initial.z];
+  const [rx, ry, rz] = curves.filter(hasAngle).length > 1
+    ? convertEulerCurves(curves, endTime)
+    : channels.map(channel => channel === undefined ? undefined : mapTransformCurve(channel, -1));
+
+  return { ...rotation, separateAxes: true, x: rx, y: ry, z: rz };
 }
