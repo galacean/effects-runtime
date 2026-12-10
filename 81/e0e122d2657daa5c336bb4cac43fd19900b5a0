@@ -1,0 +1,90 @@
+packages/effects-core/src/camera.ts
+  h_f2571758b99ad7 34,232,251,270,280,290,300
+packages/effects-core/src/components/animator.ts
+  h_f2571758b99ad7 21
+packages/effects-core/src/components/composition-component.ts
+  h_f2571758b99ad7 276
+packages/effects-core/src/composition.ts
+  h_f2571758b99ad7 68,72,88,92,96,100,117,487,605
+packages/effects-core/src/composition/scene-ticking.ts
+  h_f2571758b99ad7 4,72
+packages/effects-core/src/effects-object.ts
+  h_f2571758b99ad7 70
+packages/effects-core/src/engine.ts
+  h_f2571758b99ad7 91
+packages/effects-core/src/events/event-emitter.ts
+  h_f2571758b99ad7 2
+packages/effects-core/src/material/material.ts
+  h_f2571758b99ad7 150,152,320,322,345,347,463,465,595,597,702,704,840,842
+packages/effects-core/src/material/types.ts
+  h_f2571758b99ad7 44
+packages/effects-core/src/math/shape/ellipse.ts
+  h_f2571758b99ad7 114
+packages/effects-core/src/math/shape/shape-primitive.ts
+  h_f2571758b99ad7 6,8,16,19,21
+packages/effects-core/src/math/shape/triangle.ts
+  h_f2571758b99ad7 79
+packages/effects-core/src/plugin-system.ts
+  h_f2571758b99ad7 13-14
+packages/effects-core/src/plugins/particle/particle-system.ts
+  h_f2571758b99ad7 579
+packages/effects-core/src/render/geometry.ts
+  h_f2571758b99ad7 80,82,99,110,129,134,141,163,284,347,407
+packages/effects-core/src/render/gpu-capability.ts
+  h_f2571758b99ad7 20
+packages/effects-core/src/render/gpu-framebuffer.ts
+  h_f2571758b99ad7 28
+packages/effects-core/src/render/gpu-program.ts
+  h_f2571758b99ad7 32,34
+packages/effects-core/src/rendering-device.ts
+  h_f2571758b99ad7 126,141,158,195-196,198,219,221
+packages/effects-core/src/scene.ts
+  h_f2571758b99ad7 18-21
+packages/effects-core/src/shader/shader-factory.ts
+  h_f2571758b99ad7 7,9,11,38-39
+packages/effects-core/src/texture/texture.ts
+  h_f2571758b99ad7 97
+packages/effects-core/src/utils/index.ts
+  h_f2571758b99ad7 36,57,66-67,77,87
+packages/effects-core/src/vfx-item.ts
+  h_f2571758b99ad7 434-437
+packages/effects-helper/src/serialize/geometry.ts
+  h_f2571758b99ad7 134-135
+packages/effects-threejs/src/three-render-pass.ts
+  h_f2571758b99ad7 11
+packages/effects-webgl/src/gpu-program-webgl.ts
+  h_f2571758b99ad7 94,101
+packages/effects-webgl/src/rendering-device-webgl.ts
+  h_f2571758b99ad7 245,255,276,342,559-560,562,576-577,579,598-599,602,666-667,670,683,688-689,691,700-701,704,713-714,716,730-731,733,739,741,744-749,758-759,761,773-774,777,790-791,794,804-805,807,818-819,822,835-836,839,845,847,851-852,855,864-865,867,873,875,877-885,897-898,900,907,912-913,915,925-926,929,941-942,945,954-955,959,969-970,972,978,984-985,989,1006-1007,1009,1018-1019,1021,1036-1037,1040
+packages/effects/src/types.ts
+  h_f2571758b99ad7 73-74,96-97,138
+plugin-packages/dom-content/src/dom-to-texture.ts
+  h_f2571758b99ad7 5,163,677
+plugin-packages/editor-gizmo/src/3d/gizmo/gizmo-drawing.ts
+  h_f2571758b99ad7 134
+plugin-packages/editor-gizmo/src/3d/gizmo/gizmo-materials.ts
+  h_f2571758b99ad7 124,189
+plugin-packages/model/src/runtime/skybox.ts
+  h_f2571758b99ad7 102
+plugin-packages/model/src/utility/plugin-helper.ts
+  h_f2571758b99ad7 368,600-602,744-745
+plugin-packages/orientation-transformer/src/orientation-adapter-acceler.ts
+  h_f2571758b99ad7 12
+plugin-packages/orientation-transformer/src/utils/filtering.ts
+  h_f2571758b99ad7 19
+plugin-packages/spine/src/slot-group.ts
+  h_f2571758b99ad7 265
+web-packages/test/unit/src/effects-webgl/texture-utils.ts
+  h_f2571758b99ad7 367
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "81e0e122d2657daa5c336bb4cac43fd19900b5a0",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
