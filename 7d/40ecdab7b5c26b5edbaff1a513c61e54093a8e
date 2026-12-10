@@ -1,0 +1,40 @@
+plugin-packages/model/src/gltf/loader-impl.ts
+  s_42882f54f8b9c2::t_f299a2d97a505a 121,133,165,745,1117,1154,1168,1175,1181,1186,1191
+plugin-packages/model/src/utility/plugin-helper.ts
+  s_42882f54f8b9c2::t_6c9966ed2d7005 2
+plugin-packages/model/src/runtime/material.ts
+  s_42882f54f8b9c2::t_32cf7ae97762f6 135,149
+  s_42882f54f8b9c2::t_82dadedd6b8cc1 57,59-60,63-70,73,134,148,155-156
+  s_42882f54f8b9c2::t_795dc162baeb40 76-77,80,82,86,89,313-314,316,318,321,323,530-531,533,535,537,541,543,547,550,552,556,558,562,564,567,570
+  s_42882f54f8b9c2::t_bad17ab330dd90 157-158
+plugin-packages/model/src/runtime/cache.ts
+  s_42882f54f8b9c2::t_68fa1d7ba58337 1,5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "7d40ecdab7b5c26b5edbaff1a513c61e54093a8e",
+  "prompts": {},
+  "sessions": {
+    "s_42882f54f8b9c2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25fc4-ca50-70e3-a5e2-07480506c5ff",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_222890fab29ebc": 1,
+    "t_32cf7ae97762f6": 16,
+    "t_555f1983fe5ed8": 17,
+    "t_68fa1d7ba58337": 17,
+    "t_6c9966ed2d7005": 1,
+    "t_764526306dd77a": 20,
+    "t_77d27f93ff3e3f": 1,
+    "t_795dc162baeb40": 18,
+    "t_82dadedd6b8cc1": 19,
+    "t_f299a2d97a505a": 1
+  }
+}
