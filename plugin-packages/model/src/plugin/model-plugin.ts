@@ -193,10 +193,28 @@ export class ModelPluginComponent extends Component {
     this.renderMode3D = sceneParams['renderMode3D'] ?? this.renderMode3D;
     this.renderMode3DUVGridSize = sceneParams['renderMode3DUVGridSize'] ?? this.renderMode3DUVGridSize;
 
-    const component = this.item.composition as Composition;
+    const composition = this.item.composition as Composition;
+    let lightItemCount = 0;
+    let maxJointCount = 0;
+
+    for (const item of composition.items) {
+      if (item.getComponent(LightComponent)) {
+        lightItemCount++;
+      }
+
+      const geometry = item.getComponent(MeshComponent)?.data?.geometry;
+
+      if (geometry instanceof Geometry) {
+        const { boneNames } = geometry.getSkinProps();
+
+        if (boneNames) {
+          maxJointCount = Math.max(maxJointCount, boneNames.length);
+        }
+      }
+    }
 
     this.scene.initial({
-      componentName: `${component.id}`,
+      componentName: `${composition.id}`,
       renderer: this.engine.renderer,
       sceneCache: this.cache,
       runtimeEnv: this.runtimeEnv,
@@ -206,47 +224,9 @@ export class ModelPluginComponent extends Component {
       renderMode3D: this.renderMode3D,
       renderMode3DUVGridSize: this.renderMode3DUVGridSize,
       renderSkybox: this.renderSkybox,
-      lightItemCount: this.getLightItemCount(),
-      maxJointCount: this.getMaxJointCount(this.item.composition?.items ?? []),
+      lightItemCount,
+      maxJointCount,
     });
-  }
-
-  private getLightItemCount (): number {
-    let lightItemCount = 0;
-    const items = this.item.composition?.items ?? [];
-
-    items.forEach(item => {
-      if (item.getComponent(LightComponent)) {
-        lightItemCount++;
-      }
-    });
-
-    return lightItemCount;
-  }
-
-  private getMaxJointCount (items: VFXItem[]): number {
-    let maxJointCount = 0;
-
-    items.forEach(item => {
-      const meshComp = item.getComponent(MeshComponent);
-
-      if (meshComp && meshComp.data) {
-        const geometry = meshComp.data.geometry;
-
-        if (geometry instanceof Geometry) {
-          const skin = geometry.getSkinProps();
-
-          if (skin.boneNames) {
-            maxJointCount = Math.max(skin.boneNames.length, maxJointCount);
-          }
-        }
-      }
-      if (item.children.length !== 0) {
-        maxJointCount = Math.max(this.getMaxJointCount(item.children), maxJointCount);
-      }
-    });
-
-    return maxJointCount;
   }
 }
 

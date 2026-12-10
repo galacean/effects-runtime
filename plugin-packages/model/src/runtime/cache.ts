@@ -15,7 +15,6 @@ export class CompositionCache {
   private meshCache: Map<string, Mesh>;
   private textureCache: Map<string, Texture>;
   private geometryCache: Map<string, Geometry>;
-  private renderPassCache: Map<string, RenderPass>;
   //
   private static brdfLutTexOptions?: TextureSourceOptions;
 
@@ -51,7 +50,6 @@ export class CompositionCache {
     this.meshCache = new Map();
     this.textureCache = new Map();
     this.geometryCache = new Map();
-    this.renderPassCache = new Map();
   }
 
   /**
@@ -201,25 +199,11 @@ export class CompositionCache {
       WebGLHelper.deleteGeometry(geometry);
     });
     this.geometryCache.clear();
-    //
-    this.renderPassCache.forEach(pass => {
-      WebGLHelper.deleteRenderPass(pass);
-    });
-    this.renderPassCache.clear();
   }
 
-  /**
-   * 获取所有的渲染 Pass
-   * @returns
-   */
+  /** 保留兼容接口，渲染 Pass 由 RendererFeature 管理。 */
   getRenderPasses (): RenderPass[] {
-    const resList: RenderPass[] = [];
-
-    this.renderPassCache.forEach(pass => {
-      resList.push(pass);
-    });
-
-    return resList;
+    return [];
   }
 
   /**

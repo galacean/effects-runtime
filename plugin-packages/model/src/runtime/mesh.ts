@@ -112,7 +112,7 @@ export class PSubMesh {
    * @param skybox - 天空盒
    */
   build (lightCount: number, skybox?: SkyboxComponent) {
-    const primitiveMacroList = this.getMacroList(lightCount, true, skybox);
+    const primitiveMacroList = this.getMacroList(lightCount, skybox);
     const materialMacroList = this.material.getMacroList(primitiveMacroList);
 
     let material: Material;
@@ -143,82 +143,7 @@ export class PSubMesh {
     }
   }
 
-  // TODO: 待移除？
-  private getFeatureList (lightCount: number, pbrPass: boolean, skybox?: SkyboxComponent): string[] {
-    const featureList: string[] = [];
-
-    if (this.geometry.hasNormals()) {
-      featureList.push('HAS_NORMALS 1');
-    }
-    if (this.geometry.hasTangents()) {
-      featureList.push('HAS_TANGENTS 1');
-    }
-    if (this.geometry.hasUVCoords(1)) {
-      featureList.push('HAS_UV_SET1 1');
-    }
-    if (this.geometry.hasUVCoords(2)) {
-      featureList.push('HAS_UV_SET2 1');
-    }
-
-    if (this.morph !== undefined && this.morph.hasMorph()) {
-      // 存在 Morph 动画，需要配置 Morph 动画相关的 Shader 宏定义
-      // USE_MORPHING 是总开关，WEIGHT_COUNT 是 weights 数组长度（Shader）
-      featureList.push('USE_MORPHING');
-      featureList.push(`WEIGHT_COUNT ${this.morph.morphWeightsLength}`);
-      for (let i = 0; i < this.morph.morphWeightsLength; i++) {
-        if (this.morph.hasPositionMorph) {
-          featureList.push(`HAS_TARGET_POSITION${i}`);
-        }
-        if (this.morph.hasNormalMorph) {
-          featureList.push(`HAS_TARGET_NORMAL${i}`);
-        }
-        if (this.morph.hasTangentMorph) {
-          featureList.push(`HAS_TARGET_TANGENT${i}`);
-        }
-      }
-    }
-
-    if (this.skin !== undefined) {
-      featureList.push('USE_SKINNING 1');
-      featureList.push(`JOINT_COUNT ${this.skin.getJointCount()}`);
-      featureList.push('HAS_JOINT_SET1 1');
-      featureList.push('HAS_WEIGHT_SET1 1');
-      if (this.skin.textureDataMode) { featureList.push('USE_SKINNING_TEXTURE 1'); }
-    }
-
-    if (this.material.materialType !== PMaterialType.unlit) {
-      // let hasLight = false;
-
-      if (lightCount > 0 && this.geometry.hasNormals()) {
-        // hasLight = true;
-        featureList.push('USE_PUNCTUAL 1');
-        featureList.push(`LIGHT_COUNT ${lightCount}`);
-      }
-
-      if (skybox !== undefined && skybox.available) {
-        // hasLight = true;
-        featureList.push('USE_IBL 1');
-        featureList.push('USE_TEX_LOD 1');
-      }
-
-      // if(!hasLight){
-      //   featureList.push('MATERIAL_UNLIT 1');
-      // }
-    }
-
-    // 渲染中间结果输出，用于渲染效果调试，支持 pbr 和 unlit
-    const renderMode = PGlobalState.getInstance().renderMode3D;
-    const outputDefine = this.getRenderMode3DDefine(renderMode);
-
-    if (outputDefine !== undefined) {
-      featureList.push('DEBUG_OUTPUT 1');
-      featureList.push(`${outputDefine} 1`);
-    }
-
-    return featureList;
-  }
-
-  private getMacroList (lightCount: number, pbrPass: boolean, skybox?: SkyboxComponent): MacroInfo[] {
+  private getMacroList (lightCount: number, skybox?: SkyboxComponent): MacroInfo[] {
     const macroList: MacroInfo[] = [];
 
     if (this.geometry.hasNormals()) {
@@ -333,24 +258,15 @@ export class PSubMesh {
   hitTesting (newOrigin: Vector3, newDirection: Vector3, worldMatrix: Matrix4, invWorldMatrix: Matrix4) {
     const bounding = this.boundingBox;
     const boxt = RayBoxTesting(newOrigin, newDirection, bounding.min, bounding.max);
-    const bindMatrices: Matrix4[] = [];
 
     if (boxt === undefined) {
       return;
     }
 
-    if (this.skin !== undefined) {
-      const animMatrices = this.skin.animationMatrices;
-
-      animMatrices.forEach(mat => {
-        bindMatrices.push(new Matrix4().multiplyMatrices(invWorldMatrix, mat));
-      });
-    }
-
     const proxy = new HitTestingProxy();
     const doubleSided = this.material.isBothSide();
 
-    proxy.create(this.geometry.geometry, doubleSided, bindMatrices);
+    proxy.create(this.geometry.geometry, doubleSided, this.getLocalSkinMatrices(invWorldMatrix));
 
     return proxy.getHitPoint(newOrigin, newDirection);
   }
@@ -366,22 +282,21 @@ export class PSubMesh {
       return this.boundingBox;
     }
 
-    // 重新计算包围盒
-    const bindMatrices: Matrix4[] = [];
-
-    if (this.skin !== undefined) {
-      const animMatrices = this.skin.animationMatrices;
-
-      animMatrices.forEach(mat => {
-        bindMatrices.push(new Matrix4().multiplyMatrices(inverseWorldMatrix, mat));
-      });
-    }
-
     const proxy = new GeometryBoxProxy();
 
-    proxy.create(this.geometry.geometry, bindMatrices);
+    proxy.create(this.geometry.geometry, this.getLocalSkinMatrices(inverseWorldMatrix));
 
     return proxy.getBoundingBox(this.boundingBox);
+  }
+
+  private getLocalSkinMatrices (inverseWorldMatrix: Matrix4): Matrix4[] {
+    const matrices: Matrix4[] = [];
+
+    this.skin?.animationMatrices.forEach(matrix => {
+      matrices.push(new Matrix4().multiplyMatrices(inverseWorldMatrix, matrix));
+    });
+
+    return matrices;
   }
 
   /**

@@ -1,7 +1,6 @@
 import type { Geometry, Engine, VFXItem, SkinProps } from '@galacean/effects';
-import { glContext, Texture, TextureSourceType } from '@galacean/effects';
+import { Float16ArrayWrapper, glContext, Texture, TextureSourceType } from '@galacean/effects';
 import { Matrix4 } from './math';
-import { Float16ArrayWrapper } from '../utility/plugin-helper';
 
 const forceTextureSkinning = false;
 

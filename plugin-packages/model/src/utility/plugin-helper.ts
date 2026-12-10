@@ -709,12 +709,10 @@ export class PluginHelper {
    * @param compatibleMode - 兼容模式
    */
   static preprocessScene (scene: Scene, runtimeEnv: string, compatibleMode: string): void {
-    const deviceEnv = (runtimeEnv !== PLAYER_OPTIONS_ENV_EDITOR);
-    const tiny3dMode = (compatibleMode === 'tiny3d');
+    const tiny3dMode = compatibleMode === 'tiny3d';
     const jsonScene = scene.jsonScene;
 
-    if (!(jsonScene && jsonScene.textures && jsonScene.materials)) {
-      // 安全检查
+    if (runtimeEnv === PLAYER_OPTIONS_ENV_EDITOR || !tiny3dMode || !jsonScene?.textures || !jsonScene.materials) {
       return;
     }
 
@@ -728,15 +726,13 @@ export class PluginHelper {
       }
     });
 
-    if (deviceEnv) {
-      jsonScene.materials.forEach(mat => {
-        this.preprocessTextureOptions(dataMap, mat.textures['_BaseColorSampler'], true, tiny3dMode);
-        this.preprocessTextureOptions(dataMap, mat.textures['_MetallicRoughnessSampler'], false, tiny3dMode);
-        this.preprocessTextureOptions(dataMap, mat.textures['_NormalSampler'], false, tiny3dMode);
-        this.preprocessTextureOptions(dataMap, mat.textures['_OcclusionSampler'], false, tiny3dMode);
-        this.preprocessTextureOptions(dataMap, mat.textures['_EmissiveSampler'], false, tiny3dMode);
-      });
-    }
+    jsonScene.materials.forEach(mat => {
+      this.preprocessTextureOptions(dataMap, mat.textures['_BaseColorSampler'], true, tiny3dMode);
+      this.preprocessTextureOptions(dataMap, mat.textures['_MetallicRoughnessSampler'], false, tiny3dMode);
+      this.preprocessTextureOptions(dataMap, mat.textures['_NormalSampler'], false, tiny3dMode);
+      this.preprocessTextureOptions(dataMap, mat.textures['_OcclusionSampler'], false, tiny3dMode);
+      this.preprocessTextureOptions(dataMap, mat.textures['_EmissiveSampler'], false, tiny3dMode);
+    });
   }
 
   /**
@@ -1226,10 +1222,7 @@ class AttributeArray {
   }
 }
 
-/**
- * 几何包围盒代理类
- */
-export class GeometryBoxProxy {
+class GeometryVertexData {
   /**
    * 渲染开始索引
    */
@@ -1258,36 +1251,81 @@ export class GeometryBoxProxy {
    * 绑定矩阵数组
    */
   bindMatrices: Matrix4[] = [];
+}
 
+/** 包围盒和三角形拾取使用同一份顶点布局。 */
+function initGeometryVertexData (data: GeometryVertexData, geometry: Geometry, bindMatrices: Matrix4[]) {
+  data.drawStart = 0;
+  data.drawCount = Math.abs(geometry.getDrawCount());
+  data.index = geometry.getIndexData();
+  const positionLayout = getAttributeLayout(geometry, VertexElementType.Position)!;
+
+  data.position = new AttributeArray();
+  data.position.create(positionLayout, geometry.getAttributeData(VertexElementType.Position) as spec.TypedArray);
+
+  const jointLayout = getAttributeLayout(geometry, VertexElementType.BlendIndices);
+  const weightLayout = getAttributeLayout(geometry, VertexElementType.BlendWeights);
+
+  if (jointLayout && weightLayout) {
+    data.joint = new AttributeArray();
+    data.joint.create(jointLayout, geometry.getAttributeData(VertexElementType.BlendIndices) as spec.TypedArray);
+    data.weight = new AttributeArray();
+    data.weight.create(weightLayout, geometry.getAttributeData(VertexElementType.BlendWeights) as spec.TypedArray);
+  }
+  data.bindMatrices = bindMatrices;
+}
+
+function readVertexPosition (
+  data: GeometryVertexData, index: number, out: Vector3, vertex: Vector4,
+  skinMatrix: Matrix4 | undefined, usage: 'bounds' | 'picking',
+): Vector3 | null {
+  const position = data.position.getData(index);
+
+  if (!position) { return null; }
+
+  // 包围盒使用原始位置作为蒙皮数据缺失或退化时的顶点位置。
+  if (!skinMatrix || usage === 'bounds') {
+    out.set(position[0], position[1], position[2]);
+  }
+  if (!skinMatrix) { return out; }
+
+  const joints = data.joint?.getData(index);
+  const weights = data.weight?.getData(index);
+
+  if (!joints || !weights) { return out; }
+
+  skinMatrix.setZero();
+  for (let i = 0; i < 4; i++) {
+    if (weights[i] === 0) { continue; }
+    const joint = joints[i];
+
+    if (usage === 'bounds' && (joint < 0 || joint >= data.bindMatrices.length)) { return out; }
+    skinMatrix.addScaledMatrix(data.bindMatrices[joint], weights[i]);
+  }
+
+  vertex.set(position[0], position[1], position[2], 1);
+  const skinned = skinMatrix.transformVector4(vertex);
+
+  if (usage === 'picking' || Math.abs(skinned.w) > 1e-4) {
+    const scale = 1 / skinned.w;
+
+    out.set(skinned.x * scale, skinned.y * scale, skinned.z * scale);
+  }
+
+  return out;
+}
+
+/**
+ * 几何包围盒代理类
+ */
+export class GeometryBoxProxy extends GeometryVertexData {
   /**
    * 创建函数，根据几何体和绑定矩阵数组
    * @param geometry - 几何体
    * @param bindMatrices - 绑定矩阵数组
    */
   create (geometry: Geometry, bindMatrices: Matrix4[]) {
-    this.drawStart = 0;
-    this.drawCount = Math.abs(geometry.getDrawCount());
-    //
-    this.index = geometry.getIndexData();
-    const positionAttrib = getAttributeLayout(geometry, VertexElementType.Position);
-    const positionArray = geometry.getAttributeData(VertexElementType.Position) as spec.TypedArray;
-
-    this.position = new AttributeArray();
-    this.position.create(positionAttrib!, positionArray);
-    //
-    const jointAttrib = getAttributeLayout(geometry, VertexElementType.BlendIndices);
-    const weightAttrib = getAttributeLayout(geometry, VertexElementType.BlendWeights);
-
-    if (jointAttrib !== undefined && weightAttrib !== undefined) {
-      const jointArray = geometry.getAttributeData(VertexElementType.BlendIndices) as spec.TypedArray;
-      const weightArray = geometry.getAttributeData(VertexElementType.BlendWeights) as spec.TypedArray;
-
-      this.joint = new AttributeArray();
-      this.joint.create(jointAttrib, jointArray);
-      this.weight = new AttributeArray();
-      this.weight.create(weightAttrib, weightArray);
-    }
-    this.bindMatrices = bindMatrices;
+    initGeometryVertexData(this, geometry, bindMatrices);
   }
 
   /**
@@ -1297,9 +1335,10 @@ export class GeometryBoxProxy {
    */
   getBoundingBox (box: Box3) {
     box.makeEmpty();
-    const skinMat = new Matrix4();
-    const hasAnim = this.joint !== undefined && this.weight !== undefined && this.bindMatrices.length > 0;
-
+    const hasAnimation = this.joint !== undefined && this.weight !== undefined && this.bindMatrices.length > 0;
+    const skinMatrix = hasAnimation ? new Matrix4() : undefined;
+    const position = new Vector3();
+    const vertex = new Vector4();
     const indexSet: Set<number> = new Set();
 
     if (this.index !== undefined) {
@@ -1317,48 +1356,9 @@ export class GeometryBoxProxy {
     }
 
     indexSet.forEach(index => {
-      const posData = this.position.getData(index);
+      const point = readVertexPosition(this, index, position, vertex, skinMatrix, 'bounds');
 
-      if (posData !== undefined) {
-        const posVec = Vector3.fromArray(posData);
-
-        if (hasAnim) {
-          const jointData = this.joint?.getData(index);
-          const weightData = this.weight?.getData(index);
-
-          if (jointData !== undefined && weightData !== undefined) {
-            skinMat.setZero();
-            let findError = false;
-
-            for (let i = 0; i < 4; i++) {
-              if (weightData[i] === 0) {
-                continue;
-              }
-
-              if (jointData[i] < 0 || jointData[i] >= this.bindMatrices.length) {
-                findError = true;
-
-                break;
-              }
-
-              const bindMat = this.bindMatrices[jointData[i]];
-
-              skinMat.addScaledMatrix(bindMat, weightData[i]);
-            }
-
-            if (!findError) {
-              const resVec = skinMat.transformVector4(new Vector4(posVec.x, posVec.y, posVec.z, 1.0));
-
-              if (Math.abs(resVec.w) > 1e-4) {
-                resVec.multiply(1.0 / resVec.w);
-                posVec.set(resVec.x, resVec.y, resVec.z);
-              }
-            }
-          }
-        }
-
-        box.expandByPoint(posVec);
-      }
+      if (point) { box.expandByPoint(point); }
     });
 
     return box;
@@ -1368,39 +1368,11 @@ export class GeometryBoxProxy {
 /**
  * 点击测试代理类，
  */
-export class HitTestingProxy {
-  /**
-   * 渲染开始索引
-   */
-  drawStart = 0;
-  /**
-   * 渲染索引数目
-   */
-  drawCount = 0;
-  /**
-   * 索引数组
-   */
-  index?: spec.TypedArray;
-  /**
-   * 位置数组
-   */
-  position!: AttributeArray;
-  /**
-   * 关节点数组
-   */
-  joint?: AttributeArray;
-  /**
-   * 权重数组
-   */
-  weight?: AttributeArray;
+export class HitTestingProxy extends GeometryVertexData {
   /**
    * 是否双面
    */
   doubleSided = false;
-  /**
-   * 绑定矩阵数组
-   */
-  bindMatrices: Matrix4[] = [];
   /**
    * 是否有动画
    */
@@ -1417,30 +1389,8 @@ export class HitTestingProxy {
    * @param bindMatrices - 绑定矩阵列表
    */
   create (geometry: Geometry, doubleSided: boolean, bindMatrices: Matrix4[]) {
-    this.drawStart = 0;
-    this.drawCount = Math.abs(geometry.getDrawCount());
-    //
-    this.index = geometry.getIndexData();
-    const positionAttrib = getAttributeLayout(geometry, VertexElementType.Position);
-    const positionArray = geometry.getAttributeData(VertexElementType.Position) as spec.TypedArray;
-
-    this.position = new AttributeArray();
-    this.position.create(positionAttrib!, positionArray);
-    //
-    const jointAttrib = getAttributeLayout(geometry, VertexElementType.BlendIndices);
-    const weightAttrib = getAttributeLayout(geometry, VertexElementType.BlendWeights);
-
-    if (jointAttrib !== undefined && weightAttrib !== undefined) {
-      const jointArray = geometry.getAttributeData(VertexElementType.BlendIndices) as spec.TypedArray;
-      const weightArray = geometry.getAttributeData(VertexElementType.BlendWeights) as spec.TypedArray;
-
-      this.joint = new AttributeArray();
-      this.joint.create(jointAttrib, jointArray);
-      this.weight = new AttributeArray();
-      this.weight.create(weightAttrib, weightArray);
-    }
+    initGeometryVertexData(this, geometry, bindMatrices);
     this.doubleSided = doubleSided;
-    this.bindMatrices = bindMatrices;
     this.hasAnimation = this.joint !== undefined && this.weight !== undefined && this.bindMatrices.length > 0;
   }
 
@@ -1497,41 +1447,8 @@ export class HitTestingProxy {
    * @returns 顶点位置
    */
   getPosition (index: number, vec3: Vector3, vec4: Vector4): Vector3 | null {
-    const posData = this.position.getData(index);
-
-    if (posData === undefined) {
-      return null;
-    }
-
-    if (this.hasAnimation) {
-      const jointData = this.joint?.getData(index);
-      const weightData = this.weight?.getData(index);
-
-      if (jointData !== undefined && weightData !== undefined) {
-        const skinMat = this.skinMatrix;
-
-        skinMat.setZero();
-        for (let i = 0; i < 4; i++) {
-          if (weightData[i] === 0) { continue; }
-
-          const bindMat = this.bindMatrices[jointData[i]];
-
-          skinMat.addScaledMatrix(bindMat, weightData[i]);
-        }
-
-        vec4.set(posData[0], posData[1], posData[2], 1.0);
-        const resVec = skinMat.transformVector4(vec4);
-        const scale = 1.0 / resVec.w;
-
-        vec3.set(resVec.x * scale, resVec.y * scale, resVec.z * scale);
-      }
-    } else {
-      vec3.set(posData[0], posData[1], posData[2]);
-    }
-
-    return vec3;
+    return readVertexPosition(this, index, vec3, vec4, this.hasAnimation ? this.skinMatrix : undefined, 'picking');
   }
-
 }
 
 /**
@@ -2259,93 +2176,3 @@ function getAttributeLayout (geometry: Geometry, name: string): AttributeLayout 
     normalize: vertexBuffer.normalized,
   };
 }
-
-/**
- * 半精度浮点数组类
- */
-export class Float16ArrayWrapper {
-  /**
-   * 大小
-   */
-  size: number;
-  /**
-   * 数组
-   */
-  data: Uint16Array;
-
-  constructor (size: number) {
-    this.size = size;
-    this.data = new Uint16Array(size);
-  }
-
-  /**
-   * 将类数值数组转成半进度浮点，并从起始索引开始添加
-   * @param number - 类数值数组
-   * @param startIndex - 起始索引
-   */
-  set (number: ArrayLike<number>, startIndex: number) {
-    for (let i = 0; i < number.length; i++) {
-      this.data[i + startIndex] = toHalf(number[i]);
-    }
-  }
-
-  /**
-   * 获取数组字节数
-   */
-  get bytes () {
-    return this.size * 2;
-  }
-}
-
-const toHalf = (function () {
-
-  const floatView = new Float32Array(1);
-  const int32View = new Int32Array(floatView.buffer);
-
-  /* This method is faster than the OpenEXR implementation (very often
-   * used, eg. in Ogre), with the additional benefit of rounding, inspired
-   * by James Tursa?s half-precision code. */
-  return function toHalf (val: any) {
-
-    floatView[0] = val;
-    const x = int32View[0];
-
-    let bits = (x >> 16) & 0x8000; /* Get the sign */
-    let m = (x >> 12) & 0x07ff; /* Keep one extra bit for rounding */
-    const e = (x >> 23) & 0xff; /* Using int is faster here */
-
-    /* If zero, or denormal, or exponent underflows too much for a denormal
-     * half, return signed zero. */
-    if (e < 103) {
-      return bits;
-    }
-
-    /* If NaN, return NaN. If Inf or exponent overflow, return Inf. */
-    if (e > 142) {
-      bits |= 0x7c00;
-      /* If exponent was 0xff and one mantissa bit was set, it means NaN,
-       * not Inf, so make sure we set one mantissa bit too. */
-      bits |= ((e == 255) ? 0 : 1) && (x & 0x007fffff);
-
-      return bits;
-    }
-
-    /* If exponent underflows but not too much, return a denormal */
-    if (e < 113) {
-      m |= 0x0800;
-      /* Extra rounding may overflow and set mantissa to 0 and exponent
-       * to 1, which is OK. */
-      bits |= (m >> (114 - e)) + ((m >> (113 - e)) & 1);
-
-      return bits;
-    }
-
-    bits |= ((e - 112) << 10) | (m >> 1);
-    /* Extra rounding. An overflow will set mantissa to 0 and increment
-     * the exponent, which is OK. */
-    bits += m & 1;
-
-    return bits;
-  };
-
-}());
