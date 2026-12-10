@@ -77,6 +77,12 @@ packages/effects-core/src/rendering-server.ts
   s_65a3cb8fa557a9::t_352671d7476a4e 3,7-9,49-59,62-64,66-67,73-77
   s_65a3cb8fa557a9::t_02d185445c8164 71
   s_65a3cb8fa557a9::t_fb3663ee162646 78-79
+packages/effects-webgl/src/gl-shader-library.ts
+  s_59a62657d34435::t_936748d746ec25 64,206,260,293
+web-packages/test/unit/src/effects-webgl/gpu-program.spec.ts
+  s_59a62657d34435::t_82ae21a61c8781 176,210
+packages/effects-core/src/render/geometry.ts
+  s_59a62657d34435::t_1e675d154c21d6 357,366
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -84,6 +90,22 @@ packages/effects-core/src/rendering-server.ts
   "base_commit_sha": "ec9ccc0bab86c602821c91abc67337e67a7af258",
   "prompts": {},
   "sessions": {
+    "s_48f6fa578d3d87": {
+      "agent_id": {
+        "tool": "antcc",
+        "id": "85ac69db-e73e-41c8-9cd8-b64e1fdc63d6",
+        "model": "antchat/DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_59a62657d34435": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22b0e-b3cb-7a93-9df1-d9ca536ef5d8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
     "s_65a3cb8fa557a9": {
       "agent_id": {
         "tool": "codex",
