@@ -1,35 +1,17 @@
 plugin-packages/model/src/runtime/mesh.ts
-  s_848896e45ede31::t_ecb641c43b8705 902-903,907,910
-  s_848896e45ede31::t_6bd605f641826f 901,920-923
-plugin-packages/model/src/runtime/shader-libs/standard/skybox.vert.glsl
-  s_848896e45ede31::t_e1310cb2f3cb4c 4,6-9
-plugin-packages/model/src/runtime/shader-libs/standard/skybox.frag.glsl
-  s_848896e45ede31::t_ecb641c43b8705 6
-  s_848896e45ede31::t_e1310cb2f3cb4c 2,5
-plugin-packages/model/src/runtime/skybox.ts
-  s_848896e45ede31::t_ecb641c43b8705 9,71-72,97-100,134,136,142,165-167,195
-  s_848896e45ede31::t_87b6bbcc177b2c 124-127,130,137
-  s_848896e45ede31::t_6bd605f641826f 73-74,82,89-91,93,101-102,104-105,138,140-141,143,204-205,212,214-215
-plugin-packages/model/src/runtime/scene.ts
-  s_848896e45ede31::t_6dbc9850b5ac92 355,358
-  s_848896e45ede31::t_87b6bbcc177b2c 323-325,335-339,345,356-357
-plugin-packages/model/src/plugin/model-item.ts
-  s_848896e45ede31::t_87b6bbcc177b2c 321,339
-  s_848896e45ede31::t_e601e50d61264c 296,298
-  s_848896e45ede31::t_ecb641c43b8705 276-277,319,334-335
-  s_848896e45ede31::t_6dbc9850b5ac92 5,301-305,308,310-313,317,322-323,327,332-333,336-338,340,344
+  s_48f6fa578d3d87::t_1e4ee869b153e9 901-903,907,910,920-923
 ---
 {
   "schema_version": "authorship/3.0.0",
-  "git_ai_version": "1.7.5",
+  "git_ai_version": "1.7.8",
   "base_commit_sha": "c06a9b8be4333fcd593c46cdb5dc59b47a44b7b7",
   "prompts": {},
   "sessions": {
-    "s_848896e45ede31": {
+    "s_48f6fa578d3d87": {
       "agent_id": {
-        "tool": "codex",
-        "id": "01a22a90-325d-76d2-b6e0-6645f48a0f0f",
-        "model": "gpt-6.2-astra"
+        "tool": "antcc",
+        "id": "85ac69db-e73e-41c8-9cd8-b64e1fdc63d6",
+        "model": "antchat/DeepSeek-V4.1-Flash-1017"
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     }
