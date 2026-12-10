@@ -15,6 +15,14 @@ plugin-packages/editor-gizmo/src/3d/rendering/selection-outline.frag.glsl
   "base_commit_sha": "fcb395ccce38df3ca2cc90c619260beddfd367aa",
   "prompts": {},
   "sessions": {
+    "s_48f6fa578d3d87": {
+      "agent_id": {
+        "tool": "antcc",
+        "id": "85ac69db-e73e-41c8-9cd8-b64e1fdc63d6",
+        "model": "antchat/DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
     "s_59a62657d34435": {
       "agent_id": {
         "tool": "codex",
