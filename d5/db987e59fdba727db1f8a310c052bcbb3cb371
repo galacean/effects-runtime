@@ -1,0 +1,41 @@
+packages/effects-core/src/render/geometry.ts
+  s_45aa39c6bfd6f4::t_35478f005b32c2 198,201,209,211,221,226-227
+packages/effects-core/src/components/base-render-component.ts
+  s_45aa39c6bfd6f4::t_4b7bb193d23aa5 230-231
+  s_45aa39c6bfd6f4::t_33715d655cb333 248
+packages/effects-core/src/components/frame-component.ts
+  s_45aa39c6bfd6f4::t_384c631a01a82e 102
+  s_45aa39c6bfd6f4::t_06220eb33e1670 103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "d5db987e59fdba727db1f8a310c052bcbb3cb371",
+  "prompts": {},
+  "sessions": {
+    "s_0225ecf5c96fcb": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a207d3-cbfb-7713-805b-6ba261916fd0",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_45aa39c6bfd6f4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a20668-71f6-7ef2-a63d-ee147d952e30",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": null
+    },
+    "s_8f29277e85a108": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2062a-bc36-7d21-af14-30f7c1828853",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": null
+    }
+  }
+}
