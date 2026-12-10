@@ -1,4 +1,3 @@
-export * from './anim-sampler';
 export * from './animation';
 export * from './cache';
 export * from './common';

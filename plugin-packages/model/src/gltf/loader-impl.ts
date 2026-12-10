@@ -20,7 +20,7 @@ import type { PImageBufferData } from '../utility';
 import type {
   GLTFMesh, GLTFImage, GLTFMaterial, GLTFTexture, GLTFLight,
   GLTFAnimation, GLTFResources, GLTFPrimitive,
-  GLTFBufferAttribute, GLTFBounds, GLTFTextureInfo,
+  GLTFBufferAttribute, GLTFTextureInfo,
 } from '@vvfx/resource-detection';
 import type { CubeImage } from '@vvfx/resource-detection/dist/src/gltf-tools/gltf-image-based-light';
 
@@ -1077,26 +1077,6 @@ class GeometryProxy {
     return this.tangentAttrib !== undefined;
   }
 
-  get hasTexCoord (): boolean {
-    return this.texCoordCount > 0;
-  }
-
-  get texCoordCount (): number {
-    for (let i = 0; i < 10; i++) {
-      if (this.texCoordAttrib(i) === undefined) { return i; }
-    }
-
-    return 0;
-  }
-
-  get hasJointAttribute (): boolean {
-    return this.jointAttribute !== undefined;
-  }
-
-  get hasWeightAttribute (): boolean {
-    return this.weightAttribute !== undefined;
-  }
-
   get indexArray (): Uint8Array | Uint16Array | Uint32Array | undefined {
     if (this.gltfGeometry.indices === undefined) { return undefined; }
 
@@ -1110,10 +1090,6 @@ class GeometryProxy {
     }
 
     return undefined;
-  }
-
-  get indexCount (): number {
-    if (this.gltfGeometry.indices !== undefined) { return this.gltfGeometry.indices.array.length; } else { return 0; }
   }
 
   get texCoordList (): number[] {
@@ -1333,12 +1309,6 @@ class MaterialProxy {
     return this.getTextureTransform(this.gltfMaterial.emissiveTexture);
   }
 
-  get hasEmissive (): boolean {
-    const factor = this.emissiveFactor;
-
-    return factor[0] + factor[1] + factor[2] > 0;
-  }
-
   get baseColorFactor (): [number, number, number, number] {
     const f = this.gltfMaterial.baseColorFactor;
 
@@ -1380,12 +1350,5 @@ class MaterialProxy {
 class GLTFHelper {
   static isUnlitMaterial (mat: GLTFMaterial): boolean {
     return mat.extensions?.KHR_materials_unlit !== undefined;
-  }
-
-  static createBoxFromGLTFBound (bound: GLTFBounds): Box3 {
-    const boxMin = Vector3.fromArray(bound.box.min as number[]);
-    const boxMax = Vector3.fromArray(bound.box.max as number[]);
-
-    return new Box3(boxMin, boxMax);
   }
 }

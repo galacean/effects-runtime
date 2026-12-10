@@ -1,4 +1,4 @@
-import type { Camera, Engine, Mesh, Renderer, Texture, math } from '@galacean/effects';
+import type { Camera, Engine, Renderer, Texture, math } from '@galacean/effects';
 import { spec, addItem, removeItem, PLAYER_OPTIONS_ENV_EDITOR } from '@galacean/effects';
 import type { LightComponent } from '../plugin/light-component';
 import type { MeshComponent } from '../plugin/mesh-component';
@@ -8,7 +8,6 @@ import type { Matrix4, Vector3 } from './math';
 import { PGlobalState } from './common';
 import type { CompositionCache } from './cache';
 import { WebGLHelper } from '../utility/plugin-helper';
-import { TwoStatesSet } from '../utility/ts-helper';
 
 type Box3 = math.Box3;
 
@@ -148,7 +147,6 @@ export class PSceneManager {
   tickCount = 0;
   lastTickSecond = -1;
   sceneAABBCache = new Box3();
-  renderedMeshSet = new TwoStatesSet<Mesh>();
   /** 同时参与模型光照的最大灯光数目。 */
   readonly maxLightCount = 8;
   maxJointCount = 0;
@@ -205,7 +203,6 @@ export class PSceneManager {
     this.skyboxes.length = 0;
     this.brdfLUT = undefined;
     this.sceneCache = undefined;
-    this.renderedMeshSet.clear();
     if (this.sceneStates) {
       this.sceneStates.skybox = undefined;
       this.sceneStates.brdfLUT = undefined;
