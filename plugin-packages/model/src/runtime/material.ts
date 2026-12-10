@@ -54,35 +54,39 @@ export abstract class PMaterialBase {
    * @returns 特性列表
    */
   getShaderFeatures (): string[] {
-    const featureList: string[] = [];
+    const features: string[] = [];
 
-    if (this.isAlphaClip()) {
-      featureList.push('ALPHAMODE_MASK 1');
-    } else if (this.isOpaque()) {
-      featureList.push('ALPHAMODE_OPAQUE 1');
+    for (const name of this.getShaderMacroNames()) {
+      features.push(`${name} 1`);
     }
 
-    if (this.renderFace === spec.RenderFace.Both) {
-      featureList.push('DOUBLE_SIDED 1');
-    }
-
-    return featureList;
+    return features;
   }
 
   getShaderMacros (): MacroInfo[] {
-    const macroList: MacroInfo[] = [];
+    const macros: MacroInfo[] = [];
+
+    for (const name of this.getShaderMacroNames()) {
+      macros.push({ name });
+    }
+
+    return macros;
+  }
+
+  protected getShaderMacroNames (): string[] {
+    const names: string[] = [];
 
     if (this.isAlphaClip()) {
-      macroList.push({ name: 'ALPHAMODE_MASK' });
+      names.push('ALPHAMODE_MASK');
     } else if (this.isOpaque()) {
-      macroList.push({ name: 'ALPHAMODE_OPAQUE' });
+      names.push('ALPHAMODE_OPAQUE');
     }
 
     if (this.renderFace === spec.RenderFace.Both) {
-      macroList.push({ name: 'DOUBLE_SIDED' });
+      names.push('DOUBLE_SIDED');
     }
 
-    return macroList;
+    return names;
   }
 
   /**
@@ -127,14 +131,8 @@ export abstract class PMaterialBase {
       finalFeatureList.push(...inFeatureList);
     }
 
-    // 目前只有 PRB 和 Unlit 是需要 EDITOR_TRANSFORM，适配编辑器的视口 Offset
-    // 阴影 Pass 的渲染是不需要，所以这里特殊处理下
-    if (this.materialType !== PMaterialType.shadowBase) {
-      const isEditorEvn = PGlobalState.getInstance().isEditorEnv;
-
-      if (isEditorEvn) {
-        finalFeatureList.push('EDITOR_TRANSFORM');
-      }
+    if (this.usesEditorTransform()) {
+      finalFeatureList.push('EDITOR_TRANSFORM');
     }
 
     return finalFeatureList;
@@ -147,17 +145,15 @@ export abstract class PMaterialBase {
       finalMacroList.push(...inMacroList);
     }
 
-    // 目前只有 PRB 和 Unlit 是需要 EDITOR_TRANSFORM，适配编辑器的视口 Offset
-    // 阴影 Pass 的渲染是不需要，所以这里特殊处理下
-    if (this.materialType !== PMaterialType.shadowBase) {
-      const isEditorEvn = PGlobalState.getInstance().isEditorEnv;
-
-      if (isEditorEvn) {
-        finalMacroList.push({ name: 'EDITOR_TRANSFORM' });
-      }
+    if (this.usesEditorTransform()) {
+      finalMacroList.push({ name: 'EDITOR_TRANSFORM' });
     }
 
     return finalMacroList;
+  }
+
+  private usesEditorTransform (): boolean {
+    return this.materialType !== PMaterialType.shadowBase && PGlobalState.getInstance().isEditorEnv;
   }
 
   /**
@@ -314,34 +310,17 @@ export class PMaterialUnlit extends PMaterialBase {
     this.baseColorTexture = undefined;
   }
 
-  /**
-   * 获取着色器特性列表，根据材质状态
-   * @returns 着色器特性列表
-   */
-  override getShaderFeatures (): string[] {
-    const featureList = super.getShaderFeatures();
+  protected override getShaderMacroNames (): string[] {
+    const names = super.getShaderMacroNames();
 
-    featureList.push('MATERIAL_METALLICROUGHNESS 1');
+    names.push('MATERIAL_METALLICROUGHNESS');
     if (this.hasBaseColorTexture()) {
-      featureList.push('HAS_BASE_COLOR_MAP 1');
+      names.push('HAS_BASE_COLOR_MAP');
     }
 
-    featureList.push('MATERIAL_UNLIT 1');
+    names.push('MATERIAL_UNLIT');
 
-    return featureList;
-  }
-
-  override getShaderMacros (): MacroInfo[] {
-    const macroList = super.getShaderMacros();
-
-    macroList.push({ name: 'MATERIAL_METALLICROUGHNESS' });
-    if (this.hasBaseColorTexture()) {
-      macroList.push({ name: 'HAS_BASE_COLOR_MAP' });
-    }
-
-    macroList.push({ name: 'MATERIAL_UNLIT' });
-
-    return macroList;
+    return names;
   }
 
   /**
@@ -548,94 +527,47 @@ export class PMaterialPBR extends PMaterialBase {
     this.emissiveTexture = undefined;
   }
 
-  /**
-   * 获取材质特性列表
-   * @returns 材质特性列表
-   */
-  override getShaderFeatures (): string[] {
-    const featureList = super.getShaderFeatures();
+  protected override getShaderMacroNames (): string[] {
+    const names = super.getShaderMacroNames();
 
-    featureList.push('MATERIAL_METALLICROUGHNESS 1');
+    names.push('MATERIAL_METALLICROUGHNESS');
     if (this.hasBaseColorTexture()) {
-      featureList.push('HAS_BASE_COLOR_MAP 1');
+      names.push('HAS_BASE_COLOR_MAP');
       if (this.baseColorTextureTrans !== undefined) {
-        featureList.push('HAS_BASECOLOR_UV_TRANSFORM 1');
+        names.push('HAS_BASECOLOR_UV_TRANSFORM');
       }
     }
     if (this.hasMetallicRoughnessTexture()) {
-      featureList.push('HAS_METALLIC_ROUGHNESS_MAP 1');
+      names.push('HAS_METALLIC_ROUGHNESS_MAP');
       if (this.metallicRoughnessTextureTrans !== undefined) {
-        featureList.push('HAS_METALLICROUGHNESS_UV_TRANSFORM 1');
+        names.push('HAS_METALLICROUGHNESS_UV_TRANSFORM');
       }
     }
     if (this.useSpecularAA) {
-      featureList.push('USE_SPECULAR_AA 1');
+      names.push('USE_SPECULAR_AA');
     }
     if (this.hasNormalTexture()) {
-      featureList.push('HAS_NORMAL_MAP 1');
+      names.push('HAS_NORMAL_MAP');
       if (this.normalTextureTrans !== undefined) {
-        featureList.push('HAS_NORMAL_UV_TRANSFORM 1');
+        names.push('HAS_NORMAL_UV_TRANSFORM');
       }
     }
     if (this.hasOcclusionTexture()) {
-      featureList.push('HAS_OCCLUSION_MAP 1');
+      names.push('HAS_OCCLUSION_MAP');
       if (this.occlusionTextureTrans !== undefined) {
-        featureList.push('HAS_OCCLUSION_UV_TRANSFORM 1');
+        names.push('HAS_OCCLUSION_UV_TRANSFORM');
       }
     }
     if (this.hasEmissiveTexture()) {
-      featureList.push('HAS_EMISSIVE_MAP 1');
+      names.push('HAS_EMISSIVE_MAP');
       if (this.emissiveTextureTrans !== undefined) {
-        featureList.push('HAS_EMISSIVE_UV_TRANSFORM 1');
+        names.push('HAS_EMISSIVE_UV_TRANSFORM');
       }
     } else if (this.hasEmissiveValue()) {
-      featureList.push('HAS_EMISSIVE 1');
+      names.push('HAS_EMISSIVE');
     }
 
-    return featureList;
-  }
-
-  override getShaderMacros (): MacroInfo[] {
-    const macroList = super.getShaderMacros();
-
-    macroList.push({ name: 'MATERIAL_METALLICROUGHNESS' });
-    if (this.hasBaseColorTexture()) {
-      macroList.push({ name: 'HAS_BASE_COLOR_MAP' });
-      if (this.baseColorTextureTrans !== undefined) {
-        macroList.push({ name: 'HAS_BASECOLOR_UV_TRANSFORM' });
-      }
-    }
-    if (this.hasMetallicRoughnessTexture()) {
-      macroList.push({ name: 'HAS_METALLIC_ROUGHNESS_MAP' });
-      if (this.metallicRoughnessTextureTrans !== undefined) {
-        macroList.push({ name: 'HAS_METALLICROUGHNESS_UV_TRANSFORM' });
-      }
-    }
-    if (this.useSpecularAA) {
-      macroList.push({ name: 'USE_SPECULAR_AA' });
-    }
-    if (this.hasNormalTexture()) {
-      macroList.push({ name: 'HAS_NORMAL_MAP' });
-      if (this.normalTextureTrans !== undefined) {
-        macroList.push({ name: 'HAS_NORMAL_UV_TRANSFORM' });
-      }
-    }
-    if (this.hasOcclusionTexture()) {
-      macroList.push({ name: 'HAS_OCCLUSION_MAP' });
-      if (this.occlusionTextureTrans !== undefined) {
-        macroList.push({ name: 'HAS_OCCLUSION_UV_TRANSFORM' });
-      }
-    }
-    if (this.hasEmissiveTexture()) {
-      macroList.push({ name: 'HAS_EMISSIVE_MAP' });
-      if (this.emissiveTextureTrans !== undefined) {
-        macroList.push({ name: 'HAS_EMISSIVE_UV_TRANSFORM' });
-      }
-    } else if (this.hasEmissiveValue()) {
-      macroList.push({ name: 'HAS_EMISSIVE' });
-    }
-
-    return macroList;
+    return names;
   }
 
   /**

@@ -1,5 +1,5 @@
 import type {
-  Scene, Attribute, GeometryProps, TextureSourceOptions, TextureSourceCubeData,
+  Scene, GeometryProps, TextureSourceOptions, TextureSourceCubeData,
   TextureConfigOptions, Texture2DSourceOptionsImage, TextureCubeSourceOptionsImageMipmaps,
   Engine, math, RenderPass, spec,
 } from '@galacean/effects';
@@ -8,7 +8,6 @@ import {
   TextureSourceType, getDefaultTextureFactory, RenderPassDestroyAttachmentType,
   DestroyOptions, loadImage, PLAYER_OPTIONS_ENV_EDITOR, GLSLVersion, VertexElementType,
 } from '@galacean/effects';
-import { deserializeGeometry } from '@galacean/effects-helper';
 import type { GLTFImage, GLTFLight, GLTFTexture } from '@vvfx/resource-detection';
 import type { ModelLightOptions, MeshComponent } from '../index';
 import type { PMaterialBase } from '../runtime';
@@ -336,14 +335,6 @@ export class WebGLHelper {
     mesh.dispose({
       geometries: DestroyOptions.destroy,
     });
-  }
-
-  /**
-   * 删除几何
-   * @param geometry - 几何体
-   */
-  static deleteGeometry (geometry: Geometry) {
-    geometry.dispose();
   }
 
   /**
@@ -798,29 +789,6 @@ export class PluginHelper {
   }
 
   /**
-   * 创建几何体，根据几何参数描述 JSON 和数据数组
-   * @param engine - 引擎
-   * @param geomJson - 几何参数描述 JSON
-   * @param bins - 数据数组
-   * @returns 几何体
-   */
-  static createGeometry (engine: Engine, geomJson: spec.GeometryOptionsJSON, bins: ArrayBuffer[]): Geometry {
-    const geomOptions = deserializeGeometry(geomJson, bins);
-    const attributes: Record<string, Attribute> = {};
-
-    // 兼容代码，解决 attribute 的名称问题
-    for (const attrib in geomOptions.attributes) {
-      const attribData = geomOptions.attributes[attrib];
-      const name = this.getAttributeName(attrib);
-
-      attributes[name] = attribData;
-    }
-    geomOptions.attributes = attributes;
-
-    return Geometry.create(engine, geomOptions);
-  }
-
-  /**
    * 索引数组类型转换
    * @param type - 类型
    * @param array - 索引数组
@@ -837,32 +805,6 @@ export class PluginHelper {
       default:
         console.error(`Invalid index attribute type ${type}.`);
     }
-  }
-
-  /**
-   * 属性名称转换
-   * @param name - 旧名称
-   * @returns 新名称
-   */
-  static getAttributeName (name: string): string {
-    switch (name) {
-      case 'POSITION': return VertexElementType.Position;
-      case 'NORMAL': return VertexElementType.Normal;
-      case 'TANGENT': return VertexElementType.Tangent;
-      case 'TEXCOORD_0': return VertexElementType.TexCoord0;
-      case 'TEXCOORD_1': return VertexElementType.TexCoord1;
-      case 'JOINTS_0': return VertexElementType.BlendIndices;
-      case 'WEIGHTS_0': return VertexElementType.BlendWeights;
-    }
-
-    if (!name.startsWith('a')) {
-      // aPos, aNormal, aTangent,
-      // aUV, aUV2, aJoints, aWeights
-      // aTargetXXX
-      console.warn(`Unknown attribute name: ${name}.`);
-    }
-
-    return name;
   }
 
   /**

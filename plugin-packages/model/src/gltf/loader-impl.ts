@@ -50,9 +50,6 @@ export class LoaderImpl implements Loader {
   private sceneOptions: LoadSceneOptions;
   private loaderOptions: LoaderOptions;
   private gltfMeshs: GLTFMesh[] = [];
-  private gltfTextures: GLTFTexture[] = [];
-  private gltfMaterials: GLTFMaterial[] = [];
-  private gltfAnimations: GLTFAnimation[] = [];
 
   composition: spec.CompositionData;
   timelineAssetId: string = '';
@@ -120,11 +117,8 @@ export class LoaderImpl implements Loader {
 
     this.processGLTFResource(gltfResource, this.imageElements);
     this.gltfMeshs = gltfResource.meshes;
-    this.gltfTextures = gltfResource.textures;
-    this.gltfMaterials = gltfResource.materials;
-    this.gltfAnimations = gltfResource.animations;
 
-    this.textures = this.gltfTextures.map(texture => {
+    this.textures = gltfResource.textures.map(texture => {
       const textureOptions = texture.textureOptions;
       const source = textureOptions.source;
 
@@ -136,7 +130,7 @@ export class LoaderImpl implements Loader {
 
       return textureOptions;
     });
-    this.materials = this.gltfMaterials.map(material => {
+    this.materials = gltfResource.materials.map(material => {
       return material.materialData;
     });
 
@@ -168,7 +162,7 @@ export class LoaderImpl implements Loader {
     }
 
     this.animations = [];
-    this.gltfAnimations.forEach(anim => {
+    gltfResource.animations.forEach(anim => {
       this.animations.push(anim.animationClipData);
     });
 
@@ -570,9 +564,6 @@ export class LoaderImpl implements Loader {
 
   clear () {
     this.gltfMeshs = [];
-    this.gltfTextures = [];
-    this.gltfMaterials = [];
-    this.gltfAnimations = [];
 
     this.images = [];
     this.imageElements = [];
@@ -751,7 +742,7 @@ export class LoaderImpl implements Loader {
   }
 
   createMaterial (material: GLTFMaterial): ModelMaterialOptions {
-    const proxy = new MaterialProxy(material, [], this.isTiny3dMode());
+    const proxy = new MaterialProxy(material);
 
     return proxy.material;
   }
@@ -1122,14 +1113,9 @@ class GeometryProxy {
 
 class MaterialProxy {
   private gltfMaterial: GLTFMaterial;
-  private textures: Texture[];
-  // TODO: 待移除？
-  private tiny3dMode: boolean;
 
-  constructor (material: GLTFMaterial, textures: Texture[], tiny3dMode: boolean) {
+  constructor (material: GLTFMaterial) {
     this.gltfMaterial = material;
-    this.textures = textures;
-    this.tiny3dMode = tiny3dMode;
   }
 
   get material (): ModelMaterialOptions {
@@ -1165,7 +1151,7 @@ class MaterialProxy {
       return {
         name: name,
         type: spec.MaterialType.unlit,
-        baseColorTexture: this.baseColorTextureObj,
+        baseColorTexture: undefined,
         baseColorTextureCoordinate: this.baseColorTextureCoord,
         baseColorTextureTransform: this.baseColorTextureTransfrom,
         baseColorFactor: this.baseColorFactor,
@@ -1179,30 +1165,30 @@ class MaterialProxy {
       return {
         name: name,
         type: spec.MaterialType.pbr,
-        baseColorTexture: this.baseColorTextureObj,
+        baseColorTexture: undefined,
         baseColorTextureCoordinate: this.baseColorTextureCoord,
         baseColorTextureTransform: this.baseColorTextureTransfrom,
         baseColorFactor: this.baseColorFactor,
         //
         useSpecularAA: this.getSpecularAA(),
         //
-        metallicRoughnessTexture: this.metallicRoughnessTextureObj,
+        metallicRoughnessTexture: undefined,
         metallicRoughnessTextureCoordinate: this.metallicRoughnessTextureCoord,
         metallicRoughnessTextureTransform: this.metallicRoughnessTextureTransfrom,
         metallicFactor: this.metalicFactor,
         roughnessFactor: this.roughnessFactor,
         //
-        normalTexture: this.normalTextureObj,
+        normalTexture: undefined,
         normalTextureCoordinate: this.normalTextureCoord,
         normalTextureTransform: this.normalTextureTransfrom,
         normalTextureScale: this.normalTextureScale,
         //
-        occlusionTexture: this.occlusionTextureObj,
+        occlusionTexture: undefined,
         occlusionTextureCoordinate: this.occlusionTextureCoord,
         occlusionTextureTransform: this.occlusionTextureTransfrom,
         occlusionTextureStrength: this.occlusionTextureStrength,
         //
-        emissiveTexture: this.emissiveTextureObj,
+        emissiveTexture: undefined,
         emissiveTextureCoordinate: this.emissiveTextureCoord,
         emissiveTextureTransform: this.emissiveTextureTransfrom,
         emissiveFactor: this.emissiveFactor,
@@ -1215,16 +1201,6 @@ class MaterialProxy {
         enableShadow: enableShadow,
       };
     }
-  }
-
-  private getTextureObject (index: number): Texture | undefined {
-    if (index < 0 || index >= this.textures.length) { return; }
-
-    return this.textures[index];
-  }
-
-  getTextureObj (texInfo?: GLTFTextureInfo): Texture | undefined {
-    return texInfo ? this.getTextureObject(texInfo.index) : undefined;
   }
 
   getTextureCoord (texInfo?: GLTFTextureInfo): number | undefined {
@@ -1249,20 +1225,12 @@ class MaterialProxy {
     };
   }
 
-  get baseColorTextureObj (): Texture | undefined {
-    return this.getTextureObj(this.gltfMaterial.baseColorTexture);
-  }
-
   get baseColorTextureCoord (): number | undefined {
     return this.getTextureCoord(this.gltfMaterial.baseColorTexture);
   }
 
   get baseColorTextureTransfrom (): ModelTextureTransform | undefined {
     return this.getTextureTransform(this.gltfMaterial.baseColorTexture);
-  }
-
-  get metallicRoughnessTextureObj (): Texture | undefined {
-    return this.getTextureObj(this.gltfMaterial.metallicRoughnessTexture);
   }
 
   get metallicRoughnessTextureCoord (): number | undefined {
@@ -1273,10 +1241,6 @@ class MaterialProxy {
     return this.getTextureTransform(this.gltfMaterial.metallicRoughnessTexture);
   }
 
-  get normalTextureObj (): Texture | undefined {
-    return this.getTextureObj(this.gltfMaterial.normalTexture);
-  }
-
   get normalTextureCoord (): number | undefined {
     return this.getTextureCoord(this.gltfMaterial.normalTexture);
   }
@@ -1285,20 +1249,12 @@ class MaterialProxy {
     return this.getTextureTransform(this.gltfMaterial.normalTexture);
   }
 
-  get occlusionTextureObj (): Texture | undefined {
-    return this.getTextureObj(this.gltfMaterial.occlusionTexture);
-  }
-
   get occlusionTextureCoord (): number | undefined {
     return this.getTextureCoord(this.gltfMaterial.occlusionTexture);
   }
 
   get occlusionTextureTransfrom (): ModelTextureTransform | undefined {
     return this.getTextureTransform(this.gltfMaterial.occlusionTexture);
-  }
-
-  get emissiveTextureObj (): Texture | undefined {
-    return this.getTextureObj(this.gltfMaterial.emissiveTexture);
   }
 
   get emissiveTextureCoord (): number | undefined {

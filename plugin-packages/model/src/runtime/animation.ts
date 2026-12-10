@@ -437,25 +437,6 @@ export class PMorph {
 }
 
 /**
- * 动画插值类型
- */
-export enum PAnimInterpType {
-  linear = 0,
-  step,
-  cubicSpline,
-}
-
-/**
- * 动画路径类型
- */
-export enum PAnimPathType {
-  translation = 0,
-  rotation,
-  scale,
-  weights,
-}
-
-/**
  * 动画纹理类
  */
 export class PAnimTexture {

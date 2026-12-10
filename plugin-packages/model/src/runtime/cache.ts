@@ -1,8 +1,8 @@
-import type { Mesh, Geometry, TextureSourceOptions, RenderPass, spec, Engine } from '@galacean/effects';
+import type { Mesh, TextureSourceOptions, RenderPass, Engine } from '@galacean/effects';
 import { Texture, glContext, TextureSourceType, loadImage } from '@galacean/effects';
 import type { PMaterialBase } from './material';
 import { PMaterialSkyboxFilter } from './skybox';
-import { WebGLHelper, MeshHelper, PluginHelper } from '../utility/plugin-helper';
+import { WebGLHelper, MeshHelper } from '../utility/plugin-helper';
 import { brdfLutDataURL } from './brdf-lut';
 
 /**
@@ -14,7 +14,6 @@ export class CompositionCache {
   //
   private meshCache: Map<string, Mesh>;
   private textureCache: Map<string, Texture>;
-  private geometryCache: Map<string, Geometry>;
   //
   private static brdfLutTexOptions?: TextureSourceOptions;
 
@@ -49,7 +48,6 @@ export class CompositionCache {
   constructor (private engine: Engine) {
     this.meshCache = new Map();
     this.textureCache = new Map();
-    this.geometryCache = new Map();
   }
 
   /**
@@ -124,27 +122,6 @@ export class CompositionCache {
     return this.textureCache.delete(name);
   }
 
-  /**
-   * 获取或者创建几何体
-   * @param name - 名称
-   * @param geomJson - 几何体参数
-   * @param bins - 几何体数据
-   * @returns 几何体
-   */
-  getOrCreateGeometry (name: string, geomJson: spec.GeometryOptionsJSON, bins: ArrayBuffer[]): Geometry {
-    const cachedGeom = this.geometryCache.get(name);
-
-    if (cachedGeom !== undefined) {
-      return cachedGeom;
-    }
-
-    const geom = PluginHelper.createGeometry(this.engine, geomJson, bins);
-
-    this.geometryCache.set(name, geom);
-
-    return geom;
-  }
-
   getSkyboxMesh (): Mesh {
     const name = 'SkyboxFilterPlane';
     const mesh = this.meshCache.get(name);
@@ -194,11 +171,6 @@ export class CompositionCache {
       WebGLHelper.deleteTexture(texture);
     });
     this.textureCache.clear();
-    //
-    this.geometryCache.forEach(geometry => {
-      WebGLHelper.deleteGeometry(geometry);
-    });
-    this.geometryCache.clear();
   }
 
   /** 保留兼容接口，渲染 Pass 由 RendererFeature 管理。 */
