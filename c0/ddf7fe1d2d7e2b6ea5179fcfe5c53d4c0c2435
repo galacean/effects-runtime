@@ -9,6 +9,11 @@ web-packages/dev-tools/src/features/scene/factories/scene-item-factory.ts
   s_d5aaf58010768c::t_54f213eb5931b1 66
 web-packages/dev-tools/src/features/scene/serialization/scene-serializer.ts
   s_d5aaf58010768c::t_71a1da0048ee5c 232
+plugin-packages/multimedia/test/src/video-component.spec.ts
+  s_554a6251d2f8aa::t_e2e08648a22da6 869,875
+packages/effects-core/src/texture/texture.ts
+  s_554a6251d2f8aa::t_2f3640970feea9 47
+  s_39cdf2d9198efa::t_23a3f4b780cb1f 95-106
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -16,6 +21,30 @@ web-packages/dev-tools/src/features/scene/serialization/scene-serializer.ts
   "base_commit_sha": "c0ddf7fe1d2d7e2b6ea5179fcfe5c53d4c0c2435",
   "prompts": {},
   "sessions": {
+    "s_39cdf2d9198efa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1ee1e-caf1-7693-8176-aa8aa15714e4",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_554a6251d2f8aa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a5b7-cce4-7b13-b95f-ba4e2fedf881",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "澄弈 <chengyi.zzm@gmail.com>"
+    },
+    "s_60ba6bcc05ed2b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1ee1d-6098-70d3-8050-f36ca7f6290c",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
     "s_d5aaf58010768c": {
       "agent_id": {
         "tool": "codex",
