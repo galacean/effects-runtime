@@ -4,8 +4,10 @@ import {
   SpriteComponent, TimelineAsset, TimelineClip, TrackAsset, VFXItem, effectsClassStore, math,
 } from '@galacean/effects';
 import { UICanvas, UIControl } from '@galacean/effects-plugin-gui';
+import { ModelLightComponent } from '@galacean/effects-plugin-model';
 import type { Resource, ResourceKind } from '../../assets/model/resource-identity';
 import { isPersistentResource, isResource, resourceIdentity } from '../../assets/model/resource-identity';
+import { applyMaterialData } from '../../assets/runtime/apply-material-data';
 import type { SceneEditorData } from '../document/scene-types';
 import type { Data } from './scene-values';
 import { jsonData, patchData, sameData } from './scene-values';
@@ -48,7 +50,7 @@ const TRANSIENT = new Set(['engine', 'item', 'guid', 'definition', 'id', 'name',
 function isRuntimeField (object: EffectsObject, key: string): boolean {
   return key.startsWith('_') || TRANSIENT.has(key) || object instanceof ParticleSystem || object instanceof TimelineClip ||
     object instanceof ParticleSystemRenderer || object instanceof ShapeComponent || object instanceof InteractComponent ||
-    object instanceof VFXItem && key === 'props';
+    object instanceof VFXItem && key === 'props' || object instanceof ModelLightComponent && key === 'data';
 }
 
 function editableValue (value: any, scene?: Scene, depth = 0, visited = new Set<object>()): any {
@@ -280,7 +282,7 @@ export class SceneSerializer {
     return result;
   }
 
-  bootstrap (scene: spec.JSONScene): void {
+  bootstrap (scene: spec.JSONScene, editor?: SceneEditorData): void {
     const objects = this.sceneObjects();
 
     for (const object of objects) {
@@ -295,6 +297,19 @@ export class SceneSerializer {
         continue;
       }
       const data = this.structure(object);
+      const fields = editor?.objects[data.id]?.fields;
+
+      // Older inspectors stored light edits as partial overrides of the component data.
+      if (object instanceof ModelLightComponent && fields?.data) {
+        const overrides = fields.data;
+
+        for (const key of ['lightType', 'intensity', 'range', 'innerConeAngle', 'outerConeAngle', 'followCamera']) {
+          if (key in overrides) { data[key] = overrides[key]; }
+        }
+        if (overrides.color) { data.color = { ...data.color, ...overrides.color }; }
+        this.apply({ object, data, extras: {} });
+        delete fields.data;
+      }
 
       if (!data.dataType) {
         continue;
@@ -691,6 +706,11 @@ export class SceneSerializer {
     const { object, extras } = state;
     const data = this.runtimeData(state.data);
 
+    if (object instanceof Material && object.definition.id) {
+      applyMaterialData(object, data);
+
+      return;
+    }
     data.id = object.getInstanceId();
     if (object instanceof VFXItem) {
       object.name = data.name;
@@ -756,7 +776,7 @@ export class SceneSerializer {
       object.color = new math.Color(color.r ?? current.r, color.g ?? current.g, color.b ?? current.b, color.a ?? current.a);
     }
     if (object instanceof Material && this.isPersistentResource(object, 'material') && extras.material) {
-      const data = object.toData() as any;
+      const data: Data = object.toData();
 
       for (const [key, entries] of Object.entries<Data>(extras.material)) {
         for (const [name, value] of Object.entries(entries)) {
@@ -767,7 +787,7 @@ export class SceneSerializer {
           }
         }
       }
-      object.fromData(data);
+      applyMaterialData(object, data as spec.MaterialData);
     }
     for (const [key, value] of Object.entries(extras.fields ?? {})) {
       if (isRuntimeField(object, key)) {

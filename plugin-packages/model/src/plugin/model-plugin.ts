@@ -4,11 +4,11 @@ import {
   Geometry,
 } from '@galacean/effects';
 import {
-  CompositionCache, PTransform, PSceneManager, PCoordinate, PBRShaderGUID,
+  CompositionCache, PTransform, PSceneManager, PCoordinate,
   UnlitShaderGUID, DEG2RAD, Vector3,
 } from '../runtime';
 import { ModelLightComponent, ModelMeshComponent } from './model-item';
-import { fetchPBRShaderCode, fetchUnlitShaderCode, PluginHelper } from '../utility';
+import { getPBRShaderData, fetchUnlitShaderCode, PluginHelper } from '../utility';
 import { SkyboxRendererFeature } from '../runtime/skybox-renderer-feature';
 
 /**
@@ -40,15 +40,8 @@ export class ModelPlugin extends Plugin {
     //
     PluginHelper.preprocessScene(scene, runtimeEnv, compatibleMode);
     // Add PBR and Unlit shader data
-    const pbrShaderCode = fetchPBRShaderCode();
+    const pbrShaderData = getPBRShaderData();
     const unlitShaderCode = fetchUnlitShaderCode();
-    const pbrShaderData: spec.ShaderData = {
-      id: PBRShaderGUID,
-      name: 'PBR Shader',
-      dataType: spec.DataType.Shader,
-      fragment: pbrShaderCode.fragmentShaderCode,
-      vertex: pbrShaderCode.vertexShaderCode,
-    };
     const unlitShaderData: spec.ShaderData = {
       id: UnlitShaderGUID,
       name: 'Unlit Shader',

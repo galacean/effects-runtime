@@ -413,10 +413,14 @@ export class ModelLightComponent extends Behaviour {
   }
 
   override onEnable (): void {
+    getSceneManager(this)?.addItem(this.content);
+    this.setVisible(true);
     this.updateArrowColor();
   }
 
   override onDisable (): void {
+    getSceneManager(this)?.removeItem(this.content);
+    this.setVisible(false);
     this.updateArrowColor();
   }
 
@@ -449,13 +453,9 @@ export class ModelLightComponent extends Behaviour {
     this.updateVisualization();
   }
 
-  /** 组件开始时创建运行时对象并添加到场景管理器。 */
+  /** 组件首次启用前创建运行时灯光。 */
   override onStart (): void {
     this.createContent();
-    const scene = getSceneManager(this);
-
-    scene?.addItem(this.content);
-    this.setVisible(true);
   }
 
   /**
@@ -475,10 +475,7 @@ export class ModelLightComponent extends Behaviour {
     this.arrow?.dispose();
     this.billboard = undefined;
     this.arrow = undefined;
-    if (this.content) {
-      getSceneManager(this)?.removeItem(this.content);
-      this.content.dispose();
-    }
+    this.content?.dispose();
   }
 
   /**
@@ -489,6 +486,7 @@ export class ModelLightComponent extends Behaviour {
     super.fromData(data);
 
     this.data = data;
+    this.content?.setProperties(data);
     this.updateVisualization();
   }
 

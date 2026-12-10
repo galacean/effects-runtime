@@ -260,7 +260,9 @@ export class InspectorPanel extends EditorWindow {
       const group = this.sheet!.section('Properties', propertyLabel(object.constructor.name), true, inspectedObjectIcon(object));
 
       if (object instanceof Component) { group.boolean('Enabled', propertyBinding(object, 'enabled')); }
-      this.defaultEditor.target = object; this.defaultEditor.build(group);
+      const editor = resolveDetailsCustomization(object.constructor) ?? this.defaultEditor;
+
+      editor.target = object; editor.build(group);
     }
   }
 }

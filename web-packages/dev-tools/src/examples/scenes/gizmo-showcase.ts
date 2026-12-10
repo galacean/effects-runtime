@@ -1,5 +1,5 @@
 import { generateGUID, spec } from '@galacean/effects';
-import { createSceneItemData } from '../../features/scene/factories/scene-item-factory';
+import { createSceneItemData, type SceneItemOptions } from '../../features/scene/factories/scene-item-factory';
 
 /** Scene components for inspecting editor markers, directions and selected bounds. */
 export function addGizmoShowcase (scene: spec.JSONScene): void {
@@ -14,8 +14,8 @@ export function addGizmoShowcase (scene: spec.JSONScene): void {
 
   scene.items.push(root);
   composition.children!.push({ id: root.id });
-  const add = (name: string, type: spec.ItemType, position: spec.vec3, rotation: spec.vec3 = [0, 0, 0]) => {
-    const { item, objects } = createSceneItemData({ type, label: name }, composition.duration);
+  const add = (entry: SceneItemOptions, position: spec.vec3, rotation: spec.vec3 = [0, 0, 0]) => {
+    const { item, objects } = createSceneItemData(entry, composition.duration);
 
     item.parentId = root.id;
     item.transform.position = { x: position[0], y: position[1], z: position[2] };
@@ -27,7 +27,7 @@ export function addGizmoShowcase (scene: spec.JSONScene): void {
     return objects[0];
   };
   const light = (name: string, position: spec.vec3, rotation: spec.vec3, data: Omit<spec.ModelLightComponentData, 'id' | 'dataType' | 'item'>) => {
-    Object.assign(add(name, spec.ItemType.light, position, rotation), data);
+    Object.assign(add({ label: name, type: spec.ItemType.light, lightType: data.lightType }, position, rotation), data);
   };
 
   // Two rows of markers sit behind the material samples, with space for direction and frustum previews.
@@ -45,13 +45,13 @@ export function addGizmoShowcase (scene: spec.JSONScene): void {
     lightType: spec.LightType.ambient, color: { r: 0.6, g: 0.75, b: 1, a: 1 }, intensity: 0.05,
   });
   // Authored cameras remain disabled so they do not take over the scene view.
-  const camera = add('Scene Camera', spec.ItemType.camera, [8, 8, -9], [-35, -60, 0]);
+  const camera = add({ label: 'Scene Camera', type: spec.ItemType.camera }, [8, 8, -9], [-35, -60, 0]);
 
   camera.options.fov = 35;
-  add('Skybox', spec.ItemType.skybox, [-6, 4.5, -9]);
-  add('Post Process Volume', spec.ItemType.postProcessVolume, [-2, 4.5, -9]);
-  add('Audio Source', spec.ItemType.audio, [2, 4.5, -9]);
-  add('Particle System', spec.ItemType.particle, [6, 4.5, -9]);
+  add({ label: 'Skybox', type: spec.ItemType.skybox }, [-6, 4.5, -9]);
+  add({ label: 'Post Process Volume', type: spec.ItemType.postProcessVolume }, [-2, 4.5, -9]);
+  add({ label: 'Audio Source', type: spec.ItemType.audio }, [2, 4.5, -9]);
+  add({ label: 'Particle System', type: spec.ItemType.particle }, [6, 4.5, -9]);
 
   const rows = [
     { names: ['Directional', 'Point', 'Spot', 'Ambient', 'Camera'], startX: -8, y: 7 },
@@ -60,7 +60,7 @@ export function addGizmoShowcase (scene: spec.JSONScene): void {
 
   for (const row of rows) {
     row.names.forEach((name, index) => {
-      const label = add(name, spec.ItemType.text, [row.startX + index * 4, row.y, -9], [20, 0, 0]);
+      const label = add({ label: name, type: spec.ItemType.text }, [row.startX + index * 4, row.y, -9], [20, 0, 0]);
 
       label.options.fontSize = 32;
       label.options.lineHeight = 40;

@@ -1,3 +1,4 @@
+import { spec } from '@galacean/effects';
 import { StandardShader } from '../runtime/shader-libs/standard-shader';
 import type { PShaderContext, PShaderResults } from '../runtime/shader';
 import { PMaterialType } from '../runtime';
@@ -10,6 +11,13 @@ export function fetchPBRShaderCode (): PShaderResults {
     vertexShaderCode,
     fragmentShaderCode,
   };
+}
+
+export function getPBRShaderData (): spec.ShaderData {
+  const { vertexShaderCode, fragmentShaderCode } = fetchPBRShaderCode();
+
+  return { id: spec.BuiltinObjectGUID.PBRShader, name: 'PBR Shader', dataType: spec.DataType.Shader,
+    vertex: vertexShaderCode, fragment: fragmentShaderCode };
 }
 
 export function fetchUnlitShaderCode (): PShaderResults {

@@ -530,6 +530,15 @@ export class PMaterialPBR extends PMaterialBase {
     this.alphaClip = material.getFloat('AlphaClip') === 1;
     this.alphaCutoff = material.getFloat('_AlphaCutoff') ?? 0;
     this.renderFace = material.stringTags['RenderFace'] as spec.RenderFace ?? spec.RenderFace.Front;
+
+    material.setColor('_BaseColorFactor', this.baseColorFactor);
+    material.setFloat('_MetallicFactor', this.metallicFactor);
+    material.setFloat('_RoughnessFactor', this.roughnessFactor);
+    material.setFloat('_NormalScale', this.normalTextureScale);
+    material.setFloat('_OcclusionStrength', this.occlusionTextureStrength);
+    material.setColor('_EmissiveFactor', this.emissiveFactor);
+    material.setFloat('_EmissiveIntensity', this.emissiveIntensity);
+    material.setFloat('_AlphaCutoff', this.alphaCutoff);
   }
 
   /**

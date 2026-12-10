@@ -190,9 +190,9 @@ export class PSceneManager {
    */
   renderedMeshSet: TwoStatesSet<Mesh>;
   /**
-   * 最多灯光数目
+   * 同时参与模型光照的最大灯光数目
    */
-  maxLightCount = 16;
+  readonly maxLightCount = 8;
   /**
    * 最大骨骼数目
    */
@@ -238,7 +238,6 @@ export class PSceneManager {
     this.sceneCache = opts.sceneCache;
     this.enableDynamicSort = opts.enableDynamicSort === true;
     this.renderSkybox = opts.renderSkybox;
-    this.maxLightCount = opts.lightItemCount;
     this.maxJointCount = opts.maxJointCount;
     this.activeCamera.width = this.renderer.getWidth();
     this.activeCamera.height = this.renderer.getHeight();
@@ -247,8 +246,8 @@ export class PSceneManager {
     this.brdfLUT = this.sceneCache.getBrdfLutTexture();
     this.initGlobalState(opts);
 
-    if (this.maxLightCount > 8) {
-      console.warn(`Too many light items: ${this.maxLightCount} light(s).`);
+    if (opts.lightItemCount > this.maxLightCount) {
+      console.warn(`Scene has ${opts.lightItemCount} light items. Up to ${this.maxLightCount} can affect model lighting at once.`);
     }
   }
 
@@ -561,10 +560,10 @@ export class PSceneManager {
   }
 
   /**
-   * 获取着色器灯光数目，最小是 10
+   * 获取参与着色的灯光数目
    */
   get shaderLightCount (): number {
-    return Math.min(10, this.lightManager.lightCount);
+    return Math.min(this.maxLightCount, this.lightCount);
   }
 }
 

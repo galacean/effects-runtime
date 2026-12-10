@@ -16,7 +16,7 @@ export class PLight extends PEntity {
   /**
    * 方向，仅用于方向光和聚光灯
    */
-  direction: Vector3 = new Vector3(0, 0, 1);
+  direction: Vector3 = new Vector3(0, 0, -1);
   /**
    * 范围，仅用于点光源和聚光灯
    */
@@ -59,20 +59,19 @@ export class PLight extends PEntity {
     this.type = PObjectType.light;
     this.visible = false;
     this.owner = owner;
-    this.direction = new Vector3(0, 0, -1);
+    this.setProperties(data);
+    this.update();
+  }
+
+  setProperties (data: ModelLightComponentData): void {
+    const { color } = data;
+
+    this.color.set(color.r, color.g, color.b);
+    this.intensity = data.intensity;
+    this.followCamera = data.followCamera ?? false;
     this.range = 0;
     this.outerConeAngle = 0;
     this.innerConeAngle = 0;
-    //
-    const { color } = data;
-
-    this.color = new Vector3(
-      color.r,
-      color.g,
-      color.b,
-    );
-    this.intensity = data.intensity;
-    this.followCamera = data.followCamera ?? false;
     if (data.lightType === spec.LightType.point) {
       this.lightType = PLightType.point;
       this.range = data.range ?? -1;
@@ -86,7 +85,6 @@ export class PLight extends PEntity {
     } else {
       this.lightType = PLightType.ambient;
     }
-    this.update();
   }
 
   /**

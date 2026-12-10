@@ -1,7 +1,22 @@
 import { generateGUID, spec } from '@galacean/effects';
+import { PrimitiveType, createPrimitiveGeometryProps, type PrimitiveGeometryOptions } from '@galacean/effects-plugin-editor-gizmo';
+import { getGeometryDataFromPropsList } from '@galacean/effects-plugin-model';
 import { defaultSkyboxOptions } from './default-skybox';
 
-export interface SceneItemOptions { type: spec.ItemType, label: string }
+export type SceneItemOptions = { label: string } & (
+  | { type: spec.ItemType.mesh, primitive: PrimitiveType }
+  | { type: spec.ItemType.light, lightType: spec.LightType }
+  | { type: Exclude<spec.ItemType, spec.ItemType.mesh | spec.ItemType.light> }
+);
+
+const primitiveSizes: Record<PrimitiveType, PrimitiveGeometryOptions> = {
+  [PrimitiveType.Box]: { width: 1, height: 1, depth: 1 },
+  [PrimitiveType.Sphere]: { radius: 0.5, widthSegments: 32, heightSegments: 16 },
+  [PrimitiveType.Cylinder]: { radius: 0.5, height: 1, radialSegments: 32 },
+  [PrimitiveType.Cone]: { radius: 0.5, height: 1, radialSegments: 32 },
+  [PrimitiveType.Plane]: { width: 1, height: 1 },
+  [PrimitiveType.Torus]: { radius: 0.375, tube: 0.125, radialSegments: 16, tubularSegments: 48 },
+};
 
 type Data = spec.EffectsObjectData & Record<string, any>;
 
@@ -15,6 +30,7 @@ export function createSceneItemData (entry: SceneItemOptions, duration: number):
     return { id: result.id };
   };
   const components: { id: string }[] = [];
+  const position = { x: 0, y: 0, z: 0 };
   const renderer = { renderMode: spec.RenderMode.MESH, anchor: [0.5, 0.5] };
   const interaction = { options: { type: spec.InteractType.CLICK, behavior: spec.InteractBehavior.NONE } };
   const typography = { text: entry.label, fontFamily: 'sans-serif', fontSize: 40,
@@ -40,17 +56,38 @@ export function createSceneItemData (entry: SceneItemOptions, duration: number):
     emission: { rateOverTime: 10, bursts: [] }, positionOverLifetime: { startSpeed: 0.5 },
     renderer: { renderMode: spec.RenderMode.BILLBOARD, anchor: [0, 0] } }));
   } else if (entry.type === spec.ItemType.camera) {
+    position.z = 8;
     components.push(component(spec.DataType.CameraController, { enabled: false, options: { fov: 60, near: 0.1, far: 100, clipMode: spec.CameraClipMode.portrait } }));
   } else if (entry.type === spec.ItemType.light) {
-    components.push(component(spec.DataType.LightComponent, { lightType: spec.LightType.point, color: { r: 1, g: 1, b: 1 }, intensity: 1, range: 10 }));
-  } else if (entry.type === spec.ItemType.mesh) {
-    const geometry = createMeshGeometry(), material = { id: generateGUID(), name: 'Mesh Material', dataType: spec.DataType.Material,
-      shader: { id: spec.BuiltinObjectGUID.UnlitShader }, stringTags: { RenderType: spec.RenderType.Opaque, RenderFace: spec.RenderFace.Front },
-      macros: [], ints: {}, floats: { ZWrite: 1, ZTest: 1 }, vector4s: {}, colors: { _BaseColorFactor: { r: 1, g: 1, b: 1, a: 1 } }, textures: {} };
+    const { lightType } = entry;
+    const light: Omit<spec.ModelLightComponentData, 'id' | 'dataType' | 'item'> = {
+      lightType, color: { r: 1, g: 1, b: 1, a: 1 }, intensity: 1,
+    };
 
+    if (lightType === spec.LightType.point || lightType === spec.LightType.spot) {
+      light.range = 10;
+      position.z = 2;
+    }
+    if (lightType === spec.LightType.spot) {
+      light.innerConeAngle = Math.PI / 12;
+      light.outerConeAngle = Math.PI / 6;
+    }
+    components.push(component(spec.DataType.LightComponent, light));
+  } else if (entry.type === spec.ItemType.mesh) {
+    const props = createPrimitiveGeometryProps(entry.primitive, primitiveSizes[entry.primitive]);
+    const geometry = getGeometryDataFromPropsList([props])!;
+    const material: spec.MaterialData = {
+      id: generateGUID(), name: entry.label + ' Material', dataType: spec.DataType.Material,
+      shader: { id: spec.BuiltinObjectGUID.PBRShader },
+      stringTags: { RenderType: spec.RenderType.Opaque, RenderFace: entry.primitive === PrimitiveType.Plane ? spec.RenderFace.Both : spec.RenderFace.Front },
+      macros: [], ints: {}, floats: { ZWrite: 1, ZTest: 1, _MetallicFactor: 0, _RoughnessFactor: 0.65 },
+      vector4s: {}, colors: { _BaseColorFactor: { r: 0.8, g: 0.8, b: 0.8, a: 1 } }, textures: {},
+    };
+
+    geometry.name = entry.label + ' Geometry';
+    geometry.subMeshes[0].vertexCount = geometry.vertexData.vertexCount;
     objects.push(geometry, material);
-    components.push(component(spec.DataType.MeshComponent, { geometry: { id: geometry.id }, materials: [{ id: material.id }],
-      interaction: { type: spec.ModelBoundingType.box, center: [0, 0, 0], size: [1, 1, 1] } }));
+    components.push(component(spec.DataType.MeshComponent, { geometry: { id: geometry.id }, materials: [{ id: material.id }] }));
   } else if (entry.type === spec.ItemType.skybox) {
     components.push(component(spec.DataType.SkyboxComponent, defaultSkyboxOptions));
   } else if (entry.type === spec.ItemType.interact) {
@@ -72,19 +109,6 @@ export function createSceneItemData (entry: SceneItemOptions, duration: number):
   return { objects, item: { id, dataType: spec.DataType.VFXItemData, name: entry.label, type: entry.type,
     ...(entry.type === spec.ItemType.interact ? { content: interaction } : {}),
     duration: Math.max(0.001, duration), delay: 0, endBehavior: spec.EndBehavior.freeze, visible: true,
-    components, children: [], transform: { position: { x: 0, y: 0, z: entry.type === spec.ItemType.camera ? 8 : 0 },
+    components, children: [], transform: { position,
       eulerHint: { x: 0, y: 0, z: 0 }, scale: { x: 1, y: 1, z: 1 }, size: { x: text ? 4 : 1, y: 1 }, anchor: { x: 0, y: 0 } } } };
-}
-
-function createMeshGeometry (): Data {
-  const positions = new Float32Array([-.5, -.5, -.5, .5, -.5, -.5, .5, .5, -.5, -.5, .5, -.5, -.5, -.5, .5, .5, -.5, .5, .5, .5, .5, -.5, .5, .5]);
-  const indices = new Uint16Array([4, 5, 6, 4, 6, 7, 1, 0, 3, 1, 3, 2, 0, 4, 7, 0, 7, 3, 5, 1, 2, 5, 2, 6, 3, 7, 6, 3, 6, 2, 0, 1, 5, 0, 5, 4]);
-  const bytes = new Uint8Array(positions.byteLength + indices.byteLength);
-
-  bytes.set(new Uint8Array(positions.buffer)); bytes.set(new Uint8Array(indices.buffer), positions.byteLength);
-
-  return { id: generateGUID(), name: 'Mesh Geometry', dataType: spec.DataType.Geometry, mode: spec.GeometryType.TRIANGLES,
-    vertexData: { vertexCount: positions.length / 3, channels: [{ semantic: spec.VertexBufferSemantic.Position, offset: 0, format: spec.VertexFormatType.Float32, dimension: 3 }] },
-    indexFormat: spec.IndexFormatType.UInt16, indexOffset: positions.byteLength, subMeshes: [{ offset: 0, vertexCount: positions.length / 3, indexCount: indices.length }],
-    buffer: btoa(String.fromCharCode(...bytes)) };
 }
