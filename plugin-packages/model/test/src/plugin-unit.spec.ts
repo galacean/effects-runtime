@@ -1,11 +1,10 @@
 /* eslint-disable padding-line-between-statements */
-import type { Geometry, VertexBuffer, SphericalPolynomial } from '@galacean/effects';
-import { AssetManager, Player, Texture, spec, math, Engine, Material, SceneLoader, TextureSourceType } from '@galacean/effects';
-import type { ModelLightComponent, ModelSkyboxComponent } from '@galacean/effects-plugin-model';
+import type { VertexBuffer, SphericalPolynomial } from '@galacean/effects';
+import { AssetManager, Camera, Composition, Player, Texture, spec, math, Engine, Material, SceneLoader, TextureSourceType, VFXItem } from '@galacean/effects';
 import {
-  PEntity, PObject, PLightType, PMaterialType, PObjectType, PTransform, PCamera, PLight,
-  PSkybox, PLightManager, PMaterialPBR, PMaterialUnlit, RayBoxTesting,
-  RayTriangleTesting, JSONConverter, AnimationComponent, ModelMeshComponent,
+  PMaterialType, PTransform, LightComponent,
+  SkyboxComponent, PSceneManager, PMaterialPBR, PMaterialUnlit, RayBoxTesting,
+  RayTriangleTesting, JSONConverter, AnimationComponent, MeshComponent, CompositionCache, getSceneManager,
 } from '@galacean/effects-plugin-model';
 import { LoaderImplEx } from '../../src/helper';
 import { generateComposition } from './utilities';
@@ -21,9 +20,6 @@ function getVertexBufferLayout (kind: string, buffer: VertexBuffer) {
     type: buffer.type,
   };
 }
-
-class CustomPObject extends PObject { }
-class CustomPEntity extends PEntity { }
 
 describe('渲染插件单测', function () {
   this.timeout(60 * 1000);
@@ -165,151 +161,71 @@ describe('渲染插件单测', function () {
     }
   });
 
-  it('Object 和 Entity 测试', () => {
-    const object = new CustomPObject();
-    expect(object.isValid()).to.eql(false);
-    object.type = PObjectType.light;
-    expect(object.isValid()).to.eql(true);
-    object.type = PObjectType.none;
-    expect(object.isValid()).to.eql(false);
-    //
-    const entity = new CustomPEntity();
-    expect(entity.visible).to.eql(false);
-    entity.visible = true;
-    expect(entity.visible).to.eql(false);
-    entity.type = PObjectType.camera;
-    expect(entity.visible).to.eql(true);
-    expect(entity.deleted).to.eql(false);
-    entity.onVisibleChanged(false);
-    expect(entity.visible).to.eql(false);
-    expect(entity.deleted).to.eql(false);
-  });
-
   it('Light 测试', () => {
-    const light1 = new PLight('light1', {
-      id: '1',
-      dataType: spec.DataType.LightComponent,
-      lightType: spec.LightType.point,
-      item: { id: '1' },
-      color: {
-        r: 253 / 255,
-        g: 127 / 255,
-        b: 169 / 255,
-        a: 1,
-      },
-      intensity: 123,
-      range: 67.9,
-    }, {
-      transform: {
-        position: [123, 456, 789],
-        rotation: [9.8, 7.654, 3.21],
-        scale: [3.4, 5.7, 6.9],
-      },
-    } as unknown as ModelLightComponent);
+    const engine = player.renderer.engine;
+    const createLight = (name: string, data: Omit<spec.ModelLightComponentData, 'id' | 'dataType' | 'item'>, transform: spec.BaseItemTransform) => {
+      const item = new VFXItem(engine);
 
-    expect(light1.type).to.eql(PObjectType.light);
-    expect(light1.lightType).to.eql(PLightType.point);
-    expect(light1.name).to.eql('light1');
-    expect(light1.visible).to.eql(false);
-    expect(light1.transform.getPosition().toArray()).to.eql([123, 456, 789]);
-    light1.transform.getRotation().toArray().forEach((v, index) => {
+      item.name = name;
+      item.transform.setTransform(transform);
+      const light = item.addComponent(LightComponent);
+
+      light.fromData({ ...data, id: light.getInstanceId(), dataType: spec.DataType.LightComponent, item: { id: item.getInstanceId() } });
+
+      return light;
+    };
+    const light1 = createLight('light1', {
+      lightType: spec.LightType.point, color: { r: 253 / 255, g: 127 / 255, b: 169 / 255, a: 1 }, intensity: 123, range: 67.9,
+    }, { position: [123, 456, 789], rotation: [9.8, 7.654, 3.21], scale: [3.4, 5.7, 6.9] });
+    expect(light1.lightType).to.eql(spec.LightType.point);
+    expect(light1.item.name).to.eql('light1');
+    expect(light1.getVisible()).to.eql(false);
+    expect(light1.getWorldPosition().toArray()).to.eql([123, 456, 789]);
+    light1.transform.getQuaternion().toArray().forEach((v, index) => {
       expect(v).closeTo([0.0833304226398468, 0.06886117160320282, 0.02214544080197811, 0.9938932657241821][index], 1e-6);
     });
-    light1.transform.getScale().toArray().forEach((v, index) => {
-      expect(v).closeTo([3.4, 5.7, 6.9][index], 1e-6);
-    });
-    light1.color.toArray().forEach((v, index) => {
-      expect(v).closeTo([253, 127, 169, 255][index] / 255.0, 1e-6);
-    });
+    expect(light1.transform.scale.toArray()).to.eql([3.4, 5.7, 6.9]);
+    expect(light1.color.toArray()).to.eql([253 / 255, 127 / 255, 169 / 255, 1]);
     expect(light1.intensity).to.eql(123);
     expect(light1.range).to.eql(67.9);
-    const light2 = new PLight('light2', {
-      id: '2',
-      item: { id: '1' },
-      dataType: spec.DataType.LightComponent,
-      lightType: spec.LightType.spot,
-      color: {
-        r: 0 / 255,
-        g: 1.0,
-        b: 163 / 255,
-        a: 135 / 255,
-      },
-      intensity: 997,
-      range: 1007.3,
-      innerConeAngle: 35.8,
-      outerConeAngle: 49.6,
-    }, {
-      transform: {
-        position: [222, 333, 444],
-        rotation: [0, 0, 0],
-        scale: [5.6, 8.9, 10.2],
-      },
-    } as any as ModelLightComponent);
-    expect(light2.type).to.eql(PObjectType.light);
-    expect(light2.lightType).to.eql(PLightType.spot);
-    expect(light2.name).to.eql('light2');
-    expect(light2.visible).to.eql(false);
-    expect(light2.transform.getPosition().toArray()).to.eql([222, 333, 444]);
-    expect(light2.transform.getRotation()).to.eql(new Quaternion(0, 0, 0, 1));
-    light2.transform.getScale().toArray().forEach((v, index) => {
-      expect(v).closeTo([5.6, 8.9, 10.2][index], 1e-6);
-    });
-    light2.color.toArray().forEach((v, index) => {
-      expect(v).closeTo([0, 255, 163, 135][index] / 255.0, 1e-6);
-    });
+
+    const light2 = createLight('light2', {
+      lightType: spec.LightType.spot, color: { r: 0, g: 1, b: 163 / 255, a: 135 / 255 },
+      intensity: 997, range: 1007.3, innerConeAngle: 35.8, outerConeAngle: 49.6,
+    }, { position: [222, 333, 444], scale: [5.6, 8.9, 10.2] });
+    expect(light2.lightType).to.eql(spec.LightType.spot);
+    expect(light2.getWorldPosition().toArray()).to.eql([222, 333, 444]);
+    expect(light2.color.toArray()).to.eql([0, 1, 163 / 255, 135 / 255]);
     expect(light2.intensity).to.eql(997);
     expect(light2.range).to.eql(1007.3);
     expect(light2.innerConeAngle).to.eql(35.8);
     expect(light2.outerConeAngle).to.eql(49.6);
-    light2.getWorldDirection().toArray().forEach((v, index) => {
-      expect(v).closeTo([0, 0, -1][index], 1e-5);
-    });
-    const light3 = new PLight('light3', {
-      id: '3',
-      item: { id: '1' },
-      dataType: spec.DataType.LightComponent,
-      lightType: spec.LightType.directional,
-      color: {
-        r: 128 / 255,
-        g: 0,
-        b: 177 / 255,
-        a: 33 / 255,
-      },
-      intensity: 868,
-    }, {
-      transform: {
-        rotation: [12.3, 45.6, 78.9],
-      },
-    } as any as ModelLightComponent);
-    expect(light3.type).to.eql(PObjectType.light);
-    expect(light3.lightType).to.eql(PLightType.directional);
-    expect(light3.name).to.eql('light3');
-    expect(light3.visible).to.eql(false);
-    expect(light3.transform.getPosition().toArray()).to.eql([0, 0, 0]);
-    const directionRotation = Quaternion.fromEuler(new math.Euler(12.3, 45.6, 78.9));
-    expect(Math.abs(light3.transform.getRotation().dot(directionRotation))).closeTo(1, 1e-6);
-    light3.transform.getScale().toArray().forEach((v, index) => {
-      expect(v).closeTo([1, 1, 1][index], 1e-6);
-    });
-    light3.color.toArray().forEach((v, index) => {
-      expect(v).closeTo([128, 0, 177, 33][index] / 255.0, 1e-6);
-    });
+    expect(light2.getWorldDirection().toArray()).to.eql([0, 0, -1]);
+
+    const light3 = createLight('light3', {
+      lightType: spec.LightType.directional, color: { r: 128 / 255, g: 0, b: 177 / 255, a: 33 / 255 }, intensity: 868,
+    }, { rotation: [12.3, 45.6, 78.9] });
+    const rotation = Quaternion.fromEuler(new math.Euler(12.3, 45.6, 78.9));
+    expect(light3.lightType).to.eql(spec.LightType.directional);
+    expect(light3.color.toArray()).to.eql([128 / 255, 0, 177 / 255, 33 / 255]);
     expect(light3.intensity).to.eql(868);
-    expect(light3.getWorldDirection().distance(new Vector3(0, 0, -1).applyQuaternion(directionRotation))).closeTo(0, 1e-6);
-    //
-    const manager = new PLightManager();
+    expect(light3.getWorldDirection().distance(new Vector3(0, 0, -1).applyQuaternion(rotation))).closeTo(0, 1e-6);
+
+    const manager = new PSceneManager(engine);
     expect(manager.lightCount).to.eql(0);
-    expect(manager.lightList.length).to.eql(0);
-    expect(manager.insertLight(light3)).to.eql(light3);
-    expect(manager.insertLight(light2)).to.eql(light2);
-    expect(manager.insertLight(light1)).to.eql(light1);
+    manager.addLight(light3);
+    manager.addLight(light2);
+    manager.addLight(light1);
     expect(manager.lightList).to.eql([light3, light2, light1]);
-    manager.remove(light2);
-    manager.remove(light1);
+    manager.removeLight(light2);
+    manager.removeLight(light1);
     expect(manager.lightList).to.eql([light3]);
+    manager.dispose();
+    for (const light of [light1, light2, light3]) { light.item.dispose(); }
   });
 
   it('Camera 测试', () => {
+    const scene = new PSceneManager(player.renderer.engine);
     const params1 = {
       id: '1',
       item: { id: '1' },
@@ -319,30 +235,21 @@ describe('渲染插件单测', function () {
       fov: 35,
       clipMode: 0,
     };
-    const camera1 = new PCamera('camera1', 800, 600, params1);
-    camera1.transform.fromEffectsTransform({ position: [3.21, 6.54, 9.87], rotation: [-27, 69, 35] });
-    camera1.update();
-    expect(camera1.name).to.eql('camera1');
-    expect(camera1.type).to.eql(PObjectType.camera);
-    expect(camera1.width).to.eql(800);
-    expect(camera1.height).to.eql(600);
-    expect(camera1.farPlane).to.eql(996);
-    expect(camera1.nearPlane).to.eql(0.01);
-    expect(camera1.fov).to.eql(35);
-    expect(camera1.clipMode).to.eql(0);
-    expect(camera1.aspect).to.eql(2);
-    expect(camera1.isReversed()).to.eql(false);
-    camera1.position.toArray().forEach((v, i) => {
+    const camera1 = new Camera('camera1', { ...params1, position: [3.21, 6.54, 9.87], rotation: [-27, 69, 35] });
+    scene.tick(16, camera1);
+    expect(scene.sceneStates.camera).to.equal(camera1);
+    expect(scene.sceneStates.winSize.toArray()).to.eql([player.renderer.getWidth(), player.renderer.getHeight()]);
+    scene.sceneStates.cameraPosition.toArray().forEach((v, i) => {
       expect([3.21, 6.54, 9.87][i]).closeTo(v, 1e-6);
     });
-    camera1.scale.toArray().forEach((v, i) => {
+    camera1.transform.scale.toArray().forEach((v, i) => {
       expect([1, 1, 1][i]).closeTo(v, 1e-6);
     });
     const rotation1 = Quaternion.fromEuler(new math.Euler(-27, 69, 35));
-    expect(Math.abs(camera1.rotation.dot(rotation1))).closeTo(1, 1e-6);
+    expect(Math.abs(camera1.transform.getQuaternion().dot(rotation1))).closeTo(1, 1e-6);
     const world1 = new Matrix4().compose(new Vector3(3.21, 6.54, 9.87), rotation1, Vector3.ONE);
-    world1.premultiply(camera1.viewMatrix).elements.forEach((v, i) => expect(v).closeTo(i % 5 === 0 ? 1 : 0, 1e-6));
-    camera1.projectionMatrix.toArray().forEach((v, i) => {
+    world1.premultiply(scene.sceneStates.viewMatrix).elements.forEach((v, i) => expect(v).closeTo(i % 5 === 0 ? 1 : 0, 1e-6));
+    scene.sceneStates.projectionMatrix.toArray().forEach((v, i) => {
       expect([
         1.5857974290847778, 0, 0, 0,
         0, 3.1715948581695557, 0, 0,
@@ -359,30 +266,21 @@ describe('渲染插件单测', function () {
       fov: 48,
       clipMode: 1,
     };
-    const camera2 = new PCamera('camera2', 1080, 960, params2);
-    camera2.transform.fromEffectsTransform({ position: [13.5, 33.6, 56.2], rotation: [0, 45, 30] });
-    camera2.update();
-    expect(camera2.name).to.eql('camera2');
-    expect(camera2.type).to.eql(PObjectType.camera);
-    expect(camera2.width).to.eql(1080);
-    expect(camera2.height).to.eql(960);
-    expect(camera2.farPlane).to.eql(1007);
-    expect(camera2.nearPlane).to.eql(0.03);
-    expect(camera2.fov).to.eql(48);
-    expect(camera2.clipMode).to.eql(1);
-    expect(camera2.aspect).to.eql(1080 / 960);
-    expect(camera2.isReversed()).to.eql(true);
-    camera2.position.toArray().forEach((v, i) => {
+    const camera2 = new Camera('camera2', { ...params2, aspect: 1080 / 960, position: [13.5, 33.6, 56.2], rotation: [0, 45, 30] });
+    scene.tick(16, camera2);
+    expect(scene.sceneStates.camera).to.equal(camera2);
+    expect(scene.sceneStates.winSize.toArray()).to.eql([player.renderer.getWidth(), player.renderer.getHeight()]);
+    scene.sceneStates.cameraPosition.toArray().forEach((v, i) => {
       expect([13.5, 33.6, 56.2][i]).closeTo(v, 1e-5);
     });
-    camera2.scale.toArray().forEach((v, i) => {
+    camera2.transform.scale.toArray().forEach((v, i) => {
       expect([1, 1, 1][i]).closeTo(v, 1e-6);
     });
     const rotation2 = Quaternion.fromEuler(new math.Euler(0, 45, 30));
-    expect(Math.abs(camera2.rotation.dot(rotation2))).closeTo(1, 1e-6);
+    expect(Math.abs(camera2.transform.getQuaternion().dot(rotation2))).closeTo(1, 1e-6);
     const world2 = new Matrix4().compose(new Vector3(13.5, 33.6, 56.2), rotation2, Vector3.ONE);
-    world2.premultiply(camera2.viewMatrix).elements.forEach((v, i) => expect(v).closeTo(i % 5 === 0 ? 1 : 0, 1e-5));
-    camera2.projectionMatrix.toArray().forEach((v, i) => {
+    world2.premultiply(scene.sceneStates.viewMatrix).elements.forEach((v, i) => expect(v).closeTo(i % 5 === 0 ? 1 : 0, 1e-5));
+    scene.sceneStates.projectionMatrix.toArray().forEach((v, i) => {
       expect([
         2.2460367679595947, 0, 0, 0,
         0, 2.5267913341522217, 0, 0,
@@ -390,6 +288,16 @@ describe('渲染插件单测', function () {
         0, 0, -0.060001786798238754, 0,
       ][i]).closeTo(v, 1e-6);
     });
+    const parent = new VFXItem(player.renderer.engine);
+    parent.transform.setPosition(2, 3, 4);
+    camera2.transform.parentTransform = parent.transform;
+    camera2.setViewportMatrix(Matrix4.fromScale(0.5, 0.75, 1));
+    scene.tick(16, camera2);
+    expect(scene.sceneStates.inverseViewMatrix.toArray()).to.eql(camera2.getInverseViewMatrix().toArray());
+    expect(scene.sceneStates.viewProjectionMatrix.toArray()).to.eql(camera2.getViewProjectionMatrix().toArray());
+    expect(scene.sceneStates.cameraPosition.toArray()).to.eql(camera2.worldPosition.toArray());
+    parent.dispose();
+    scene.dispose();
   });
 
   it('Material 测试', () => {
@@ -505,7 +413,7 @@ describe('渲染插件单测', function () {
     const glMat1 = Material.create(engine);
     glMat1.fromData(materialData1);
     mat1.create(glMat1);
-    expect(mat1.type).to.eql(PObjectType.material);
+    expect(mat1.isValid()).to.eql(true);
     expect(mat1.materialType).to.eql(PMaterialType.pbr);
     expect(mat1.renderType).to.eql(spec.RenderType.Opaque);
     expect(mat1.baseColorTexture).to.eql(baseColorTexture1);
@@ -619,7 +527,7 @@ describe('渲染插件单测', function () {
     const glMat2 = Material.create(engine);
     glMat2.fromData(materialData2);
     mat2.create(glMat2);
-    expect(mat2.type).to.eql(PObjectType.material);
+    expect(mat2.isValid()).to.eql(true);
     expect(mat2.materialType).to.eql(PMaterialType.unlit);
     expect(mat2.baseColorTexture).to.eql(baseColorTexture2);
     mat2.baseColorFactor.toArray().forEach((v, i) => {
@@ -635,7 +543,7 @@ describe('渲染插件单测', function () {
     engine.dispose();
   });
 
-  it('Skybox 测试', () => {
+  it('Skybox 测试', async () => {
     const canvas = document.createElement('canvas');
     const engine = new Engine(canvas);
     const sphericalPolynomial: SphericalPolynomial = {
@@ -649,10 +557,12 @@ describe('渲染插件单测', function () {
       cube: [face, face, face, face, face, face],
       environment: { sphericalPolynomial, lodGenerationScale: 0.8, lodGenerationOffset: 0 },
     });
-    const brdfLUTTexture = Texture.create(engine, { data: { data: new Uint8Array(), width: 2, height: 2 } });
+    const item = new VFXItem(engine);
+    item.name = 'skybox1';
+    item.renderOrder = 123;
     const options = {
       id: '003',
-      item: { id: '1' },
+      item: { id: item.getInstanceId() },
       name: 'skybox1',
       dataType: spec.DataType.SkyboxComponent,
       renderable: true,
@@ -660,17 +570,33 @@ describe('渲染插件单测', function () {
       reflectionsIntensity: 1.23,
       environmentTexture,
     };
-    const skybox = new PSkybox('skybox1', options, { item: { renderOrder: 123 } } as unknown as ModelSkyboxComponent);
-    skybox.setup(brdfLUTTexture);
-    expect(skybox.type).to.eql(PObjectType.skybox);
+    const skybox = item.addComponent(SkyboxComponent);
+    skybox.fromData(options);
+    await CompositionCache.loadStaticResources();
+    const composition = new Composition(engine);
+    composition.addItem(item);
+    composition.play();
+    engine.mainLoop(0);
+    const scene = getSceneManager(skybox)!;
+    expect(scene.sceneStates.skybox).to.equal(skybox);
     expect(skybox.priority).to.eql(123);
-    expect(skybox.name).to.eql('skybox1');
+    expect(skybox.item.name).to.eql('skybox1');
     expect(skybox.intensity).to.eql(3.45);
     expect(skybox.reflectionsIntensity).to.eql(1.23);
-    expect(skybox.sphericalPolynomial).to.eql(sphericalPolynomial);
+    expect(skybox.environmentTexture?.environment?.sphericalPolynomial).to.eql(sphericalPolynomial);
     expect(skybox.environmentTexture).to.equal(environmentTexture);
-    expect(skybox.mipCount).to.eql(2);
+    expect(skybox.environmentTexture?.width).to.eql(2);
+    expect(skybox.available).to.equal(true);
+    const secondItem = new VFXItem(engine);
+    const second = secondItem.addComponent(SkyboxComponent);
+    second.fromData({ ...options, item: { id: secondItem.getInstanceId() }, renderable: false });
+    composition.addItem(secondItem);
+    expect(scene.sceneStates.skybox).to.equal(second);
+    expect(second.available).to.equal(true);
+    second.enabled = false;
+    expect(scene.sceneStates.skybox).to.equal(skybox);
 
+    composition.dispose();
     engine.dispose();
   });
 
@@ -927,10 +853,10 @@ describe('渲染插件单测', function () {
     });
     expect(itemList[22].type).to.eql('mesh');
     const itemMesh = SceneLoader.instantiateItem(itemList[22], engine, undefined, preparedScene);
-    const meshComp = itemMesh.getComponent(ModelMeshComponent);
-    const meshData = meshComp.data as spec.ModelMeshComponentData;
+    const meshComp = itemMesh.getComponent(MeshComponent);
+    const meshData = meshComp.data!;
     expect(meshData.name).to.eql('Cesium_Man');
-    const geometry = meshData.geometry as unknown as Geometry;
+    const geometry = meshData.geometry;
     expect(geometry.subMeshes.length).to.eql(1);
     expect(geometry.subMeshes[0].indexCount).to.eql(14016);
     expect(geometry.subMeshes[0].offset).to.eql(0);
@@ -1056,10 +982,10 @@ describe('渲染插件单测', function () {
       //
       expect(itemList[1].type).to.eql('mesh');
       const itemMesh = SceneLoader.instantiateItem(itemList[1], engine, undefined, preparedScene);
-      const meshComp = itemMesh.getComponent(ModelMeshComponent);
-      const meshData = meshComp.data as spec.ModelMeshComponentData;
+      const meshComp = itemMesh.getComponent(MeshComponent);
+      const meshData = meshComp.data!;
       expect(meshData.name).to.eql('WaterBottle');
-      const geometry2 = meshData.geometry as unknown as Geometry;
+      const geometry2 = meshData.geometry;
       expect(geometry2.subMeshes.length).to.eql(1);
       expect(geometry2.subMeshes[0].indexCount).to.eql(13530);
       expect(geometry2.subMeshes[0].offset).to.eql(0);
@@ -1133,8 +1059,7 @@ describe('渲染插件单测', function () {
     //
     const items = comp.items;
     expect(items.length).to.eql(25);
-    const treeItem = items[0];
-    expect(treeItem.name).to.eql('tree0');
+    const treeItem = comp.getItemByName('tree0')!;
     const treeWorldMatrix = treeItem.transform.getWorldMatrix();
     treeWorldMatrix.elements.forEach((v, i) => {
       expect([
@@ -1383,7 +1308,7 @@ describe('渲染插件单测', function () {
       expect(scale14_7.getElement(i)).closeTo(v, 1e-5);
     });
     //
-    const modelItem = items[1];
+    const modelItem = items.find(item => item.getComponent(MeshComponent))!;
     const worldMatrix = modelItem.transform.getWorldMatrix();
     [
       3.422854177870249e-8, -3.4228538225988814e-8, 0.9999998807907104, 0,
@@ -1393,10 +1318,9 @@ describe('渲染插件单测', function () {
     ].forEach((val, idx) => {
       expect(val).closeTo(worldMatrix.elements[idx], 1e-5);
     });
-    const modelComp = modelItem.getComponent(ModelMeshComponent);
+    const modelComp = modelItem.getComponent(MeshComponent);
     expect(modelComp.priority).to.eql(1);
-    const meshObj = modelComp.content;
-    const skin = meshObj.skin!;
+    const skin = modelComp.skin!;
     expect(skin.inverseBindMatrices.length).to.eql(19);
     [
       0.9971418380737305, -4.3711398944878965e-8, 0.07555299252271652, 0, 4.358646421565027e-8, 1, 3.3025269186026662e-9, 0, -0.07555299252271652,
@@ -1435,8 +1359,8 @@ describe('渲染插件单测', function () {
       expect(skin.inverseBindMatrices[17].elements[i]).closeTo(v, 1e-5);
     });
     //
-    expect(meshObj.subMeshes.length).to.eql(1);
-    const geometry = meshObj.subMeshes[0].getEffectsGeometry();
+    expect(modelComp.subMeshes.length).to.eql(1);
+    const geometry = modelComp.subMeshes[0].getEffectsGeometry();
     expect(geometry.getAttributeNames().length).to.eql(5);
     geometry.getAttributeNames().forEach((val, idx) => {
       expect(val).to.eql(['aJoints', 'aNormal', 'aPos', 'aUV', 'aWeights'][idx]);
@@ -1539,6 +1463,13 @@ describe('渲染插件单测', function () {
     expect(meshMaterial.getFloat('_MetallicFactor')).to.eql(0);
     expect(meshMaterial.getFloat('_RoughnessFactor')).to.eql(1);
     expect(meshMaterial.getFloat('_SpecularAA')).to.eql(0);
+    const scene = modelComp.sceneManager!;
+    const subMesh = modelComp.subMeshes[0];
+    modelComp.enabled = false;
+    expect(scene.meshList).not.to.include(modelComp);
+    modelComp.enabled = true;
+    expect(scene.meshList).to.include(modelComp);
+    expect(modelComp.subMeshes[0]).to.equal(subMesh);
     comp.dispose();
   });
 

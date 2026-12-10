@@ -1,6 +1,6 @@
 import type { Player } from '@galacean/effects';
 import { isObject } from '@galacean/effects';
-import { getPMeshList, getRendererGPUInfo } from '@galacean/effects-plugin-model';
+import { getMeshComponents, getRendererGPUInfo } from '@galacean/effects-plugin-model';
 import { createButton, createPlayer, disposePlayer, createSlider, loadJsonFromURL } from './utility';
 import { JSONConverter } from '@galacean/effects-plugin-model';
 
@@ -151,7 +151,7 @@ function addRealTimeTicker () {
         //
         let skinHalfFloat = false;
         let skinTextureMode = false;
-        const meshList = getPMeshList(player);
+        const meshList = getMeshComponents(player);
 
         meshList.forEach(mesh => {
           if (mesh.skin?.textureDataMode) {

@@ -9,7 +9,11 @@ import { DrawFrustumComponent } from '../../components/draw-frustum-component';
 
 @effectsClass(spec.DataType.CameraController)
 export class CameraController extends Component {
-  private options: spec.CameraControllerData['options'];
+  near = 0.1;
+  far = 100;
+  fov = 60;
+  clipMode?: spec.CameraClipMode;
+
   private billboard?: BillboardComponent;
   private frustum?: DrawFrustumComponent;
 
@@ -38,9 +42,9 @@ export class CameraController extends Component {
 
   private readonly updateDrawFrustum = (): void => {
     if (!this.frustum) { return; }
-    this.frustum.fov = this.options.fov;
+    this.frustum.fov = this.fov;
     this.frustum.aspect = this.item.composition!.camera.aspect;
-    this.frustum.clipMode = this.options.clipMode ?? spec.CameraClipMode.landscape;
+    this.frustum.clipMode = this.clipMode ?? spec.CameraClipMode.landscape;
     this.frustum.localMatrix.compose(this.transform.position, this.transform.getQuaternion(), Vector3.ONE);
   };
 
@@ -56,10 +60,10 @@ export class CameraController extends Component {
     if (this.item.composition && this.item.transform.getValid()) {
       const camera = this.item.composition.camera;
 
-      camera.near = this.options.near;
-      camera.far = this.options.far;
-      camera.fov = this.options.fov;
-      camera.clipMode = this.options.clipMode;
+      camera.near = this.near;
+      camera.far = this.far;
+      camera.fov = this.fov;
+      camera.clipMode = this.clipMode;
 
       camera.transform.parentTransform = this.transform.parentTransform;
       camera.position = this.transform.position;
@@ -70,7 +74,10 @@ export class CameraController extends Component {
   override fromData (data: spec.CameraControllerData): void {
     super.fromData(data);
 
-    this.options = data.options;
+    this.near = data.options.near;
+    this.far = data.options.far;
+    this.fov = data.options.fov;
+    this.clipMode = data.options.clipMode;
     this.updateDrawFrustum();
   }
 }

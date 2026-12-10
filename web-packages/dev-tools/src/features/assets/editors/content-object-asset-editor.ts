@@ -13,6 +13,7 @@ import { assetLibrary as library } from '../asset-library';
 import type { AssetObject, AssetObjectData } from '../model/asset-types';
 import { isObjectAsset } from '../model/asset-types';
 import { validateObjectAsset } from '../model/object-asset-data';
+import { updatePBRMaterialMacros } from '../model/pbr-material';
 import { AssetThumbnailCache } from '../preview/asset-thumbnail-cache';
 import { spriteRegionPreview } from '../preview/sprite-thumbnail';
 import { materialPreviews } from '../preview/material-preview';
@@ -23,6 +24,8 @@ import { ContentAssetPicker } from '../ui/content-asset-picker';
 import { ASSET_PRESENTATION } from '../ui/asset-presentation';
 import { revealContentAsset, setFocusedAssetSave } from './asset-editor-registry';
 import { materialProperties } from './material-details';
+import { buildMaterialInputs, buildPBRMaterialPanel, buildRenderOptions } from './material-parameters';
+import type { MaterialFields } from './material-parameters';
 import { AssetEditorLayout } from './asset-editor-layout';
 
 export class ContentObjectAssetEditor extends EditorWindow {
@@ -103,7 +106,7 @@ export class ContentObjectAssetEditor extends EditorWindow {
   }
   private async loadShaderProperties (): Promise<void> {
     this.shaderProperties = undefined;
-    if (this.draft?.kind !== 'material') { return; }
+    if (this.draft?.kind !== 'material' || this.data.shader.id === spec.BuiltinObjectGUID.PBRShader) { return; }
     const id = this.data.shader.id, generation = this.generation;
     const owned = this.draft.objects.find(object => object.id === id);
     const payload = owned ? undefined : await library.storage.payload(id, this.project);
@@ -216,49 +219,55 @@ export class ContentObjectAssetEditor extends EditorWindow {
   private buildMaterial (): void {
     const sheet = this.layout.inspector, data = this.data, group = sheet.section('material', 'Material');
     const owned = this.draft!.objects.find(object => object.dataType === spec.DataType.Shader);
+    const material = data as spec.MaterialData;
+    const isPBR = material.shader.id === spec.BuiltinObjectGUID.PBRShader;
 
     group.add('Shader', engine => new ContentAssetPicker(engine, 'shader', {
-      read: () => owned?.id === data.shader.id ? undefined : data.shader.id,
+      read: () => isPBR || owned?.id === data.shader.id ? undefined : data.shader.id,
       write: id => {
         if (!id && !owned) { return; }
         data.shader = { id: id ?? owned!.id };
+        const nextPBR = data.shader.id === spec.BuiltinObjectGUID.PBRShader;
+
+        if (isPBR || nextPBR) { updatePBRMaterialMacros(material, nextPBR); }
         void this.loadShaderProperties().then(() => this.rebuild()).catch(error => this.showError(error));
       },
-    }, owned ? 'Default Sprite Shader' : 'Select Shader', !!owned));
-    const renderTypes = [spec.RenderType.Opaque, spec.RenderType.Transparent], faces = [spec.RenderFace.Front, spec.RenderFace.Back, spec.RenderFace.Both];
+    }, isPBR ? 'PBR Shader' : owned ? 'Default Sprite Shader' : 'Select Shader', !!owned));
+    const edit: MaterialFields['edit'] = update => {
+      update(material);
+      if (isPBR) { updatePBRMaterialMacros(material); }
+    };
+    const fields: MaterialFields = {
+      values: {
+        stringTags: material.stringTags,
+        getFloat: name => material.floats[name],
+        getInt: name => material.ints[name],
+        getColor: name => material.colors[name],
+        getVector4: name => material.vector4s[name] ?? math.Vector4.ZERO,
+        getTexture: name => material.textures[name]?.texture,
+      },
+      edit,
+      texture: (section, label, name) => section.add(label, engine => new ContentAssetPicker(engine, 'texture', {
+        read: () => {
+          const id = material.textures[name]?.texture.id;
 
-    group.choice('Surface Type', { read: () => Math.max(0, renderTypes.indexOf(data.stringTags.RenderType)), write: value => data.stringTags.RenderType = renderTypes[value] }, ['Opaque', 'Transparent']);
-    group.choice('Render Face', { read: () => Math.max(0, faces.indexOf(data.stringTags.RenderFace)), write: value => data.stringTags.RenderFace = faces[value] }, ['Front', 'Back', 'Both']);
-    const parameters = sheet.section('parameters', 'Parameters');
-
-    for (const property of materialProperties(this.shaderProperties, { floats: data.floats, colors: data.colors, vector4s: data.vector4s, textures: data.textures })) {
-      const { name, label, type } = property;
-
-      if (type === 'Color') {
-        parameters.color(label, { read: () => {
-          const c = data.colors[name] ?? { r: 1, g: 1, b: 1, a: 1 };
-
-          return new math.Color(c.r, c.g, c.b, c.a);
+          return !isPBR && id === spec.BuiltinObjectGUID.WhiteTexture ? undefined : id;
         },
-        write: value => data.colors[name] = { r: value.r, g: value.g, b: value.b, a: value.a } });
-      } else if (type === '2D') {
-        parameters.add(label, engine => new ContentAssetPicker(engine, 'texture', {
-          read: () => data.textures[name]?.texture?.id === spec.BuiltinObjectGUID.WhiteTexture ? undefined : data.textures[name]?.texture?.id,
-          write: id => data.textures[name] = { ...data.textures[name], texture: { id: id ?? spec.BuiltinObjectGUID.WhiteTexture } },
-        }, 'White'));
-      } else if (type === 'Float' || type === 'Int') {
-        const values = type === 'Int' ? data.ints : data.floats;
+        write: id => edit(data => {
+          if (isPBR && !id) {
+            delete data.textures[name];
+          } else {
+            data.textures[name] = { ...data.textures[name], texture: { id: id ?? spec.BuiltinObjectGUID.WhiteTexture } };
+          }
+        }),
+      }, isPBR ? 'None' : 'White')),
+    };
 
-        parameters.number(label, { read: () => values[name] ?? (Number(property.fallback) || 0), write: value => values[name] = type === 'Int' ? Math.round(value) : value },
-          { step: type === 'Int' ? 1 : .01, min: property.range?.[0], max: property.range?.[1] });
-      } else if (type === 'Vector') {
-        parameters.vector(label, { read: () => {
-          const v = data.vector4s[name] ?? { x: 0, y: 0, z: 0, w: 0 };
-
-          return [v.x, v.y, v.z, v.w];
-        },
-        write: ([x, y, z, w]) => data.vector4s[name] = { x, y, z, w } }, 4);
-      }
+    if (isPBR) {
+      buildPBRMaterialPanel(group, fields);
+    } else {
+      buildRenderOptions(group, fields, {});
+      buildMaterialInputs(sheet.section('parameters', 'Parameters'), materialProperties(this.shaderProperties, material), fields);
     }
   }
   private buildSprite (): void {

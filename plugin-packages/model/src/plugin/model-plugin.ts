@@ -1,14 +1,15 @@
-import type { Scene, SceneLoadOptions, Composition, Engine, Component } from '@galacean/effects';
+import type { Scene, SceneLoadOptions, Composition, Engine } from '@galacean/effects';
 import {
-  VFXItem, Plugin, spec, Behaviour, PLAYER_OPTIONS_ENV_EDITOR, effectsClass,
+  VFXItem, Plugin, spec, Component, PLAYER_OPTIONS_ENV_EDITOR, effectsClass,
   Geometry,
 } from '@galacean/effects';
 import {
-  CompositionCache, PTransform, PSceneManager, PCoordinate, PBRShaderGUID,
+  CompositionCache, PSceneManager,
   UnlitShaderGUID, DEG2RAD, Vector3,
 } from '../runtime';
-import { ModelLightComponent, ModelMeshComponent } from './model-item';
-import { fetchPBRShaderCode, fetchUnlitShaderCode, PluginHelper } from '../utility';
+import { LightComponent } from './light-component';
+import { MeshComponent } from './mesh-component';
+import { getPBRShaderData, fetchUnlitShaderCode, PluginHelper } from '../utility';
 import { SkyboxRendererFeature } from '../runtime/skybox-renderer-feature';
 
 /**
@@ -40,15 +41,8 @@ export class ModelPlugin extends Plugin {
     //
     PluginHelper.preprocessScene(scene, runtimeEnv, compatibleMode);
     // Add PBR and Unlit shader data
-    const pbrShaderCode = fetchPBRShaderCode();
+    const pbrShaderData = getPBRShaderData();
     const unlitShaderCode = fetchUnlitShaderCode();
-    const pbrShaderData: spec.ShaderData = {
-      id: PBRShaderGUID,
-      name: 'PBR Shader',
-      dataType: spec.DataType.Shader,
-      fragment: pbrShaderCode.fragmentShaderCode,
-      vertex: pbrShaderCode.vertexShaderCode,
-    };
     const unlitShaderData: spec.ShaderData = {
       id: UnlitShaderGUID,
       name: 'Unlit Shader',
@@ -93,7 +87,7 @@ export class ModelPlugin extends Plugin {
  * @internal
  */
 @effectsClass(spec.DataType.ModelPluginComponent)
-export class ModelPluginComponent extends Behaviour {
+export class ModelPluginComponent extends Component {
   private runtimeEnv = PLAYER_OPTIONS_ENV_EDITOR;
   private compatibleMode = 'gltf';
   private renderSkybox = true;
@@ -152,14 +146,13 @@ export class ModelPluginComponent extends Behaviour {
       // 更加相机的具体参数，计算出合适的相机观察位置
       // 但只会在第一帧进行更新，主要是用于测试使用
       const cameraObject = composition.camera;
-      const cameraTransform = new PTransform().fromMatrix4(cameraObject.getViewMatrix());
-      const cameraCoordinate = new PCoordinate().fromPTransform(cameraTransform);
-      const cameraDirection = cameraCoordinate.zAxis.clone();
+      const viewMatrix = cameraObject.getViewMatrix();
+      const cameraDirection = new Vector3(0, 0, 1).applyQuaternion(viewMatrix.getTransform().rotation);
       const cameraFov = cameraObject.fov ?? 45;
       const cameraAspect = cameraObject.aspect ?? 1.0;
       //
       const sceneAABB = this.scene.getSceneAABB();
-      const newAABB = sceneAABB.clone().applyMatrix4(cameraTransform.getMatrix());
+      const newAABB = sceneAABB.clone().applyMatrix4(viewMatrix);
       const newSize = newAABB.getSize(new Vector3()).multiply(0.5);
       const newWidth = newSize.x;
       const newHeight = newSize.y;
@@ -171,8 +164,7 @@ export class ModelPluginComponent extends Behaviour {
       composition.camera.position = position;
     }
 
-    this.updateSceneCamera(composition);
-    this.scene.tick(dt);
+    this.scene.tick(dt, composition.camera);
   }
 
   /**
@@ -201,10 +193,28 @@ export class ModelPluginComponent extends Behaviour {
     this.renderMode3D = sceneParams['renderMode3D'] ?? this.renderMode3D;
     this.renderMode3DUVGridSize = sceneParams['renderMode3DUVGridSize'] ?? this.renderMode3DUVGridSize;
 
-    const component = this.item.composition as Composition;
+    const composition = this.item.composition as Composition;
+    let lightItemCount = 0;
+    let maxJointCount = 0;
+
+    for (const item of composition.items) {
+      if (item.getComponent(LightComponent)) {
+        lightItemCount++;
+      }
+
+      const geometry = item.getComponent(MeshComponent)?.data?.geometry;
+
+      if (geometry instanceof Geometry) {
+        const { boneNames } = geometry.getSkinProps();
+
+        if (boneNames) {
+          maxJointCount = Math.max(maxJointCount, boneNames.length);
+        }
+      }
+    }
 
     this.scene.initial({
-      componentName: `${component.id}`,
+      componentName: `${composition.id}`,
       renderer: this.engine.renderer,
       sceneCache: this.cache,
       runtimeEnv: this.runtimeEnv,
@@ -214,59 +224,9 @@ export class ModelPluginComponent extends Behaviour {
       renderMode3D: this.renderMode3D,
       renderMode3DUVGridSize: this.renderMode3DUVGridSize,
       renderSkybox: this.renderSkybox,
-      lightItemCount: this.getLightItemCount(),
-      maxJointCount: this.getMaxJointCount(this.item.composition?.items ?? []),
+      lightItemCount,
+      maxJointCount,
     });
-    this.updateSceneCamera(component);
-  }
-
-  /**
-   * 更新 SceneManager 中渲染用的相机，相机参数来自 composition.camera
-   *
-   * @param composition - 当前合成对象
-   */
-  private updateSceneCamera (composition: Composition) {
-    const { camera } = composition;
-
-    this.scene.updateDefaultCamera(camera, camera.getViewportMatrix(), camera.getInverseViewMatrix());
-  }
-
-  private getLightItemCount (): number {
-    let lightItemCount = 0;
-    const items = this.item.composition?.items ?? [];
-
-    items.forEach(item => {
-      if (item.getComponent(ModelLightComponent)) {
-        lightItemCount++;
-      }
-    });
-
-    return lightItemCount;
-  }
-
-  private getMaxJointCount (items: VFXItem[]): number {
-    let maxJointCount = 0;
-
-    items.forEach(item => {
-      const meshComp = item.getComponent(ModelMeshComponent);
-
-      if (meshComp && meshComp.data) {
-        const geometry = meshComp.data.geometry;
-
-        if (geometry instanceof Geometry) {
-          const skin = geometry.getSkinProps();
-
-          if (skin.boneNames) {
-            maxJointCount = Math.max(skin.boneNames.length, maxJointCount);
-          }
-        }
-      }
-      if (item.children.length !== 0) {
-        maxJointCount = Math.max(this.getMaxJointCount(item.children), maxJointCount);
-      }
-    });
-
-    return maxJointCount;
   }
 }
 

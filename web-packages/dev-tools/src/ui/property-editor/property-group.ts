@@ -1,7 +1,7 @@
 import type { math } from '@galacean/effects';
 import type { Engine, InputEventKey } from '@galacean/effects';
 import type { Control } from '@galacean/effects-plugin-gui';
-import { Button, TextOverflow, VerticalAlignment } from '@galacean/effects-plugin-gui';
+import { Button, HSlider, TextOverflow, VerticalAlignment } from '@galacean/effects-plugin-gui';
 import { append, expand, label, row } from '../controls/layout';
 import { NumberEdit } from '../controls/number-edit';
 import type { MenuAction } from '../controls/menu';
@@ -112,6 +112,39 @@ export class PropertyGroup {
       return { control: field, refresh: () => { if (!field.isEditing) { field.value = binding.read(); } } };
     }, options);
   }
+  slider (title: string, binding: ValueBinding<number>, range: NumberOptions & { min: number, max: number, allowGreater?: boolean }, options: PropertyOptions = {}): PropertyField {
+    return this.field(title, () => {
+      const group = row(this.engine);
+      const slider = append(group, expand(new HSlider(this.engine), true, false));
+      const number = append(group, new NumberEdit(this.engine));
+      const step = range.step ?? Math.min(.01, (range.max - range.min) / 100);
+      let dragging = false;
+
+      slider.minValue = number.minimum = range.min;
+      slider.maxValue = range.max;
+      number.maximum = range.allowGreater ? Infinity : range.max;
+      slider.step = number.step = step;
+      slider.scrollable = false;
+      number.precision = range.precision ?? (step > 0 && step < 1 ? Math.min(15, Math.ceil(-Math.log10(step))) : 0);
+      number.suffix = range.suffix ?? '';
+      number.setCustomMinimumSize(48, 22);
+      slider.on('dragStarted', () => { dragging = true; });
+      slider.on('valueChanged', value => this.change(title, group, () => binding.write(value), !dragging));
+      slider.on('dragEnded', () => {
+        dragging = false;
+        this.sheet.edit.finish(group);
+      });
+      number.changed = value => this.change(title, group, () => binding.write(value));
+      number.endEdit = () => this.sheet.edit.finish(group);
+
+      return { control: group, refresh: () => {
+        const value = binding.read();
+
+        slider.setValueNoSignal(value);
+        if (!number.isEditing) { number.value = value; }
+      } };
+    }, options);
+  }
   boolean (title: string, binding: ValueBinding<boolean>, options: PropertyOptions = {}): PropertyField {
     return this.field(title, () => {
       const field = new EditorCheckbox(this.engine);
@@ -200,7 +233,8 @@ export class PropertyGroup {
     for (const field of this.fields) {
       const aliases = field.title === 'Location' ? ' Position' : field.title === 'ID' ? ' GUID' : '';
 
-      field.visible = terms.every(term => (scope + ' ' + field.title + aliases).toLocaleLowerCase().includes(term)); matched ||= field.visible;
+      field.visible = (field.options.visible?.() ?? true) && terms.every(term => (scope + ' ' + field.title + aliases).toLocaleLowerCase().includes(term));
+      matched ||= field.visible;
     }
     for (const group of this.groups) { matched = group.applyFilter(query, scope) || matched; }
     this.visible = matched || !query;

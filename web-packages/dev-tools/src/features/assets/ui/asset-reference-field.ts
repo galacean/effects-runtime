@@ -1,4 +1,4 @@
-import { EffectsObject, Material, Shader, Sprite, Texture, VFXItem } from '@galacean/effects';
+import { EffectsObject, glContext, Material, Shader, Sprite, Texture, VFXItem } from '@galacean/effects';
 import type { math } from '@galacean/effects';
 import type { Engine } from '@galacean/effects';
 import { EditorSelection } from '../../../framework/selection/editor-selection';
@@ -47,10 +47,13 @@ export class AssetReferenceControl extends AssetReferenceFieldBase {
     super(engine);
     const reference = binding.read();
 
-    this.payloadType = reference instanceof Texture ? 'Texture' : reference instanceof Material ? 'Material' : reference instanceof Sprite ? 'Sprite' : reference instanceof Shader ? 'Shader' : options.expectedType ?? reference?.constructor.name ?? 'EffectsObject';
+    this.payloadType = reference instanceof Texture || options.expectedType === 'Cubemap' ? 'Texture' : reference instanceof Material ? 'Material' : reference instanceof Sprite ? 'Sprite' : reference instanceof Shader ? 'Shader' : options.expectedType ?? reference?.constructor.name ?? 'EffectsObject';
     this.kind = assetKinds[this.payloadType as keyof typeof assetKinds];
-    this.caption.iconName = this.kind === 'shader' ? ASSET_PRESENTATION.shader.menuIcon : undefined;
-    if (this.kind === 'texture' || this.kind === 'sprite' || this.kind === 'material') {
+    if (options.expectedType === 'Cubemap') {
+      this.caption.iconName = 'world';
+    } else if (this.kind === 'shader') {
+      this.caption.iconName = ASSET_PRESENTATION.shader.menuIcon;
+    } else if (this.kind === 'texture' || this.kind === 'sprite' || this.kind === 'material') {
       const thumbnail = new AssetPreviewControl(engine, () => this.binding.read(), 54, undefined, this.kind);
 
       this.setPreview(thumbnail); thumbnail.activated = () => {
@@ -86,7 +89,7 @@ export class AssetReferenceControl extends AssetReferenceFieldBase {
     };
     this.useSelected.visible = this.browse.visible = !!this.kind;
     if (options.compact) { this.useCompactPresentation(); }
-    this.browser.search.placeholderText = 'Search ' + this.payloadType + ' assets';
+    this.browser.search.placeholderText = 'Search ' + (options.expectedType ?? this.payloadType) + ' assets';
   }
   protected override get canBrowse (): boolean { return !this.options.readOnly; }
   protected override chooseAsset (id: string): void { this.assignAsset(id); }
@@ -106,7 +109,7 @@ export class AssetReferenceControl extends AssetReferenceFieldBase {
   }
   private assign (value: object | null): void {
     if (this.options.readOnly || this.isDisposed || value === null && this.options.allowEmpty === false) { return; }
-    if (value && this.kind && !isPersistentResource(value, EditorRuntimeSession.player.engine, this.kind, sceneWorkspace.current?.composition.sceneRoot.sourceScene)) { return; }
+    if (value && this.kind && (!this.matchesTextureTarget(value) || !isPersistentResource(value, EditorRuntimeSession.player.engine, this.kind, sceneWorkspace.current?.composition.sceneRoot.sourceScene))) { return; }
     const action = () => this.binding.write(value);
 
     if (this.options.changed) { this.options.changed(action); } else { action(); }
@@ -115,7 +118,7 @@ export class AssetReferenceControl extends AssetReferenceFieldBase {
     const engine = EditorRuntimeSession.player.engine;
     const document = sceneWorkspace.current;
 
-    if (this.options.readOnly || !this.kind || resourceIdentity(engine, id, document?.composition.sceneRoot.sourceScene)?.kind !== this.kind) { return; }
+    if (this.options.readOnly || !this.kind || !this.matchesTextureTarget(id) || resourceIdentity(engine, id, document?.composition.sceneRoot.sourceScene)?.kind !== this.kind) { return; }
     if (!assetLibrary.entry(id)) {
       this.assign(document?.serializer.object(id) ?? engine.effectsObjectServer.findObject<object>({ id }));
 
@@ -137,19 +140,27 @@ export class AssetReferenceControl extends AssetReferenceFieldBase {
       this.assign(loaded);
     }).catch(error => { if (project === assetLibrary.projectId) { assetLibrary.report(error); } });
   }
-  private selectedAsset (): string | undefined { return selectedContentAssets().find(id => !!this.kind && isContentResource(id, this.kind)); }
+  private matchesTextureTarget (reference: unknown): boolean {
+    if (this.options.expectedType !== 'Cubemap') { return true; }
+    if (typeof reference !== 'string') { return reference instanceof Texture && reference.source.target === glContext.TEXTURE_CUBE_MAP; }
+    const data = sceneWorkspace.current?.composition.sceneRoot.sourceScene?.objectsDataCache.get(reference) ?? EditorRuntimeSession.player.engine.assetServer.findEffectsObjectData(reference);
+
+    return !!data && 'target' in data && data.target === glContext.TEXTURE_CUBE_MAP;
+  }
+  private selectedAsset (): string | undefined { return selectedContentAssets().find(id => !!this.kind && isContentResource(id, this.kind) && this.matchesTextureTarget(id)); }
   private canPaste (): boolean {
     if (assetReferenceClipboard.project !== assetLibrary.projectId || !this.kind) { return false; }
     const engine = EditorRuntimeSession.player.engine;
 
     const scene = sceneWorkspace.current?.composition.sceneRoot.sourceScene;
 
-    return assetReferenceClipboard.id ? resourceIdentity(engine, assetReferenceClipboard.id, scene)?.kind === this.kind : isPersistentResource(assetReferenceClipboard.asset, engine, this.kind, scene);
+    return this.matchesTextureTarget(assetReferenceClipboard.id ?? assetReferenceClipboard.asset) && (assetReferenceClipboard.id
+      ? resourceIdentity(engine, assetReferenceClipboard.id, scene)?.kind === this.kind : isPersistentResource(assetReferenceClipboard.asset, engine, this.kind, scene));
   }
   protected override refreshCandidates (): void {
     const engine = EditorRuntimeSession.player.engine;
     const entries = this.kind ? resourceCandidates(engine, this.kind, sceneWorkspace.current?.composition.sceneRoot.sourceScene)
-      .map(entry => ({ ...entry, asset: engine.effectsObjectServer.objectsCache[entry.id] })) : [];
+      .filter(entry => this.matchesTextureTarget(entry.id)).map(entry => ({ ...entry, asset: engine.effectsObjectServer.objectsCache[entry.id] })) : [];
     const reference = this.binding.read();
 
     const identity = isResource(reference) ? resourceIdentity(engine, reference, sceneWorkspace.current?.composition.sceneRoot.sourceScene) : undefined;
@@ -172,10 +183,10 @@ export class AssetReferenceControl extends AssetReferenceFieldBase {
     if (this.options.readOnly) { return false; }
     const payload = data as AssetPayload;
 
-    if (payload?.type === this.payloadType && this.kind) { return isPersistentResource(payload.data, EditorRuntimeSession.player.engine, this.kind, sceneWorkspace.current?.composition.sceneRoot.sourceScene); }
+    if (payload?.type === this.payloadType && this.kind) { return this.matchesTextureTarget(payload.data) && isPersistentResource(payload.data, EditorRuntimeSession.player.engine, this.kind, sceneWorkspace.current?.composition.sceneRoot.sourceScene); }
     const assets = payload?.type === CONTENT_ASSET_PAYLOAD ? payload.data as ContentAssetDrag : undefined;
 
-    return !!this.kind && assets?.ids.length === 1 && isContentResource(assets.ids[0], this.kind);
+    return !!this.kind && assets?.ids.length === 1 && isContentResource(assets.ids[0], this.kind) && this.matchesTextureTarget(assets.ids[0]);
   }
   protected override recognizesDrop (data: unknown): boolean { return !this.options.readOnly && super.recognizesDrop(data); }
   protected override dropData (position: math.Vector2, data: unknown): void {

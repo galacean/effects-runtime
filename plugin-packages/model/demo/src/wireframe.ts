@@ -1,5 +1,5 @@
 import { RenderPass, RenderPassEvent, RendererFeature, type Composition, type Renderer, type RenderingData } from '@galacean/effects';
-import { ModelMeshComponent, type PSubMesh } from '@galacean/effects-plugin-model';
+import { MeshComponent, type PSubMesh } from '@galacean/effects-plugin-model';
 import type { GizmoMesh } from '../../../editor-gizmo/src/3d/gizmo/gizmo-drawing';
 import { createWireframeMesh, updateWireframeMesh } from '../../../editor-gizmo/src/3d/gizmo/wireframe';
 
@@ -27,10 +27,10 @@ export class ModelWireframeRendererFeature extends RendererFeature {
 
   draw (renderer: Renderer): void {
     for (const item of this.composition?.items ?? []) {
-      const component = item.getComponent(ModelMeshComponent);
+      const component = item.getComponent(MeshComponent);
 
       if (!component?.isActiveAndEnabled || !item.isVisible || !component.getVisible()) { continue; }
-      for (const subMesh of component.content.subMeshes) {
+      for (const subMesh of component.subMeshes) {
         const source = subMesh.getEffectsGeometry();
         const material = subMesh.getEffectsMaterial();
         let geometry = this.geometries.get(subMesh);
@@ -41,7 +41,7 @@ export class ModelWireframeRendererFeature extends RendererFeature {
         } else {
           updateWireframeMesh(source, material, geometry);
         }
-        renderer.drawGeometry(geometry.geometry, component.content.matrix, geometry.material);
+        renderer.drawGeometry(geometry.geometry, component.transform.getWorldMatrix(), geometry.material);
       }
     }
   }

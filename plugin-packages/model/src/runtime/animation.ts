@@ -1,9 +1,6 @@
 import type { Geometry, Engine, VFXItem, SkinProps } from '@galacean/effects';
-import { glContext, Texture, TextureSourceType } from '@galacean/effects';
+import { Float16ArrayWrapper, glContext, Texture, TextureSourceType } from '@galacean/effects';
 import { Matrix4 } from './math';
-import { PObjectType } from './common';
-import { PObject } from './object';
-import { Float16ArrayWrapper } from '../utility/plugin-helper';
 
 const forceTextureSkinning = false;
 
@@ -19,7 +16,7 @@ export enum TextureDataMode {
 /**
  * 蒙皮类，支持蒙皮动画
  */
-export class PSkin extends PObject {
+export class PSkin {
   /**
    * 场景树父元素
    */
@@ -56,9 +53,6 @@ export class PSkin extends PObject {
    * @param rootBoneItem - 场景树父元素
    */
   create (props: SkinProps, engine: Engine, rootBoneItem: VFXItem, maxJointCount: number) {
-    this.name = props.rootBoneName ?? 'Unnamed skin';
-    this.type = PObjectType.skin;
-    //
     this.rootBoneItem = rootBoneItem;
     this.skeleton = -1;
     this.jointItem = this.getJointItems(props, rootBoneItem);
@@ -164,7 +158,7 @@ export class PSkin extends PObject {
   /**
    * 销毁
    */
-  override dispose (): void {
+  dispose (): void {
     this.rootBoneItem = undefined;
     this.jointItem = [];
     this.inverseBindMatrices = [];
@@ -236,7 +230,7 @@ export class PSkin extends PObject {
  * 增加了状态数据的检查，保证数据的正确性
  * Morph 动画非常消耗内存，谨慎使用。
  */
-export class PMorph extends PObject {
+export class PMorph {
   /**
    * weights 数组的长度，shader 中和更新的时候会用到
    * 范围要在 `[0, 8]` 之间，否则会报错。
@@ -266,9 +260,6 @@ export class PMorph extends PObject {
    * @returns 是否创建成功
    */
   create (geometry: Geometry): boolean {
-    this.name = this.genName('Morph target');
-    this.type = PObjectType.morph;
-
     // 统计各个属性的在Morph中的数目
     const positionCount = this.getAttributeMorphCount(PMorph.positionNameList, geometry);
     const normalCount = this.getAttributeMorphCount(PMorph.normalNameList, geometry);
@@ -443,25 +434,6 @@ export class PMorph extends PObject {
     'aTargetTangent6',
     'aTargetTangent7',
   ];
-}
-
-/**
- * 动画插值类型
- */
-export enum PAnimInterpType {
-  linear = 0,
-  step,
-  cubicSpline,
-}
-
-/**
- * 动画路径类型
- */
-export enum PAnimPathType {
-  translation = 0,
-  rotation,
-  scale,
-  weights,
 }
 
 /**

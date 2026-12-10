@@ -1,19 +1,15 @@
-import type { Mesh, Renderer, Texture, Engine, math, CameraOptionsEx } from '@galacean/effects';
+import type { Camera, Engine, Renderer, Texture, math } from '@galacean/effects';
 import { spec, addItem, removeItem, PLAYER_OPTIONS_ENV_EDITOR } from '@galacean/effects';
-import { PMesh } from './mesh';
-import { PCamera } from './camera';
-import { PLight, PLightManager } from './light';
-import { Matrix4, Box3, Quaternion, Vector3 } from './math';
-import { PSkybox } from './skybox';
-import { PGlobalState, PObjectType } from './common';
+import type { LightComponent } from '../plugin/light-component';
+import type { MeshComponent } from '../plugin/mesh-component';
+import type { SkyboxComponent } from '../plugin/skybox-component';
+import { Box3, Vector2 } from './math';
+import type { Matrix4, Vector3 } from './math';
+import { PGlobalState } from './common';
 import type { CompositionCache } from './cache';
-import type { PEntity } from './object';
 import { WebGLHelper } from '../utility/plugin-helper';
-import { TwoStatesSet } from '../utility/ts-helper';
-import type { ModelMeshComponent } from '../plugin';
 
 type Box3 = math.Box3;
-type Vector2 = math.Vector2;
 
 /**
  * 场景参数接口，初始化场景对象时使用
@@ -84,7 +80,7 @@ export interface PSceneStates {
   /**
    * 相机对象
    */
-  camera: PCamera,
+  camera: Camera,
   /**
    * 相机位置
    */
@@ -121,7 +117,7 @@ export interface PSceneStates {
   /**
    * 灯光对象列表
    */
-  lightList: PLight[],
+  lightList: LightComponent[],
   /**
    * 最大灯光数目
    */
@@ -133,97 +129,37 @@ export interface PSceneStates {
   /**
    * 天空盒对象
    */
-  skybox?: PSkybox,
+  skybox?: SkyboxComponent,
+  brdfLUT?: Texture,
 }
 
 /**
  * 场景管理类，如果存在 Model 插件中的元素才会创建
  */
 export class PSceneManager {
-  /**
-   * 合成名称
-   */
-  compName: string;
-  /**
-   * 实体列表
-   */
-  itemList: PEntity[];
-  /**
-   * Mesh 列表
-   */
-  meshList: PMesh[];
-  /**
-   * 灯光管理器
-   */
-  lightManager: PLightManager;
-  /**
-   * 当前渲染视角
-   */
-  activeCamera: PCamera;
-  /**
-   * 是否动态排序 Mesh 渲染优先级
-   * 默认 false，需要和 Tiny 对齐时为 true
-   */
-  enableDynamicSort: boolean;
-  /**
-   * IBL 渲染时的 BRDF 查询纹理
-   */
+  compName = '';
+  readonly meshList: MeshComponent[] = [];
+  readonly lightList: LightComponent[] = [];
+  private readonly skyboxes: SkyboxComponent[] = [];
+  enableDynamicSort = false;
+  renderSkybox = false;
   brdfLUT?: Texture;
-  /**
-   * 天空盒
-   */
-  skybox?: PSkybox;
-  /**
-   * Tick 次数
-   */
-  tickCount: number;
-  /**
-   * 最近 Tick 时间
-   */
-  lastTickSecond: number;
-  /**
-   * 当前场景包围盒缓存，在阴影渲染中使用
-   */
-  sceneAABBCache: Box3;
-  /**
-   * 场景前帧和当前帧渲染的 Mesh 集合
-   */
-  renderedMeshSet: TwoStatesSet<Mesh>;
-  /**
-   * 最多灯光数目
-   */
-  maxLightCount = 16;
-  /**
-   * 最大骨骼数目
-   */
+  tickCount = 0;
+  lastTickSecond = -1;
+  sceneAABBCache = new Box3();
+  /** 同时参与模型光照的最大灯光数目。 */
+  readonly maxLightCount = 8;
   maxJointCount = 0;
-  /**
-   * 场景状态
-   */
   sceneStates: PSceneStates;
-
-  private renderer?: Renderer;
+  private renderer: Renderer;
   private sceneCache?: CompositionCache;
-  private parentId2Mesh: Map<string, PMesh>;
-  private renderSkybox = false;
-
-  private engine: Engine;
 
   constructor (engine: Engine) {
-    this.compName = 'SceneManger';
-    this.itemList = [];
-    this.meshList = [];
-    this.engine = engine;
-    this.lightManager = new PLightManager();
-    this.activeCamera = new PCamera('camera', 512, 512, { fov: 60, clipMode: spec.CameraClipMode.portrait });
-    this.parentId2Mesh = new Map();
-    //
-    this.enableDynamicSort = false;
-    this.tickCount = 0;
-    this.lastTickSecond = -1;
-    //
-    this.sceneAABBCache = new Box3();
-    this.renderedMeshSet = new TwoStatesSet();
+    this.renderer = engine.renderer;
+  }
+
+  get skybox (): SkyboxComponent | undefined {
+    return this.skyboxes[this.skyboxes.length - 1];
   }
 
   /**
@@ -231,33 +167,29 @@ export class PSceneManager {
    * @param opts - 场景参数
    */
   initial (opts: PSceneOptions) {
-    this.clean();
+    this.dispose();
+    this.tickCount = 0;
+    this.lastTickSecond = -1;
     this.compName = opts.componentName;
     this.renderer = opts.renderer;
-    this.engine = opts.renderer.engine;
     this.sceneCache = opts.sceneCache;
     this.enableDynamicSort = opts.enableDynamicSort === true;
     this.renderSkybox = opts.renderSkybox;
-    this.maxLightCount = opts.lightItemCount;
     this.maxJointCount = opts.maxJointCount;
-    this.activeCamera.width = this.renderer.getWidth();
-    this.activeCamera.height = this.renderer.getHeight();
-    this.activeCamera.aspect = this.activeCamera.width / this.activeCamera.height;
-    this.activeCamera.update();
     this.brdfLUT = this.sceneCache.getBrdfLutTexture();
     this.initGlobalState(opts);
 
-    if (this.maxLightCount > 8) {
-      console.warn(`Too many light items: ${this.maxLightCount} light(s).`);
+    if (opts.lightItemCount > this.maxLightCount) {
+      console.warn(`Scene has ${opts.lightItemCount} light items. Up to ${this.maxLightCount} can affect model lighting at once.`);
     }
   }
 
   private initGlobalState (opts: PSceneOptions) {
-    const capbility = this.engine.displayServer.renderingDevice.gpuCapability;
+    const capability = this.renderer.engine.displayServer.renderingDevice.gpuCapability;
     const globalState = PGlobalState.getInstance();
 
     globalState.reset();
-    globalState.isWebGL2 = capbility.level === 2;
+    globalState.isWebGL2 = capability.level === 2;
     globalState.runtimeEnv = opts.runtimeEnv ?? PLAYER_OPTIONS_ENV_EDITOR;
     globalState.compatibleMode = opts.compatibleMode ?? 'gltf';
     globalState.visBoundingBox = opts.visBoundingBox ?? false;
@@ -265,149 +197,61 @@ export class PSceneManager {
     globalState.renderMode3DUVGridSize = opts.renderMode3DUVGridSize ?? 1 / 16;
   }
 
-  private clean () {
-    this.dispose();
-    //
-    this.compName = '';
-    this.renderer = undefined;
-    this.sceneCache = undefined;
-    this.itemList = [];
-    this.meshList = [];
-
-    this.lightManager = new PLightManager();
-    this.activeCamera = new PCamera('camera', 512, 512, { fov: 60, clipMode: spec.CameraClipMode.portrait });
-    this.parentId2Mesh = new Map();
+  dispose (): void {
+    this.meshList.length = 0;
+    this.lightList.length = 0;
+    this.skyboxes.length = 0;
     this.brdfLUT = undefined;
-    this.skybox = undefined;
-    this.lastTickSecond = -1;
-    //
-    this.tickCount = 0;
-    this.renderedMeshSet = new TwoStatesSet();
-  }
-
-  /**
-   * 销毁，需要销毁各种管理器和创建的 WebGL 资源
-   */
-  dispose () {
-    this.itemList.forEach(item => item.dispose());
-    this.itemList = [];
-    this.meshList.forEach(mesh => mesh.dispose());
-    this.meshList = [];
-    this.lightManager.dispose();
-    this.brdfLUT = undefined;
-    this.skybox = undefined;
-    this.renderedMeshSet.clear();
-    //
-    this.renderer = undefined;
     this.sceneCache = undefined;
-    // @ts-expect-error
-    this.engine = undefined;
-    this.parentId2Mesh.clear();
-  }
-
-  /**
-   * 添加插件元素到场景中
-   * @param item - 插件元素
-   */
-  addItem (item: PMesh | PLight | PSkybox) {
-    if (item instanceof PMesh) {
-      const mesh = item;
-
-      if (mesh.parentItemId !== undefined) {
-        this.parentId2Mesh.set(mesh.parentItemId, mesh);
-      }
-
-      addItem(this.meshList, mesh);
-    } else if (item instanceof PSkybox) {
-      this.configureSkybox(item);
-      this.skybox = item;
-      if (this.sceneStates) { this.sceneStates.skybox = item; }
-    } else if (item instanceof PLight) {
-      this.lightManager.insertLight(item);
-    }
-
-    addItem(this.itemList, item);
-  }
-
-  configureSkybox (skybox: PSkybox) {
-    skybox.brdfLUT ??= this.brdfLUT;
-    if (!this.renderSkybox) { skybox.renderable = false; }
-  }
-
-  /**
-   * 从场景中删除插件元素
-   * @param item - 插件元素
-   */
-  removeItem (item: PMesh | PLight | PSkybox) {
-    removeItem(this.itemList, item);
-    if (item instanceof PMesh) {
-      const mesh = item;
-
-      if (mesh.parentItemId !== undefined) {
-        this.parentId2Mesh.delete(mesh.parentItemId);
-      }
-
-      removeItem(this.meshList, mesh);
-    } else if (item instanceof PSkybox) {
-      if (this.skybox === item) {
-        this.skybox = this.itemList.filter((candidate): candidate is PSkybox => candidate instanceof PSkybox).pop();
-        if (this.sceneStates) { this.sceneStates.skybox = this.skybox; }
-      }
-    } else if (item instanceof PLight) {
-      this.lightManager.remove(item);
+    if (this.sceneStates) {
+      this.sceneStates.skybox = undefined;
+      this.sceneStates.brdfLUT = undefined;
     }
   }
 
-  /**
-   * 更新默认相机状态，根据传入的相机参数
-   * @param camera - 相机参数
-   * @param viewportMatrix - 视口变换
-   * @param worldMatrix - 相机节点的世界变换
-   */
-  updateDefaultCamera (
-    camera: CameraOptionsEx, viewportMatrix: Matrix4,
-    worldMatrix = new Matrix4().compose(camera.position, camera.quat ?? Quaternion.fromEuler(camera.rotation), Vector3.ONE),
-  ) {
-    const activeCamera = this.activeCamera;
-
-    activeCamera.fov = camera.fov;
-    activeCamera.viewportMatrix = viewportMatrix.clone();
-    activeCamera.aspect = camera.aspect;
-    activeCamera.nearPlane = camera.near;
-    activeCamera.farPlane = camera.far;
-    activeCamera.matrix = worldMatrix;
-    activeCamera.clipMode = camera.clipMode;
-    activeCamera.update(worldMatrix);
+  addLight (light: LightComponent): void {
+    addItem(this.lightList, light);
   }
 
-  /**
-   * 更新插件场景，需要更新内部的相关的插件对象，特别是 Mesh 对象的骨骼动画
-   * 并将需要渲染的对象添加到渲染对象集合中
-   * @param deltaTime - 更新间隔
-   */
-  tick (deltaTime: number) {
-    const deltaSeconds = deltaTime;
-    const camera = this.activeCamera;
-    const viewMatrix = camera.viewMatrix;
-    const projectionMatrix = camera.projectionMatrix;
-    const viewProjectionMatrix = projectionMatrix.clone().multiply(viewMatrix);
+  removeLight (light: LightComponent): void {
+    removeItem(this.lightList, light);
+  }
 
+  addMesh (mesh: MeshComponent): void {
+    addItem(this.meshList, mesh);
+  }
+
+  removeMesh (mesh: MeshComponent): void {
+    removeItem(this.meshList, mesh);
+  }
+
+  addSkybox (skybox: SkyboxComponent): void {
+    addItem(this.skyboxes, skybox);
+    if (this.sceneStates) { this.sceneStates.skybox = this.skybox; }
+  }
+
+  removeSkybox (skybox: SkyboxComponent): void {
+    removeItem(this.skyboxes, skybox);
+    if (this.sceneStates) { this.sceneStates.skybox = this.skybox; }
+  }
+
+  /** Collect the composition camera and lighting used by model draws this frame. */
+  tick (deltaTime: number, camera: Camera): void {
     this.sceneStates = {
-      deltaSeconds: deltaSeconds,
-      //
-      camera: camera,
-      cameraPosition: camera.getEye(),
-      viewMatrix: viewMatrix,
-      inverseViewMatrix: viewMatrix.clone().invert(),
-      projectionMatrix: projectionMatrix,
-      viewProjectionMatrix: viewProjectionMatrix,
-      winSize: camera.getSize(),
-      sceneRadius: 1.0,
-      //
-      lightList: this.lightManager.lightList,
+      deltaSeconds: deltaTime,
+      camera,
+      cameraPosition: camera.worldPosition,
+      viewMatrix: camera.getViewMatrix(),
+      inverseViewMatrix: camera.getInverseViewMatrix(),
+      projectionMatrix: camera.getProjectionMatrix(),
+      viewProjectionMatrix: camera.getViewProjectionMatrix(),
+      winSize: new Vector2(this.renderer.getWidth(), this.renderer.getHeight()),
+      sceneRadius: 1,
+      lightList: this.lightList,
       maxLightCount: this.maxLightCount,
       maxJointCount: this.maxJointCount,
       skybox: this.skybox,
+      brdfLUT: this.brdfLUT,
     };
 
     if (this.enableDynamicSort) {
@@ -415,7 +259,7 @@ export class PSceneManager {
     }
 
     this.tickCount += 1;
-    this.lastTickSecond += deltaSeconds;
+    this.lastTickSecond += deltaTime;
   }
 
   /**
@@ -424,17 +268,8 @@ export class PSceneManager {
    * @param states - 场景中的状态数据
    */
   dynamicSortMeshes (states: PSceneStates) {
-    const meshComponents: ModelMeshComponent[] = [];
-    const priorityList: number[] = [];
-
-    this.meshList.forEach(mesh => {
-      if (mesh.owner && mesh.owner.enabled) {
-        const component = mesh.owner;
-
-        meshComponents.push(component);
-        priorityList.push(component.priority);
-      }
-    });
+    const meshComponents = this.meshList.slice();
+    const priorityList = meshComponents.map(mesh => mesh.priority);
 
     priorityList.sort((a, b) => a - b);
 
@@ -442,7 +277,7 @@ export class PSceneManager {
     // 将透明和不透明物体拆开，从而渲染正确
     const viewMatrix = states.viewMatrix;
 
-    meshComponents.sort((a: ModelMeshComponent, b: ModelMeshComponent) => {
+    meshComponents.sort((a: MeshComponent, b: MeshComponent) => {
       const atransparent = WebGLHelper.isTransparentMesh(a);
       const btransparent = WebGLHelper.isTransparentMesh(b);
 
@@ -479,46 +314,21 @@ export class PSceneManager {
     }
   }
 
-  /**
-   * 查询场景中的 Mesh
-   * 通过 parentId 查询 Mesh 对象，可能找不到 Mesh 对象
-   * @param parentId - Item 中定义的 parentId
-   * @returns 查询到的 PMesh，或者是没找到。如果 Mesh 不可见，也是没找到。
-   */
-  queryMesh (parentId: string): PMesh | undefined {
-    const mesh = this.parentId2Mesh.get(parentId);
+  queryMesh (parentId: string): MeshComponent | undefined {
+    for (let i = this.meshList.length - 1; i >= 0; i--) {
+      const mesh = this.meshList[i];
 
-    if (mesh === undefined || !mesh.visible) {
-      return;
+      if (mesh.item.parentId === parentId) { return mesh.getVisible() ? mesh : undefined; }
     }
-
-    return mesh;
   }
 
-  /**
-   * 获取场景的包围盒
-   * @param box - 包围盒
-   * @returns 场景的包围盒
-   */
-  getSceneAABB (box?: Box3): Box3 {
-    const sceneBox = box ?? new Box3();
+  getSceneAABB (sceneBox = new Box3()): Box3 {
+    const localBox = new Box3();
 
-    this.itemList.forEach(item => {
-      if (item.type === PObjectType.mesh) {
-        const mesh = item as PMesh;
-
-        if (mesh.owner) {
-          const transform = mesh.owner.item.getWorldTransform();
-          const worldMatrix = transform.getWorldMatrix();
-          const meshBox = mesh.computeBoundingBox(worldMatrix);
-
-          meshBox.applyMatrix4(worldMatrix);
-          sceneBox.union(meshBox);
-        } else {
-          sceneBox.union(mesh.computeBoundingBox(Matrix4.fromIdentity()));
-        }
-      }
-    });
+    for (const mesh of this.meshList) {
+      mesh.getBoundingBox(localBox);
+      sceneBox.union(localBox.applyMatrix4(mesh.transform.getWorldMatrix()));
+    }
 
     return sceneBox;
   }
@@ -529,8 +339,8 @@ export class PSceneManager {
     this.meshList.forEach((mesh, index) => {
       console.info('Mesh: ', index, mesh);
     });
-    console.info('Camera: ', this.activeCamera);
-    this.lightManager.lightList.forEach((light, index) => {
+    console.info('Camera: ', this.sceneStates?.camera);
+    this.lightList.forEach((light, index) => {
       console.info('Light: ', index, light);
     });
     console.info('@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@');
@@ -542,7 +352,7 @@ export class PSceneManager {
    * @returns
    */
   getRenderer (): Renderer {
-    return this.renderer as Renderer;
+    return this.renderer;
   }
 
   /**
@@ -557,14 +367,13 @@ export class PSceneManager {
    * 获取灯光数目
    */
   get lightCount (): number {
-    return this.lightManager.lightCount;
+    return this.lightList.length;
   }
 
   /**
-   * 获取着色器灯光数目，最小是 10
+   * 获取参与着色的灯光数目
    */
   get shaderLightCount (): number {
-    return Math.min(10, this.lightManager.lightCount);
+    return Math.min(this.maxLightCount, this.lightCount);
   }
 }
-

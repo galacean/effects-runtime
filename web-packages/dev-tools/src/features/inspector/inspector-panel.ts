@@ -4,6 +4,7 @@ import type { Engine } from '@galacean/effects';
 import type { InputEventKey } from '@galacean/effects';
 import type { Label, Control, LineEdit } from '@galacean/effects-plugin-gui';
 import { UIControl } from '@galacean/effects-plugin-gui';
+import { MeshComponent, SkyboxComponent } from '@galacean/effects-plugin-model';
 import { editorPanel, menuItem, resolveDetailsCustomization } from '../../framework/registry/editor-registry';
 import { EditorSelection } from '../../framework/selection/editor-selection';
 import { EditorWindow } from '../../framework/windows/editor-window';
@@ -17,6 +18,7 @@ import type { PropertyGroup } from '../../ui/property-editor/property-sheet';
 import { editorBox, editorColors as C } from '../../ui/theme/control-theme';
 import { buildMaterialProperties } from '../assets/editors/material-details';
 import { AssetPreviewControl } from '../assets/preview/asset-preview-control';
+import { applyMaterialSlot } from '../assets/runtime/apply-material-data';
 import { getEditorRotation } from '../scene/operations/editor-transform';
 import { sceneWorkspace } from '../scene/scene-workspace';
 import type { SceneDocument } from '../scene/document/scene-document';
@@ -120,7 +122,15 @@ export class InspectorPanel extends EditorWindow {
     const next = this.lockedObject ?? EditorSelection.getSelectedObjects()[0];
     const item = next instanceof Composition ? next.sceneRoot : next;
 
-    const structure = item instanceof VFXItem ? item.components.filter(component => !component.isVisualizationComponent).map(component => component.getInstanceId() + (component instanceof RendererComponent ? ':' + component.materials.map(material => material?.getInstanceId() + '/' + material?.shader?.getInstanceId()).join(',') : '')).join('|') : '';
+    const components = item instanceof VFXItem ? item.components : item instanceof MeshComponent ? [item] : [];
+    const structure = components.filter(component => !component.isVisualizationComponent).map(component => {
+      const id = component.getInstanceId();
+
+      if (!(component instanceof RendererComponent) || component instanceof SkyboxComponent) { return id; }
+      const slots = component.materials.map(material => material?.getInstanceId() + '/' + material?.shader?.getInstanceId());
+
+      return id + ':' + slots.join(',');
+    }).join('|');
 
     if (this.activeObject !== next || this.activeStructure !== structure) {
       const selectionChanged = this.activeObject !== next;
@@ -177,23 +187,7 @@ export class InspectorPanel extends EditorWindow {
 
         group.boolean('Enabled', propertyBinding(component, 'enabled')); editor.target = component; editor.build(group);
       }
-      if (!this.debugMode) {
-        const renderers = item.components.filter((component): component is RendererComponent => component instanceof RendererComponent && !component.isVisualizationComponent);
-        const withMaterials = renderers.filter(renderer => renderer.materials.length);
-
-        if (withMaterials.length) {
-          const materials = sheet.section('Materials', 'Materials', true, 'material');
-
-          for (const renderer of withMaterials) {
-            renderer.materials.forEach((material, index) => {
-              const group = materials.group(renderer.getInstanceId() + ':' + index, withMaterials.length > 1 ? propertyLabel(renderer.constructor.name) : 'Element ' + index);
-
-              group.reference('Material', { read: () => renderer.materials[index], write: value => { if (value instanceof Material) { renderer.materials[index] = value; } } }, 'Material', false, false);
-              if (material) { buildMaterialProperties(group, material, renderer instanceof MaskableGraphic, renderer.item.sourceScene ?? renderer.item.composition?.sceneRoot.sourceScene); }
-            });
-          }
-        }
-      }
+      if (!this.debugMode) { this.buildMaterials(item.components); }
     } else if (this.debugMode) { this.buildDebug(object, 'Debug:Properties', object.constructor.name); } else { this.buildAsset(object); }
     if (object instanceof EffectsObject && (this.showAdvanced || this.search!.text.trim())) {
       const identifiers = sheet.section('Object', 'Object', true, 'object');
@@ -201,6 +195,28 @@ export class InspectorPanel extends EditorWindow {
       identifiers.readOnly('ID', () => object.getInstanceId()); identifiers.readOnly('Type', () => object instanceof Composition ? 'Scene' : object.constructor.name);
     }
     sheet.filter(this.search!.text);
+  }
+  private buildMaterials (components: Component[]): void {
+    const renderers = components.filter((component): component is RendererComponent => component instanceof RendererComponent &&
+      !(component instanceof SkyboxComponent) && !component.isVisualizationComponent && component.materials.length > 0);
+
+    if (!renderers.length) { return; }
+    const materials = this.sheet!.section('Materials', 'Materials', true, 'material');
+
+    for (const renderer of renderers) {
+      renderer.materials.forEach((material, index) => {
+        const title = (renderers.length > 1 ? propertyLabel(renderer.constructor.name) + ' · ' : '') + 'Element ' + index;
+        const group = materials.group(renderer.getInstanceId() + ':' + index, title);
+
+        group.reference('Material', {
+          read: () => renderer.materials[index],
+          write: value => {
+            if (value instanceof Material) { applyMaterialSlot(renderer, index, value); }
+          },
+        }, 'Material', false, false);
+        if (material) { buildMaterialProperties(group, material, renderer instanceof MaskableGraphic, renderer.item.sourceScene ?? renderer.item.composition?.sceneRoot.sourceScene); }
+      });
+    }
   }
   private buildDebug (object: object, id: string, title: string): void {
     this.debugInspector.target = object;
@@ -260,7 +276,10 @@ export class InspectorPanel extends EditorWindow {
       const group = this.sheet!.section('Properties', propertyLabel(object.constructor.name), true, inspectedObjectIcon(object));
 
       if (object instanceof Component) { group.boolean('Enabled', propertyBinding(object, 'enabled')); }
-      this.defaultEditor.target = object; this.defaultEditor.build(group);
+      const editor = resolveDetailsCustomization(object.constructor) ?? this.defaultEditor;
+
+      editor.target = object; editor.build(group);
+      if (object instanceof MeshComponent) { this.buildMaterials([object]); }
     }
   }
 }

@@ -1,26 +1,20 @@
 import type {
-  Scene, Attribute, GeometryProps, TextureSourceOptions, TextureSourceCubeData,
+  Scene, GeometryProps, TextureSourceOptions, TextureSourceCubeData,
   TextureConfigOptions, Texture2DSourceOptionsImage, TextureCubeSourceOptionsImageMipmaps,
-  Engine, math,
-  RenderPass } from '@galacean/effects';
+  Engine, math, RenderPass, spec,
+} from '@galacean/effects';
 import {
-  Player, spec, Transform, glContext, Material, Mesh, Texture, Geometry, Renderer,
+  Player, Transform, glContext, Material, Mesh, Texture, Geometry,
   TextureSourceType, getDefaultTextureFactory, RenderPassDestroyAttachmentType,
   DestroyOptions, loadImage, PLAYER_OPTIONS_ENV_EDITOR, GLSLVersion, VertexElementType,
 } from '@galacean/effects';
-import { deserializeGeometry } from '@galacean/effects-helper';
 import type { GLTFImage, GLTFLight, GLTFTexture } from '@vvfx/resource-detection';
-import type {
-  ModelAnimationOptions, ModelMeshOptions, ModelMaterialOptions, ModelLightOptions,
-  ModelSkinOptions, ModelPrimitiveOptions,
-  ModelTextureTransform, ModelTreeOptions, ModelAnimTrackOptions, ModelMeshComponent,
-} from '../index';
+import type { ModelLightOptions, MeshComponent } from '../index';
 import type { PMaterialBase } from '../runtime';
-import { Matrix3, Matrix4, Vector3, Vector4, DEG2RAD, PMorph } from '../runtime';
+import { Matrix3, Matrix4, Vector3, Vector4, DEG2RAD } from '../runtime';
 import { RayTriangleTesting } from './hit-test-helper';
 
 type Box3 = math.Box3;
-type VertexArray = Float32Array | Int32Array | Int16Array | Int8Array | Uint32Array | Uint16Array | Uint8Array;
 
 export interface PImageBufferData {
   /**
@@ -344,14 +338,6 @@ export class WebGLHelper {
   }
 
   /**
-   * 删除几何
-   * @param geometry - 几何体
-   */
-  static deleteGeometry (geometry: Geometry) {
-    geometry.dispose();
-  }
-
-  /**
    * 删除渲染 Pass
    * @param pass - 渲染 Pass
    */
@@ -364,10 +350,10 @@ export class WebGLHelper {
 
   /**
    * 返回 Mesh 是否半透明
-   * @param component - ModelMeshComponent 对象
+   * @param component - MeshComponent 对象
    * @returns 是否半透明
    */
-  static isTransparentMesh (component: ModelMeshComponent): boolean {
+  static isTransparentMesh (component: MeshComponent): boolean {
     return component.material.blending === true;
   }
 
@@ -709,12 +695,10 @@ export class PluginHelper {
    * @param compatibleMode - 兼容模式
    */
   static preprocessScene (scene: Scene, runtimeEnv: string, compatibleMode: string): void {
-    const deviceEnv = (runtimeEnv !== PLAYER_OPTIONS_ENV_EDITOR);
-    const tiny3dMode = (compatibleMode === 'tiny3d');
+    const tiny3dMode = compatibleMode === 'tiny3d';
     const jsonScene = scene.jsonScene;
 
-    if (!(jsonScene && jsonScene.textures && jsonScene.materials)) {
-      // 安全检查
+    if (runtimeEnv === PLAYER_OPTIONS_ENV_EDITOR || !tiny3dMode || !jsonScene?.textures || !jsonScene.materials) {
       return;
     }
 
@@ -728,15 +712,13 @@ export class PluginHelper {
       }
     });
 
-    if (deviceEnv) {
-      jsonScene.materials.forEach(mat => {
-        this.preprocessTextureOptions(dataMap, mat.textures['_BaseColorSampler'], true, tiny3dMode);
-        this.preprocessTextureOptions(dataMap, mat.textures['_MetallicRoughnessSampler'], false, tiny3dMode);
-        this.preprocessTextureOptions(dataMap, mat.textures['_NormalSampler'], false, tiny3dMode);
-        this.preprocessTextureOptions(dataMap, mat.textures['_OcclusionSampler'], false, tiny3dMode);
-        this.preprocessTextureOptions(dataMap, mat.textures['_EmissiveSampler'], false, tiny3dMode);
-      });
-    }
+    jsonScene.materials.forEach(mat => {
+      this.preprocessTextureOptions(dataMap, mat.textures['_BaseColorSampler'], true, tiny3dMode);
+      this.preprocessTextureOptions(dataMap, mat.textures['_MetallicRoughnessSampler'], false, tiny3dMode);
+      this.preprocessTextureOptions(dataMap, mat.textures['_NormalSampler'], false, tiny3dMode);
+      this.preprocessTextureOptions(dataMap, mat.textures['_OcclusionSampler'], false, tiny3dMode);
+      this.preprocessTextureOptions(dataMap, mat.textures['_EmissiveSampler'], false, tiny3dMode);
+    });
   }
 
   /**
@@ -807,29 +789,6 @@ export class PluginHelper {
   }
 
   /**
-   * 创建几何体，根据几何参数描述 JSON 和数据数组
-   * @param engine - 引擎
-   * @param geomJson - 几何参数描述 JSON
-   * @param bins - 数据数组
-   * @returns 几何体
-   */
-  static createGeometry (engine: Engine, geomJson: spec.GeometryOptionsJSON, bins: ArrayBuffer[]): Geometry {
-    const geomOptions = deserializeGeometry(geomJson, bins);
-    const attributes: Record<string, Attribute> = {};
-
-    // 兼容代码，解决 attribute 的名称问题
-    for (const attrib in geomOptions.attributes) {
-      const attribData = geomOptions.attributes[attrib];
-      const name = this.getAttributeName(attrib);
-
-      attributes[name] = attribData;
-    }
-    geomOptions.attributes = attributes;
-
-    return Geometry.create(engine, geomOptions);
-  }
-
-  /**
    * 索引数组类型转换
    * @param type - 类型
    * @param array - 索引数组
@@ -846,32 +805,6 @@ export class PluginHelper {
       default:
         console.error(`Invalid index attribute type ${type}.`);
     }
-  }
-
-  /**
-   * 属性名称转换
-   * @param name - 旧名称
-   * @returns 新名称
-   */
-  static getAttributeName (name: string): string {
-    switch (name) {
-      case 'POSITION': return VertexElementType.Position;
-      case 'NORMAL': return VertexElementType.Normal;
-      case 'TANGENT': return VertexElementType.Tangent;
-      case 'TEXCOORD_0': return VertexElementType.TexCoord0;
-      case 'TEXCOORD_1': return VertexElementType.TexCoord1;
-      case 'JOINTS_0': return VertexElementType.BlendIndices;
-      case 'WEIGHTS_0': return VertexElementType.BlendWeights;
-    }
-
-    if (!name.startsWith('a')) {
-      // aPos, aNormal, aTangent,
-      // aUV, aUV2, aJoints, aWeights
-      // aTargetXXX
-      console.warn(`Unknown attribute name: ${name}.`);
-    }
-
-    return name;
   }
 
   /**
@@ -1086,58 +1019,6 @@ export class WebHelper {
   }
 }
 
-/**
- * 顶点属性缓冲区
- */
-export class VertexAttribBuffer {
-  /**
-   * 顶点数组
-   */
-  data!: VertexArray;
-  /**
-   * 分量数
-   */
-  component = 0;
-  /**
-   * 长度
-   */
-  length = 0;
-  /**
-   * 偏移
-   */
-  offset = 0;
-  /**
-   * 步长
-   */
-  stride = 0;
-  /**
-   * 类型大小
-   */
-  typeSize = 0;
-
-  /**
-   * 获取包围盒，根据顶点数据
-   * @param box - 包围盒，会被修改
-   * @returns 包围盒
-   */
-  getBoundingBox (box: Box3) {
-    let index = this.offset;
-    const point = new Vector3();
-
-    while (index + this.component <= this.length) {
-      if (this.component == 2) {
-        point.set(this.data[index], this.data[index + 1], 0);
-      } else {
-        point.set(this.data[index], this.data[index + 1], this.data[index + 2]);
-      }
-      box.expandByPoint(point);
-      index += this.stride;
-    }
-
-    return box;
-  }
-}
-
 class AttributeArray {
   data!: spec.TypedArray;
   //
@@ -1226,10 +1107,7 @@ class AttributeArray {
   }
 }
 
-/**
- * 几何包围盒代理类
- */
-export class GeometryBoxProxy {
+class GeometryVertexData {
   /**
    * 渲染开始索引
    */
@@ -1258,36 +1136,81 @@ export class GeometryBoxProxy {
    * 绑定矩阵数组
    */
   bindMatrices: Matrix4[] = [];
+}
 
+/** 包围盒和三角形拾取使用同一份顶点布局。 */
+function initGeometryVertexData (data: GeometryVertexData, geometry: Geometry, bindMatrices: Matrix4[]) {
+  data.drawStart = 0;
+  data.drawCount = Math.abs(geometry.getDrawCount());
+  data.index = geometry.getIndexData();
+  const positionLayout = getAttributeLayout(geometry, VertexElementType.Position)!;
+
+  data.position = new AttributeArray();
+  data.position.create(positionLayout, geometry.getAttributeData(VertexElementType.Position) as spec.TypedArray);
+
+  const jointLayout = getAttributeLayout(geometry, VertexElementType.BlendIndices);
+  const weightLayout = getAttributeLayout(geometry, VertexElementType.BlendWeights);
+
+  if (jointLayout && weightLayout) {
+    data.joint = new AttributeArray();
+    data.joint.create(jointLayout, geometry.getAttributeData(VertexElementType.BlendIndices) as spec.TypedArray);
+    data.weight = new AttributeArray();
+    data.weight.create(weightLayout, geometry.getAttributeData(VertexElementType.BlendWeights) as spec.TypedArray);
+  }
+  data.bindMatrices = bindMatrices;
+}
+
+function readVertexPosition (
+  data: GeometryVertexData, index: number, out: Vector3, vertex: Vector4,
+  skinMatrix: Matrix4 | undefined, usage: 'bounds' | 'picking',
+): Vector3 | null {
+  const position = data.position.getData(index);
+
+  if (!position) { return null; }
+
+  // 包围盒使用原始位置作为蒙皮数据缺失或退化时的顶点位置。
+  if (!skinMatrix || usage === 'bounds') {
+    out.set(position[0], position[1], position[2]);
+  }
+  if (!skinMatrix) { return out; }
+
+  const joints = data.joint?.getData(index);
+  const weights = data.weight?.getData(index);
+
+  if (!joints || !weights) { return out; }
+
+  skinMatrix.setZero();
+  for (let i = 0; i < 4; i++) {
+    if (weights[i] === 0) { continue; }
+    const joint = joints[i];
+
+    if (usage === 'bounds' && (joint < 0 || joint >= data.bindMatrices.length)) { return out; }
+    skinMatrix.addScaledMatrix(data.bindMatrices[joint], weights[i]);
+  }
+
+  vertex.set(position[0], position[1], position[2], 1);
+  const skinned = skinMatrix.transformVector4(vertex);
+
+  if (usage === 'picking' || Math.abs(skinned.w) > 1e-4) {
+    const scale = 1 / skinned.w;
+
+    out.set(skinned.x * scale, skinned.y * scale, skinned.z * scale);
+  }
+
+  return out;
+}
+
+/**
+ * 几何包围盒代理类
+ */
+export class GeometryBoxProxy extends GeometryVertexData {
   /**
    * 创建函数，根据几何体和绑定矩阵数组
    * @param geometry - 几何体
    * @param bindMatrices - 绑定矩阵数组
    */
   create (geometry: Geometry, bindMatrices: Matrix4[]) {
-    this.drawStart = 0;
-    this.drawCount = Math.abs(geometry.getDrawCount());
-    //
-    this.index = geometry.getIndexData();
-    const positionAttrib = getAttributeLayout(geometry, VertexElementType.Position);
-    const positionArray = geometry.getAttributeData(VertexElementType.Position) as spec.TypedArray;
-
-    this.position = new AttributeArray();
-    this.position.create(positionAttrib!, positionArray);
-    //
-    const jointAttrib = getAttributeLayout(geometry, VertexElementType.BlendIndices);
-    const weightAttrib = getAttributeLayout(geometry, VertexElementType.BlendWeights);
-
-    if (jointAttrib !== undefined && weightAttrib !== undefined) {
-      const jointArray = geometry.getAttributeData(VertexElementType.BlendIndices) as spec.TypedArray;
-      const weightArray = geometry.getAttributeData(VertexElementType.BlendWeights) as spec.TypedArray;
-
-      this.joint = new AttributeArray();
-      this.joint.create(jointAttrib, jointArray);
-      this.weight = new AttributeArray();
-      this.weight.create(weightAttrib, weightArray);
-    }
-    this.bindMatrices = bindMatrices;
+    initGeometryVertexData(this, geometry, bindMatrices);
   }
 
   /**
@@ -1297,9 +1220,10 @@ export class GeometryBoxProxy {
    */
   getBoundingBox (box: Box3) {
     box.makeEmpty();
-    const skinMat = new Matrix4();
-    const hasAnim = this.joint !== undefined && this.weight !== undefined && this.bindMatrices.length > 0;
-
+    const hasAnimation = this.joint !== undefined && this.weight !== undefined && this.bindMatrices.length > 0;
+    const skinMatrix = hasAnimation ? new Matrix4() : undefined;
+    const position = new Vector3();
+    const vertex = new Vector4();
     const indexSet: Set<number> = new Set();
 
     if (this.index !== undefined) {
@@ -1317,48 +1241,9 @@ export class GeometryBoxProxy {
     }
 
     indexSet.forEach(index => {
-      const posData = this.position.getData(index);
+      const point = readVertexPosition(this, index, position, vertex, skinMatrix, 'bounds');
 
-      if (posData !== undefined) {
-        const posVec = Vector3.fromArray(posData);
-
-        if (hasAnim) {
-          const jointData = this.joint?.getData(index);
-          const weightData = this.weight?.getData(index);
-
-          if (jointData !== undefined && weightData !== undefined) {
-            skinMat.setZero();
-            let findError = false;
-
-            for (let i = 0; i < 4; i++) {
-              if (weightData[i] === 0) {
-                continue;
-              }
-
-              if (jointData[i] < 0 || jointData[i] >= this.bindMatrices.length) {
-                findError = true;
-
-                break;
-              }
-
-              const bindMat = this.bindMatrices[jointData[i]];
-
-              skinMat.addScaledMatrix(bindMat, weightData[i]);
-            }
-
-            if (!findError) {
-              const resVec = skinMat.transformVector4(new Vector4(posVec.x, posVec.y, posVec.z, 1.0));
-
-              if (Math.abs(resVec.w) > 1e-4) {
-                resVec.multiply(1.0 / resVec.w);
-                posVec.set(resVec.x, resVec.y, resVec.z);
-              }
-            }
-          }
-        }
-
-        box.expandByPoint(posVec);
-      }
+      if (point) { box.expandByPoint(point); }
     });
 
     return box;
@@ -1368,39 +1253,11 @@ export class GeometryBoxProxy {
 /**
  * 点击测试代理类，
  */
-export class HitTestingProxy {
-  /**
-   * 渲染开始索引
-   */
-  drawStart = 0;
-  /**
-   * 渲染索引数目
-   */
-  drawCount = 0;
-  /**
-   * 索引数组
-   */
-  index?: spec.TypedArray;
-  /**
-   * 位置数组
-   */
-  position!: AttributeArray;
-  /**
-   * 关节点数组
-   */
-  joint?: AttributeArray;
-  /**
-   * 权重数组
-   */
-  weight?: AttributeArray;
+export class HitTestingProxy extends GeometryVertexData {
   /**
    * 是否双面
    */
   doubleSided = false;
-  /**
-   * 绑定矩阵数组
-   */
-  bindMatrices: Matrix4[] = [];
   /**
    * 是否有动画
    */
@@ -1417,30 +1274,8 @@ export class HitTestingProxy {
    * @param bindMatrices - 绑定矩阵列表
    */
   create (geometry: Geometry, doubleSided: boolean, bindMatrices: Matrix4[]) {
-    this.drawStart = 0;
-    this.drawCount = Math.abs(geometry.getDrawCount());
-    //
-    this.index = geometry.getIndexData();
-    const positionAttrib = getAttributeLayout(geometry, VertexElementType.Position);
-    const positionArray = geometry.getAttributeData(VertexElementType.Position) as spec.TypedArray;
-
-    this.position = new AttributeArray();
-    this.position.create(positionAttrib!, positionArray);
-    //
-    const jointAttrib = getAttributeLayout(geometry, VertexElementType.BlendIndices);
-    const weightAttrib = getAttributeLayout(geometry, VertexElementType.BlendWeights);
-
-    if (jointAttrib !== undefined && weightAttrib !== undefined) {
-      const jointArray = geometry.getAttributeData(VertexElementType.BlendIndices) as spec.TypedArray;
-      const weightArray = geometry.getAttributeData(VertexElementType.BlendWeights) as spec.TypedArray;
-
-      this.joint = new AttributeArray();
-      this.joint.create(jointAttrib, jointArray);
-      this.weight = new AttributeArray();
-      this.weight.create(weightAttrib, weightArray);
-    }
+    initGeometryVertexData(this, geometry, bindMatrices);
     this.doubleSided = doubleSided;
-    this.bindMatrices = bindMatrices;
     this.hasAnimation = this.joint !== undefined && this.weight !== undefined && this.bindMatrices.length > 0;
   }
 
@@ -1497,750 +1332,7 @@ export class HitTestingProxy {
    * @returns 顶点位置
    */
   getPosition (index: number, vec3: Vector3, vec4: Vector4): Vector3 | null {
-    const posData = this.position.getData(index);
-
-    if (posData === undefined) {
-      return null;
-    }
-
-    if (this.hasAnimation) {
-      const jointData = this.joint?.getData(index);
-      const weightData = this.weight?.getData(index);
-
-      if (jointData !== undefined && weightData !== undefined) {
-        const skinMat = this.skinMatrix;
-
-        skinMat.setZero();
-        for (let i = 0; i < 4; i++) {
-          if (weightData[i] === 0) { continue; }
-
-          const bindMat = this.bindMatrices[jointData[i]];
-
-          skinMat.addScaledMatrix(bindMat, weightData[i]);
-        }
-
-        vec4.set(posData[0], posData[1], posData[2], 1.0);
-        const resVec = skinMat.transformVector4(vec4);
-        const scale = 1.0 / resVec.w;
-
-        vec3.set(resVec.x * scale, resVec.y * scale, resVec.z * scale);
-      }
-    } else {
-      vec3.set(posData[0], posData[1], posData[2]);
-    }
-
-    return vec3;
-  }
-
-}
-
-/**
- * 检查辅助类，负责 3D 插件元素数据格式检查和报错
- */
-export class CheckerHelper {
-  /**
-   * 检查数值
-   * @param v - 数值
-   * @returns
-   */
-  static checkNumber (v: number): boolean {
-    return typeof v === 'number';
-  }
-
-  /**
-   * 检查数值或未定义
-   * @param v - 数值或未定义
-   * @returns
-   */
-  static checkNumberUndef (v?: number): boolean {
-    return v === undefined ? true : this.checkNumber(v);
-  }
-
-  /**
-   * 检查 0 和 1 之间数值
-   * @param v - 数值
-   * @returns
-   */
-  static checkNumber01 (v: number): boolean {
-    return this.checkNumber(v) && v >= 0 && v <= 1;
-  }
-
-  /**
-   * 检查 0 和 1 之间数值或未定义
-   * @param v - 数值或未定义
-   * @returns
-   */
-  static checkNumber01Undef (v?: number): boolean {
-    return v === undefined ? true : this.checkNumber01(v);
-  }
-
-  /**
-   * 检查正数
-   * @param v - 数值
-   * @returns
-   */
-  static checkPositive (v: number): boolean {
-    return this.checkNumber(v) && v > 0;
-  }
-
-  /**
-   * 检查非负数
-   * @param v - 数值
-   * @returns
-   */
-  static checkNonnegative (v: number): boolean {
-    return this.checkNumber(v) && v >= 0;
-  }
-
-  /**
-   * 检查非负数或未定义
-   * @param v - 数值
-   * @returns
-   */
-  static checkNonnegativeUndef (v?: number): boolean {
-    return v === undefined ? true : this.checkNonnegative(v);
-  }
-
-  /**
-   * 检查布尔类型
-   * @param v - 布尔值
-   * @returns
-   */
-  static checkBoolean (v: boolean): boolean {
-    return typeof v === 'boolean';
-  }
-
-  /**
-   * 检查布尔类型或未定义
-   * @param v - 布尔值或未定义
-   * @returns
-   */
-  static checkBooleanUndef (v?: boolean): boolean {
-    return v === undefined ? true : this.checkBoolean(v);
-  }
-
-  /**
-   * 检查字符串类型
-   * @param v - 字符串
-   * @returns
-   */
-  static checkString (v: string): boolean {
-    return typeof v === 'string';
-  }
-
-  /**
-   * 检查字符串类型或未定义
-   * @param v - 字符串或未定义
-   * @returns
-   */
-  static checkStringUndef (v?: string): boolean {
-    return v === undefined ? true : this.checkString(v);
-  }
-
-  /**
-   * 检查浮点数组
-   * @param v - 浮点数组
-   * @returns
-   */
-  static checkFloat32Array (v: Float32Array): boolean {
-    return v instanceof Float32Array;
-  }
-
-  /**
-   * 检查浮点数组或未定义
-   * @param v - 浮点数组或未定义
-   * @returns
-   */
-  static checkFloat32ArrayUndef (v?: Float32Array): boolean {
-    return v === undefined ? true : this.checkFloat32Array(v);
-  }
-
-  /**
-   * 检查父节点索引
-   * @param v - 数值或未定义
-   * @returns
-   */
-  static checkParent (v?: number): boolean {
-    if (v === undefined) { return true; }
-    if (!this.checkNumber(v)) { return false; }
-
-    return v >= 0;
-  }
-
-  /**
-   * 检查纹理坐标
-   * @param v - 纹理坐标或未定义
-   * @returns
-   */
-  static checkTexCoord (v?: number): boolean {
-    if (v === undefined) { return true; }
-    if (!this.checkNumber(v)) { return false; }
-
-    return v >= 0 && v <= 1;
-  }
-
-  /**
-   * 检查二维向量
-   * @param v - 二维向量
-   * @returns
-   */
-  static checkVec2 (v: spec.vec2): boolean {
-    if (!Array.isArray(v)) { return false; }
-    if (v.length != 2) { return false; }
-
-    return v.every(v => this.checkNumber(v));
-  }
-
-  /**
-   * 检查二维向量或未定义
-   * @param v - 二维向量或未定义
-   * @returns
-   */
-  static checkVec2Undef (v?: spec.vec2): boolean {
-    return v === undefined ? true : this.checkVec2(v);
-  }
-
-  /**
-   * 检查三维向量
-   * @param v - 三维向量
-   * @returns
-   */
-  static checkVec3 (v: spec.vec3): boolean {
-    if (!Array.isArray(v)) { return false; }
-    if (v.length != 3) { return false; }
-
-    return v.every(v => this.checkNumber(v));
-  }
-
-  /**
-   * 检查三维非负向量
-   * @param v - 三维向量
-   * @returns
-   */
-  static checkNonnegative3 (v: spec.vec3): boolean {
-    if (!Array.isArray(v)) { return false; }
-    if (v.length != 3) { return false; }
-
-    return v.every(v => this.checkNonnegative(v));
-  }
-
-  /**
-   * 检查四维向量
-   * @param v - 四维向量
-   * @returns
-   */
-  static checkVec4 (v: spec.vec4): boolean {
-    if (!Array.isArray(v)) { return false; }
-    if (v.length != 4) { return false; }
-
-    return v.every(v => this.checkNumber(v));
-  }
-
-  /**
-   * 检查四维向量或未定义
-   * @param v - 四维向量或未定义
-   * @returns
-   */
-  static checkNonnegative4 (v: spec.vec4): boolean {
-    if (!Array.isArray(v)) { return false; }
-    if (v.length != 4) { return false; }
-
-    return v.every(v => this.checkNonnegative(v));
-  }
-
-  /**
-   * 检查数值数组
-   * @param v - 数值数组
-   * @returns
-   */
-  static checkNumberArray (v: number[]): boolean {
-    if (!Array.isArray(v)) { return false; }
-
-    return v.every(v => this.checkNumber(v));
-  }
-
-  /**
-   * 检查纹理对象
-   * @param v - 纹理对象
-   * @returns
-   */
-  static checkTexture (v: Texture): boolean {
-    if (v instanceof Texture) {
-      if (v.isDestroyed) {
-        console.error(`Texture is destroyed, ${v.name}.`);
-      }
-
-      return !v.isDestroyed;
-    } else {
-      return false;
-    }
-  }
-
-  /**
-   * 检查纹理对象或未定义
-   * @param v - 纹理对象或未定义
-   * @returns
-   */
-  static checkTextureUndef (v?: Texture): boolean {
-    return v === undefined ? true : this.checkTexture(v);
-  }
-
-  /**
-   * 检查纹理变换参数
-   * @param v - 纹理变换参数
-   * @returns
-   */
-  static checkTexTransform (v: ModelTextureTransform): boolean {
-    if (!this.checkVec2Undef(v.offset)) { return false; }
-    if (!this.checkNumberUndef(v.rotation)) { return false; }
-    if (!this.checkVec2Undef(v.scale)) { return false; }
-
-    if (v.scale !== undefined) {
-      if (Math.abs(v.scale[0]) < 1e-5 || Math.abs(v.scale[1]) < 1e-5) {
-        // check scale range
-        return false;
-      }
-    }
-
-    return true;
-  }
-
-  /**
-   * 检查纹理变换参数或未定义
-   * @param v - 纹理变换参数或未定义
-   * @returns
-   */
-  static checkTexTransformUndef (v?: ModelTextureTransform): boolean {
-    return v === undefined ? true : this.checkTexTransform(v);
-  }
-
-  /**
-   * 检查材质混合参数或未定义
-   * @param v - 材质混合参数或未定义
-   * @returns
-   */
-  static checkMatBlending (v?: spec.MaterialBlending): boolean {
-    return v === undefined
-      || v === spec.MaterialBlending.opaque
-      || v === spec.MaterialBlending.masked
-      || v === spec.MaterialBlending.translucent
-      || v === spec.MaterialBlending.additive;
-  }
-
-  /**
-   * 检查材质单双面模式或未定义
-   * @param v - 材质单双面模式或未定义
-   * @returns
-   */
-  static checkMatSide (v?: spec.SideMode): boolean {
-    return v === undefined || v === spec.SideMode.BACK || v === spec.SideMode.DOUBLE || v === spec.SideMode.FRONT;
-  }
-
-  /**
-   * 检查动画路径模式
-   * @param v - 动画路径模式
-   * @returns
-   */
-  static checkAnimPath (v: string): boolean {
-    return v === 'translation' || v === 'rotation' || v === 'scale' || v === 'weights';
-  }
-
-  /**
-   * 检查动画插值模式
-   * @param v - 动画插值模式
-   * @returns
-   */
-  static checkAnimInterp (v: string): boolean {
-    return v === 'LINEAR' || v === 'STEP' || v === 'CUBICSPLINE';
-  }
-
-  /**
-   * 检查几何体
-   * @param v - 几何体
-   * @param s - 蒙皮参数
-   */
-  static assertGeometry (v: Geometry, s?: ModelSkinOptions) {
-    if (!(v instanceof Geometry)) {
-      console.error(`Invalid geometry type ${this.stringify(v)}.`);
-    }
-    if (v.isDisposed()) {
-      console.error('Geometry object is destroyed.');
-    }
-    if (!this.checkNonnegative(v.getDrawStart())) {
-      console.error(`Invalid geometry draw start: ${v.getDrawStart()}, ${this.stringify(v)}.`);
-    }
-    // // drawCount不再为负
-    // if (!this.checkPositive(v.getDrawCount())) {
-    //   throw new Error(`Invalid geometry draw count: ${v.getDrawCount()}, ${this.stringify(v)}`);
-    // }
-
-    // Geometry具体内容检查，先忽略
-    // const opts = v.options;
-    // const drawCount = Math.abs(v.getDrawCount());
-
-    // if (opts !== undefined && drawCount > 0) {
-    //   let maxLength = v.drawStart + drawCount;
-
-    //   if (opts.index !== undefined) {
-    //     const indexArray = opts.index.data;
-
-    //     if (indexArray.length < maxLength) {
-    //       throw new Error(`Index length(${indexArray.length}) is less than draw count(${maxLength}), ${this.stringify(v)}`);
-    //     }
-    //     let maxIndex = 0;
-
-    //     for (let i = 0; i < drawCount; i++) {
-    //       maxIndex = Math.max(indexArray[v.drawStart + i], maxIndex);
-    //     }
-    //     maxLength = maxIndex + 1;
-    //   }
-    //   const positionAttrib = opts.attributes['aPos'] as Attribute;
-
-    //   if (positionAttrib === undefined) {
-    //     throw new Error(`Position attribute is required, ${this.stringify(v)}`);
-    //   }
-    //   this.assertGeometryBuffer(v, 'aPos', maxLength);
-    //   this.assertGeometryBuffer(v, 'aNormal', maxLength);
-    //   this.assertGeometryBuffer(v, 'aTangent', maxLength);
-    //   this.assertGeometryBuffer(v, 'aUV', maxLength);
-    //   this.assertGeometryBuffer(v, 'aJoints', maxLength);
-    //   this.assertGeometryBuffer(v, 'aWeights', maxLength);
-
-    //   // 索引检查
-    //   if(s !== undefined){
-    //     const matLen = s.inverseBindMatrices?.length ?? 0;
-    //     if(matLen > 0){
-    //       const jointArray = this.createAttributeArray(v, "aJoints");
-    //       if(jointArray !== undefined){
-    //         for(let i = 0; i < maxLength; i++){
-    //           const data = jointArray.getData(i);
-    //           if(data === undefined) continue;
-    //           if(Math.max(...data) >= matLen){
-    //             throw new Error(`Joint index out of range: ${this.stringify(data)}, matrices: ${matLen}`);
-    //           }
-    //         }
-    //       }
-    //     }
-    //   }
-    // }
-  }
-
-  /**
-   * 检查几何体缓冲区
-   * @param v - 几何体
-   * @param name - 名称
-   * @param drawCount - 渲染数目
-   */
-  static assertGeometryBuffer (v: Geometry, name: string, drawCount: number) {
-    const attribArray = this.createAttributeArray(v, name);
-
-    if (attribArray !== undefined) {
-      if (attribArray.getLength() < drawCount) {
-        console.error(`${name} Length(${attribArray.getLength()}) is less than draw count(${drawCount}), ${this.stringify(v)}.`);
-      }
-    }
-  }
-
-  /**
-   * 创建属性数组
-   * @param v - 几何体
-   * @param name - 名称
-   * @returns
-   */
-  static createAttributeArray (v: Geometry, name: string): AttributeArray | undefined {
-    const dataAttrib = getAttributeLayout(v, name);
-
-    if (dataAttrib === undefined) { return; }
-    const dataArray = v.getAttributeData(name);
-
-    if (dataArray === undefined) { return; }
-    //
-    const attribArray = new AttributeArray();
-
-    attribArray.create(dataAttrib, dataArray);
-
-    return attribArray;
-  }
-
-  /**
-   * 检查蒙皮参数
-   * @param v - 蒙皮参数
-   */
-  static assertModelSkinOptions (v: ModelSkinOptions) {
-    if (!this.checkStringUndef(v.name)) { console.error(`Invalid skin name ${v.name}, ${this.stringify(v)}.`); }
-    if (!this.checkNumberArray(v.joints)) { console.error(`Invalid skin joints ${v.joints}, ${this.stringify(v)}.`); }
-    if (!this.checkNumberUndef(v.skeleton)) { console.error(`Invalid skin skeleton ${v.skeleton}, ${this.stringify(v)}.`); }
-    if (!this.checkFloat32ArrayUndef(v.inverseBindMatrices)) { console.error(`Invalid skin inverseBindMatrices ${v.inverseBindMatrices}, ${this.stringify(v)}.`); }
-    //
-    if (v.inverseBindMatrices !== undefined) {
-      if (v.inverseBindMatrices.length <= 0 || v.inverseBindMatrices.length % 16 !== 0) { console.error(`Invalid skin inverseBindMatrices length ${v.inverseBindMatrices}, ${this.stringify(v)}.`); }
-      if (v.joints.length * 16 !== v.inverseBindMatrices.length) { console.error(`Mismatch: skin joints and inverseBindMatrices length, ${v.joints}, ${v.inverseBindMatrices}, ${this.stringify(v)}.`); }
-      const mat = new Matrix4();
-
-      for (let i = 0; i < v.inverseBindMatrices.length; i += 16) {
-        for (let j = 0; j < 16; j++) {
-          mat.elements[j] = v.inverseBindMatrices[i + j];
-        }
-        if (Math.abs(mat.determinant()) < 1e-5) {
-          console.error(`Determinant of inverseBindMatrices is too small ${mat.determinant()}, index ${i / 16}, ${this.stringify(v)}.`);
-        }
-      }
-    } else {
-      if (v.joints.length <= 0) { console.error(`Invalid skin joints length ${v.joints}, ${this.stringify(v)}.`); }
-    }
-  }
-
-  /**
-   * 检查材质参数
-   * @param v - 材质参数
-   */
-  static assertMatOptions (v: ModelMaterialOptions) {
-    if (v.type === spec.MaterialType.unlit) {
-      if (!this.checkString(v.name)) { console.error(`Invalid material name ${v.name}, ${this.stringify(v)}.`); }
-      //
-      if (!this.checkNonnegative4(v.baseColorFactor)) { console.error(`Invalid material baseColorFactor ${v.baseColorFactor}, ${this.stringify(v)}.`); }
-      if (!this.checkTextureUndef(v.baseColorTexture)) { console.error(`Invalid material baseColorTexture ${v.baseColorTexture}, ${this.stringify(v)}.`); }
-      if (!this.checkTexTransformUndef(v.baseColorTextureTransform)) { console.error(`Invalid material baseColorTextureTransform ${v.baseColorTextureTransform}, ${this.stringify(v)}.`); }
-      if (!this.checkTexCoord(v.baseColorTextureCoordinate)) { console.error(`Invalid material baseColorTextureCoordinate ${v.baseColorTextureCoordinate}, ${this.stringify(v)}.`); }
-      //
-      if (!this.checkBooleanUndef(v.depthMask)) { console.error(`Invalid material depthMask ${v.depthMask}, ${this.stringify(v)}.`); }
-      if (!this.checkMatBlending(v.blending)) { console.error(`Invalid material blending ${v.blending}, ${this.stringify(v)}.`); }
-      if (!this.checkMatSide(v.side)) { console.error(`Invalid material side ${v.side}, ${this.stringify(v)}.`); }
-      if (v.blending === spec.MaterialBlending.masked) {
-        if (v.alphaCutOff === undefined) { console.error(`Material alphaCutOff is required for mask, ${this.stringify(v)}.`); }
-      }
-      if (!this.checkNumber01Undef(v.alphaCutOff)) { console.error(`Invalid material alphaCutOff ${v.alphaCutOff}, ${this.stringify(v)}.`); }
-    } else if (v.type === spec.MaterialType.pbr) {
-      if (!this.checkString(v.name)) { console.error(`Invalid material name ${v.name}, ${this.stringify(v)}.`); }
-      //
-      if (!this.checkNonnegative4(v.baseColorFactor)) { console.error(`Invalid material baseColorFactor ${v.baseColorFactor}, ${this.stringify(v)}.`); }
-      if (!this.checkTextureUndef(v.baseColorTexture)) { console.error(`Invalid material baseColorTexture ${v.baseColorTexture}, ${this.stringify(v)}.`); }
-      if (!this.checkTexTransformUndef(v.baseColorTextureTransform)) { console.error(`Invalid material baseColorTextureTransform ${v.baseColorTextureTransform}, ${this.stringify(v)}.`); }
-      if (!this.checkTexCoord(v.baseColorTextureCoordinate)) { console.error(`Invalid material baseColorTextureCoordinate ${v.baseColorTextureCoordinate}, ${this.stringify(v)}.`); }
-      //
-      if (!this.checkBooleanUndef(v.useSpecularAA)) { console.error(`Invalid material useSpecularAA ${v.useSpecularAA}, ${this.stringify(v)}.`); }
-      if (!this.checkNumber01(v.metallicFactor)) { console.error(`Invalid material metallicFactor ${v.metallicFactor}, ${this.stringify(v)}.`); }
-      if (!this.checkNonnegative(v.roughnessFactor)) { console.error(`Invalid material roughnessFactor ${v.roughnessFactor}, ${this.stringify(v)}.`); }
-      if (!this.checkTextureUndef(v.metallicRoughnessTexture)) { console.error(`Invalid material metallicRoughnessTexture ${v.metallicRoughnessTexture}, ${this.stringify(v)}.`); }
-      if (!this.checkTexTransformUndef(v.metallicRoughnessTextureTransform)) { console.error(`Invalid material metallicRoughnessTextureTransform ${v.metallicRoughnessTextureTransform}, ${this.stringify(v)}.`); }
-      if (!this.checkTexCoord(v.metallicRoughnessTextureCoordinate)) { console.error(`Invalid material metallicRoughnessTextureCoordinate ${v.metallicRoughnessTextureCoordinate}, ${this.stringify(v)}.`); }
-      //
-      if (!this.checkTextureUndef(v.normalTexture)) { console.error(`Invalid material normalTexture ${v.normalTexture}, ${this.stringify(v)}.`); }
-      if (!this.checkNonnegativeUndef(v.normalTextureScale)) { console.error(`Invalid material normalTextureScale ${v.normalTextureScale}, ${this.stringify(v)}.`); }
-      if (!this.checkTexTransformUndef(v.normalTextureTransform)) { console.error(`Invalid material normalTextureTransform ${v.normalTextureTransform}, ${this.stringify(v)}.`); }
-      if (!this.checkTexCoord(v.normalTextureCoordinate)) { console.error(`Invalid material normalTextureCoordinate ${v.normalTextureCoordinate}, ${this.stringify(v)}.`); }
-      //
-      if (!this.checkTextureUndef(v.occlusionTexture)) { console.error(`Invalid material occlusionTexture ${v.occlusionTexture}, ${this.stringify(v)}.`); }
-      if (!this.checkNumber01Undef(v.occlusionTextureStrength)) { console.error(`Invalid material occlusionTextureStrength ${v.occlusionTextureStrength}, ${this.stringify(v)}.`); }
-      if (!this.checkTexTransformUndef(v.occlusionTextureTransform)) { console.error(`Invalid material occlusionTextureTransform ${v.occlusionTextureTransform}, ${this.stringify(v)}.`); }
-      if (!this.checkTexCoord(v.occlusionTextureCoordinate)) { console.error(`Invalid material occlusionTextureCoordinate ${v.occlusionTextureCoordinate}, ${this.stringify(v)}.`); }
-      //
-      //
-      if (!this.checkNonnegative4(v.emissiveFactor)) { console.error(`Invalid material emissiveFactor ${v.emissiveFactor}, ${this.stringify(v)}.`); }
-      if (!this.checkNonnegative(v.emissiveIntensity)) { console.error(`Invalid material emissiveIntensity ${v.emissiveIntensity}, ${this.stringify(v)}.`); }
-      if (!this.checkTextureUndef(v.emissiveTexture)) { console.error(`Invalid material emissiveTexture ${v.emissiveTexture}, ${this.stringify(v)}.`); }
-      if (!this.checkTexTransformUndef(v.emissiveTextureTransform)) { console.error(`Invalid material emissiveTextureTransform ${v.emissiveTextureTransform}, ${this.stringify(v)}.`); }
-      if (!this.checkTexCoord(v.emissiveTextureCoordinate)) { console.error(`Invalid material emissiveTextureCoordinate ${v.emissiveTextureCoordinate}, ${this.stringify(v)}.`); }
-      //
-      if (!this.checkBooleanUndef(v.depthMask)) { console.error(`Invalid material depthMask ${v.depthMask}, ${this.stringify(v)}.`); }
-      if (!this.checkMatBlending(v.blending)) { console.error(`Invalid material blending ${v.blending}, ${this.stringify(v)}.`); }
-      if (!this.checkMatSide(v.side)) { console.error(`Invalid material side ${v.side}, ${this.stringify(v)}.`); }
-      if (v.blending === spec.MaterialBlending.masked) {
-        if (v.alphaCutOff === undefined) { console.error(`Material alphaCutOff is required for mask, ${this.stringify(v)}.`); }
-      }
-      if (!this.checkNumber01Undef(v.alphaCutOff)) { console.error(`Invalid material alphaCutOff ${v.alphaCutOff}, ${this.stringify(v)}.`); }
-    } else {
-      console.error(`Invalid material type ${this.stringify(v)}.`);
-    }
-  }
-
-  /**
-   * 检查 Primitive 参数
-   * @param v - Primitive 参数
-   * @param s - 蒙皮参数
-   * @returns
-   */
-  static assertPrimOptions (v: ModelPrimitiveOptions, s?: ModelSkinOptions) {
-    this.assertGeometry(v.geometry, s);
-    this.assertMatOptions(v.material);
-
-    return true;
-  }
-
-  /**
-   * 检查 Model 插件 Mesh 参数
-   * @param v - Model 插件 Mesh 参数
-   */
-  static assertModelMeshOptions (v: ModelMeshOptions) {
-    if (!this.checkParent(v.parent)) { console.error(`Invalid mesh parent ${v.parent}, ${this.stringify(v)}.`); }
-
-    if (v.skin !== undefined) { this.assertModelSkinOptions(v.skin); }
-
-    const morphList: PMorph[] = [];
-
-    for (let i = 0; i < v.primitives.length; i++) {
-      const prim = v.primitives[i];
-
-      if (!this.assertPrimOptions(prim)) {
-        console.error(`Invalid primitive ${prim}, ${this.stringify(v)}.`);
-      }
-      const morph = new PMorph();
-
-      morph.create(prim.geometry);
-      morphList.push(morph);
-    }
-
-    for (let i = 1; i < morphList.length; i++) {
-      const morph0 = morphList[i - 1];
-      const morph1 = morphList[i];
-
-      if (!morph0.equals(morph1)) {
-        console.error(`Morph states mismatch: ${this.stringify(morph0)}, ${this.stringify(morph1)}, ${this.stringify(v)}.`);
-      }
-    }
-
-    if (!this.checkBooleanUndef(v.hide)) { console.error(`Invalid mesh hide ${v.hide}, ${this.stringify(v)}.`); }
-  }
-
-  /**
-   * 检查 Model 插件灯光参数
-   * @param v - Model 插件灯光参数
-   */
-  static assertModelLightOptions (v: ModelLightOptions) {
-    if (v.lightType === 'directional') {
-      if (!this.checkParent(v.parent)) { console.error(`Invalid light parent ${v.parent}, ${this.stringify(v)}.`); }
-      if (!this.checkNonnegative4(v.color)) { console.error(`Invalid light color ${v.color}, ${this.stringify(v)}.`); }
-      if (!this.checkNonnegative(v.intensity)) { console.error(`Invalid light intensity ${v.intensity}, ${this.stringify(v)}.`); }
-    } else if (v.lightType === 'point') {
-      if (!this.checkParent(v.parent)) { console.error(`Invalid light parent ${v.parent}, ${this.stringify(v)}.`); }
-      if (!this.checkNonnegative4(v.color)) { console.error(`Invalid light color ${v.color}, ${this.stringify(v)}.`); }
-      if (!this.checkNonnegative(v.intensity)) { console.error(`Invalid light intensity ${v.intensity}, ${this.stringify(v)}.`); }
-      if (!this.checkNonnegative(v.range)) { console.error(`Invalid light range ${v.range}, ${this.stringify(v)}.`); }
-    } else if (v.lightType === 'spot') {
-      if (!this.checkParent(v.parent)) { console.error(`Invalid light parent ${v.parent}, ${this.stringify(v)}.`); }
-      if (!this.checkNonnegative4(v.color)) { console.error(`Invalid light color ${v.color}, ${this.stringify(v)}.`); }
-      if (!this.checkNonnegative(v.intensity)) { console.error(`Invalid light intensity ${v.intensity}, ${this.stringify(v)}.`); }
-      if (!this.checkNonnegative(v.range)) { console.error(`Invalid light range ${v.range}, ${this.stringify(v)}.`); }
-      if (!this.checkNonnegative(v.innerConeAngle)) { console.error(`Invalid light innerConeAngle ${v.innerConeAngle}, ${this.stringify(v)}.`); }
-      if (!this.checkNonnegative(v.outerConeAngle)) { console.error(`Invalid light outerConeAngle ${v.outerConeAngle}, ${this.stringify(v)}.`); }
-    } else if (v.lightType === 'ambient') {
-      if (!this.checkParent(v.parent)) { console.error(`Invalid light parent ${v.parent}, ${this.stringify(v)}.`); }
-      if (!this.checkNonnegative4(v.color)) { console.error(`Invalid light color ${v.color}, ${this.stringify(v)}.`); }
-      if (!this.checkNonnegative(v.intensity)) { console.error(`Invalid light intensity ${v.intensity}, ${this.stringify(v)}.`); }
-    } else {
-      console.error(`Invalid light type ${this.stringify(v)}.`);
-    }
-  }
-
-  /**
-   * 检查 Model 插件动画轨道参数
-   * @param v - Model 插件动画轨道参数
-   * @returns
-   */
-  static checkModelAnimTrackOptions (v: ModelAnimTrackOptions) {
-    if (!this.checkNonnegative(v.node)) {
-      console.error(`Invalid track node ${v.node}, ${this.stringify(v)}`);
-
-      return false;
-    }
-    if (!this.checkFloat32Array(v.input)) {
-      console.error(`Invalid track input ${v.input}, ${this.stringify(v)}`);
-
-      return false;
-    }
-    if (!this.checkFloat32Array(v.output)) {
-      console.error(`Invalid track input ${v.output}, ${this.stringify(v)}`);
-
-      return false;
-    }
-    if (!this.checkAnimPath(v.path)) {
-      console.error(`Invalid track path ${v.path}, ${this.stringify(v)}`);
-
-      return false;
-    }
-    if (!this.checkAnimInterp(v.interpolation)) {
-      console.error(`Invalid track interpolation ${v.interpolation}, ${this.stringify(v)}`);
-
-      return false;
-    }
-
-    return true;
-  }
-
-  /**
-   * 检查 Model 插件动画参数
-   * @param v - Model 插件动画参数
-   */
-  static assertModelAnimOptions (v: ModelAnimationOptions) {
-    if (!this.checkStringUndef(v.name)) { console.error(`Invalid animation name ${v.name}, ${this.stringify(v)}.`); }
-    if (!Array.isArray(v.tracks)) { console.error(`Invalid animation tracks ${v.tracks}, ${this.stringify(v)}.`); }
-    v.tracks.forEach(t => {
-      if (!this.checkModelAnimTrackOptions(t)) { console.error(`Invalid animation track ${t}, ${this.stringify(v)}.`); }
-    });
-  }
-
-  /**
-   * 检查场景树参数
-   * @param v - 场景树参数
-   */
-  static assertTreeOptions (v: ModelTreeOptions) {
-    if (!this.checkNumberUndef(v.animation)) { console.error(`Invalid tree animation ${v.animation}, ${this.stringify(v)}.`); }
-    if (v.animations !== undefined) {
-      if (!Array.isArray(v.animations)) { console.error(`Invalid tree animations ${v.animations}, ${this.stringify(v)}.`); }
-      v.animations.forEach(anim => { this.assertModelAnimOptions(anim); });
-      if (v.animation !== undefined) {
-        if (v.animation < -1 || v.animation >= v.animations.length) { console.error(`Invalid tree animations ${v.animations}, ${this.stringify(v)}.`); }
-      }
-    }
-  }
-
-  /**
-   * 将对象转成 JSON 字符串，需要忽略函数和渲染相关的对象
-   * @param object - 目标对象
-   * @returns
-   */
-  static stringify (object: any) {
-    const simpleObject: { [k: string]: any } = {};
-
-    for (const prop in object) {
-      // if (typeof(object[prop]) == 'object'){
-      //     continue;
-      // }
-      if (prop === 'internal') {
-        // 与WebGL相关的数据，可以忽略
-        continue;
-      }
-      if (typeof (object[prop]) == 'function') {
-        continue;
-      }
-      if (object[prop] instanceof Texture) {
-        simpleObject[prop] = object[prop].name;
-        continue;
-      }
-      if (object[prop] instanceof Geometry) {
-        simpleObject[prop] = object[prop].name;
-        continue;
-      }
-      if (object[prop] instanceof Renderer) {
-        continue;
-      }
-      simpleObject[prop] = object[prop];
-    }
-
-    return JSON.stringify(simpleObject);
-  }
-
-  /**
-   * 获取 2 的 index 指数结果
-   * @param index - 指数
-   * @returns
-   */
-  static pow2 (index: number): number {
-    let res = 1;
-
-    while (index-- > 0) { res *= 2; }
-
-    return res;
+    return readVertexPosition(this, index, vec3, vec4, this.hasAnimation ? this.skinMatrix : undefined, 'picking');
   }
 }
 
@@ -2259,93 +1351,3 @@ function getAttributeLayout (geometry: Geometry, name: string): AttributeLayout 
     normalize: vertexBuffer.normalized,
   };
 }
-
-/**
- * 半精度浮点数组类
- */
-export class Float16ArrayWrapper {
-  /**
-   * 大小
-   */
-  size: number;
-  /**
-   * 数组
-   */
-  data: Uint16Array;
-
-  constructor (size: number) {
-    this.size = size;
-    this.data = new Uint16Array(size);
-  }
-
-  /**
-   * 将类数值数组转成半进度浮点，并从起始索引开始添加
-   * @param number - 类数值数组
-   * @param startIndex - 起始索引
-   */
-  set (number: ArrayLike<number>, startIndex: number) {
-    for (let i = 0; i < number.length; i++) {
-      this.data[i + startIndex] = toHalf(number[i]);
-    }
-  }
-
-  /**
-   * 获取数组字节数
-   */
-  get bytes () {
-    return this.size * 2;
-  }
-}
-
-const toHalf = (function () {
-
-  const floatView = new Float32Array(1);
-  const int32View = new Int32Array(floatView.buffer);
-
-  /* This method is faster than the OpenEXR implementation (very often
-   * used, eg. in Ogre), with the additional benefit of rounding, inspired
-   * by James Tursa?s half-precision code. */
-  return function toHalf (val: any) {
-
-    floatView[0] = val;
-    const x = int32View[0];
-
-    let bits = (x >> 16) & 0x8000; /* Get the sign */
-    let m = (x >> 12) & 0x07ff; /* Keep one extra bit for rounding */
-    const e = (x >> 23) & 0xff; /* Using int is faster here */
-
-    /* If zero, or denormal, or exponent underflows too much for a denormal
-     * half, return signed zero. */
-    if (e < 103) {
-      return bits;
-    }
-
-    /* If NaN, return NaN. If Inf or exponent overflow, return Inf. */
-    if (e > 142) {
-      bits |= 0x7c00;
-      /* If exponent was 0xff and one mantissa bit was set, it means NaN,
-       * not Inf, so make sure we set one mantissa bit too. */
-      bits |= ((e == 255) ? 0 : 1) && (x & 0x007fffff);
-
-      return bits;
-    }
-
-    /* If exponent underflows but not too much, return a denormal */
-    if (e < 113) {
-      m |= 0x0800;
-      /* Extra rounding may overflow and set mantissa to 0 and exponent
-       * to 1, which is OK. */
-      bits |= (m >> (114 - e)) + ((m >> (113 - e)) & 1);
-
-      return bits;
-    }
-
-    bits |= ((e - 112) << 10) | (m >> 1);
-    /* Extra rounding. An overflow will set mantissa to 0 and increment
-     * the exponent, which is OK. */
-    bits += m & 1;
-
-    return bits;
-  };
-
-}());

@@ -1,5 +1,6 @@
 import type { Engine, spec } from '@galacean/effects';
 import { Database, EffectsObject, base64ToFile, loadImage } from '@galacean/effects';
+import { getPBRShaderData } from '@galacean/effects-plugin-model';
 import { readFileAsText } from '../browser-files/file-reader';
 import type { EditorAssetDatabase } from './asset-database';
 import { deserializeAssets } from './deserialize-assets';
@@ -20,6 +21,7 @@ export class FileSystemAssetDatabase extends Database implements EditorAssetData
   constructor (engine: Engine) {
     super();
     this.engine = engine;
+    this.addEffectsObjectData(getPBRShaderData());
   }
 
   addEffectsObjectData (data: spec.EffectsObjectData): void {

@@ -1,6 +1,7 @@
-import type { Engine, GPUFramebuffer, spec, Geometry, Renderer } from '@galacean/effects';
+import type { Engine, GPUFramebuffer, Geometry, Renderer } from '@galacean/effects';
 import { Material, RenderPassAttachmentStorageType, RenderingData, SerializationHelper, Shader, ShaderCompileResultStatus,
-  Texture, TextureLoadAction, TextureSourceType, TextureStoreAction, glContext, math } from '@galacean/effects';
+  Texture, TextureLoadAction, TextureSourceType, TextureStoreAction, glContext, math, spec } from '@galacean/effects';
+import { PLightType, PMaterialPBR } from '@galacean/effects-plugin-model';
 import { GLShaderLibrary } from '@galacean/effects-webgl';
 import type { GPUProgramWebGL } from '@galacean/effects-webgl';
 import { createPrimitiveGeometry, PrimitiveType } from '@galacean/effects-plugin-editor-gizmo';
@@ -33,7 +34,7 @@ const uniformTypeNames = new Map<number, string>([
 ]);
 
 function previewShader (shader: spec.ShaderData, lit: boolean): spec.ShaderData {
-  if (!lit || !shader.fragment.includes('gl_FragColor')) { return shader; }
+  if (shader.id === spec.BuiltinObjectGUID.PBRShader || !lit || !shader.fragment.includes('gl_FragColor')) { return shader; }
   const main = /\bvoid\s+main\s*\(\s*(?:void)?\s*\)/;
   const code = shader.fragment.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, comment => ' '.repeat(comment.length));
   const match = main.exec(code);
@@ -71,6 +72,35 @@ void main() { assetPreviewVertex(); assetPreviewNormal = mat3(_AssetPreviewWorld
     fragment: shader.fragment.slice(0, match.index) + 'varying vec3 assetPreviewNormal;\nuniform vec3 _AssetPreviewLight;\nuniform vec3 _AssetPreviewView;\n'
       + shader.fragment.slice(match.index, closing) + lighting + shader.fragment.slice(closing),
   };
+}
+
+function configurePBRPreview (material: Material, lit: boolean, source?: Material): void {
+  const pbr = new PMaterialPBR();
+
+  pbr.create(material);
+  pbr.setMaterialStates(material);
+  pbr.updateUniforms(material);
+  for (const { name, value } of pbr.getShaderMacros()) { material.enableMacro(name, value); }
+  material.enableMacro('HAS_NORMALS');
+  material.enableMacro('HAS_UV_SET1');
+  if (!lit) {
+    material.enableMacro('MATERIAL_UNLIT');
+
+    return;
+  }
+  if (source?.enabledMacros.USE_IBL) {
+    for (const name of ['USE_IBL', 'USE_TEX_LOD', 'ENVIRONMENT_LOD_FALLBACK', 'REFLECTION_RGBD', 'BRDF_RGBD']) {
+      if (source.enabledMacros[name]) { material.enableMacro(name); }
+    }
+  }
+  material.enableMacro('USE_PUNCTUAL');
+  material.enableMacro('LIGHT_COUNT', 2);
+  material.setInt('_Lights[0].type', PLightType.directional);
+  material.setVector3('_Lights[0].color', math.Vector3.ONE);
+  material.setFloat('_Lights[0].intensity', 2);
+  material.setInt('_Lights[1].type', PLightType.ambient);
+  material.setVector3('_Lights[1].color', math.Vector3.ONE);
+  material.setFloat('_Lights[1].intensity', .25);
 }
 
 /** Renders an isolated material preview using the editor's existing graphics device. */
@@ -141,15 +171,23 @@ export class MaterialPreviewRenderer implements RenderedPreview {
     this.prepareGeometry(view.primitive);
     const camera = materialPreviewCamera(view), model = math.Matrix4.IDENTITY;
     const world = camera.world.elements;
+    const position = new math.Vector3(world[12], world[13], world[14]);
+    const light = new math.Vector3(Math.sin(view.lightYaw) * Math.cos(view.lightPitch), Math.sin(view.lightPitch), Math.cos(view.lightYaw) * Math.cos(view.lightPitch));
 
     this.renderer.setGlobalMatrix('effects_MatrixVP', camera.viewProjection);
     this.renderer.setGlobalMatrix('effects_MatrixV', camera.view);
     this.renderer.setGlobalMatrix('effects_MatrixInvV', camera.world);
     this.renderer.setGlobalMatrix('_MatrixP', camera.projection);
-    this.renderer.setGlobalVector3('effects_WorldSpaceCameraPos', new math.Vector3(world[12], world[13], world[14]));
-    material.setMatrix('_AssetPreviewWorld', model);
-    material.setVector3('_AssetPreviewView', new math.Vector3(world[8], world[9], world[10]));
-    material.setVector3('_AssetPreviewLight', new math.Vector3(Math.sin(view.lightYaw) * Math.cos(view.lightPitch), Math.sin(view.lightPitch), Math.cos(view.lightYaw) * Math.cos(view.lightPitch)));
+    this.renderer.setGlobalVector3('effects_WorldSpaceCameraPos', position);
+    if (input.shader.id === spec.BuiltinObjectGUID.PBRShader) {
+      material.setMatrix('_NormalMatrix', model);
+      material.setVector3('_Camera', position);
+      material.setVector3('_Lights[0].direction', light.multiply(-1));
+    } else {
+      material.setMatrix('_AssetPreviewWorld', model);
+      material.setVector3('_AssetPreviewView', new math.Vector3(world[8], world[9], world[10]));
+      material.setVector3('_AssetPreviewLight', light);
+    }
 
     this.validateShader(material);
     material.setVector4('_Time', new math.Vector4(time / 20, time, time * 2, time * 3));
@@ -204,8 +242,12 @@ export class MaterialPreviewRenderer implements RenderedPreview {
       material.blendEquation = input.material.blendEquation;
       material.culling = input.material.culling; material.cullFace = input.material.cullFace; material.frontFace = input.material.frontFace;
     }
-    for (const name of Object.keys(material.enabledMacros)) { material.disableMacro(name); }
-    for (const [name, value] of Object.entries(input.material?.enabledMacros ?? Object.fromEntries((input.data.macros ?? []).map(name => [name, true])))) { material.enableMacro(name, value); }
+    if (input.shader.id === spec.BuiltinObjectGUID.PBRShader) {
+      configurePBRPreview(material, view.lit, input.material);
+    } else {
+      for (const [name, value] of Object.entries(input.material?.enabledMacros ?? {})) { material.enableMacro(name, value); }
+      material.depthTest = true; material.depthMask = true;
+    }
     this.validateShader(material);
     material.setVector2('_Size', new math.Vector2(1, 1));
     material.setVector3('_Scale', new math.Vector3(1, 1, 1));
@@ -216,7 +258,6 @@ export class MaterialPreviewRenderer implements RenderedPreview {
     if (!material.getVector4('_TexOffset')) { material.setVector4('_TexOffset', new math.Vector4(0, 0, 1, 1)); }
     if (!material.getTexture('_MainTex')) { material.setTexture('_MainTex', this.engine.assetServer.whiteTexture); }
     material.stencilTest = false;
-    material.depthTest = true; material.depthMask = true;
     this.version = input.version;
 
     return material;

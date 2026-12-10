@@ -1,5 +1,5 @@
 import { BufferUsage, createVisualizationMaterial, Geometry, glContext, math, spec, type Engine, type Material, type Renderer } from '@galacean/effects';
-import type { ModelLightComponent } from '@galacean/effects-plugin-model';
+import type { LightComponent } from '@galacean/effects-plugin-model';
 import { getWirePointLightData, getWireSpotLightData } from '../gizmo/debug-draw';
 import type { ComponentVisualizer } from './component-visualizer';
 
@@ -9,7 +9,7 @@ const disabledColor = new math.Vector3(135 / 255, 116 / 255, 50 / 255);
 const maxSphereSegments = 64;
 
 /** Selected light bounds, submitted immediately through one reusable wire mesh. */
-export class LightComponentVisualizer implements ComponentVisualizer<ModelLightComponent> {
+export class LightComponentVisualizer implements ComponentVisualizer<LightComponent> {
   private readonly geometry: Geometry;
   private readonly material: Material;
   private readonly matrix = new math.Matrix4();
@@ -23,11 +23,8 @@ export class LightComponentVisualizer implements ComponentVisualizer<ModelLightC
     this.material = createVisualizationMaterial(engine);
   }
 
-  drawVisualization (component: ModelLightComponent, renderer: Renderer): void {
-    const { data, content } = component;
-
-    if (!data) { return; }
-    const range = content?.range ?? data.range ?? -1;
+  drawVisualization (component: LightComponent, renderer: Renderer): void {
+    const { range, lightType } = component;
 
     // A non-positive range has no finite attenuation boundary.
     if (range <= 0) { return; }
@@ -35,13 +32,13 @@ export class LightComponentVisualizer implements ComponentVisualizer<ModelLightC
 
     this.matrix.compose(translation, rotation, math.Vector3.ONE);
     this.material.setVector4('_EditorTransform', component.item.composition!.editorTransform);
-    if (data.lightType === spec.LightType.point) {
+    if (lightType === spec.LightType.point) {
       const segments = Math.min(maxSphereSegments, Math.max(16, Math.floor(range / 0.04)));
 
       this.draw(renderer, getWirePointLightData(range, segments), component.enabled ? radiusColor : disabledColor);
-    } else if (data.lightType === spec.LightType.spot) {
-      const outerAngle = content?.outerConeAngle ?? data.outerConeAngle ?? Math.PI;
-      const innerAngle = content?.innerConeAngle ?? data.innerConeAngle ?? 0;
+    } else if (lightType === spec.LightType.spot) {
+      const outerAngle = component.outerConeAngle;
+      const innerAngle = component.innerConeAngle;
 
       this.draw(renderer, getWireSpotLightData(range, outerAngle * 360 / Math.PI), component.enabled ? radiusColor : disabledColor);
       if (innerAngle > 0) {

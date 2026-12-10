@@ -4,8 +4,8 @@ import type {
   LoadSceneOptions, LoadSceneResult, Loader, ModelLight, ModelImageLike,
 } from './protocol';
 import type {
-  ModelMeshComponentData,
-  ModelLightComponentData,
+  MeshComponentData,
+  LightComponentData,
   ModelAnimationOptions,
   ModelAnimTrackOptions,
   ModelMaterialOptions,
@@ -20,7 +20,7 @@ import type { PImageBufferData } from '../utility';
 import type {
   GLTFMesh, GLTFImage, GLTFMaterial, GLTFTexture, GLTFLight,
   GLTFAnimation, GLTFResources, GLTFPrimitive,
-  GLTFBufferAttribute, GLTFBounds, GLTFTextureInfo,
+  GLTFBufferAttribute, GLTFTextureInfo,
 } from '@vvfx/resource-detection';
 import type { CubeImage } from '@vvfx/resource-detection/dist/src/gltf-tools/gltf-image-based-light';
 
@@ -50,9 +50,6 @@ export class LoaderImpl implements Loader {
   private sceneOptions: LoadSceneOptions;
   private loaderOptions: LoaderOptions;
   private gltfMeshs: GLTFMesh[] = [];
-  private gltfTextures: GLTFTexture[] = [];
-  private gltfMaterials: GLTFMaterial[] = [];
-  private gltfAnimations: GLTFAnimation[] = [];
 
   composition: spec.CompositionData;
   timelineAssetId: string = '';
@@ -120,11 +117,8 @@ export class LoaderImpl implements Loader {
 
     this.processGLTFResource(gltfResource, this.imageElements);
     this.gltfMeshs = gltfResource.meshes;
-    this.gltfTextures = gltfResource.textures;
-    this.gltfMaterials = gltfResource.materials;
-    this.gltfAnimations = gltfResource.animations;
 
-    this.textures = this.gltfTextures.map(texture => {
+    this.textures = gltfResource.textures.map(texture => {
       const textureOptions = texture.textureOptions;
       const source = textureOptions.source;
 
@@ -136,7 +130,7 @@ export class LoaderImpl implements Loader {
 
       return textureOptions;
     });
-    this.materials = this.gltfMaterials.map(material => {
+    this.materials = gltfResource.materials.map(material => {
       return material.materialData;
     });
 
@@ -168,7 +162,7 @@ export class LoaderImpl implements Loader {
     }
 
     this.animations = [];
-    this.gltfAnimations.forEach(anim => {
+    gltfResource.animations.forEach(anim => {
       this.animations.push(anim.animationClipData);
     });
 
@@ -271,12 +265,12 @@ export class LoaderImpl implements Loader {
   processComponentData (components: spec.EffectComponentData[]): void {
     components.forEach(comp => {
       if (comp.dataType === spec.DataType.LightComponent) {
-        this.processLightComponentData(comp as unknown as ModelLightComponentData);
+        this.processLightComponentData(comp as unknown as LightComponentData);
       }
     });
   }
 
-  processLightComponentData (light: ModelLightComponentData): void {
+  processLightComponentData (light: LightComponentData): void {
     if (!light.color) {
       light.color = { r: 1, g: 1, b: 1, a: 1 };
     }
@@ -420,7 +414,7 @@ export class LoaderImpl implements Loader {
     this.loaderOptions = options ?? {};
   }
 
-  checkMeshComponentData (mesh: ModelMeshComponentData, resource: GLTFResources): void {
+  checkMeshComponentData (mesh: MeshComponentData, resource: GLTFResources): void {
     if (mesh.materials.length <= 0) {
       throw new Error(`Submesh array is empty for mesh with ID: ${mesh.id}.`);
     }
@@ -570,9 +564,6 @@ export class LoaderImpl implements Loader {
 
   clear () {
     this.gltfMeshs = [];
-    this.gltfTextures = [];
-    this.gltfMaterials = [];
-    this.gltfAnimations = [];
 
     this.images = [];
     this.imageElements = [];
@@ -751,7 +742,7 @@ export class LoaderImpl implements Loader {
   }
 
   createMaterial (material: GLTFMaterial): ModelMaterialOptions {
-    const proxy = new MaterialProxy(material, [], this.isTiny3dMode());
+    const proxy = new MaterialProxy(material);
 
     return proxy.material;
   }
@@ -1077,26 +1068,6 @@ class GeometryProxy {
     return this.tangentAttrib !== undefined;
   }
 
-  get hasTexCoord (): boolean {
-    return this.texCoordCount > 0;
-  }
-
-  get texCoordCount (): number {
-    for (let i = 0; i < 10; i++) {
-      if (this.texCoordAttrib(i) === undefined) { return i; }
-    }
-
-    return 0;
-  }
-
-  get hasJointAttribute (): boolean {
-    return this.jointAttribute !== undefined;
-  }
-
-  get hasWeightAttribute (): boolean {
-    return this.weightAttribute !== undefined;
-  }
-
   get indexArray (): Uint8Array | Uint16Array | Uint32Array | undefined {
     if (this.gltfGeometry.indices === undefined) { return undefined; }
 
@@ -1110,10 +1081,6 @@ class GeometryProxy {
     }
 
     return undefined;
-  }
-
-  get indexCount (): number {
-    if (this.gltfGeometry.indices !== undefined) { return this.gltfGeometry.indices.array.length; } else { return 0; }
   }
 
   get texCoordList (): number[] {
@@ -1146,14 +1113,9 @@ class GeometryProxy {
 
 class MaterialProxy {
   private gltfMaterial: GLTFMaterial;
-  private textures: Texture[];
-  // TODO: 待移除？
-  private tiny3dMode: boolean;
 
-  constructor (material: GLTFMaterial, textures: Texture[], tiny3dMode: boolean) {
+  constructor (material: GLTFMaterial) {
     this.gltfMaterial = material;
-    this.textures = textures;
-    this.tiny3dMode = tiny3dMode;
   }
 
   get material (): ModelMaterialOptions {
@@ -1189,7 +1151,7 @@ class MaterialProxy {
       return {
         name: name,
         type: spec.MaterialType.unlit,
-        baseColorTexture: this.baseColorTextureObj,
+        baseColorTexture: undefined,
         baseColorTextureCoordinate: this.baseColorTextureCoord,
         baseColorTextureTransform: this.baseColorTextureTransfrom,
         baseColorFactor: this.baseColorFactor,
@@ -1203,30 +1165,30 @@ class MaterialProxy {
       return {
         name: name,
         type: spec.MaterialType.pbr,
-        baseColorTexture: this.baseColorTextureObj,
+        baseColorTexture: undefined,
         baseColorTextureCoordinate: this.baseColorTextureCoord,
         baseColorTextureTransform: this.baseColorTextureTransfrom,
         baseColorFactor: this.baseColorFactor,
         //
         useSpecularAA: this.getSpecularAA(),
         //
-        metallicRoughnessTexture: this.metallicRoughnessTextureObj,
+        metallicRoughnessTexture: undefined,
         metallicRoughnessTextureCoordinate: this.metallicRoughnessTextureCoord,
         metallicRoughnessTextureTransform: this.metallicRoughnessTextureTransfrom,
         metallicFactor: this.metalicFactor,
         roughnessFactor: this.roughnessFactor,
         //
-        normalTexture: this.normalTextureObj,
+        normalTexture: undefined,
         normalTextureCoordinate: this.normalTextureCoord,
         normalTextureTransform: this.normalTextureTransfrom,
         normalTextureScale: this.normalTextureScale,
         //
-        occlusionTexture: this.occlusionTextureObj,
+        occlusionTexture: undefined,
         occlusionTextureCoordinate: this.occlusionTextureCoord,
         occlusionTextureTransform: this.occlusionTextureTransfrom,
         occlusionTextureStrength: this.occlusionTextureStrength,
         //
-        emissiveTexture: this.emissiveTextureObj,
+        emissiveTexture: undefined,
         emissiveTextureCoordinate: this.emissiveTextureCoord,
         emissiveTextureTransform: this.emissiveTextureTransfrom,
         emissiveFactor: this.emissiveFactor,
@@ -1239,16 +1201,6 @@ class MaterialProxy {
         enableShadow: enableShadow,
       };
     }
-  }
-
-  private getTextureObject (index: number): Texture | undefined {
-    if (index < 0 || index >= this.textures.length) { return; }
-
-    return this.textures[index];
-  }
-
-  getTextureObj (texInfo?: GLTFTextureInfo): Texture | undefined {
-    return texInfo ? this.getTextureObject(texInfo.index) : undefined;
   }
 
   getTextureCoord (texInfo?: GLTFTextureInfo): number | undefined {
@@ -1273,20 +1225,12 @@ class MaterialProxy {
     };
   }
 
-  get baseColorTextureObj (): Texture | undefined {
-    return this.getTextureObj(this.gltfMaterial.baseColorTexture);
-  }
-
   get baseColorTextureCoord (): number | undefined {
     return this.getTextureCoord(this.gltfMaterial.baseColorTexture);
   }
 
   get baseColorTextureTransfrom (): ModelTextureTransform | undefined {
     return this.getTextureTransform(this.gltfMaterial.baseColorTexture);
-  }
-
-  get metallicRoughnessTextureObj (): Texture | undefined {
-    return this.getTextureObj(this.gltfMaterial.metallicRoughnessTexture);
   }
 
   get metallicRoughnessTextureCoord (): number | undefined {
@@ -1297,20 +1241,12 @@ class MaterialProxy {
     return this.getTextureTransform(this.gltfMaterial.metallicRoughnessTexture);
   }
 
-  get normalTextureObj (): Texture | undefined {
-    return this.getTextureObj(this.gltfMaterial.normalTexture);
-  }
-
   get normalTextureCoord (): number | undefined {
     return this.getTextureCoord(this.gltfMaterial.normalTexture);
   }
 
   get normalTextureTransfrom (): ModelTextureTransform | undefined {
     return this.getTextureTransform(this.gltfMaterial.normalTexture);
-  }
-
-  get occlusionTextureObj (): Texture | undefined {
-    return this.getTextureObj(this.gltfMaterial.occlusionTexture);
   }
 
   get occlusionTextureCoord (): number | undefined {
@@ -1321,22 +1257,12 @@ class MaterialProxy {
     return this.getTextureTransform(this.gltfMaterial.occlusionTexture);
   }
 
-  get emissiveTextureObj (): Texture | undefined {
-    return this.getTextureObj(this.gltfMaterial.emissiveTexture);
-  }
-
   get emissiveTextureCoord (): number | undefined {
     return this.getTextureCoord(this.gltfMaterial.emissiveTexture);
   }
 
   get emissiveTextureTransfrom (): ModelTextureTransform | undefined {
     return this.getTextureTransform(this.gltfMaterial.emissiveTexture);
-  }
-
-  get hasEmissive (): boolean {
-    const factor = this.emissiveFactor;
-
-    return factor[0] + factor[1] + factor[2] > 0;
   }
 
   get baseColorFactor (): [number, number, number, number] {
@@ -1380,12 +1306,5 @@ class MaterialProxy {
 class GLTFHelper {
   static isUnlitMaterial (mat: GLTFMaterial): boolean {
     return mat.extensions?.KHR_materials_unlit !== undefined;
-  }
-
-  static createBoxFromGLTFBound (bound: GLTFBounds): Box3 {
-    const boxMin = Vector3.fromArray(bound.box.min as number[]);
-    const boxMax = Vector3.fromArray(bound.box.max as number[]);
-
-    return new Box3(boxMin, boxMax);
   }
 }

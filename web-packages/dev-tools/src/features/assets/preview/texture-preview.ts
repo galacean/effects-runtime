@@ -19,7 +19,7 @@ export function initializePreviewTexture (texture: Texture): boolean {
 }
 
 export function getOrCreateTexturePreview (texture: Texture, source: PreviewTextureSource = texture): TexturePreview | null {
-  if (!initializePreviewTexture(texture)) { return null; }
+  if (!initializePreviewTexture(texture) || texture.source.target === glContext.TEXTURE_CUBE_MAP) { return null; }
 
   return imageTexturePreview({ texture: source, flipY: texture.source.sourceType === TextureSourceType.framebuffer || !!texture.source.flipY });
 }

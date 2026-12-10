@@ -1,0 +1,116 @@
+import type { Engine } from '@galacean/effects';
+import { ArrowComponent, Component, BillboardComponent, effectsClass, math, PLAYER_OPTIONS_ENV_EDITOR, spec } from '@galacean/effects';
+import type { LightComponentData } from '../index';
+import { getSceneManager } from './model-plugin';
+
+const forward = new math.Vector3(0, 0, -1);
+
+/** A scene light. Color is linear and cone angles are in radians. */
+@effectsClass(spec.DataType.LightComponent)
+export class LightComponent extends Component {
+  lightType = spec.LightType.ambient;
+  color = new math.Color(1, 1, 1, 1);
+  intensity = 0;
+  range = 0;
+  innerConeAngle = 0;
+  outerConeAngle = 0;
+  followCamera = false;
+
+  private visible = false;
+  private billboard?: BillboardComponent;
+  private arrow?: ArrowComponent;
+
+  constructor (engine: Engine, data?: LightComponentData) {
+    super(engine);
+    if (data) { this.fromData(data); }
+  }
+
+  override fromData (data: LightComponentData): void {
+    super.fromData(data);
+    this.lightType = data.lightType;
+    this.color.set(data.color.r, data.color.g, data.color.b, data.color.a ?? 1);
+    this.intensity = data.intensity;
+    this.followCamera = data.followCamera ?? false;
+    const spot = this.lightType === spec.LightType.spot;
+
+    this.range = spot || this.lightType === spec.LightType.point ? data.range ?? -1 : 0;
+    this.innerConeAngle = spot ? data.innerConeAngle ?? 0 : 0;
+    this.outerConeAngle = spot ? data.outerConeAngle ?? Math.PI : 0;
+    this.updateVisualization();
+  }
+
+  override onAwake (): void {
+    if (this.engine.env !== PLAYER_OPTIONS_ENV_EDITOR) { return; }
+    this.billboard = this.item.addComponent(BillboardComponent);
+    this.billboard.isVisualizationComponent = true;
+    this.updateVisualization();
+  }
+
+  override onEnable (): void {
+    getSceneManager(this)?.addLight(this);
+    this.visible = true;
+    this.updateArrowColor();
+  }
+
+  override onDisable (): void {
+    getSceneManager(this)?.removeLight(this);
+    this.visible = false;
+    this.updateArrowColor();
+  }
+
+  override onApplyAnimationProperties (): void {
+    this.updateVisualization();
+  }
+
+  override onUpdate (): void {
+    this.updateArrowColor();
+  }
+
+  override onDestroy (): void {
+    this.billboard?.dispose();
+    this.arrow?.dispose();
+    this.billboard = undefined;
+    this.arrow = undefined;
+  }
+
+  setVisible (visible: boolean): void {
+    this.visible = visible;
+  }
+
+  getVisible (): boolean {
+    return this.visible;
+  }
+
+  getWorldPosition (): math.Vector3 {
+    return this.transform.getWorldPosition();
+  }
+
+  getWorldDirection (): math.Vector3 {
+    return this.transform.getWorldMatrix().transformNormal(forward, new math.Vector3());
+  }
+
+  private updateArrowColor (): void {
+    if (!this.arrow) { return; }
+    if (!this.enabled) {
+      this.arrow.color.set(135 / 255, 116 / 255, 50 / 255);
+
+      return;
+    }
+    const { r, g, b } = this.color;
+
+    this.arrow.color.set(math.Color.linearToGamma(r), math.Color.linearToGamma(g), math.Color.linearToGamma(b));
+  }
+
+  private updateVisualization (): void {
+    if (!this.billboard) { return; }
+    this.billboard.icon = 'light-' + this.lightType;
+    if (this.lightType === spec.LightType.directional || this.lightType === spec.LightType.spot) {
+      this.arrow ??= this.item.addComponent(ArrowComponent);
+      this.arrow.isVisualizationComponent = true;
+      this.updateArrowColor();
+    } else {
+      this.arrow?.dispose();
+      this.arrow = undefined;
+    }
+  }
+}
