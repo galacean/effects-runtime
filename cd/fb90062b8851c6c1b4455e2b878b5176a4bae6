@@ -21,6 +21,14 @@ packages/effects-core/src/texture/texture.ts
         "model": "gpt-6-astra"
       },
       "human_author": "澄弈 <chengyi.zzm@gmail.com>"
+    },
+    "s_d5aaf58010768c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e772-738e-7142-88f4-2c640fddf5df",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     }
   }
 }
