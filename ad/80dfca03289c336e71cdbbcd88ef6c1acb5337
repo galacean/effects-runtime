@@ -1,0 +1,599 @@
+web-packages/demo/src/gizmo-2d/editor.ts
+  s_41a2855eb678e1::t_127cb83e3dd078 38,139
+plugin-packages/editor-gizmo/src/index.ts
+  s_41a2855eb678e1::t_2eef77223f8be7 10
+  s_1f18426a538b3f::t_f7012a39c6a435 7
+  s_8be3224948412b::t_89eb395afd2c76 3
+web-packages/test/unit/src/plugin-editor-gizmo/2d/gesture-handler.spec.ts
+  s_41a2855eb678e1::t_d456b7080e7875 1,75-76
+  s_41a2855eb678e1::t_127cb83e3dd078 7-8,48,58,62,70,77,93,173,177,181,185,189,210,214,220,271,348,410,414,433,445,460,464,531,656,841,1200,1302,1364,1393,1399,1408-1409,1424,1429,1434,1438,1462
+  s_1f18426a538b3f::t_f7012a39c6a435 22
+plugin-packages/editor-gizmo/README.md
+  s_41a2855eb678e1::t_127cb83e3dd078 12-14,16,19-20
+  s_41a2855eb678e1::t_dd8d2a699d1318 15
+plugin-packages/editor-gizmo/src/editor.ts
+  s_41a2855eb678e1::t_0ae304963605f1 43-44
+  s_41a2855eb678e1::t_dd8d2a699d1318 1-2,10-11,17-23,25-26,45-48
+  s_41a2855eb678e1::t_027008331add62 3-9,12-16,24,27-38,41,49-50
+  s_41a2855eb678e1::t_b741286762d360 39-40
+  s_41a2855eb678e1::t_a733422434b81d 42
+web-packages/dev-tools/src/features/scene/viewport/scene-gizmo.ts
+  s_41a2855eb678e1::t_dd8d2a699d1318 83-84,187,190
+  s_41a2855eb678e1::t_9d1eed83163ee9 85
+  s_41a2855eb678e1::t_127cb83e3dd078 4-5,45-46,86,304
+plugin-packages/editor-gizmo/src/2d/gizmos/hand-gizmo.ts
+  s_41a2855eb678e1::t_73adcd2a55ee89 48-49,51-52,140
+  s_41a2855eb678e1::t_644526e7737d70 47,50
+  s_1f18426a538b3f::t_f7012a39c6a435 9
+web-packages/demo/src/gizmo-2d/app.ts
+  s_41a2855eb678e1::t_127cb83e3dd078 22-23,48,102
+  s_41a2855eb678e1::t_9d1eed83163ee9 43,47
+  s_41a2855eb678e1::t_dd8d2a699d1318 46
+plugin-packages/editor-gizmo/src/2d/viewport/gizmo-viewport.ts
+  s_41a2855eb678e1::t_fc30e066f9518c 270
+  s_41a2855eb678e1::t_4fc3200380e37a 75,77
+  s_41a2855eb678e1::t_9422cf1264e8f5 44-45,178-182,230,239,264-269
+  s_1f18426a538b3f::t_f7012a39c6a435 12
+plugin-packages/editor-gizmo/src/3d/index.ts
+  s_41a2855eb678e1::t_2eef77223f8be7 1
+  s_8be3224948412b::t_e8fc89ae4e9919 14-16
+  s_8be3224948412b::t_d96fcc12fbba9d 3-4
+  s_8be3224948412b::t_c309aec9f86ddb 8
+  s_8be3224948412b::t_0b18e3e97e81e4 11
+  s_8be3224948412b::t_fd43a370ef3ca1 5
+  s_8be3224948412b::t_8fb90b56895e91 6,9-10,12-13
+  s_bb3f30c8bf708c::t_d008a7be39c4ef 2
+  s_bb3f30c8bf708c::t_288bad241da1a8 7
+plugin-packages/editor-gizmo/src/2d/editor-2d.ts
+  s_41a2855eb678e1::t_43c58f6f4dbd9c 454-458
+  s_41a2855eb678e1::t_9422cf1264e8f5 453
+  s_41a2855eb678e1::t_73adcd2a55ee89 1
+  s_41a2855eb678e1::t_2eef77223f8be7 8-9,74,141-142,144-145,149,156,161-164,169-177,226,397,403,459,630,862
+  s_41a2855eb678e1::t_da6d375b9c1492 165-168
+  s_1f18426a538b3f::t_f7012a39c6a435 12
+plugin-packages/editor-gizmo/src/2d/index.ts
+  s_41a2855eb678e1::t_2eef77223f8be7 76
+plugin-packages/editor-gizmo/src/3d/editor-3d.ts
+  s_41a2855eb678e1::t_2eef77223f8be7 2-4,36-39,41-44,52-58,68,71,73-79,86,92-94,107-108,155-156,163,174-183,191-222,260,262-267,269-270,274,284-285,290-294,302-303,306-307,309-318,326,328-334,344-346,349-359,361,364,390-392,394-396,399-402,404-415,426-429,431-432,438-439
+  s_1f18426a538b3f::t_2269f0b312b5c9 5
+  s_41a2855eb678e1::t_464b8c6432adb1 157,160,162
+  s_41a2855eb678e1::t_a2135addc58fae 289
+  s_41a2855eb678e1::t_642a06507b4d7a 184-185
+  s_41a2855eb678e1::t_3df399d3af0b13 130,142,153
+  s_41a2855eb678e1::t_2b50d9befb2d3c 141
+  s_41a2855eb678e1::t_c26bbf510025ed 87-88,90-91,189-190
+  s_41a2855eb678e1::t_cd80e4cb251472 164,172-173
+  s_41a2855eb678e1::t_1e710352472e88 154
+  s_41a2855eb678e1::t_ae11e7909968af 69,158-159,169,430
+  h_f2571758b99ad7 165,167-168,434
+  s_bb3f30c8bf708c::t_866762c29221eb 6,223,225-229,231-235,241-242,274,277,279-281,319-320,322-324,421-422
+  s_bb3f30c8bf708c::t_c8ba11ec517bea 243-259
+  s_bb3f30c8bf708c::t_68431050d86f0f 423
+  s_bb3f30c8bf708c::t_e5ceae17ad6e5c 224,230,236-237,239-240
+  s_8be3224948412b::t_89eb395afd2c76 7-18,26-35,45-51,60-61,63-67,70,81-85,89,95-106,109-154,166,186-188,238,271-273,275-276,278,283,286-287,300-301,304,325,327,335,362,382,384,397-398,403,417-418,435-437
+  s_8be3224948412b::t_4d11496288e599 40,62,72,80,161,170-171,261,268,288,297-299,305,308,347-348,360-361,363,367-381,383,385-391,393,416,419-420,424-425,433
+  s_bb3f30c8bf708c::t_037c603d8e099d 1,321,336-343
+  s_bb3f30c8bf708c::t_d008a7be39c4ef 19-25,59,295-296
+plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/transform-types.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 1
+plugin-packages/editor-gizmo/src/2d/text/text-edit-session.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 4
+plugin-packages/editor-gizmo/src/2d/items/item-geometry.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 3
+plugin-packages/editor-gizmo/src/2d/gizmos/image-interaction.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 2
+plugin-packages/editor-gizmo/src/2d/gizmos/text-gizmo.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 10
+plugin-packages/editor-gizmo/src/math/types.ts
+  s_1f18426a538b3f::t_8d25685a684fca 1-3
+plugin-packages/editor-gizmo/src/2d/gizmos/item-create-gizmo.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 7
+web-packages/test/unit/src/plugin-editor-gizmo/2d/loading-gizmo.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 9
+plugin-packages/editor-gizmo/src/2d/viewport/viewport-navigation-controller.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 8
+web-packages/test/unit/src/plugin-editor-gizmo/2d/projection-sync-gizmos.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 14-15
+web-packages/test/unit/src/plugin-editor-gizmo/2d/shape-model-gizmo.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 5
+plugin-packages/editor-gizmo/src/2d/selection/selection.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 5
+plugin-packages/editor-gizmo/src/math/projected-line.ts
+  s_1f18426a538b3f::t_8d25685a684fca 1-66
+plugin-packages/editor-gizmo/src/2d/gizmo-owner.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 1
+plugin-packages/editor-gizmo/src/2d/gizmos/corner-rotation-gizmo.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 16
+plugin-packages/editor-gizmo/src/2d/gizmos/rich-text-gizmo.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 8
+plugin-packages/editor-gizmo/src/2d/gizmos/select-text-gizmo-base.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 15
+web-packages/test/unit/src/plugin-editor-gizmo/2d/item-geometry.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 6
+plugin-packages/editor-gizmo/src/2d/gizmos/click-drag-multiplex-gizmo.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 9
+web-packages/test/unit/src/plugin-editor-gizmo/2d/viewport-navigation-controller.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 4
+plugin-packages/editor-gizmo/src/math/utils.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 1-24
+web-packages/test/unit/src/plugin-editor-gizmo/2d/box-selection-gizmo.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 11
+plugin-packages/editor-gizmo/src/2d/gizmos/shape/shape-model-gizmo.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 8
+web-packages/test/unit/src/plugin-editor-gizmo/2d/anchored-resize.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 2
+web-packages/test/unit/src/plugin-editor-gizmo/2d/change-selection-gizmo.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 9
+web-packages/test/unit/src/plugin-editor-gizmo/2d/move-selection-gizmo.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 17
+web-packages/test/unit/src/plugin-editor-gizmo/2d/pen-gizmo.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 5
+plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/resize-selection-gizmo.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 9-10
+web-packages/test/unit/src/plugin-editor-gizmo/2d/selection.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 3
+plugin-packages/editor-gizmo/src/2d/gizmos/image-expand-gizmo.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 2
+plugin-packages/editor-gizmo/src/2d/frame/frame-resize.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 2
+plugin-packages/editor-gizmo/src/math/geometry-3d.ts
+  s_1f18426a538b3f::t_8d25685a684fca 1-12
+plugin-packages/editor-gizmo/src/math/geometry-2d.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 1-24,28-30,55,58,61,64-66,85-104,106-173,175,181-318
+web-packages/test/unit/src/plugin-editor-gizmo/2d/select-text-gizmo.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 10
+web-packages/test/unit/src/plugin-editor-gizmo/2d/snap-manager.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 6
+web-packages/test/unit/src/plugin-editor-gizmo/2d/viewport-overlay-gizmo.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 5
+web-packages/test/unit/src/plugin-editor-gizmo/2d/frame-resize.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 3
+plugin-packages/editor-gizmo/src/2d/gizmos/change-selection-gizmo.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 7
+plugin-packages/editor-gizmo/src/2d/gizmos/leave-effects-edit-gizmo.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 3
+plugin-packages/editor-gizmo/src/2d/gizmos/loading-gizmo.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 5-6
+plugin-packages/editor-gizmo/src/2d/selection/snap-manager.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 2
+plugin-packages/editor-gizmo/src/2d/gizmos/viewport-overlay-gizmo.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 4-5
+plugin-packages/editor-gizmo/src/2d/gizmos/enter-edit-mode-gizmo.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 6
+plugin-packages/editor-gizmo/src/math/vector3.ts
+  s_1f18426a538b3f::t_8d25685a684fca 1-9
+web-packages/test/unit/src/plugin-editor-gizmo/2d/drawing.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 8
+plugin-packages/editor-gizmo/src/2d/gizmos/image-cut-gizmo.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 2
+plugin-packages/editor-gizmo/src/math/core.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 1-30
+plugin-packages/editor-gizmo/src/2d/drawing.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 5-6
+plugin-packages/editor-gizmo/src/2d/viewport/viewport-operations.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 2
+plugin-packages/editor-gizmo/src/math/plane.ts
+  s_1f18426a538b3f::t_8d25685a684fca 1-11
+plugin-packages/editor-gizmo/src/math/ray-caster.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 1-84
+web-packages/test/unit/src/plugin-editor-gizmo/2d/geometry.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 14
+web-packages/test/unit/src/plugin-editor-gizmo/2d/item-create-gizmo.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 10
+plugin-packages/editor-gizmo/src/2d/frame/layout-calculations.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 3
+plugin-packages/editor-gizmo/src/2d/gizmos/sprite-text-edit-gizmo.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 13
+web-packages/test/unit/src/plugin-editor-gizmo/2d/frame-manager.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 4
+web-packages/test/unit/src/plugin-editor-gizmo/2d/resize-selection-gizmo.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 10
+web-packages/test/unit/src/plugin-editor-gizmo/2d/assisted-layout.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 10
+web-packages/test/unit/src/plugin-editor-gizmo/2d/loading-manager.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 4
+plugin-packages/editor-gizmo/src/2d/gizmos/ruler-gizmo.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 10
+plugin-packages/editor-gizmo/src/2d/viewport/viewport-range.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 1
+plugin-packages/editor-gizmo/src/math/index.ts
+  s_1f18426a538b3f::t_8d25685a684fca 1-5
+plugin-packages/editor-gizmo/src/2d/gizmos/mask-gizmo.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 2
+plugin-packages/editor-gizmo/src/2d/gizmos/shape/pen-gizmo.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 9
+plugin-packages/editor-gizmo/src/2d/frame/frame-assisted-layout.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 22
+plugin-packages/editor-gizmo/src/math/projection.ts
+  s_1f18426a538b3f::t_8d25685a684fca 1-44
+plugin-packages/editor-gizmo/src/2d/gizmos/move-selection-gizmo.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 13
+web-packages/test/unit/src/plugin-editor-gizmo/2d/corner-rotation-gizmo.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 4
+plugin-packages/editor-gizmo/src/2d/gizmos/icon-gizmo.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 9
+web-packages/test/unit/src/plugin-editor-gizmo/helpers/items.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 3
+web-packages/test/unit/src/plugin-editor-gizmo/2d/enter-edit-mode-gizmo.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 8
+plugin-packages/editor-gizmo/src/2d/gizmos/box-selection-gizmo.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 13
+web-packages/test/unit/src/plugin-editor-gizmo/2d/text-gizmo.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 8
+plugin-packages/editor-gizmo/src/2d/viewport/viewport-utils.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 2
+plugin-packages/editor-gizmo/src/3d/viewport/item-bounds.ts
+  s_1f18426a538b3f::t_8d25685a684fca 2-3,5-9,11-12,28-34
+plugin-packages/editor-gizmo/src/2d/viewport/coordinates.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 2-3
+plugin-packages/editor-gizmo/src/2d/viewport/types.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 1
+plugin-packages/editor-gizmo/src/2d/frame/frame-manager.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 3
+plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/anchored-resize.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 1-2
+plugin-packages/editor-gizmo/src/2d/gizmos/shape/pen-edit-context.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 1
+plugin-packages/editor-gizmo/src/2d/gizmos/shape/geometry.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 4
+web-packages/test/unit/src/plugin-editor-gizmo/2d/coordinates.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 3
+web-packages/test/unit/src/plugin-editor-gizmo/2d/sprite-text-edit-gizmo.spec.ts
+  s_1f18426a538b3f::t_f7012a39c6a435 4
+plugin-packages/editor-gizmo/src/3d/editor-gizmo-plugin.ts
+  s_41a2855eb678e1::t_80161b06004a14 9
+  s_41a2855eb678e1::t_442ca5ba87d643 7,13,15-22,24-28,32-36,38-39,41-43,46-51
+  s_41a2855eb678e1::t_1a3a3f5266dfa1 40
+  s_41a2855eb678e1::t_65d39ecd1ea5f8 10,12
+  h_f2571758b99ad7 1
+  s_8be3224948412b::t_89eb395afd2c76 1,3-22,24-28,31-36,38-62
+  s_848896e45ede31::t_d3a5844e04b4d4 2,23,29-30,37
+plugin-packages/editor-gizmo/src/3d/viewport/cameras/viewport-camera.ts
+  s_41a2855eb678e1::t_464b8c6432adb1 47,57,81,87,90,93-94,115-116,127,343,356
+  s_41a2855eb678e1::t_ca2287032a6179 12,79,82-85,101-102,104-112,123-124
+  s_41a2855eb678e1::t_cd80e4cb251472 91-92,190,192,279,357-360
+  s_41a2855eb678e1::t_8494b0a6cce5b3 103
+  s_41a2855eb678e1::t_91c99cc03e3fa1 53-55
+  s_41a2855eb678e1::t_64ac3caf299314 1,11,13-14,21,48-52,78,80,89,96-97,99-100,114,117-119,120-122,125-126,191
+  s_41a2855eb678e1::t_ca21dedc6f001f 19-20
+  s_41a2855eb678e1::t_ee078578381d10 31,170,179,221-222,228-230,289,308
+  s_41a2855eb678e1::t_64d812c0b00a3a 363
+  s_41a2855eb678e1::t_3ad56cc09bc7dc 234,290,365
+  s_41a2855eb678e1::t_103125306ef6ef 23,26-29
+  s_41a2855eb678e1::t_56b1c9225d6261 135-136,141-142,144
+  s_41a2855eb678e1::t_ca836499d7278b 22,86,95,113,193
+  s_41a2855eb678e1::t_595d72a082e51d 37,88,137-140,171,202,223-227,231,291-293,299,302-304,306-307,310,364
+  h_f2571758b99ad7 38,40,42
+  s_bb3f30c8bf708c::t_8fe6dbad9c2ba0 33-34,217,238-241,243-251,254-255,260,263-264,269-275,279-281,283,313,315-323,329
+  s_8be3224948412b::t_c30401d3360b30 39
+  s_8be3224948412b::t_412381aeef9988 7
+  s_8be3224948412b::t_410b8ec3a71622 1,3-6,8-38,40-43,45-66,68-69,71-73,75-76,78-97,99-131,133-144,146-159,161-182,184-188,190-236,238-241,243-276,279-313,315-338,342-379
+  s_8be3224948412b::t_d48dc2abc4f407 44,67,70,74,77,98,132,145,160,183,189,237,242,277-278,314,339-341
+  s_8be3224948412b::t_89eb395afd2c76 2
+packages/effects-core/src/render/renderer.ts
+  h_f2571758b99ad7 284
+  s_5ac777588e8b59::t_8fb769418a1087 250,252-253
+  s_5ac777588e8b59::t_43c10caef1361c 481
+  s_5ac777588e8b59::t_025f518da0cf7c 433,476
+  s_5ac777588e8b59::t_11d70b8280ad6b 472,474
+  s_7639f84ad5b284::t_58c914ac9c1137 77,239,241,248,264,273-274,291,294,297,300-302,306-308,311-319,336-337,339-341
+  s_7639f84ad5b284::t_ee0c94bbe8f3aa 25-32
+  s_7639f84ad5b284::t_f9b928b7933db6 345-346
+  s_7639f84ad5b284::t_d942d1308986fd 33,289-290,292,298-299,305,331-335,338
+  s_7639f84ad5b284::t_c3ca8c3f07cf29 422,424
+  s_7639f84ad5b284::t_ce23dc91272395 496
+  s_7639f84ad5b284::t_17d039070a87a5 19,68-70,85,282,293,295,303,342-344
+  s_7639f84ad5b284::t_215fd51aae57b3 304
+  s_7639f84ad5b284::t_f42d8e14303d60 320
+  s_7639f84ad5b284::t_32b49b406628fb 347-348
+packages/effects-core/src/render/resource-data.ts
+  h_f2571758b99ad7 8,13
+plugin-packages/editor-gizmo/demo/src/assets.ts
+  h_f2571758b99ad7 2,4,7-26,28-101,103-227,229-342,345-350,352-353,358-360,362-365,367,370-399,404-406,408-411,413,416-513,517-519,521,524-525,527,530-532,534-537,539-550,552-554,557-558,561,563,565-608,610-614,616-620,622-633,635-638,640-643,645-655,657-660,662-665,667-670,672-675,677-711,713-735,737-759,761-786,788-813,815-836,838-859,861-882,884-905,907-933,935-957,959-964,966-968,970,975,979,983-989,991-996,998-999,1002-1013,1015-1020,1022-1023,1026-1034,1036-1037,1039-1043,1046-1047,1049-1059,1061-1071,1073-1074,1076-1104,1106-1133
+  s_8be3224948412b::t_e8fc89ae4e9919 1,712,736,760,787,814,837,860,883,906,934,965,1000,1024,1048,1075,1105
+  s_8be3224948412b::t_8fb90b56895e91 1001,1025
+plugin-packages/editor-gizmo/demo/src/basic.ts
+  h_f2571758b99ad7 2-3,6-8
+  s_8be3224948412b::t_8fb90b56895e91 10
+plugin-packages/editor-gizmo/demo/src/bbox.ts
+  h_f2571758b99ad7 1,3-4,7-11
+  s_8be3224948412b::t_a042982fa27167 13
+  s_8be3224948412b::t_8fb90b56895e91 15-16
+  s_8be3224948412b::t_e8fc89ae4e9919 2,12
+plugin-packages/editor-gizmo/demo/src/editor.ts
+  h_f2571758b99ad7 1,6-7,11-60,62-67,96-99,101-102,108-115,117-125,127-136,138,140-141
+  s_8be3224948412b::t_89eb395afd2c76 5
+  s_8be3224948412b::t_c30401d3360b30 2
+  s_8be3224948412b::t_8fb90b56895e91 9,61,100,103-107,116,126,139
+  s_8be3224948412b::t_a042982fa27167 137
+  s_8be3224948412b::t_e8fc89ae4e9919 3-4,8,10,68-93,95
+  s_848896e45ede31::t_66f8c692a43c76 94
+plugin-packages/editor-gizmo/demo/src/gizmo-3d.ts
+  h_f2571758b99ad7 2-3,6-7,9
+plugin-packages/editor-gizmo/demo/src/gizmo-wireframe.ts
+  h_f2571758b99ad7 2-4,7-9,11-13
+plugin-packages/editor-gizmo/demo/src/gizmo.ts
+  h_f2571758b99ad7 1-3,6-7,9
+plugin-packages/editor-gizmo/demo/src/model-scene.ts
+  h_f2571758b99ad7 1-35
+plugin-packages/editor-gizmo/demo/src/particle.ts
+  h_f2571758b99ad7 2-3,6-8,10
+plugin-packages/editor-gizmo/demo/src/scene.ts
+  h_f2571758b99ad7 3-4,7-9
+  s_8be3224948412b::t_e8fc89ae4e9919 1-2,10
+  s_8be3224948412b::t_8fb90b56895e91 12-13
+plugin-packages/editor-gizmo/demo/src/simple.ts
+  h_f2571758b99ad7 3,6-8,10
+plugin-packages/editor-gizmo/src/3d/gizmo/gizmo-bounds.ts
+  h_f2571758b99ad7 1,3
+  s_bb3f30c8bf708c::t_75e31bdae0695c 13-16,19-21
+  s_8be3224948412b::t_f4e9aa128120c8 1-72
+plugin-packages/editor-gizmo/src/3d/gizmo/debug-draw.ts
+  h_f2571758b99ad7 285,287-291,293-298,306
+  s_8be3224948412b::t_412381aeef9988 1-399,401-419,421-439,441-442
+  s_8be3224948412b::t_75278b7dabb4fd 400
+  s_8be3224948412b::t_e434e58c5a101a 420
+  s_8be3224948412b::t_53c28f77f4292b 440
+plugin-packages/editor-gizmo/src/3d/gizmo/wireframe.ts
+  h_f2571758b99ad7 9-17,19,26-28,30-32,34-35,62
+  s_8be3224948412b::t_f4e9aa128120c8 4-6,9-21,23-24,26-81,93
+  s_8be3224948412b::t_412381aeef9988 2,8,82-92
+  s_8be3224948412b::t_537c66f5b5ba2b 7,25
+  s_8be3224948412b::t_e8fc89ae4e9919 1,3
+  s_bb3f30c8bf708c::t_6945cef7f23368 22
+plugin-packages/model/demo/src/editor-mode.ts
+  h_f2571758b99ad7 2,5,20,117,130,132-136,142-143,145-146,289
+plugin-packages/model/demo/src/wireframe.ts
+  h_f2571758b99ad7 1-2,6-8,10,12-15,18-19,22-24,28-30,32-36,38,40,44,49-54,58-61,65-66,68,72
+  s_8be3224948412b::t_8fb90b56895e91 3-4,9,39,42
+web-packages/test/unit/src/effects-core/post-processing-regressions.spec.ts
+  h_f2571758b99ad7 83-84
+plugin-packages/editor-gizmo/src/3d/assets/gizmo-icons.ts
+  s_bb3f30c8bf708c::t_aea36bff5b6ba9 29
+  s_bb3f30c8bf708c::t_6177c534258d69 9,25-27,31,33-34
+  s_bb3f30c8bf708c::t_7f268130856e54 7-8
+  s_bb3f30c8bf708c::t_e51e7ffa8deaf3 10-12,22-24
+  s_bb3f30c8bf708c::t_3159cf65b99584 28
+  s_bb3f30c8bf708c::t_149bcd2ade04fd 32
+  s_8be3224948412b::t_8a5dcaef2cbc7a 1-4,7-29,31-34
+  s_848896e45ede31::t_d3a5844e04b4d4 5-6
+  s_848896e45ede31::t_2de33a732d3dbf 30
+plugin-packages/editor-gizmo/src/3d/gizmo/direction-gizmo.ts
+  s_8be3224948412b::t_f4e9aa128120c8 2-4,12-14,16,33-34,36-38,40,42-43,45-47,49,51-55,62-77,80,82-83,88-89,94,97-99,101-102,104-105,108,111,113-120,122-137,170
+  s_8be3224948412b::t_eca8c53abe4863 1
+  s_8be3224948412b::t_d48dc2abc4f407 6,9-11,15,17-19,21-26,28-32,35,39,41,44,48,50,56,78,81,84,86-87,90-93,95-96,100,103,106-107,110,112,121,138-140,142-146,148,150-157,159-164,166-169
+  s_8be3224948412b::t_c30401d3360b30 20
+  s_8be3224948412b::t_89eb395afd2c76 5,7
+  s_8be3224948412b::t_412381aeef9988 8,147
+  s_8be3224948412b::t_277713e9574b16 27,85,109
+  s_bb3f30c8bf708c::t_6945cef7f23368 57-61,79
+  s_bb3f30c8bf708c::t_5b1631cb7005c8 149,158
+  s_bb3f30c8bf708c::t_aca86b7b751d7b 141,165
+plugin-packages/editor-gizmo/src/3d/gizmo/gizmo-drawing.ts
+  s_8be3224948412b::t_e8fc89ae4e9919 3,136
+  s_8be3224948412b::t_d48dc2abc4f407 101
+  s_8be3224948412b::t_457b78b09a2255 1,4-9,11-14,17-21,24-27,35-36,39-41,43-46,48,50-51,53,56-61,66,71-72,74-75,79-80,86,88-89,93,97-100,102-104,106,108,110-126,128-135,138-149,151
+  s_8be3224948412b::t_412381aeef9988 2,10,105,109,137
+  s_8be3224948412b::t_c0faaf9b96fc48 67,69-70,73,76-78,83-85,87,90-92,94,96
+  s_bb3f30c8bf708c::t_6945cef7f23368 22,30,49,54,62-65,150
+  s_848896e45ede31::t_153ed8c897bb08 68
+  s_bb3f30c8bf708c::t_5b1631cb7005c8 15,127
+  s_bb3f30c8bf708c::t_19febbe7e9af6e 16,23,107
+  s_bb3f30c8bf708c::t_f728f339229db4 28-29,31-34,37-38,42,47,52,55,81-82,95
+plugin-packages/editor-gizmo/src/3d/viewport/cameras/viewport-camera-types.ts
+  s_8be3224948412b::t_410b8ec3a71622 1-14
+plugin-packages/editor-gizmo/src/3d/gizmo/editor-primitives-material.ts
+  s_8be3224948412b::t_f4e9aa128120c8 1-2,3-7,9-14,15-18,19-36,38-44
+  s_8be3224948412b::t_8fb90b56895e91 8
+  s_5ac777588e8b59::t_8fb769418a1087 37
+plugin-packages/editor-gizmo/src/3d/gizmo/box-selection-3d.ts
+  s_8be3224948412b::t_0b18e3e97e81e4 1-3,5,7-12,14-19,21-22,24-25,27,29-33,36-40,42-52,54-62,64-65,67-75,78-83
+  s_8be3224948412b::t_c30401d3360b30 23
+  s_8be3224948412b::t_c4ccfe9ff31f0f 4
+  s_8be3224948412b::t_9b7cb8bdd1bf5c 53
+plugin-packages/editor-gizmo/src/3d/gizmo/transform-gizmo.ts
+  s_8be3224948412b::t_eca8c53abe4863 5,36
+  s_8be3224948412b::t_c309aec9f86ddb 9,16-34,1086-1104,1106-1110,1112,1114-1119,1135
+  s_8be3224948412b::t_fd43a370ef3ca1 10,84
+  s_bb3f30c8bf708c::t_a56bbf09457814 635-636,638-640
+  s_8be3224948412b::t_c0faaf9b96fc48 956-957,959,961,963-966,969,971-972,975-976,985,992-993,995,997-1002,1009-1014,1017,1020,1025,1030
+  s_8be3224948412b::t_412381aeef9988 1,4,716,723,730,759,762,765,843,846,849,852,1042-1044,1046-1067,1069-1085
+  s_8be3224948412b::t_c7e1ea2e9ff1f2 99,112,117-118,123,166,174,281-282,284,286,298
+  s_8be3224948412b::t_b3136487d01d05 92
+  s_8be3224948412b::t_537c66f5b5ba2b 2,11-12,15,53,83,85-91,93-97,100-109,111,114,116,120-122,124-126,128-129,131-132,134-148,152,157-158,160,162-163,165,167,171,173,182,194-195,198,203,207-208,212-216,219-220,226,230,237,241,245,247,265-266,268,276,280,283,285,287-291,293-294,296-297,300,305,307-309,345-346,348,355,395,402,440,448,457,477,545,551,575-581,585,591-600,603-610,612-613,616,618-624,626-628,630-631,637,641,644-648,663-702,704-715,717-720,722,724-727,729,731-733,735-758,761,764,767-797,799-801,803-804,806-808,811-813,815-824,826-842,845,848,851,853-856,858-879,887-889,891-903,907-932,935-937,940-942,945-947,949-950,962,967-968,970,1015,1018-1019,1021-1022
+  s_8be3224948412b::t_e8fc89ae4e9919 3,583-584,602
+  s_bb3f30c8bf708c::t_1b0d0219674d83 342,403,424-436
+  s_bb3f30c8bf708c::t_095d3cedcdbc06 319,322,324,326,332-334,337-341,397,406-420,423,531,538
+  s_bb3f30c8bf708c::t_5cbaafbcd9eac0 528-530
+  s_bb3f30c8bf708c::t_68da01f93de63d 532-533,535-537
+  s_bb3f30c8bf708c::t_417f48a0e94a85 540
+  s_bb3f30c8bf708c::t_037c603d8e099d 50,255,259,367,374,514-517
+  s_bb3f30c8bf708c::t_5b1631cb7005c8 79-80,186-189,611,614,617,629,660,721,728,734,760,763,766,844,847,850,857,1068
+  s_bb3f30c8bf708c::t_9c5415a2d9d0e1 196-197,199
+  s_bb3f30c8bf708c::t_c3be35e9c3e8f4 178,180,192,257-258,260,399,451-453,466-468,534,539,549,557,633-634,642-643,649-659,974,986,994,1003-1008,1016,1027,1034,1111
+  s_bb3f30c8bf708c::t_de08e5133582ee 179,1023
+  s_bb3f30c8bf708c::t_029808789e0621 232,615
+  s_bb3f30c8bf708c::t_5b708e52549202 586-590,880-885,933
+  s_bb3f30c8bf708c::t_588f884737b894 14
+  s_848896e45ede31::t_153ed8c897bb08 181,951,958
+  s_bb3f30c8bf708c::t_a2b643dbe1e9d7 952-955,960,973,977-984,987,989-991,996,1024,1026,1028-1029,1031-1032,1035-1036,1038
+  s_bb3f30c8bf708c::t_aca86b7b751d7b 582,601,625,632,703,798,802,805,809-810,814,825,886,890,934,938-939,943-944,948
+  s_bb3f30c8bf708c::t_19febbe7e9af6e 904-906,1045
+  s_bb3f30c8bf708c::t_4532d50d361459 661-662
+  s_bb3f30c8bf708c::t_e0acc1d91581c7 985
+  s_bb3f30c8bf708c::t_7a4a9d020bb62c 1033
+plugin-packages/editor-gizmo/src/3d/viewport/cameras/camera-operations.ts
+  s_8be3224948412b::t_410b8ec3a71622 2-24,28,43,50,57
+plugin-packages/editor-gizmo/src/3d/geometry/primitives.ts
+  s_8be3224948412b::t_412381aeef9988 1-2,4,6-8,11,20,24-25,28-29,32-33,36-37,40-41,45,75-118,120-130,132-141,143,147,151,155,157,162-163,166,171,173,176,178,181,183-196,198-248,250-261,263-313,315-345,347-356,358-390,392-402,404-408
+  s_8be3224948412b::t_3eac0e61b8f7a6 119
+  s_8be3224948412b::t_1ac8c78561fbbf 131
+  s_8be3224948412b::t_623c66553ed836 142
+  s_8be3224948412b::t_a4b9181f4bf102 144-146
+  s_8be3224948412b::t_d079bca42ca68e 148-150
+  s_8be3224948412b::t_cc4326220d4c4f 152-154
+  s_8be3224948412b::t_795e8b57454321 156
+  s_8be3224948412b::t_045f5d943a7f6e 158-161
+  s_8be3224948412b::t_92db32362b4906 164-165
+  s_8be3224948412b::t_b7f0a24fe51d3f 167-170
+  s_8be3224948412b::t_cd7edd60605ebe 172
+  s_8be3224948412b::t_5af6d532ffb182 174-175
+  s_8be3224948412b::t_4079209d5e997f 177
+  s_8be3224948412b::t_5a8aff269fc5a2 179-180
+  s_8be3224948412b::t_2a3ca66bca9479 182
+  s_8be3224948412b::t_626a108adc8511 197
+  s_8be3224948412b::t_8ab0d2eb17494a 249
+  s_8be3224948412b::t_8269d9cde8f19e 262
+  s_8be3224948412b::t_162c4ecdee3af2 314
+  s_8be3224948412b::t_266491686a5277 346
+  s_8be3224948412b::t_2532c5e1b0f622 357
+  s_8be3224948412b::t_4c988bc2fc3417 391
+  s_8be3224948412b::t_445ea59f865731 403
+plugin-packages/editor-gizmo/src/3d/gizmo/gizmo-3d.ts
+  s_8be3224948412b::t_3c1af58e27f407 13
+  s_8be3224948412b::t_c30401d3360b30 10,25
+  s_8be3224948412b::t_fd43a370ef3ca1 4-6,12,14,20,22
+  s_8be3224948412b::t_306b4dc675ec53 24,29
+  s_8be3224948412b::t_71bac496ec927f 26-28
+  s_8be3224948412b::t_b3136487d01d05 8
+web-packages/dev-tools/src/features/assets/preview/material-preview-renderer.ts
+  s_8be3224948412b::t_95c4ca63312168 6,273-274
+  s_7639f84ad5b284::t_059ff85f3447b5 113,132,188
+plugin-packages/editor-gizmo/src/3d/gizmo/gizmo-materials.ts
+  s_8be3224948412b::t_f4e9aa128120c8 1-25,27-40,42-45,47-50,52-56,58-61,63-276,278-286,289-314,316-335,337-339
+  s_bb3f30c8bf708c::t_a56bbf09457814 46,51,57
+  s_848896e45ede31::t_1c2b9533445ca0 315
+  s_bb3f30c8bf708c::t_05d5732a26d5a5 26,41,62
+  s_848896e45ede31::t_d3a5844e04b4d4 277,287-288,336
+plugin-packages/editor-gizmo/src/3d/gizmo/gizmo-settings.ts
+  s_8be3224948412b::t_f4e9aa128120c8 1-2,4,9-15
+  s_848896e45ede31::t_3c3a242c32c810 3,5-7
+  s_848896e45ede31::t_40d63b5fec1267 8
+plugin-packages/editor-gizmo/src/3d/gizmo/grid-gizmo.ts
+  s_8be3224948412b::t_fd43a370ef3ca1 3,6
+  s_8be3224948412b::t_f4e9aa128120c8 4-5,7-9,11-13,16-34,36,54,60
+  s_8be3224948412b::t_537c66f5b5ba2b 10,35
+  s_8be3224948412b::t_c7e1ea2e9ff1f2 14-15
+  s_8be3224948412b::t_412381aeef9988 1,37-39,43,47,50,55-59
+  s_8be3224948412b::t_8fb90b56895e91 2
+  s_8be3224948412b::t_e8fc89ae4e9919 40
+  s_8be3224948412b::t_404727522ba997 41-42
+  s_8be3224948412b::t_7afb364c3bcbc7 44-46
+  s_8be3224948412b::t_69e7463b057e30 48-49
+  s_8be3224948412b::t_438c7b8ecd37b9 51-53
+plugin-packages/editor-gizmo/src/3d/gizmo/gizmo-picking.ts
+  s_8be3224948412b::t_f4e9aa128120c8 1-3,6-7,10-12,15-17,20-23,27-29,46,98,99,109,124,127,130,136,151,171-172,174-175,176,179,186,190-192,296
+  s_8be3224948412b::t_412381aeef9988 5,243-256,258-295
+  s_8be3224948412b::t_e8fc89ae4e9919 257
+  s_bb3f30c8bf708c::t_c29ba37f46afea 8-9,194-200,238
+  s_bb3f30c8bf708c::t_6945cef7f23368 13-14
+  s_bb3f30c8bf708c::t_5b708e52549202 4,18-19,48,50-51
+  s_bb3f30c8bf708c::t_27b89467a2b85f 24-26,30-37,39-40,43,45,47,49,52-81,83-97,100-108,110-123,125-126,128-129,131-135,137-150,152-170,173,177-178,180-185,187-189,193
+  s_bb3f30c8bf708c::t_ba353dbc37f339 38,41-42,44,201-236,239-242
+  s_bb3f30c8bf708c::t_029808789e0621 82
+  s_bb3f30c8bf708c::t_0ba18f143c9850 237
+plugin-packages/editor-gizmo/src/3d/gizmo/editor-primitives.ts
+  s_8be3224948412b::t_306b4dc675ec53 82
+  s_8be3224948412b::t_277713e9574b16 25,67
+  s_8be3224948412b::t_d48dc2abc4f407 9,19,37,40,42,68-70,79,83-84,86
+  s_8be3224948412b::t_9059698dfe82e2 78
+  s_8be3224948412b::t_a6f5463a6f0628 80
+  s_5ac777588e8b59::t_11d70b8280ad6b 1-5,38-39,44-61,72,74,88-94
+  s_5ac777588e8b59::t_43c10caef1361c 75-76
+  s_5ac777588e8b59::t_4f2641e0123e09 95
+packages/effects-core/src/render/create-copy-shader.ts
+  s_5ac777588e8b59::t_11d70b8280ad6b 22,27
+  s_5ac777588e8b59::t_8fb769418a1087 7,13-19,23,30
+packages/effects-webgl/src/gpu-framebuffer-webgl.ts
+  s_7639f84ad5b284::t_874b634fc289d9 22-26,48-52,249-405,435,457,501,508,512-520,573-579,589
+packages/effects-core/src/render/render-pass.ts
+  s_7639f84ad5b284::t_58c914ac9c1137 8-11,115-116
+packages/effects-webgl/src/gpu-renderbuffer-webgl.ts
+  s_7639f84ad5b284::t_17d039070a87a5 1,9,14,25,79-85
+packages/effects-webgl/src/rendering-device-webgl.ts
+  s_7639f84ad5b284::t_c3ca8c3f07cf29 7,586-589,599-609,611-614,618-627
+  s_7639f84ad5b284::t_a38cc41ff75c14 628
+packages/effects-core/src/render/render-target-pool.ts
+  s_7639f84ad5b284::t_17d039070a87a5 51,54,99
+packages/effects-core/src/render/gpu-framebuffer.ts
+  s_7639f84ad5b284::t_17d039070a87a5 13-14,40-48
+  s_7639f84ad5b284::t_7e463c3c372abf 49
+packages/effects-webgl/src/gpu-texture-webgl.ts
+  s_7639f84ad5b284::t_17d039070a87a5 34-35,124
+  s_7639f84ad5b284::t_fadb0917468f6a 125
+web-packages/dev-tools/src/platform/effects-runtime/editor-rendering-device.ts
+  s_7639f84ad5b284::t_059ff85f3447b5 1,21,49
+plugin-packages/editor-gizmo/src/3d/math/rotation.ts
+  s_bb3f30c8bf708c::t_3ab6657ac0ddb0 1,4,12-13,17-23,25,27-32,35
+  s_bb3f30c8bf708c::t_9c5415a2d9d0e1 24
+  s_bb3f30c8bf708c::t_588f884737b894 2-3,5-11,14-16,26,33-34,36-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "ad80dfca03289c336e71cdbbcd88ef6c1acb5337",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "sessions": {
+    "s_1f18426a538b3f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2107f-082b-7220-9a78-871cc2ac6288",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_41a2855eb678e1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a20c93-f12b-7883-b6b6-cfe81faccf0f",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_5ac777588e8b59": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21b1f-8b65-7a23-b44e-d96e5f1ae2bb",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_7639f84ad5b284": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21bd3-c398-7ef3-8ac0-ddfd60619efa",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_848896e45ede31": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22a90-325d-76d2-b6e0-6645f48a0f0f",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_8be3224948412b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21afa-04f6-7693-a79c-a42388d58710",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_bb3f30c8bf708c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21707-6d5c-7662-9c33-0b7879822073",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
