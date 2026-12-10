@@ -1,0 +1,432 @@
+packages/effects-webgl/src/gpu-framebuffer-webgl.ts
+  s_ca14c93a86100f::t_3593f4a5d2230f 2,29-30,122-123,518,520-521,541-542,544-549,599,617-620
+  s_a8f0cd75371e11::t_71c2b8eb66944e 119-121,543
+web-packages/dev-tools/src/features/scene/factories/scene-item-factory.ts
+  s_ca14c93a86100f::t_10965142a80a7d 2,55
+packages/effects-webgl/src/gpu-texture-webgl.ts
+  s_ca14c93a86100f::t_3593f4a5d2230f 5,79,152-166
+plugin-packages/model/demo/src/wireframe.ts
+  s_832186b95c5878::t_2d82238eef2df0 7,66
+  h_f2571758b99ad7 69
+plugin-packages/model/src/runtime/skybox-renderer-feature.ts
+  s_832186b95c5878::t_79949aca70f649 7
+  s_832186b95c5878::t_86a65a78f6f261 4-6
+  s_832186b95c5878::t_63ea7c566550ff 8-10
+  h_f2571758b99ad7 1-3,11-35
+web-packages/dev-tools/src/features/scene/ui/create-item-menu.ts
+  s_ca14c93a86100f::t_10965142a80a7d 21-27
+  s_ca14c93a86100f::t_13e3e785797176 1
+plugin-packages/editor-gizmo/src/3d/assets/gizmo-icons.ts
+  s_019820a1d51312::t_541cfbe26b6352 12,18,22
+web-packages/dev-tools/src/features/animation-clip/animation-clip-style.ts
+  h_f2571758b99ad7 13,20-21,23,28-31,44
+plugin-packages/model/src/runtime/brdf-lut.ts
+  s_a8f0cd75371e11::t_3510889c5d07a9 1-2
+plugin-packages/editor-gizmo/src/3d/editor-3d.ts
+  s_019820a1d51312::t_4f0ac37b25f997 1-2,18-21,67,199,204-264,418-420,474,499,505,519
+  s_832186b95c5878::t_47ae0db038f0f6 9,17,74-75,173-175,177-179,514-515
+plugin-packages/model/test/src/plugin-unit.spec.ts
+  s_ca14c93a86100f::t_0306000c3604d7 725
+  s_ca14c93a86100f::t_ab8c151e05685f 2-3,718-724,726-728,738,747-749
+plugin-packages/editor-gizmo/src/3d/rendering/component-gizmo.vert.glsl
+  s_019820a1d51312::t_5651b032178d9d 1-20
+packages/effects-core/src/rendering-device.ts
+  s_4eacb5cc8530d3::t_4e0c1a06ecd66d 185
+  s_ca14c93a86100f::t_284768c5685d15 184,186-188
+packages/effects-core/src/shader/color-space.glsl
+  s_ca14c93a86100f::t_3b93b771f0754c 1-13,15-21,23-25,27
+  s_ca14c93a86100f::t_f9cb0f7fbe3c4b 14,22
+web-packages/dev-tools/src/app/editor-main-toolbar.ts
+  h_f2571758b99ad7 1-55
+web-packages/dev-tools/src/features/animation-clip/animation-clip-editor.ts
+  h_f2571758b99ad7 536,538-539,541-542,544
+web-packages/dev-tools/src/examples/scenes/default-scene.ts
+  s_ca14c93a86100f::t_10965142a80a7d 2-4,7,9-16,19-21
+  s_019820a1d51312::t_f0d3bb38d4ef33 6,18
+  s_019820a1d51312::t_d0885e8ac4f30b 1,5,8,17
+plugin-packages/editor-gizmo/src/3d/gizmo/component-gizmo.ts
+  s_019820a1d51312::t_5651b032178d9d 1-16,18-26,28-62,64-94,96-113,115-117
+  s_019820a1d51312::t_8b0ea0a435247c 17,27,63,95,114
+packages/effects-core/src/components/frame-component.ts
+  s_ca14c93a86100f::t_f9cb0f7fbe3c4b 26,139
+  s_ca14c93a86100f::t_2d5e8d40a71577 140,144
+web-packages/dev-tools/src/ui/asset-view/asset-view.ts
+  h_f2571758b99ad7 278
+web-packages/dev-tools/src/examples/initialize-example-assets.ts
+  s_ca14c93a86100f::t_9e1ea6eb5baccd 8
+  s_019820a1d51312::t_f0d3bb38d4ef33 11
+  s_019820a1d51312::t_d0885e8ac4f30b 1,17,53,67
+web-packages/dev-tools/src/features/scene/viewport/scene-toolbar.ts
+  h_f2571758b99ad7 3-4,8,11,29,33,35,54-56,65,70-71,76,80-84,87-93,95-101,106,114,119-123,125,145,149,153,156,166,172,176,178,180,185,189,228-241,245,252-253,273-285,342-345,348-351,360
+plugin-packages/editor-gizmo/src/3d/gizmo/debug-draw.ts
+  s_019820a1d51312::t_4f0ac37b25f997 342,345,349-352,356-360,411-414,416-432
+  s_019820a1d51312::t_e3d213131bb5e6 339,341,343,347-348,354-355,366-402,404-410
+packages/effects-core/src/shader/post-processing/threshold.frag.glsl
+  s_ca14c93a86100f::t_3b93b771f0754c 9,14
+web-packages/dev-tools/src/features/sequencer/sequencer-panel.ts
+  h_f2571758b99ad7 133
+web-packages/dev-tools/src/examples/assets/skybox/kloofendal-environment.json
+  s_ca14c93a86100f::t_0306000c3604d7 15
+  s_ca14c93a86100f::t_154d24d7ee597e 2-6,25-72,75-122,125-172,175-222,225-272,275-322,325-372,375-422,425-472,475-522
+  s_ca14c93a86100f::t_9b87cbe385b17e 1,7-14,16-24,73-74,123-124,173-174,223-224,273-274,323-324,373-374,423-424,473-474,523-578
+web-packages/dev-tools/src/ui/controls/breadcrumb-bar.ts
+  h_f2571758b99ad7 9,19-20,35,63-65,77,79,81-82,90-91
+packages/effects-core/src/render/rendering-data.ts
+  s_ca14c93a86100f::t_3b93b771f0754c 19-20
+web-packages/dev-tools/src/features/assets/editors/asset-editor-layout.ts
+  h_f2571758b99ad7 11,65-66,68,70-71
+packages/effects-core/src/render/renderer.ts
+  s_ca14c93a86100f::t_f565f63089f1fc 224
+  s_4eacb5cc8530d3::t_4e0c1a06ecd66d 358,360
+  s_ca14c93a86100f::t_284768c5685d15 357,359,361-362
+  s_ca14c93a86100f::t_60440be8542450 220
+  s_ca14c93a86100f::t_3b93b771f0754c 196,237
+  s_ca14c93a86100f::t_e2ee5c10a6ea9b 221-223
+  h_f2571758b99ad7 12-13,54-55,67-68,230,244-245,263-264,266,301,441-442
+packages/effects-core/src/shader/item.frag.glsl
+  s_ca14c93a86100f::t_880afce6bd00a0 3
+  s_ca14c93a86100f::t_c35473422ebad6 4,15,17-24
+web-packages/dev-tools/src/features/assets/preview/material-preview-widget.ts
+  h_f2571758b99ad7 40,43,71
+packages/effects-core/src/render/gpu-framebuffer.ts
+  s_ca14c93a86100f::t_43dcf05c48324d 4,54-55,86
+plugin-packages/model/src/utility/plugin-helper.ts
+  s_ca14c93a86100f::t_03ee06247f6a75 15,18,25-39,731
+  s_ca14c93a86100f::t_9c917d6626f613 738
+packages/effects-core/src/render/gpu-capability.ts
+  s_ca14c93a86100f::t_43dcf05c48324d 143,155
+packages/effects-core/src/render/draw-transparent-pass.ts
+  s_ca14c93a86100f::t_e2ee5c10a6ea9b 14
+  s_ca14c93a86100f::t_12e5201e1a583c 11-13
+  s_ca14c93a86100f::t_7f42be2f81b080 15-16
+  s_ca14c93a86100f::t_78aadb9e912c72 8-10
+  h_f2571758b99ad7 1-7
+web-packages/dev-tools/src/ui/graph-editor/graph-editor-view.ts
+  h_f2571758b99ad7 92,105-108,113,135,175,181,193,199,201-202,220,222,228-230,232,399-404,406-407,507
+packages/effects-core/src/shader/post-processing/color-grading.frag.glsl
+  s_ca14c93a86100f::t_3b93b771f0754c 58,123,131-136,159-164
+  s_ca14c93a86100f::t_880afce6bd00a0 57
+plugin-packages/model/src/runtime/shader-libs/standard/metallic-roughness.frag.glsl
+  s_ca14c93a86100f::t_81181d19b57b1e 139-174,190-191
+  s_ca14c93a86100f::t_03ee06247f6a75 179,196
+  s_ca14c93a86100f::t_3e86adf0120677 178,193-194
+  s_ca14c93a86100f::t_1b7849858c364c 353,360,369,371,405,407,434,436,457,472,560-565,568-573,593,611,614,660,663
+  s_ca14c93a86100f::t_880afce6bd00a0 31
+  s_a8f0cd75371e11::t_8b1cfb7d7061e1 183-184,186-187,200-203
+  s_48f6fa578d3d87::t_2b48927bde9646 192
+plugin-packages/editor-gizmo/src/3d/gizmo/light-gizmo.ts
+  s_019820a1d51312::t_faf16e10eba2b2 1-4,6-26,28-51,55-64,67,80-81,84,87-97
+  s_019820a1d51312::t_0978651a239d55 65-66,71
+  s_019820a1d51312::t_e3d213131bb5e6 5,27,52-54,68-70,72-73,75-76,78
+  s_019820a1d51312::t_8b0ea0a435247c 74,77,79,82-83,85-86
+plugin-packages/editor-gizmo/src/3d/rendering/component-gizmo.frag.glsl
+  s_019820a1d51312::t_5651b032178d9d 1-16
+plugin-packages/spine/src/shader/fragment.glsl
+  s_ca14c93a86100f::t_880afce6bd00a0 3
+  s_ca14c93a86100f::t_2d5e8d40a71577 2,4,14
+web-packages/dev-tools/src/ui/graph-editor/graph-style.ts
+  h_f2571758b99ad7 2,5-6,8,14-24
+web-packages/dev-tools/src/ui/icons/editor-icon-paths.ts
+  h_f2571758b99ad7 2-5,140-147
+web-packages/dev-tools/src/features/assets/preview/material-preview-renderer.ts
+  s_019820a1d51312::t_5ce1666cacd712 53,69
+web-packages/dev-tools/src/ui/controls/menu.ts
+  h_f2571758b99ad7 321,329
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline.ts
+  s_ca14c93a86100f::t_284768c5685d15 20,27,44,180,190-198,203-205,208,214-215
+  s_4eacb5cc8530d3::t_4e0c1a06ecd66d 199
+  s_832186b95c5878::t_8aa082b9903562 34
+packages/effects-core/src/texture/types.ts
+  s_ca14c93a86100f::t_80b447129f7ba8 203
+  s_ca14c93a86100f::t_43dcf05c48324d 149,189,192-196,200-202
+  s_ca14c93a86100f::t_f017d57822b53a 19-21
+  s_ca14c93a86100f::t_0306000c3604d7 25,128
+  s_ca14c93a86100f::t_785a39b9139718 6-18,22-24,26-28,136,143
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline.frag.glsl
+  s_ca14c93a86100f::t_284768c5685d15 6,43-53,71,76-82,86
+  s_ca14c93a86100f::t_19e99e07768deb 74-75
+  s_ca14c93a86100f::t_52575aa2d6b013 83-85
+web-packages/dev-tools/src/features/animation-graph/animation-graph-editor.ts
+  h_f2571758b99ad7 12,86,88,90-92
+packages/effects-core/src/texture/utils.ts
+  s_ca14c93a86100f::t_8f75daeee36750 61-67,74-75
+web-packages/dev-tools/src/features/scene/serialization/scene-serializer.ts
+  s_ca14c93a86100f::t_4f16664a4be9bf 144
+web-packages/dev-tools/src/features/content-browser/content-sources-view.ts
+  h_f2571758b99ad7 3,20,59-63,66,72,89,93,98-100,105-116,119-126,128-129,146,148,151
+plugin-packages/model/src/gltf/protocol.ts
+  s_ca14c93a86100f::t_b702757a9e2596 16
+web-packages/dev-tools/src/features/animation-graph/model/nodes/flow-editor-node.ts
+  h_f2571758b99ad7 4,62-66
+web-packages/dev-tools/src/ui/controls/toolbar.ts
+  h_f2571758b99ad7 2,7-8,57-77
+plugin-packages/model/src/gltf/json-converter.ts
+  s_ca14c93a86100f::t_b702757a9e2596 162,173,190
+web-packages/dev-tools/src/app/initialize-runtime.ts
+  s_019820a1d51312::t_d0885e8ac4f30b 16,56
+web-packages/dev-tools/src/platform/effects-runtime/editor-rendering-device.ts
+  s_4eacb5cc8530d3::t_0c50944ccdec64 1,59-64
+  s_3581cee5eff3ba::t_b664b80bea83e7 65-66
+packages/effects-core/src/shader/particle.frag.glsl
+  s_ca14c93a86100f::t_f9cb0f7fbe3c4b 92
+  s_ca14c93a86100f::t_2d5e8d40a71577 65,93-95
+  s_ca14c93a86100f::t_880afce6bd00a0 4
+  s_ca14c93a86100f::t_c35473422ebad6 5,49,51-58
+web-packages/dev-tools/src/features/hierarchy/hierarchy-panel.ts
+  h_f2571758b99ad7 11,72-74,80,85,87,319-320,322-324,327-333,338,340-341
+plugin-packages/model/src/index.ts
+  s_ca14c93a86100f::t_f017d57822b53a 52-56
+  s_ca14c93a86100f::t_785a39b9139718 57-58
+packages/effects-core/src/plugins/shape/shaders/shape.frag.glsl
+  s_ca14c93a86100f::t_880afce6bd00a0 3
+  s_ca14c93a86100f::t_2d5e8d40a71577 2,151,153
+plugin-packages/editor-gizmo/src/3d/gizmo/transform-gizmo.ts
+  s_019820a1d51312::t_541cfbe26b6352 5,511-515,517-518,1079,1081-1082
+  s_019820a1d51312::t_4f0ac37b25f997 117
+web-packages/dev-tools/src/features/content-browser/content-browser-panel.ts
+  h_f2571758b99ad7 14,56,90,100-101,103,107,110-111,118,120-121,123,126,131,159,208,285,300
+plugin-packages/model/src/runtime/mesh.ts
+  s_ca14c93a86100f::t_03ee06247f6a75 892-894,900,903-906,912
+  s_8cd245d44571a8::t_0473701a4fd7c8 896-897,907-910
+  s_a8f0cd75371e11::t_f480e9ab6d9fc6 913-914
+  s_ca14c93a86100f::t_0306000c3604d7 898
+  s_ca14c93a86100f::t_785a39b9139718 1
+  s_a8f0cd75371e11::t_8b1cfb7d7061e1 899
+  s_48f6fa578d3d87::t_2a85edad606561 190-191,195
+plugin-packages/model/src/runtime/cache.ts
+  s_ca14c93a86100f::t_ab8c151e05685f 11
+  s_a8f0cd75371e11::t_8b1cfb7d7061e1 5,31,42
+  s_ca14c93a86100f::t_03ee06247f6a75 2,32-41,43-46,57,59
+web-packages/dev-tools/src/features/scene/operations/scene-item-operations.ts
+  s_ca14c93a86100f::t_10965142a80a7d 2,7,26-39
+  s_ca14c93a86100f::t_75187da3444d0d 62
+  s_ca14c93a86100f::t_2d68e2a7aec53e 40
+plugin-packages/model/src/runtime/shader-libs/standard/skybox.frag.glsl
+  s_ca14c93a86100f::t_14978201f7619c 6,20
+  s_ca14c93a86100f::t_912d1e4d6647ba 12
+  s_ca14c93a86100f::t_81181d19b57b1e 2,4,7,10-11,13,19
+  s_ca14c93a86100f::t_93d3cecab0b862 14-18
+  s_ca14c93a86100f::t_f8b95d8715c1c0 21
+  s_ca14c93a86100f::t_880afce6bd00a0 3
+web-packages/dev-tools/src/app/editor-application.ts
+  h_f2571758b99ad7 17,23,45
+plugin-packages/model/src/runtime/shader-libs/standard/textures.vert.glsl
+  s_ca14c93a86100f::t_3e86adf0120677 72,87,191
+  s_ca14c93a86100f::t_c89b3cafbd0bc9 65-68
+  s_ca14c93a86100f::t_81181d19b57b1e 64,69,74-84,86
+web-packages/dev-tools/src/examples/scenes/material-showcase.ts
+  s_019820a1d51312::t_583425d1f19221 117-118,120-121
+  s_019820a1d51312::t_3ee7f87fa4c70a 7,48-50,57,74,81-84,119,122
+  s_019820a1d51312::t_216627f0932080 52
+  s_019820a1d51312::t_5b0f89d839061b 2-6,8-13,28,47,56,77-80,85-92,95,97-98,104-105,107-108,115
+  s_019820a1d51312::t_b9b8f9caed0fa5 96
+  s_019820a1d51312::t_d96cbf7f9983a0 93-94,109
+  s_019820a1d51312::t_d0885e8ac4f30b 1,14-27,29-46,51,53-55,58-73,75-76,99-103,106,110-114,116,123
+web-packages/dev-tools/src/features/scene/viewport/scene-tools.ts
+  h_f2571758b99ad7 8,25,28
+plugin-packages/model/src/runtime/skybox.ts
+  s_ca14c93a86100f::t_f017d57822b53a 3,31-33,82-89,116,137,145,148
+  s_ca14c93a86100f::t_0306000c3604d7 122
+  s_ca14c93a86100f::t_785a39b9139718 34
+  s_ca14c93a86100f::t_1be7b9f715f207 35-36
+  s_ca14c93a86100f::t_14978201f7619c 127
+  s_8cd245d44571a8::t_6c783a7ff6cee4 1-2
+  s_ca14c93a86100f::t_773e26847c9dc9 123
+packages/effects-core/src/texture/rgbd-texture.ts
+  s_ca14c93a86100f::t_3593f4a5d2230f 1-7,9,12-15,17-28,30,32-62,79,84,88-95
+  s_a8f0cd75371e11::t_8b1cfb7d7061e1 8,10-11,16,29,63-78,81-83,85-87
+  s_a8f0cd75371e11::t_fec6c744a895e0 31,80
+web-packages/dev-tools/src/examples/assets/skybox/README.md
+  s_ca14c93a86100f::t_912d1e4d6647ba 13
+  s_ca14c93a86100f::t_187b46991aeed5 15
+  s_ca14c93a86100f::t_cc164b32e0b2fc 9,17
+  s_ca14c93a86100f::t_d61eff58367df9 1-6,8,10-12,14
+  s_ca14c93a86100f::t_77bf999cb5ab0c 16
+  s_ca14c93a86100f::t_6619596bc6c2cf 7
+web-packages/dev-tools/src/ui/theme/control-theme.ts
+  h_f2571758b99ad7 7,23,135-141,148-153,174-180,182-193
+packages/effects-core/src/shader/rgbd-decode.frag.glsl
+  s_ca14c93a86100f::t_3593f4a5d2230f 1-13
+plugin-packages/editor-gizmo/src/3d/rendering/grid.frag.glsl
+  s_019820a1d51312::t_3ee7f87fa4c70a 1-40
+plugin-packages/model/src/gltf/loader-impl.ts
+  s_ca14c93a86100f::t_b702757a9e2596 1-2,4,16,20,23,179,186,276
+plugin-packages/ffd/src/shader/fragment.glsl
+  s_ca14c93a86100f::t_880afce6bd00a0 3
+  s_ca14c93a86100f::t_c35473422ebad6 4,15,17-24
+web-packages/dev-tools/src/features/assets/preview/image-preview-viewport.ts
+  h_f2571758b99ad7 19,21,27,65,69,71
+web-packages/dev-tools/src/ui/controls/window-title-bar.ts
+  h_f2571758b99ad7 21-22
+plugin-packages/editor-gizmo/src/3d/gizmo/editor-primitives.ts
+  s_832186b95c5878::t_d20df9a4f6e41b 9,40
+plugin-packages/editor-gizmo/src/3d/gizmo/box-selection-3d.ts
+  s_019820a1d51312::t_4f0ac37b25f997 100-108,116,118
+  s_019820a1d51312::t_1a51ac9fa0f24a 19,64,66-70,72-83,119,124,129
+  s_733367c0068612::t_47b3045c297a3a 1,63,84-85,87-99,109-115,117,120-123,125
+plugin-packages/model/src/plugin/model-plugin.ts
+  s_ca14c93a86100f::t_03ee06247f6a75 139
+  s_832186b95c5878::t_4cdef454cc21be 12,23-24
+  s_832186b95c5878::t_117834289dcb46 25-26
+plugin-packages/model/demo/src/editor-mode.ts
+  s_832186b95c5878::t_6145fefbf66211 5,20,117
+  s_ca14c93a86100f::t_b702757a9e2596 3
+web-packages/dev-tools/src/features/assets/editors/content-object-asset-editor.ts
+  h_f2571758b99ad7 186
+plugin-packages/editor-gizmo/demo/src/gizmo-wireframe.ts
+  s_832186b95c5878::t_060f52cd37d666 2,9
+plugin-packages/editor-gizmo/src/3d/rendering/grid.vert.glsl
+  s_019820a1d51312::t_3ee7f87fa4c70a 1-16
+packages/effects-core/src/components/frame-title.ts
+  s_ca14c93a86100f::t_f9cb0f7fbe3c4b 14,444,453
+  s_ca14c93a86100f::t_2d5e8d40a71577 454-457
+web-packages/dev-tools/src/features/sequencer/sequencer-style.ts
+  h_f2571758b99ad7 14
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline-material.ts
+  s_ca14c93a86100f::t_284768c5685d15 1,56,61
+plugin-packages/editor-gizmo/src/3d/gizmo/grid-gizmo.ts
+  s_019820a1d51312::t_3ee7f87fa4c70a 1-4,9-10,12-16,18-26,30-34,38-39
+web-packages/demo/src/common/video-replay-capture.ts
+  s_832186b95c5878::t_dfd70dbca3039a 20,195-197
+packages/effects-webgl/src/rendering-device-webgl.ts
+  s_ca14c93a86100f::t_626f44942e560a 645
+  s_3581cee5eff3ba::t_bf14c5d4e2004b 655-656
+  s_ca14c93a86100f::t_284768c5685d15 2,644,646-654
+  s_4eacb5cc8530d3::t_4e0c1a06ecd66d 643
+web-packages/dev-tools/src/examples/scenes/gizmo-showcase.ts
+  s_019820a1d51312::t_1a1cef245e2b43 35,41
+  s_019820a1d51312::t_f0d3bb38d4ef33 1-15,17-27,29-30,32-34,36-40,42-47,49-51,53-60
+  s_019820a1d51312::t_d802b4c32d124c 16,28,31,48,52
+plugin-packages/editor-gizmo/src/3d/gizmo/camera-gizmo.ts
+  s_019820a1d51312::t_8b0ea0a435247c 70-71
+  s_019820a1d51312::t_0978651a239d55 1
+  s_019820a1d51312::t_faf16e10eba2b2 2-12,14-21,24,26,29,32-39,41-43,46-54,56-69,72-79
+  s_019820a1d51312::t_e3d213131bb5e6 13,40,44-45,55
+  s_019820a1d51312::t_2a122c8a5ddead 22-23,25,27-28,30-31
+web-packages/dev-tools/src/ui/controls/tooltip.ts
+  h_f2571758b99ad7 51
+web-packages/dev-tools/src/app/layout/default-layout.ts
+  h_f2571758b99ad7 10
+web-packages/dev-tools/src/features/scene/factories/default-skybox.ts
+  s_8cd245d44571a8::t_6c783a7ff6cee4 41-45
+  s_ca14c93a86100f::t_6619596bc6c2cf 1-2,6-10,19-24,26-34,49,51
+  s_ca14c93a86100f::t_10965142a80a7d 3,11-13,15-18,25,35-40,46-48,50,52
+  s_ca14c93a86100f::t_48b8b4c917a36f 4-5
+  s_ca14c93a86100f::t_187b46991aeed5 14
+packages/effects-core/src/texture/texture.ts
+  s_8cd245d44571a8::t_6c783a7ff6cee4 31,250,277,279-287,289-299,314-315,356
+  s_ca14c93a86100f::t_0306000c3604d7 8,52,143-144,147,266-267,272
+  s_ca14c93a86100f::t_4ac555c1e6e91b 258-260,264,271,273-274,325-327,341-343
+  s_ca14c93a86100f::t_49584b43328909 145-146,148-149,151-154
+  s_ca14c93a86100f::t_785a39b9139718 150
+  s_a8f0cd75371e11::t_8b1cfb7d7061e1 15,268-270
+  s_8cd245d44571a8::t_0473701a4fd7c8 32-34,278,288,300-313,412
+  s_ca14c93a86100f::t_43dcf05c48324d 265,275-276
+plugin-packages/model/src/plugin/model-item.ts
+  s_019820a1d51312::t_222e2832892dbd 418
+  s_ca14c93a86100f::t_1be7b9f715f207 277-278,340
+  s_ca14c93a86100f::t_93d3cecab0b862 337
+  s_ca14c93a86100f::t_a128a320020521 279-280
+  s_ca14c93a86100f::t_f017d57822b53a 335
+  s_ca14c93a86100f::t_b31e36daf7f481 336
+  s_832186b95c5878::t_01a477266ae6ad 13
+  h_f2571758b99ad7 308,316
+packages/effects-core/src/plugins/interact/interact-mesh.ts
+  s_ca14c93a86100f::t_2d5e8d40a71577 48,53
+  s_ca14c93a86100f::t_f9cb0f7fbe3c4b 12,47
+packages/effects-core/src/render/draw-opaque-pass.ts
+  h_f2571758b99ad7 6-7,10-11
+packages/effects-core/src/render/index.ts
+  h_f2571758b99ad7 22-23
+packages/effects-core/src/render/render-pass.ts
+  h_f2571758b99ad7 14-22
+plugin-packages/model/scripts/pack-environment.mjs
+  h_f2571758b99ad7 1-41
+web-packages/test/unit/src/effects-webgl/render-pipeline.spec.ts
+  h_f2571758b99ad7 108,178,267-268,270-271,305-306,432
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "dfbaf83477b205a540e320d059a13f4248cad4cb",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "sessions": {
+    "s_019820a1d51312": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2366c-ba0a-7840-8df3-5f26d97f74f1",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_3581cee5eff3ba": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a230c3-6ca6-7841-bc3b-0bdacee4211e",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_48f6fa578d3d87": {
+      "agent_id": {
+        "tool": "antcc",
+        "id": "85ac69db-e73e-41c8-9cd8-b64e1fdc63d6",
+        "model": "antchat/DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_4eacb5cc8530d3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a235ea-1eaf-73f0-9c65-df403917dff4",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_733367c0068612": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2365d-5f48-7dd1-8a09-57918533ddf7",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_832186b95c5878": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a235af-e005-7850-b437-c62299505187",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_8cd245d44571a8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23654-425e-71c1-b437-42a75a5b7748",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_a8f0cd75371e11": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a236c6-a644-7ae0-8d5e-df7d4ad7b773",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_ca14c93a86100f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23090-8f07-7463-aef2-514478c0585e",
+        "model": "gpt-6-astra"
+      },
+      "human_author": null
+    }
+  }
+}
