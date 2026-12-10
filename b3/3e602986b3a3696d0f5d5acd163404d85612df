@@ -1,0 +1,34 @@
+plugin-packages/model/src/utility/plugin-helper.ts
+  s_42882f54f8b9c2::t_1feac5659b5f21 4-5,7
+  s_42882f54f8b9c2::t_e2b7268bfd345f 13,15
+plugin-packages/model/src/runtime/scene.ts
+  s_42882f54f8b9c2::t_83b7ce887800c1 1
+plugin-packages/model/src/utility/ri-helper.ts
+  s_42882f54f8b9c2::t_e818bbc59a33ef 2,4
+plugin-packages/model/src/gltf/loader-impl.ts
+  s_42882f54f8b9c2::t_fa71970655e216 23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b33e602986b3a3696d0f5d5acd163404d85612df",
+  "prompts": {},
+  "sessions": {
+    "s_42882f54f8b9c2": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25fc4-ca50-70e3-a5e2-07480506c5ff",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1feac5659b5f21": 12,
+    "t_83b7ce887800c1": 1,
+    "t_c329131c9c4ed7": 12,
+    "t_e2b7268bfd345f": 1,
+    "t_e818bbc59a33ef": 12,
+    "t_fa71970655e216": 1
+  }
+}
