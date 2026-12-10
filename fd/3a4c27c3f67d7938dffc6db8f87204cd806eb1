@@ -1,0 +1,271 @@
+packages/effects-webgl/src/gpu-texture-webgl.ts
+  s_5c3db35e5af276::t_dcd80e1bec1b43 250-251
+packages/effects-core/src/plugins/particle/particle-mesh.ts
+  s_5c3db35e5af276::t_484a978ea6fa8c 12,197
+web-packages/test/unit/src/effects-webgl/gl-texture.spec.ts
+  s_5c3db35e5af276::t_dcd80e1bec1b43 514-515
+  s_5c3db35e5af276::t_35b5b98637b4be 512-513
+packages/effects-core/src/plugins/particle/trail-mesh.ts
+  s_5c3db35e5af276::t_484a978ea6fa8c 95,101-103,108-110
+packages/effects-threejs/src/gpu-texture-three.ts
+  s_5c3db35e5af276::t_bd7e438625d08b 83,194-195,200-203
+  s_5c3db35e5af276::t_d8c0ee663b86c7 126,170,173,178-179,181,184-185,193
+  s_5c3db35e5af276::t_dcd80e1bec1b43 23
+packages/effects/src/index.ts
+  s_5c3db35e5af276::t_1717460a7b7755 26-35
+  s_5c3db35e5af276::t_423142d09b90de 24
+packages/effects-webgl/src/gpu-framebuffer-webgl.ts
+  s_5c3db35e5af276::t_dcd80e1bec1b43 211-212,227-228
+packages/effects-core/src/texture/texture.ts
+  s_5c3db35e5af276::t_dcd80e1bec1b43 403-404
+  s_5c3db35e5af276::t_423142d09b90de 370
+  s_5c3db35e5af276::t_c666fb2e26dd42 351,371-374
+packages/effects-core/src/effects-object-server.ts
+  s_81d9008a549f95::t_e027e0797b3d21 2,4,10,12-19,24,26-28,100-101,103,108,113,116-130,133-144,147-159,162
+packages/effects-core/src/math/bezier.ts
+  s_8d754ae2836942::t_71cb0503063dd2 20-41,43,46,275-280,282-285,287
+packages/effects-core/src/math/index.ts
+  s_8d754ae2836942::t_53894407e37cac 5
+packages/effects-core/src/math/shape/poly-star.ts
+  s_8d754ae2836942::t_fba124a16c69a2 74,98-113,115
+packages/effects-core/src/math/shape/split-union.ts
+  s_aeb2d42f373258::t_8042dd58494bf3 1-119
+packages/effects-core/src/math/shape/stroke-expansion.ts
+  s_8d754ae2836942::t_036a9646b83f60 1-129,131-132,134-135,137,139-140,143-144,147-148,151-152,155-193,197-198,200-202,204-207,209-213,215-216,218-221,223,225,227-249,251-253,255-256,258-259,261,263-283,285-288,290-321,323-326,328-353,355-356,358-361,363-364,366-367,369-370,372-373,375-376,378-381,383-384,386,389,392-396,398-399,401-403,405-406,408-409,411-413,415-423,425-426,428-429,431-475,477-480,482-484,486-516,518-521,523-526,528,530-532,534-536,538-541,543,546-553,555,558-578,580-583,586-589,591-592,596-635,638-644,647-655,658-665,668-692,694-697,699-704,706-720,722-724,726-727,729-738,740-744,747-748,750-752,756-757,759,763-764,769,771-772
+packages/effects-core/src/math/shape/triangulate.ts
+  s_8d754ae2836942::t_fcebf2b4ef4774 46-49
+packages/effects-core/src/plugins/shape/contour-measure.ts
+  s_aeb2d42f373258::t_afa61a005c48ad 6-7,16,31,52,60,84,97,138,175,181,204,212,220-221,243,250,256-258,268,286,375-376,382-384,425,448,453,458,462,511,518,526-561,570,580,584,592,596,605,613,616,620,623,653,662,666
+packages/effects-core/src/plugins/shape/index.ts
+  s_8d754ae2836942::t_e430ec2b2b0085 2-4
+packages/effects-core/src/plugins/shape/trimmed-path-result.ts
+  s_8d754ae2836942::t_722f9f260b8734 1-38
+packages/effects-core/src/render/graphics-batch-buffer.ts
+  s_8d754ae2836942::t_a3f44bd6719654 1-105
+packages/effects-core/src/render/graphics-primitives.ts
+  s_8d754ae2836942::t_982f94b4473d7a 1-19,21-28,30-32,34,36-37,39-42,44,46-48,50-51,53-54,56,58,60-62,64-67,69,71-74,76,78,80-81,83,85,87-93,95-98,100-105,107-109,111-137,139-140,142-143,145-148,150,152-154,156
+packages/effects-core/src/render/graphics.ts
+  s_8d754ae2836942::t_5d7edb7cff0ca5 5-6,9,11,15,37-46,48,51,53-56,59-60,76-83,85-91,98,100-101,111-112,118-119,122-128,133-146,345-351,366,384-387,394,400,406-417,428-431,436,438,443,451,455,457,465-466,507,513,515-517,519,521-525,527-528,530-531,533,536-541,543-551,553-572,591,604-605,622,626,628,643-645,658-659,671-672,687-699,710,746,772-774,776-793,804,825-828,830-835,837-851,853,857,864,866-868,870-956,958-959,961-965,968,972-973,978,987-997,999-1006,1009-1010,1012-1016,1018-1026,1066-1067,1069,1074,1076-1077,1080-1089,1099-1107
+packages/effects-core/src/render/text-cache.ts
+  s_a9e3149e4535b9::t_11be2b06609dda 2,4,12-53,56-62,65-72,74,76-109,112-139,141-143,146-149,151-216,218-223,225,227-299,301,303-316,318,320-330,332-334,336-338,340-342,344-351,353-373,376-398,402-430,434,436-458,460-461,464,467,469-471,473-481,483-486,488-489,491-492,494-495,497-514,516,523-525,530-531,541-619
+packages/effects-core/src/render/vertex-buffer.ts
+  s_8d754ae2836942::t_dfa170f6734421 1-6,9
+packages/effects-core/src/scene-objects-factory.ts
+  s_81d9008a549f95::t_e807bb0df71834 1,4-5,7-9,11-13,15-18,20-21,23-24,26,28,30-32,35,38-43,46-52,55-56,58-59,61-66,68-99
+packages/effects-core/src/scene-server.ts
+  s_41a2855eb678e1::t_a6aed7e04b21d2 4-5,47-58,65-66,68-69
+packages/effects-threejs/src/gpu-buffer-three.ts
+  s_8d754ae2836942::t_170fe19fcb10c2 1-2,7-16,19,25-80,84,86-87,103
+packages/effects-threejs/src/three-geometry.ts
+  s_8d754ae2836942::t_32d89e222f989b 1,6,23,27,36-38,40,48-50,59,65-66,76,83,87-94,97-98
+plugin-packages/editor-gizmo/src/2d/configs/index.ts
+  s_8be3224948412b::t_a5eb9ceba65334 29-30,34,48-49,53-54
+plugin-packages/editor-gizmo/src/2d/cursor-icons.ts
+  s_8be3224948412b::t_03e3f6ccc9de47 9-10,14,18-19
+plugin-packages/editor-gizmo/src/2d/cursor.ts
+  s_8be3224948412b::t_b8ad66c2e3eeb3 19-22,27-28
+plugin-packages/editor-gizmo/src/2d/drawing.ts
+  s_8be3224948412b::t_32c14b9c606c51 1-3,13-14,17-18,21-22,29-32,41-43,45-46,48,52,55,58-59,67,70-71,74-75,77-82,85-88
+plugin-packages/editor-gizmo/src/2d/frame/frame-assisted-layout.ts
+  s_8be3224948412b::t_de467ca1454153 332,341
+plugin-packages/editor-gizmo/src/2d/gizmo-manager.ts
+  s_8be3224948412b::t_1c057f0b43d12d 22,64-65
+plugin-packages/editor-gizmo/src/2d/gizmo-owner.ts
+  s_8be3224948412b::t_f8100c93244661 11,40-42
+plugin-packages/editor-gizmo/src/2d/gizmos/image-cut-gizmo.ts
+  s_8be3224948412b::t_651169cda885c1 267,275,289-292
+plugin-packages/editor-gizmo/src/2d/gizmos/image-expand-gizmo.ts
+  s_8be3224948412b::t_c6b6db269ecd7d 259,262,276-278
+plugin-packages/editor-gizmo/src/2d/gizmos/mask-gizmo.ts
+  s_8be3224948412b::t_e3d8e88955d53c 22,261,293,320,327,344,424-425,438-440,442-444,662
+plugin-packages/editor-gizmo/src/2d/gizmos/ruler-manager.ts
+  s_8be3224948412b::t_e6e6b4f2ac8a92 1-70
+plugin-packages/editor-gizmo/src/2d/gizmos/shape/pen-edit-context.ts
+  s_8be3224948412b::t_32dd9dd6c7b8f8 1-54
+plugin-packages/editor-gizmo/src/2d/gizmos/sprite-text-edit-gizmo.ts
+  s_8be3224948412b::t_646c89f007a5cb 17,307-308,310-312,337,349-350,363-364,366
+plugin-packages/editor-gizmo/src/2d/gizmos/text-gizmo.ts
+  s_8be3224948412b::t_00241f162fd976 20,152
+plugin-packages/editor-gizmo/src/2d/gizmos/viewport-overlay-gizmo.ts
+  s_8be3224948412b::t_e853f2ac2ab969 25-26,137,151,188,190,196
+plugin-packages/editor-gizmo/src/2d/index.ts
+  s_8be3224948412b::t_da1e070d7e623a 30-31,35,55-56,60-61,92-96
+plugin-packages/editor-gizmo/src/2d/items/default-vfx-items.ts
+  s_8be3224948412b::t_9b3cd427d0b34f 5,32-39,99-100,107
+plugin-packages/editor-gizmo/src/2d/items/item-geometry.ts
+  s_8be3224948412b::t_9f2bc047e05fe7 1,42-60,82-95
+plugin-packages/editor-gizmo/src/2d/items/item-hierarchy.ts
+  s_8be3224948412b::t_623a18d22c816e 1,108-115,137
+plugin-packages/editor-gizmo/src/2d/items/item-predicates.ts
+  s_8be3224948412b::t_265fedb9f379a1 9-13
+plugin-packages/editor-gizmo/src/2d/modes/index.ts
+  s_8be3224948412b::t_26971538aa6ece 8-9
+plugin-packages/editor-gizmo/src/2d/selection/selection.ts
+  s_8be3224948412b::t_1356d7deb6a7a8 1,5,13,392-393,395,398-414,419-424,433,688,709,722,726,977
+plugin-packages/editor-gizmo/src/2d/selection/snap-manager.ts
+  s_8be3224948412b::t_dcc082f47d7858 14-21,34,76-78,102-112,146-176,197,237-238,288-324,428-459,575-580,684-687
+plugin-packages/editor-gizmo/src/2d/text/text-edit-session.ts
+  s_8be3224948412b::t_415d4d71852f35 181,206
+plugin-packages/editor-gizmo/src/2d/viewport/gizmo-viewport.ts
+  s_8be3224948412b::t_62434c1cf96ce5 91,125,186
+plugin-packages/model/src/runtime/material.ts
+  s_48f6fa578d3d87::t_c9c5e4da59dff1 872
+web-packages/dev-tools/src/chrome-extension/panels/runtime-inspector-panel.ts
+  s_8d754ae2836942::t_b72f0b14914902 1-110
+web-packages/dev-tools/src/features/assets/editors/material-details.ts
+  s_51c439f7af958a::t_fdc31cfcb2e719 1-90
+web-packages/dev-tools/src/features/assets/editors/runtime-asset-editor.ts
+  s_51c439f7af958a::t_cc14aa2aa64c2a 1-115
+web-packages/dev-tools/src/features/assets/preview/material-preview.ts
+  s_a9e3149e4535b9::t_cbbb23b3b27c7c 1-30,34-40,42-43,45,48-49,51-52,54-55,57-59,61-62,64,66-70,72-76,78-87,89-118,120-134,137-138,140-142,145-148,150,153-154
+web-packages/dev-tools/src/features/assets/ui/asset-reference-field.ts
+  s_ca27485c737bfd::t_277db8204eac58 1-187
+web-packages/dev-tools/src/features/inspector/customizations/shape-paint-details.ts
+  s_8d754ae2836942::t_7036ab19d9e111 1-134
+web-packages/dev-tools/src/features/inspector/debug-inspector.ts
+  s_8d754ae2836942::t_42c24b3723801b 1-41
+web-packages/dev-tools/src/features/inspector/layout-details.ts
+  s_8d754ae2836942::t_faa3036960d915 1-67
+web-packages/dev-tools/src/features/scene/viewport/scene-brush-path.ts
+  s_8d754ae2836942::t_10a98385cf88ab 1-166
+web-packages/dev-tools/src/features/sequencer/sequencer-properties.ts
+  s_51c439f7af958a::t_444140086cbc58 1-200
+web-packages/dev-tools/src/platform/effects-runtime/deserialize-assets.ts
+  s_81d9008a549f95::t_767083a3e17b66 1-15
+web-packages/dev-tools/src/ui/property-editor/property-group.ts
+  s_8d754ae2836942::t_5d320e8571fc62 1-213
+web-packages/dev-tools/src/ui/property-editor/property-sheet.ts
+  s_8d754ae2836942::t_b5cd97208a3022 1-280
+web-packages/dev-tools/src/ui/property-editor/property-tree.ts
+  s_8d754ae2836942::t_11196705436d02 1-52
+web-packages/dev-tools/src/ui/property-editor/property-value-editor.ts
+  s_8d754ae2836942::t_b673a212aa287e 1-36
+web-packages/test/case/src/common/player/test-controller.ts
+  s_8d754ae2836942::t_80eaa1e60823b6 7
+web-packages/test/case/src/common/player/test-player.ts
+  s_ca27485c737bfd::t_427a18579928ad 59
+web-packages/test/unit/src/effects-core/composition/index.ts
+  s_ca27485c737bfd::t_3e6a64e0ccebdf 11-12
+web-packages/test/unit/src/effects-core/composition/texture-options.spec.ts
+  s_51c439f7af958a::t_7690cc6cd2e5e4 1-63
+web-packages/test/unit/src/effects-webgl/gl-mesh.spec.ts
+  s_8d754ae2836942::t_835f974e162771 32
+web-packages/test/unit/src/effects-webgl/vertex-buffer.spec.ts
+  s_8d754ae2836942::t_95b71591085fc7 1-2,7,10-12,25,28-29,32,36,39-43,45-46,48-49,56-95,105,111,114,116-117
+web-packages/test/unit/src/effects/scene-load.spec.ts
+  s_ca27485c737bfd::t_7ae0ea1b270040 273,287
+web-packages/test/unit/src/plugin-editor-gizmo/2d/assisted-layout.spec.ts
+  s_1f18426a538b3f::t_0cfe5bf75f3e23 2,58
+web-packages/test/unit/src/plugin-editor-gizmo/2d/change-selection-gizmo.spec.ts
+  s_1f18426a538b3f::t_9be6c941f61933 1,103
+web-packages/test/unit/src/plugin-editor-gizmo/2d/enter-edit-mode-gizmo.spec.ts
+  s_1f18426a538b3f::t_6cdc51aa5c8e69 2,39,41-42,48-50,60,64,115,169-183
+web-packages/test/unit/src/plugin-editor-gizmo/2d/item-create-gizmo.spec.ts
+  s_1f18426a538b3f::t_13475e98fe623d 163,239
+web-packages/test/unit/src/plugin-editor-gizmo/2d/select-text-gizmo.spec.ts
+  s_1f18426a538b3f::t_d8fc99cd41fd09 2,83
+web-packages/test/unit/src/plugin-editor-gizmo/2d/selection.spec.ts
+  s_1f18426a538b3f::t_ef39a4732dd71f 2,43,91
+web-packages/test/unit/src/plugin-editor-gizmo/2d/shape-model-gizmo.spec.ts
+  s_1f18426a538b3f::t_3b3b7eaea78651 1-21,23-126
+web-packages/test/unit/src/plugin-editor-gizmo/2d/snap-manager.spec.ts
+  s_1f18426a538b3f::t_d62f8821265727 125-142
+web-packages/test/unit/src/plugin-editor-gizmo/helpers/items.ts
+  s_1f18426a538b3f::t_8ded77913afa22 8-15
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fd3a4c27c3f67d7938dffc6db8f87204cd806eb1",
+  "prompts": {},
+  "sessions": {
+    "s_1f18426a538b3f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2107f-082b-7220-9a78-871cc2ac6288",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_41a2855eb678e1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a20c93-f12b-7883-b6b6-cfe81faccf0f",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_48f6fa578d3d87": {
+      "agent_id": {
+        "tool": "antcc",
+        "id": "85ac69db-e73e-41c8-9cd8-b64e1fdc63d6",
+        "model": "antchat/DeepSeek-V4.1-Flash-1017"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_51c439f7af958a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f806-09bf-7983-8d0e-3c4ccbfdd801",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_5c3db35e5af276": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2068e-b99e-7100-a15b-d1871ccf6543",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_81d9008a549f95": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f2b1-5bd0-7a62-aa4f-fdb3e19c5d9a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_8be3224948412b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21afa-04f6-7693-a79c-a42388d58710",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_8d754ae2836942": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1d2ff-2242-7eb0-b51b-99002f038968",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_a9e3149e4535b9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1e32e-8957-7570-b15d-34aab3db9bee",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_aeb2d42f373258": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1c8a9-28a4-7d21-beb3-0f456d65e63a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_ca27485c737bfd": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f288-de65-7c23-a28c-b017a1053d6f",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
