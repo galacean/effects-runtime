@@ -92,8 +92,6 @@ export function createSceneItemData (entry: SceneItemOptions, duration: number):
     components.push(component(spec.DataType.SkyboxComponent, defaultSkyboxOptions));
   } else if (entry.type === spec.ItemType.interact) {
     components.push(component(spec.DataType.InteractComponent, interaction));
-  } else if (entry.type === spec.ItemType.tree) {
-    components.push(component(spec.DataType.TreeComponent));
   } else if (entry.type === spec.ItemType.postProcessVolume) {
     components.push(component(spec.DataType.PostProcessVolume));
   } else if (entry.type === spec.ItemType.composition) {
@@ -101,7 +99,7 @@ export function createSceneItemData (entry: SceneItemOptions, duration: number):
 
     objects.push(timeline);
     components.push(component(spec.DataType.CompositionComponent, { sceneBindings: [], timelineAsset: { id: timeline.id } }));
-  } else if (entry.type !== spec.ItemType.null) {
+  } else if (entry.type !== spec.ItemType.null && entry.type !== spec.ItemType.tree) {
     throw new Error('Unsupported scene item type: ' + entry.type);
   }
   const text = entry.type === spec.ItemType.text || entry.type === spec.ItemType.richtext;

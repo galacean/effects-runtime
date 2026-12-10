@@ -1,3 +1,5 @@
 export * from './model-plugin';
-export * from './model-item';
-export * from './model-tree-component';
+export * from './animation-component';
+export * from './light-component';
+export * from './mesh-component';
+export * from './skybox-component';

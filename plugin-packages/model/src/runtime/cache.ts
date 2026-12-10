@@ -1,6 +1,7 @@
 import type { Mesh, Geometry, TextureSourceOptions, RenderPass, spec, Engine } from '@galacean/effects';
 import { Texture, glContext, TextureSourceType, loadImage } from '@galacean/effects';
 import type { PMaterialBase } from './material';
+import { PMaterialSkyboxFilter } from './skybox';
 import { WebGLHelper, MeshHelper, PluginHelper } from '../utility/plugin-helper';
 import { brdfLutDataURL } from './brdf-lut';
 
@@ -144,6 +145,19 @@ export class CompositionCache {
     this.geometryCache.set(name, geom);
 
     return geom;
+  }
+
+  getSkyboxMesh (): Mesh {
+    const name = 'SkyboxFilterPlane';
+    const mesh = this.meshCache.get(name);
+
+    if (mesh) { return mesh; }
+
+    const material = new PMaterialSkyboxFilter();
+
+    material.build();
+
+    return this.getFilterMesh(name, material);
   }
 
   /**

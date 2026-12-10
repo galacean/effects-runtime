@@ -1,13 +1,13 @@
 import type { Asset, Composition, Scene, TextComponentBase, spec } from '@galacean/effects';
 import {
-  Component, CompositionComponent, EffectsObject, InteractComponent, MaskableGraphic, Material, ParticleSystem, ParticleSystemRenderer, PostProcessVolume, RendererComponent, ShapeComponent,
+  CameraController, Component, CompositionComponent, EffectsObject, InteractComponent, MaskableGraphic, Material, ParticleSystem, ParticleSystemRenderer, PostProcessVolume, RendererComponent, ShapeComponent,
   SpriteComponent, TimelineAsset, TimelineClip, TrackAsset, VFXItem, effectsClassStore, math,
 } from '@galacean/effects';
 import { UICanvas, UIControl } from '@galacean/effects-plugin-gui';
-import { ModelLightComponent } from '@galacean/effects-plugin-model';
+import { AnimationComponent, LightComponent, MeshComponent, SkyboxComponent } from '@galacean/effects-plugin-model';
 import type { Resource, ResourceKind } from '../../assets/model/resource-identity';
 import { isPersistentResource, isResource, resourceIdentity } from '../../assets/model/resource-identity';
-import { applyMaterialData } from '../../assets/runtime/apply-material-data';
+import { applyMaterialData, applyMaterialSlot } from '../../assets/runtime/apply-material-data';
 import type { SceneEditorData } from '../document/scene-types';
 import type { Data } from './scene-values';
 import { jsonData, patchData, sameData } from './scene-values';
@@ -50,7 +50,11 @@ const TRANSIENT = new Set(['engine', 'item', 'guid', 'definition', 'id', 'name',
 function isRuntimeField (object: EffectsObject, key: string): boolean {
   return key.startsWith('_') || TRANSIENT.has(key) || object instanceof ParticleSystem || object instanceof TimelineClip ||
     object instanceof ParticleSystemRenderer || object instanceof ShapeComponent || object instanceof InteractComponent ||
-    object instanceof VFXItem && key === 'props' || object instanceof ModelLightComponent && key === 'data';
+    object instanceof VFXItem && key === 'props' ||
+    object instanceof CameraController && ['near', 'far', 'fov', 'clipMode'].includes(key) ||
+    object instanceof MeshComponent && ['data', 'skin', 'morph', 'subMeshes', 'bounding', 'isBuilt', 'visBoundingBox'].includes(key) ||
+    object instanceof AnimationComponent && ['data', 'clips', 'elapsedTime'].includes(key) ||
+    (object instanceof LightComponent || object instanceof SkyboxComponent) && key === 'data';
 }
 
 function editableValue (value: any, scene?: Scene, depth = 0, visited = new Set<object>()): any {
@@ -185,7 +189,10 @@ export class SceneSerializer {
         materials[index] = defaults[index];
       }
     }
-    component.materials = materials;
+    materials.forEach((material, index) => {
+      if (component.materials[index] !== material) { applyMaterialSlot(component, index, material); }
+    });
+    component.materials.length = materials.length;
   }
 
   object (id: string): EffectsObject | undefined {
@@ -299,8 +306,14 @@ export class SceneSerializer {
       const data = this.structure(object);
       const fields = editor?.objects[data.id]?.fields;
 
+      if (object instanceof CameraController && fields?.options) {
+        data.options = { ...data.options, ...fields.options };
+        this.apply({ object, data: { ...data, enabled: object.enabled }, extras: {} });
+        delete fields.options;
+      }
+
       // Older inspectors stored light edits as partial overrides of the component data.
-      if (object instanceof ModelLightComponent && fields?.data) {
+      if (object instanceof LightComponent && fields?.data) {
         const overrides = fields.data;
 
         for (const key of ['lightType', 'intensity', 'range', 'innerConeAngle', 'outerConeAngle', 'followCamera']) {
@@ -366,6 +379,11 @@ export class SceneSerializer {
     }
     if (object instanceof Component && object.item) {
       data.item = this.reference(object.item);
+    }
+    if (object instanceof CameraController) {
+      const { near, far, fov, clipMode } = object;
+
+      data.options = { ...data.options, near, far, fov, clipMode };
     }
     if (object instanceof CompositionComponent) {
       delete data.items;
@@ -456,6 +474,13 @@ export class SceneSerializer {
       for (const key of ['bloom', 'vignette', 'tonemapping', 'colorAdjustments'] as const) {
         data[key] = jsonData(object[key]); extras.fields[key] = data[key];
       }
+    }
+    if (object instanceof AnimationComponent) { data.animation = object.animation; }
+    if (object instanceof SkyboxComponent) { data.backgroundIntensity = object.backgroundIntensity; }
+    if (object instanceof MeshComponent && object.data) {
+      if (object.data.hide !== undefined) { data.hide = object.data.hide; }
+      if (object.data.interaction) { data.interaction = jsonData(object.data.interaction); }
+      if (object.data.morph) { data.morph = jsonData(object.data.morph); }
     }
     if (object instanceof RendererComponent) {
       extras.priority = object.priority;

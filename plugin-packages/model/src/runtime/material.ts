@@ -3,15 +3,14 @@ import { spec, glContext } from '@galacean/effects';
 import type { MacroInfo } from '../index';
 import type { Matrix3 } from './math';
 import { Vector3, Vector4, Color } from './math';
-import { PObjectType, PMaterialType, PGlobalState, PBRShaderGUID } from './common';
-import { PObject } from './object';
+import { PMaterialType, PGlobalState, PBRShaderGUID } from './common';
 import { PluginHelper } from '../utility/plugin-helper';
 import { PShaderManager } from './shader';
 
 /**
  * 3D 材质基础类，支持公共的材质功能
  */
-export abstract class PMaterialBase extends PObject {
+export abstract class PMaterialBase {
   effectMaterial: Material;
   /**
    * 材质类型，主要是 pbr 和 unlit 两类
@@ -208,7 +207,7 @@ export abstract class PMaterialBase extends PObject {
   /**
    * 销毁材质，清除着色器代码
    */
-  override dispose () {
+  dispose () {
     this.vertexShaderCode = '';
     this.fragmentShaderCode = '';
   }
@@ -217,8 +216,8 @@ export abstract class PMaterialBase extends PObject {
    * 是否合法，材质类型非 none
    * @returns
    */
-  override isValid (): boolean {
-    return this.materialType !== PMaterialType.none && super.isValid();
+  isValid (): boolean {
+    return this.materialType !== PMaterialType.none;
   }
 
   /**
@@ -293,8 +292,6 @@ export class PMaterialUnlit extends PMaterialBase {
    */
   create (material: Material) {
     this.effectMaterial = material;
-    this.name = material.name;
-    this.type = PObjectType.material;
     this.materialType = PMaterialType.unlit;
     //
     this.baseColorTexture = material.getTexture('_BaseColorSampler') ?? undefined;
@@ -497,8 +494,6 @@ export class PMaterialPBR extends PMaterialBase {
    */
   create (material: Material) {
     this.effectMaterial = material;
-    this.name = material.name;
-    this.type = PObjectType.material;
     this.materialType = PMaterialType.pbr;
     //
     this.baseColorTexture = material.getTexture('_BaseColorSampler') ?? undefined;

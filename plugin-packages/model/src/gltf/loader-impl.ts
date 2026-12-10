@@ -4,8 +4,8 @@ import type {
   LoadSceneOptions, LoadSceneResult, Loader, ModelLight, ModelImageLike,
 } from './protocol';
 import type {
-  ModelMeshComponentData,
-  ModelLightComponentData,
+  MeshComponentData,
+  LightComponentData,
   ModelAnimationOptions,
   ModelAnimTrackOptions,
   ModelMaterialOptions,
@@ -271,12 +271,12 @@ export class LoaderImpl implements Loader {
   processComponentData (components: spec.EffectComponentData[]): void {
     components.forEach(comp => {
       if (comp.dataType === spec.DataType.LightComponent) {
-        this.processLightComponentData(comp as unknown as ModelLightComponentData);
+        this.processLightComponentData(comp as unknown as LightComponentData);
       }
     });
   }
 
-  processLightComponentData (light: ModelLightComponentData): void {
+  processLightComponentData (light: LightComponentData): void {
     if (!light.color) {
       light.color = { r: 1, g: 1, b: 1, a: 1 };
     }
@@ -420,7 +420,7 @@ export class LoaderImpl implements Loader {
     this.loaderOptions = options ?? {};
   }
 
-  checkMeshComponentData (mesh: ModelMeshComponentData, resource: GLTFResources): void {
+  checkMeshComponentData (mesh: MeshComponentData, resource: GLTFResources): void {
     if (mesh.materials.length <= 0) {
       throw new Error(`Submesh array is empty for mesh with ID: ${mesh.id}.`);
     }

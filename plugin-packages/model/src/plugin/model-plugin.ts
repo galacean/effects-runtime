@@ -1,13 +1,14 @@
-import type { Scene, SceneLoadOptions, Composition, Engine, Component } from '@galacean/effects';
+import type { Scene, SceneLoadOptions, Composition, Engine } from '@galacean/effects';
 import {
-  VFXItem, Plugin, spec, Behaviour, PLAYER_OPTIONS_ENV_EDITOR, effectsClass,
+  VFXItem, Plugin, spec, Component, PLAYER_OPTIONS_ENV_EDITOR, effectsClass,
   Geometry,
 } from '@galacean/effects';
 import {
-  CompositionCache, PTransform, PSceneManager, PCoordinate,
+  CompositionCache, PSceneManager,
   UnlitShaderGUID, DEG2RAD, Vector3,
 } from '../runtime';
-import { ModelLightComponent, ModelMeshComponent } from './model-item';
+import { LightComponent } from './light-component';
+import { MeshComponent } from './mesh-component';
 import { getPBRShaderData, fetchUnlitShaderCode, PluginHelper } from '../utility';
 import { SkyboxRendererFeature } from '../runtime/skybox-renderer-feature';
 
@@ -86,7 +87,7 @@ export class ModelPlugin extends Plugin {
  * @internal
  */
 @effectsClass(spec.DataType.ModelPluginComponent)
-export class ModelPluginComponent extends Behaviour {
+export class ModelPluginComponent extends Component {
   private runtimeEnv = PLAYER_OPTIONS_ENV_EDITOR;
   private compatibleMode = 'gltf';
   private renderSkybox = true;
@@ -145,14 +146,13 @@ export class ModelPluginComponent extends Behaviour {
       // 更加相机的具体参数，计算出合适的相机观察位置
       // 但只会在第一帧进行更新，主要是用于测试使用
       const cameraObject = composition.camera;
-      const cameraTransform = new PTransform().fromMatrix4(cameraObject.getViewMatrix());
-      const cameraCoordinate = new PCoordinate().fromPTransform(cameraTransform);
-      const cameraDirection = cameraCoordinate.zAxis.clone();
+      const viewMatrix = cameraObject.getViewMatrix();
+      const cameraDirection = new Vector3(0, 0, 1).applyQuaternion(viewMatrix.getTransform().rotation);
       const cameraFov = cameraObject.fov ?? 45;
       const cameraAspect = cameraObject.aspect ?? 1.0;
       //
       const sceneAABB = this.scene.getSceneAABB();
-      const newAABB = sceneAABB.clone().applyMatrix4(cameraTransform.getMatrix());
+      const newAABB = sceneAABB.clone().applyMatrix4(viewMatrix);
       const newSize = newAABB.getSize(new Vector3()).multiply(0.5);
       const newWidth = newSize.x;
       const newHeight = newSize.y;
@@ -164,8 +164,7 @@ export class ModelPluginComponent extends Behaviour {
       composition.camera.position = position;
     }
 
-    this.updateSceneCamera(composition);
-    this.scene.tick(dt);
+    this.scene.tick(dt, composition.camera);
   }
 
   /**
@@ -210,18 +209,6 @@ export class ModelPluginComponent extends Behaviour {
       lightItemCount: this.getLightItemCount(),
       maxJointCount: this.getMaxJointCount(this.item.composition?.items ?? []),
     });
-    this.updateSceneCamera(component);
-  }
-
-  /**
-   * 更新 SceneManager 中渲染用的相机，相机参数来自 composition.camera
-   *
-   * @param composition - 当前合成对象
-   */
-  private updateSceneCamera (composition: Composition) {
-    const { camera } = composition;
-
-    this.scene.updateDefaultCamera(camera, camera.getViewportMatrix(), camera.getInverseViewMatrix());
   }
 
   private getLightItemCount (): number {
@@ -229,7 +216,7 @@ export class ModelPluginComponent extends Behaviour {
     const items = this.item.composition?.items ?? [];
 
     items.forEach(item => {
-      if (item.getComponent(ModelLightComponent)) {
+      if (item.getComponent(LightComponent)) {
         lightItemCount++;
       }
     });
@@ -241,7 +228,7 @@ export class ModelPluginComponent extends Behaviour {
     let maxJointCount = 0;
 
     items.forEach(item => {
-      const meshComp = item.getComponent(ModelMeshComponent);
+      const meshComp = item.getComponent(MeshComponent);
 
       if (meshComp && meshComp.data) {
         const geometry = meshComp.data.geometry;

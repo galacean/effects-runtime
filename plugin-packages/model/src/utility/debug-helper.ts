@@ -1,7 +1,5 @@
 import type { Player } from '@galacean/effects';
-import type { PMesh } from '../runtime/mesh';
-import { PObjectType } from '../runtime/common';
-import { ModelMeshComponent } from '../plugin/model-item';
+import { MeshComponent } from '../plugin/mesh-component';
 
 type WebGLContext = WebGL2RenderingContext | WebGLRenderingContext;
 const HookSuffix = '_Native';
@@ -101,21 +99,20 @@ export function getRendererGPUInfo (player: Player) {
 }
 
 /**
- * 获取播放器中 PMesh 对象列表
+ * 获取播放器中已开始运行的网格组件
  * @param player - 播放器
  * @returns
  */
-export function getPMeshList (player: Player) {
-  const meshList: PMesh[] = [];
+export function getMeshComponents (player: Player) {
+  const meshList: MeshComponent[] = [];
 
   const composition = player.getCompositions()[0];
 
   composition?.items.forEach(item => {
-    const meshComponent = item.getComponent(ModelMeshComponent);
+    const meshComponent = item.getComponent(MeshComponent);
 
-    // content 在组件 onStart 时创建，未开始前跳过
-    if (meshComponent?.content?.type === PObjectType.mesh) {
-      meshList.push(meshComponent.content);
+    if (meshComponent?.sceneManager) {
+      meshList.push(meshComponent);
     }
   });
 

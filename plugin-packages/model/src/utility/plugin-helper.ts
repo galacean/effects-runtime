@@ -13,7 +13,7 @@ import type { GLTFImage, GLTFLight, GLTFTexture } from '@vvfx/resource-detection
 import type {
   ModelAnimationOptions, ModelMeshOptions, ModelMaterialOptions, ModelLightOptions,
   ModelSkinOptions, ModelPrimitiveOptions,
-  ModelTextureTransform, ModelTreeOptions, ModelAnimTrackOptions, ModelMeshComponent,
+  ModelTextureTransform, ModelTreeOptions, ModelAnimTrackOptions, MeshComponent,
 } from '../index';
 import type { PMaterialBase } from '../runtime';
 import { Matrix3, Matrix4, Vector3, Vector4, DEG2RAD, PMorph } from '../runtime';
@@ -364,10 +364,10 @@ export class WebGLHelper {
 
   /**
    * 返回 Mesh 是否半透明
-   * @param component - ModelMeshComponent 对象
+   * @param component - MeshComponent 对象
    * @returns 是否半透明
    */
-  static isTransparentMesh (component: ModelMeshComponent): boolean {
+  static isTransparentMesh (component: MeshComponent): boolean {
     return component.material.blending === true;
   }
 

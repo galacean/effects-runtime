@@ -1,18 +1,16 @@
-import type { Texture, Engine, math, VFXItem, Renderer, Geometry, SphericalPolynomial } from '@galacean/effects';
+import type { Engine, math, Geometry, SphericalPolynomial } from '@galacean/effects';
 import { spec, Material, GLSLVersion, VertexElementType } from '@galacean/effects';
-import type { ModelMeshComponentData, ModelItemBounding } from '../index';
-import { PObjectType, PMaterialType, PGlobalState } from './common';
-import { PEntity } from './object';
+import { PLightType, PMaterialType, PGlobalState } from './common';
 import type { PMaterial } from './material';
 import { PMaterialPBR, PMaterialUnlit, createPluginMaterial } from './material';
 import { Matrix4, Vector3, Box3, Vector2 } from './math';
-import { PSkin, PAnimTexture, PMorph, TextureDataMode } from './animation';
-import type { PSceneManager, PSceneStates } from './scene';
-import type { PSkybox } from './skybox';
+import type { PSkin, PMorph } from './animation';
+import { PAnimTexture, TextureDataMode } from './animation';
+import type { PSceneStates } from './scene';
 import { GeometryBoxProxy, HitTestingProxy } from '../utility/plugin-helper';
-import { BoxMesh } from '../utility/ri-helper';
 import { RayBoxTesting } from '../utility/hit-test-helper';
-import type { ModelMeshComponent } from '../plugin/model-item';
+import type { MeshComponent } from '../plugin/mesh-component';
+import type { SkyboxComponent } from '../plugin/skybox-component';
 
 type Box3 = math.Box3;
 const uvKinds = [
@@ -25,401 +23,13 @@ const uvKinds = [
 ] as const;
 
 /**
- * Mesh 类，负责 Mesh 相关的骨骼动画和 PBR 渲染
- */
-export class PMesh extends PEntity {
-  /**
-   * 所属的 Mesh 组件
-   */
-  owner?: ModelMeshComponent;
-  /**
-   * 父节点索引
-   */
-  parentIndex = -1;
-  /**
-   * 父元素
-   */
-  parentItem?: VFXItem;
-  /**
-   * 父元素索引
-   */
-  parentItemId?: string;
-  rootBoneItem?: VFXItem;
-  /**
-   * 蒙皮
-   */
-  skin?: PSkin;
-  /**
-   * morph 动画状态数据，主要是 weights 数组
-   */
-  morph?: PMorph;
-  /**
-   * primitive 对象数组
-   */
-  subMeshes: PSubMesh[] = [];
-  /**
-   * 是否隐藏，默认是隐藏
-   */
-  hide = true;
-  /**
-   * 优先级
-   */
-  priority = 0;
-  /**
-   * 包围盒
-   */
-  boundingBox: Box3 = new Box3();
-  /**
-   * 是否显示包围盒
-   */
-  visBoundingBox = false;
-  /**
-   * 包围盒 Mesh
-   */
-  boundingBoxMesh?: BoxMesh;
-  /**
-   * 是否调用 Build
-   */
-  isBuilt = false;
-  /**
-   * 是否销毁
-   */
-  isDisposed = false;
-
-  /**
-   * 构造函数，创建 Mesh 对象，并与所属组件和父元素相关联
-   * @param engine - 引擎
-   * @param name - 名称
-   * @param meshData - Mesh 参数
-   * @param owner - 所属的 Mesh 组件
-   * @param parentId - 父元素索引
-   * @param parent - 父元素
-   */
-  constructor (
-    private engine: Engine,
-    name: string,
-    meshData: ModelMeshComponentData,
-    owner: ModelMeshComponent,
-    parentId?: string,
-    parent?: VFXItem,
-  ) {
-    super();
-    const proxy = new EffectsMeshProxy(meshData, owner, parent);
-
-    this.name = name;
-    this.type = PObjectType.mesh;
-    this.visible = false;
-    this.owner = owner;
-    //
-    this.parentIndex = proxy.getParentIndex();
-    this.parentItem = proxy.parentItem;
-    this.parentItemId = parentId;
-    this.rootBoneItem = meshData.rootBone as unknown as VFXItem;
-    this.skin = proxy.getSkinObj(engine);
-    this.morph = proxy.getMorphObj();
-    this.hide = proxy.isHide();
-    this.priority = owner?.item?.renderOrder || 0;
-    //
-    this.subMeshes = [];
-    const geometry = proxy.getGeometry() as unknown as Geometry;
-    const materials = owner?.materials ?? [];
-
-    materials.forEach(material => {
-      const subMesh = new PSubMesh(this.engine);
-
-      subMesh.create(geometry, material, this);
-      this.subMeshes.push(subMesh);
-    });
-
-    if (this.subMeshes.length <= 0) {
-      console.warn(`No primitive inside mesh item ${name}.`);
-    }
-
-    this.boundingBox = this.getItemBoundingBox(meshData.interaction);
-  }
-
-  /**
-   * 创建 GE 的 Mesh、Geometry 和 Material 对象
-   * @param scene - 场景管理器
-   * @returns
-   */
-  build (scene: PSceneManager) {
-    if (this.isBuilt) {
-      return;
-    }
-
-    this.isBuilt = true;
-    this.subMeshes.forEach(prim => {
-      prim.build(scene.maxLightCount, scene.skybox);
-    });
-
-    if (PGlobalState.getInstance().visBoundingBox) {
-      this.boundingBoxMesh = new BoxMesh(this.engine, this.priority);
-    }
-  }
-
-  /**
-   * 更新变换数据和蒙皮数据
-   */
-  override update () {
-    if (this.owner !== undefined) {
-      this.transform.fromEffectsTransform(this.owner.transform);
-
-      if (this.morph && this.morph.hasMorph() && this.owner.morphWeights.length > 0) {
-        this.morph.updateWeights(this.owner.morphWeights);
-      }
-    }
-  }
-
-  /**
-   * 更新骨骼动画
-   */
-  lateUpdate () {
-    this.skin?.updateSkinMatrices();
-  }
-
-  /**
-   * 渲染 Mesh 对象，需要将内部相关数据传给渲染器
-   * @param scene - 场景
-   * @param renderer - 渲染器
-   */
-  override render (scene: PSceneManager, renderer: Renderer) {
-    this.updateMaterial(scene);
-
-    this.subMeshes.forEach((subMesh, index) => {
-      const material = subMesh.getEffectsMaterial();
-
-      renderer.drawGeometry(
-        subMesh.getEffectsGeometry(),
-        this.matrix,
-        material,
-        index
-      );
-    });
-
-    if (this.visBoundingBox && this.boundingBoxMesh !== undefined) {
-      const mesh = this.boundingBoxMesh.mesh;
-
-      renderer.drawGeometry(mesh.geometry, Matrix4.IDENTITY, mesh.material);
-    }
-  }
-
-  /**
-   * 销毁，需要主动释放蒙皮、morph 和 Mesh 等相关的对象
-   * @returns
-   */
-  override dispose () {
-    if (this.isDisposed) {
-      return;
-    }
-
-    super.dispose();
-
-    this.owner = undefined;
-    this.isDisposed = true;
-    // @ts-expect-error
-    this.engine = null;
-    this.parentItem = undefined;
-    this.skin?.dispose();
-    this.skin = undefined;
-    this.morph?.dispose();
-    this.morph = undefined;
-    this.subMeshes.forEach(prim => {
-      prim.dispose();
-    });
-    this.subMeshes = [];
-    this.boundingBoxMesh?.dispose();
-    this.boundingBoxMesh = undefined;
-  }
-
-  /**
-   * 更新 Morph 动画权重
-   * 每帧都会更新 Morph 动画权重，需要小心检查 Morph 动画参数
-   * 对于数组长度对不上的情况，直接报错
-   *
-   * @param weightsArray - Morph 动画的权重数组
-   */
-  updateMorphWeights (weightsArray: Float32Array) {
-    if (this.morph === undefined || !this.morph.hasMorph()) {
-      return;
-    }
-
-    const updatedArray = this.morph.morphWeightsArray;
-
-    if (updatedArray === undefined) {
-      return;
-    }
-
-    if (updatedArray.length != weightsArray.length) {
-      throw new Error('Weight array length mismatch.');
-    }
-
-    for (let i = 0; i < updatedArray.length; i++) {
-      updatedArray[i] = weightsArray[i];
-    }
-  }
-
-  /**
-   * 更新父 VFX 元素
-   * @param parentId - 父元素索引
-   * @param parentItem - 父 VFX 元素
-   */
-  updateParentInfo (parentId: string, parentItem: VFXItem) {
-    this.parentItemId = parentId;
-    this.parentItem = parentItem;
-    if (this.skin !== undefined) {
-      this.skin.updateParentItem(parentItem);
-    }
-  }
-
-  /**
-   * 根据当前场景状态更新内部材质数据
-   * @param scene - 场景管理器
-   */
-  updateMaterial (scene: PSceneManager) {
-    const worldMatrix = this.matrix;
-    const normalMatrix = worldMatrix.clone().invert().transpose();
-    const sceneStates = scene.sceneStates;
-
-    this.subMeshes.forEach(prim => {
-      prim.updateMaterial(worldMatrix, normalMatrix, sceneStates);
-    });
-
-    if (this.boundingBoxMesh !== undefined) {
-      this.computeBoundingBox(worldMatrix);
-      const lineColor = new Vector3(1, 1, 1);
-      const minPos = this.boundingBox.min;
-      const maxPos = this.boundingBox.max;
-      const positions = new Float32Array([
-        minPos.x, minPos.y, minPos.z,
-        maxPos.x, minPos.y, minPos.z,
-        maxPos.x, maxPos.y, minPos.z,
-        minPos.x, maxPos.y, minPos.z,
-
-        minPos.x, minPos.y, maxPos.z,
-        maxPos.x, minPos.y, maxPos.z,
-        maxPos.x, maxPos.y, maxPos.z,
-        minPos.x, maxPos.y, maxPos.z,
-      ]);
-
-      this.boundingBoxMesh.update(worldMatrix, sceneStates.viewProjectionMatrix, positions, lineColor);
-    }
-  }
-
-  /**
-   * 点击测试，对于编辑器模式会进行精准的点击测试，否则就和内部的包围盒进行测试
-   * @param rayOrigin - 射线原点
-   * @param rayDirection - 射线方向
-   * @returns 交点列表
-   */
-  hitTesting (rayOrigin: Vector3, rayDirection: Vector3): Vector3[] {
-    const worldMatrix = this.matrix;
-    const invWorldMatrix = worldMatrix.clone().invert();
-    const newOrigin = invWorldMatrix.transformPoint(rayOrigin, new Vector3());
-    const newDirection = invWorldMatrix.transformNormal(rayDirection, new Vector3());
-
-    const bounding = this.boundingBox;
-    const boxt = RayBoxTesting(newOrigin, newDirection, bounding.min, bounding.max);
-
-    if (boxt === undefined) {
-      return [];
-    }
-
-    let mint: number | undefined;
-
-    if (PGlobalState.getInstance().isEditorEnv) {
-      this.subMeshes.forEach(prim => {
-        const primt = prim.hitTesting(newOrigin, newDirection, worldMatrix, invWorldMatrix);
-
-        if (primt !== undefined) {
-          if (mint === undefined || mint > primt) {
-            mint = primt;
-          }
-        }
-      });
-    } else {
-      mint = boxt;
-    }
-
-    if (mint === undefined) {
-      return [];
-    }
-
-    newDirection.multiply(mint);
-    newOrigin.add(newDirection);
-    worldMatrix.transformPoint(newOrigin);
-
-    return [newOrigin];
-  }
-
-  /**
-   * 计算包围盒，根据传入的世界矩阵
-   * @param worldMatrix - 世界矩阵
-   * @returns
-   */
-  computeBoundingBox (worldMatrix: Matrix4): Box3 {
-    const box = this.boundingBox.makeEmpty();
-    const inverseWorldMatrix = worldMatrix.clone().invert();
-
-    this.subMeshes.forEach(prim => {
-      const subbox = prim.computeBoundingBox(inverseWorldMatrix);
-
-      box.union(subbox);
-    });
-
-    return box;
-  }
-
-  private getItemBoundingBox (inBounding?: ModelItemBounding) {
-    if (inBounding === undefined) {
-      return new Box3();
-    }
-
-    if (inBounding.type === spec.ModelBoundingType.box) {
-      const center = inBounding.center ?? [0, 0, 0];
-      const size = inBounding.size ?? [0, 0, 0];
-      const c = Vector3.fromArray(center);
-      const hs = Vector3.fromArray(size).multiply(0.5);
-      const minVector = c.clone().subtract(hs);
-      const maxVector = c.clone().add(hs);
-
-      return new Box3(minVector, maxVector);
-    } else {
-      const center = inBounding.center ?? [0, 0, 0];
-      const halfRadius = (inBounding.radius ?? 0) * 0.5;
-      const c = Vector3.fromArray(center);
-      const minVector = c.clone().subtract(halfRadius);
-      const maxVector = c.clone().add(halfRadius);
-
-      return new Box3(minVector, maxVector);
-    }
-  }
-
-  /**
-   * 获取父节点 id
-   * @returns
-   */
-  getParentId (): string | undefined {
-    return this.parentItemId;
-  }
-
-  /**
-   * 是否有蒙皮
-   */
-  get hasSkin (): boolean {
-    return this.skin !== undefined;
-  }
-
-}
-
-/**
  * PSubMesh 类，负责 Sub Mesh相关的功能，支持骨骼动画和 PBR 渲染
  */
 export class PSubMesh {
   /**
    * 宿主 Mesh，包含了当前 Primitive
    */
-  private parent?: PMesh;
+  private parent?: MeshComponent;
   private skin?: PSkin; // from owner mesh
   /**
    * Morph 动画状态数据，来自 Mesh 对象，这里不创建不删除
@@ -458,15 +68,15 @@ export class PSubMesh {
    * @param data - Primitive 参数
    * @param parent - 所属 Mesh 对象
    */
-  create (geometry: Geometry, material: Material, parent: PMesh) {
+  create (geometry: Geometry, material: Material, parent: MeshComponent) {
     this.parent = parent;
     this.skin = parent.skin;
     this.morph = parent.morph;
     this.setGeometry(geometry);
     this.setMaterial(material);
-    this.name = parent.name;
+    this.name = parent.item.name;
     this.effectsPriority = parent.priority;
-    this.geometry.setHide(parent.hide);
+    if (geometry.getDrawCount() === 0) { geometry.setDrawCount(geometry.getIndexData().length); }
 
     if (this.skin !== undefined) {
       const jointCount = this.skin.maxJointCount;
@@ -501,7 +111,7 @@ export class PSubMesh {
    * @param lightCount - 灯光数目
    * @param skybox - 天空盒
    */
-  build (lightCount: number, skybox?: PSkybox) {
+  build (lightCount: number, skybox?: SkyboxComponent) {
     const primitiveMacroList = this.getMacroList(lightCount, true, skybox);
     const materialMacroList = this.material.getMacroList(primitiveMacroList);
 
@@ -534,7 +144,7 @@ export class PSubMesh {
   }
 
   // TODO: 待移除？
-  private getFeatureList (lightCount: number, pbrPass: boolean, skybox?: PSkybox): string[] {
+  private getFeatureList (lightCount: number, pbrPass: boolean, skybox?: SkyboxComponent): string[] {
     const featureList: string[] = [];
 
     if (this.geometry.hasNormals()) {
@@ -608,7 +218,7 @@ export class PSubMesh {
     return featureList;
   }
 
-  private getMacroList (lightCount: number, pbrPass: boolean, skybox?: PSkybox): MacroInfo[] {
+  private getMacroList (lightCount: number, pbrPass: boolean, skybox?: SkyboxComponent): MacroInfo[] {
     const macroList: MacroInfo[] = [];
 
     if (this.geometry.hasNormals()) {
@@ -854,7 +464,7 @@ export class PSubMesh {
       for (let i = 0; i < maxLightCount; i++) {
         if (i < lightList.length) {
           const light = lightList[i];
-          const intensity = light.visible ? light.intensity : 0;
+          const intensity = light.getVisible() ? light.intensity : 0;
 
           if (light.followCamera) {
             const newDirection = inverseViewMatrix.transformNormal(light.getWorldDirection(), new Vector3());
@@ -867,12 +477,12 @@ export class PSubMesh {
             material.setVector3(`_Lights[${i}].position`, light.getWorldPosition());
           }
           material.setFloat(`_Lights[${i}].range`, light.range);
-          material.setVector3(`_Lights[${i}].color`, light.color);
+          material.setVector3(`_Lights[${i}].color`, new Vector3(light.color.r, light.color.g, light.color.b));
           material.setFloat(`_Lights[${i}].intensity`, intensity);
           material.setFloat(`_Lights[${i}].innerConeCos`, Math.cos(light.innerConeAngle));
           material.setFloat(`_Lights[${i}].outerConeCos`, Math.cos(light.outerConeAngle));
-          material.setInt(`_Lights[${i}].type`, light.lightType);
-          material.setVector2(`_Lights[${i}].padding`, light.padding);
+          material.setInt(`_Lights[${i}].type`, PLightType[light.lightType]);
+          material.setVector2(`_Lights[${i}].padding`, Vector2.ZERO);
         } else {
           material.setVector3(`_Lights[${i}].direction`, Vector3.ZERO);
           material.setFloat(`_Lights[${i}].range`, 0);
@@ -890,20 +500,22 @@ export class PSubMesh {
 
       if (skybox?.available) {
         const environment = skybox.environmentTexture!;
-        const polynomial = skybox.sphericalPolynomial!;
+        const metadata = environment.environment!;
+        const polynomial = metadata.sphericalPolynomial;
+        const brdfLUT = sceneStates.brdfLUT!;
 
         material.enableMacro('USE_IBL', true);
         material.enableMacro('USE_TEX_LOD', !environment.lodTextureMid);
         material.enableMacro('ENVIRONMENT_LOD_FALLBACK', !!environment.lodTextureMid);
         material.enableMacro('REFLECTION_RGBD', environment.isRGBD);
-        material.enableMacro('BRDF_RGBD', skybox.brdfLUT!.isRGBD);
-        material.setVector3('_EnvironmentLod', new Vector3(environment.width, skybox.lodGenerationScale, skybox.lodGenerationOffset));
-        material.setVector2('_IblIntensity', new Vector2(skybox.currentIntensity, skybox.currentReflectionsIntensity));
-        material.setTexture('_brdfLUT', skybox.brdfLUT as Texture);
+        material.enableMacro('BRDF_RGBD', brdfLUT.isRGBD);
+        material.setVector3('_EnvironmentLod', new Vector3(environment.width, metadata.lodGenerationScale, metadata.lodGenerationOffset));
+        material.setVector2('_IblIntensity', new Vector2(skybox.intensity, skybox.reflectionsIntensity));
+        material.setTexture('_brdfLUT', brdfLUT);
         for (const key of Object.keys(polynomial) as (keyof SphericalPolynomial)[]) {
           material.setVector3(`_SphericalPolynomial.${key}`, Vector3.fromArray(polynomial[key]));
         }
-        material.setInt('_MipCount', skybox.mipCount - 1);
+        material.setInt('_MipCount', Math.floor(Math.log2(environment.width)));
         if (environment.lodTextureMid) {
           material.setTexture('_SpecularEnvSampler', environment.lodTextureMid);
           material.setTexture('_SpecularEnvHigh', environment.lodTextureHigh!);
@@ -1003,7 +615,7 @@ export class PSubMesh {
 
       return this.boundingBox;
     } else {
-      const matrix = this.parent.matrix;
+      const matrix = this.parent.transform.getWorldMatrix();
 
       if (this.boundingBox.isEmpty()) {
         this.computeBoundingBox(matrix.clone().invert());
@@ -1151,97 +763,6 @@ export class PGeometry {
    */
   hasWeights (): boolean {
     return this.hasAttribute(VertexElementType.BlendWeights);
-  }
-}
-
-class EffectsMeshProxy {
-  data: ModelMeshComponentData;
-  geometry: Geometry;
-  rootBoneItem: VFXItem;
-  morphObj: PMorph;
-
-  constructor (
-    public itemData: ModelMeshComponentData,
-    public parentComponent: ModelMeshComponent,
-    public parentItem?: VFXItem,
-  ) {
-    this.data = itemData;
-    this.geometry = itemData.geometry as unknown as Geometry;
-    this.rootBoneItem = itemData.rootBone as unknown as VFXItem;
-
-    const morphObj = new PMorph();
-
-    if (morphObj.create(this.geometry)) {
-      // 设置初始权重数组
-      if (itemData.morph?.weights) {
-        morphObj.initWeights(itemData.morph?.weights);
-      }
-
-      this.morphObj = morphObj;
-    }
-  }
-
-  hasMorphTarget (): boolean {
-    return this.morphObj.hasMorph();
-  }
-
-  /**
-   * 返回 Morph 对象
-   * 需要先判断是否有 Morph 动画，如果没有就直接返回 undefined
-   *
-   * @returns 缓存的 Morph 对象，或者 undefined
-   */
-  getMorphObj (): PMorph | undefined {
-    if (!this.hasMorphTarget()) {
-      return;
-    }
-
-    return this.morphObj;
-  }
-
-  isHide (): boolean {
-    return this.data.hide === true;
-  }
-
-  getParentIndex (): number {
-    return -1;
-  }
-
-  getGeometry () {
-    return this.data.geometry;
-  }
-
-  getMaterials () {
-    return this.data.materials;
-  }
-
-  getMaterialCount () {
-    return this.data.materials.length;
-  }
-
-  hasSkin (): boolean {
-    const skin = this.geometry.getSkinProps();
-
-    return !!(skin.rootBoneName && skin.boneNames && skin.inverseBindMatrices && this.rootBoneItem);
-  }
-
-  getSkinOpts () {
-    return this.geometry.getSkinProps();
-  }
-
-  getSkinObj (engine: Engine): PSkin | undefined {
-    const skin = this.getSkinOpts();
-
-    if (skin.rootBoneName && skin.boneNames && skin.inverseBindMatrices && this.rootBoneItem) {
-      const skinObj = new PSkin();
-      const maxJointCount = this.parentComponent.sceneManager?.maxJointCount ?? 0;
-
-      skinObj.create(skin, engine, this.rootBoneItem, maxJointCount);
-
-      return skinObj;
-    }
-
-    return undefined;
   }
 }
 

@@ -1,6 +1,6 @@
 import { deserializeMipmapTexture, loadBinary, spec } from '@galacean/effects';
 import type { TextureCubeJSONOptions } from '@galacean/effects';
-import type { ModelSkyboxComponentData } from '@galacean/effects-plugin-model';
+import type { SkyboxComponentData } from '@galacean/effects-plugin-model';
 import environment from '../../../examples/assets/skybox/kloofendal-environment.json';
 
 const texture = environment.textures[0] as TextureCubeJSONOptions;
@@ -9,7 +9,7 @@ const bin: spec.BinaryFile = {
   url: new URL('../../../examples/assets/skybox/kloofendal-environment.bin', import.meta.url).href,
 };
 
-export const defaultSkyboxOptions: Omit<ModelSkyboxComponentData, 'id' | 'item' | 'dataType'> = {
+export const defaultSkyboxOptions: Omit<SkyboxComponentData, 'id' | 'item' | 'dataType'> = {
   renderable: true, intensity: 1, reflectionsIntensity: 1,
   environmentTexture: { id: texture.id! }, backgroundIntensity: 1,
 };

@@ -12,7 +12,7 @@ import type { spec, TextureSourceOptions, Texture, Geometry } from '@galacean/ef
 import type {
   ModelAnimationOptions,
   ModelMaterialOptions,
-  ModelLightComponentData,
+  LightComponentData,
 } from '../index';
 
 /**
@@ -96,7 +96,7 @@ export interface Loader {
 
   processComponentData (components: spec.EffectComponentData[]): void,
 
-  processLightComponentData (light: ModelLightComponentData): void,
+  processLightComponentData (light: LightComponentData): void,
 
   processMaterialData (material: spec.MaterialData): void,
 

@@ -233,7 +233,8 @@ export class PropertyGroup {
     for (const field of this.fields) {
       const aliases = field.title === 'Location' ? ' Position' : field.title === 'ID' ? ' GUID' : '';
 
-      field.visible = terms.every(term => (scope + ' ' + field.title + aliases).toLocaleLowerCase().includes(term)); matched ||= field.visible;
+      field.visible = (field.options.visible?.() ?? true) && terms.every(term => (scope + ' ' + field.title + aliases).toLocaleLowerCase().includes(term));
+      matched ||= field.visible;
     }
     for (const group of this.groups) { matched = group.applyFilter(query, scope) || matched; }
     this.visible = matched || !query;

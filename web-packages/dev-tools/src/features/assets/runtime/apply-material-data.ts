@@ -1,15 +1,25 @@
-import type { Material, spec } from '@galacean/effects';
-import { ModelMeshComponent } from '@galacean/effects-plugin-model';
+import type { Material, RendererComponent, spec } from '@galacean/effects';
+import { MeshComponent } from '@galacean/effects-plugin-model';
+
+export function applyMaterialSlot (renderer: RendererComponent, index: number, material: Material): void {
+  renderer.materials[index] = material;
+  if (!(renderer instanceof MeshComponent)) { return; }
+  const subMesh = renderer.subMeshes[index];
+
+  if (subMesh) {
+    subMesh.setMaterial(material);
+    if (renderer.isBuilt && renderer.sceneManager) {
+      subMesh.build(renderer.sceneManager.maxLightCount, renderer.sceneManager.skybox);
+    }
+  }
+}
 
 export function applyMaterialData (material: Material, data: spec.MaterialData): void {
   material.setData(data);
   for (const object of Object.values(material.engine.effectsObjectServer.objectsCache)) {
-    if (!(object instanceof ModelMeshComponent) || !object.content?.isBuilt || !object.sceneManager) { continue; }
-    for (const subMesh of object.content.subMeshes) {
-      if (subMesh.getEffectsMaterial() === material) {
-        subMesh.setMaterial(material);
-        subMesh.build(object.sceneManager.maxLightCount, object.sceneManager.skybox);
-      }
-    }
+    if (!(object instanceof MeshComponent)) { continue; }
+    object.materials.forEach((bound, index) => {
+      if (bound === material) { applyMaterialSlot(object, index, material); }
+    });
   }
 }

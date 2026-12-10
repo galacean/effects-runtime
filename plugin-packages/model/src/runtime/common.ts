@@ -3,25 +3,6 @@ import { Quaternion, Euler, Vector3, Matrix4, EulerOrder } from './math';
 import type { BaseTransform } from '../index';
 
 /**
- * Model 插件中的对象类型
- */
-export enum PObjectType {
-  none = 0,
-  mesh,
-  texture,
-  material,
-  light,
-  camera,
-  skybox,
-  skin,
-  morph,
-  skeleton,
-  animation,
-  animationManager,
-  reference,
-}
-
-/**
  * 灯光类型
  */
 export enum PLightType {

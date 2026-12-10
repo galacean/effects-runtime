@@ -542,7 +542,7 @@ export class JSONConverter {
 
               clipData.floatCurves?.push({
                 path,
-                className: 'ModelMeshComponent',
+                className: spec.DataType.MeshComponent,
                 property: `morphWeights.${c}`,
                 keyFrames,
               });
