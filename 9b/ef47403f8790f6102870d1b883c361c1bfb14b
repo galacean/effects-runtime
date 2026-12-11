@@ -3,13 +3,15 @@ plugin-packages/multimedia/test/src/video-component.spec.ts
 web-packages/dev-tools/src/features/scene/serialization/shape-component-data.ts
   s_8d754ae2836942::t_d0c4921d571b22 35,51
 packages/effects-core/src/effects-object-server.ts
-  s_81d9008a549f95::t_2f3c8b3abaf105 2,4,9,11,13-19,26-27,114,125-138,140,142-185,188
+  s_81d9008a549f95::t_e8645387e84642 2,4,9,11,13-19,26-27,114,125-138,140,142-185,188
+packages/effects-core/src/texture/texture.ts
+  s_82bbea610da12c::t_b0815ffd539ccd 5,19
 plugin-packages/editor-gizmo/src/2d/items/default-vfx-items.ts
-  s_8be3224948412b::t_8683fd2e902dc2 99
-plugin-packages/model/src/runtime/material.ts
-  s_48f6fa578d3d87::t_e70c08a0809884 872
+  s_8be3224948412b::t_5acfb30e365cc8 99
+web-packages/dev-tools/src/features/sequencer/sequencer-document.ts
+  s_48f6fa578d3d87::t_9cd31252d8e655 1105-1106,1109,1111-1114,1120
 web-packages/test/unit/src/effects-core/composition/index.ts
-  s_ca27485c737bfd::t_3090c5bafa54cf 11
+  s_ca27485c737bfd::t_5fbbe39a9b8a3d 11
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -30,6 +32,14 @@ web-packages/test/unit/src/effects-core/composition/index.ts
         "tool": "codex",
         "id": "01a1f2b1-5bd0-7a62-aa4f-fdb3e19c5d9a",
         "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_82bbea610da12c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2632a-4ff2-72e3-a7ea-5121f5e7e6ac",
+        "model": "gpt-6.2-astra"
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     },
