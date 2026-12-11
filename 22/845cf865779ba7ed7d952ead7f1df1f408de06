@@ -1,161 +1,157 @@
-packages/effects-core/src/asset-server.ts
-  s_32ce5d4a71b8e1::t_d25fc6ed037d4d 159-161
-  s_32ce5d4a71b8e1::t_d946c63222d7e1 65,72,79,87,92,117,122,125-126,177-178,180,182-183,185-188,190
-  s_32ce5d4a71b8e1::t_dc03cf53cbf1ce 62-64
-  s_32ce5d4a71b8e1::t_858864cebabb8e 66-71
-  s_32ce5d4a71b8e1::t_e88890a80f85cf 73-78
-  s_32ce5d4a71b8e1::t_23c9d86f611969 80-82,84-86
-  s_32ce5d4a71b8e1::t_9edc99bbc95eb0 88-91
-  s_32ce5d4a71b8e1::t_90172feb2095ed 93-95
-  s_32ce5d4a71b8e1::t_2944d3528eb122 114-116
-  s_32ce5d4a71b8e1::t_67a6598b21fffa 118-121
-  h_f2571758b99ad7 3,5,7,11-19,26-27,29-30,41-42,45-46,49-51,55,59,83,96-100,102,108,113,153-155,173-175,196-197,199,206-208
-packages/effects-core/src/texture/texture.ts
-  s_554a6251d2f8aa::t_f8bf75b71a802f 285,287-288
-  s_32ce5d4a71b8e1::t_0e3adc7dcc6a2b 185-189
-  s_39cdf2d9198efa::t_23a3f4b780cb1f 108
-  s_39cdf2d9198efa::t_6f05cf84665a22 99
-  s_554a6251d2f8aa::t_2f3640970feea9 47-50,86,228,231,236,276,280-284,286,289-292,295-297,337
-  h_f2571758b99ad7 5,7,21,32,36
-web-packages/dev-tools/src/features/assets/editors/runtime-asset-editor.ts
-  s_51c439f7af958a::t_3240c7572c968f 109
-packages/effects-core/src/scene-objects-factory.ts
-  s_81d9008a549f95::t_79aed3ca5e0fda 28,77
-  s_81d9008a549f95::t_a1bef53cb8f99e 11-26,33-37,79-86
-  s_81d9008a549f95::t_830bfecd5f05b2 1-2,5,8,10,27,29,31-32,38-40,42-43,45-50,52-53,55-70,72,74-76,78,88,90-91,93-97,100-103,106-118,121-122,124-132,134-135,137-149
-packages/effects-core/src/scene-server.ts
-  s_41a2855eb678e1::t_c2ec5899f116fd 1,5-6,10-11,50-100,108-109,111,113,115
-plugin-packages/model/src/runtime/material.ts
-  s_48f6fa578d3d87::t_e70c08a0809884 872
-web-packages/dev-tools/src/features/assets/runtime/runtime-asset-source.ts
-  s_32ce5d4a71b8e1::t_8f10ee613258e2 1,23-24,34
-packages/effects-core/src/downloader.ts
-  s_554a6251d2f8aa::t_734f3f28ba7dfe 305-308
-plugin-packages/multimedia/src/audio/audio-loader.ts
-  s_32ce5d4a71b8e1::t_e9d40e6ca93634 1,16
-web-packages/test/unit/src/effects-core/components/lifecycle.spec.ts
-  h_f2571758b99ad7 71
-  h_f2571758b99ad7 62,77,81-82,542,609
+packages/effects-core/src/texture/utils.ts
+  s_32ce5d4a71b8e1::t_4e66771b419655 45,54
+  h_f2571758b99ad7 2,5-38
+web-packages/dev-tools/src/features/assets/runtime/runtime-asset-changes.ts
+  s_32ce5d4a71b8e1::t_ed53ffe08f5f46 1,6,9,12,16,58
 packages/effects-core/src/precompositions/precomposition.ts
   s_32ce5d4a71b8e1::t_4e674d7e559ee1 27,30-39,41
-  s_32ce5d4a71b8e1::t_c960cbc70ee068 24-26
-  s_32ce5d4a71b8e1::t_53772e2cd04c11 28-29
-  s_32ce5d4a71b8e1::t_9170b295b295c6 40
-  s_32ce5d4a71b8e1::t_34489ff7af28f9 42-43
+  s_32ce5d4a71b8e1::t_5ad9afd3d1b7da 24-26
+  s_32ce5d4a71b8e1::t_d89b5f3fbdfb54 28-29
+  s_32ce5d4a71b8e1::t_c54d927b7c4bb1 40
+  s_32ce5d4a71b8e1::t_1a29b72bfdb337 42-43
   h_f2571758b99ad7 2,7,16,22-23
-packages/effects-core/src/asset-manager.ts
-  s_32ce5d4a71b8e1::t_ebb90a8d209f0e 204-205,220-222,373,380-390,397,407,409
-web-packages/test/unit/src/effects-webgl/rendering-device-three.spec.ts
-  s_32ce5d4a71b8e1::t_a16f575cb5f299 81
-  s_32ce5d4a71b8e1::t_ba79cf6bba7fad 78-80
-  s_32ce5d4a71b8e1::t_70c96f539b6976 82-84
-  h_f2571758b99ad7 1-4,6,12-14,69-77,85-108,242,254
-plugin-packages/multimedia/src/video/video-loader.ts
-  s_32ce5d4a71b8e1::t_eac09ee2428957 16
-plugin-packages/editor-gizmo/src/2d/items/item-hierarchy.ts
-  s_32ce5d4a71b8e1::t_75e0fcd0440d3d 109
-packages/effects-core/src/effects-object-server.ts
-  s_81d9008a549f95::t_f98641290df950 14,18,28,122,135-140,142-144,147-158,162
-  s_81d9008a549f95::t_2f3c8b3abaf105 2,4,10,12-13,15-17,19,26-27,116-121,123-125,133-134,159
-  s_81d9008a549f95::t_c4779bbe972d35 24,100-101,103,108,113,126-130,141
-web-packages/dev-tools/src/platform/effects-runtime/deserialize-assets.ts
-  s_81d9008a549f95::t_2cd4de966dbdcf 1-14
+web-packages/dev-tools/src/features/scene/factories/scene-item-factory.ts
+  s_d5aaf58010768c::t_54f213eb5931b1 66
+  s_d5aaf58010768c::t_24c08decac30a4 10,42
 web-packages/test/unit/src/plugin-editor-gizmo/helpers/items.ts
   s_32ce5d4a71b8e1::t_4350e47e6abc4b 12
-plugin-packages/model/test/src/plugin-unit.spec.ts
-  s_32ce5d4a71b8e1::t_d2385542f8c00b 775-776,1122-1123
-  s_32ce5d4a71b8e1::t_82419dc4f64f97 774
-  s_32ce5d4a71b8e1::t_f974a78593233d 1124
-  h_f2571758b99ad7 2
-plugin-packages/multimedia/src/video/video-component.ts
-  s_32ce5d4a71b8e1::t_c27554ea0d9cf5 161,163,169-170,215,240,242-246,251-253
-  s_60ba6bcc05ed2b::t_f06f3cb747af17 38-39,198,248,402
-  s_554a6251d2f8aa::t_f8bf75b71a802f 181-184,199,220,415-416
-  s_554a6251d2f8aa::t_0ce76af2497bb3 68,247
-  h_f2571758b99ad7 217
-web-packages/test/unit/src/effects-core/composition/runtime-instance-ids.spec.ts
-  s_32ce5d4a71b8e1::t_705f819792ba15 163
-  s_d5aaf58010768c::t_24c08decac30a4 131-132
-  s_d5aaf58010768c::t_dc2d9461db7a13 128-130
-  s_32ce5d4a71b8e1::t_df9f7f030bd132 164-166
-  h_f2571758b99ad7 1-127,133-162,167-199
-packages/effects-core/src/scene.ts
-  s_32ce5d4a71b8e1::t_c8a678d2a0368f 19-20
-web-packages/demo/src/gizmo-2d/scene.ts
-  h_f2571758b99ad7 167
-web-packages/test/unit/src/plugin-gui/gui-deserialization.spec.ts
-  h_f2571758b99ad7 579
-  h_f2571758b99ad7 1,573,575,585
-packages/effects-core/src/composition.ts
-  s_32ce5d4a71b8e1::t_4e674d7e559ee1 719-728,730
-  s_32ce5d4a71b8e1::t_7781c45518eaf7 718
-  s_32ce5d4a71b8e1::t_e1393d6e61246d 729
-  h_f2571758b99ad7 5,9,17,19,213,255,261,264,356,359,578-580,732,840,851,855-868
-web-packages/test/unit/src/effects-core/engine-server.spec.ts
-  s_32ce5d4a71b8e1::t_b48d7e64a939c3 281-307
-  s_32ce5d4a71b8e1::t_29dbaf0cd1f6fd 278-280
-  s_32ce5d4a71b8e1::t_4d2df5efcff7a9 308-310
-  h_f2571758b99ad7 2-5,244,254-261,265-277,311-350,358,372,375,378,387-414,433,445-446,473
+packages/effects-core/src/asset-manager.ts
+  s_32ce5d4a71b8e1::t_ebb90a8d209f0e 204-205,220-222,373,380-390,397,407,409
+web-packages/dev-tools/src/platform/effects-runtime/deserialize-assets.ts
+  s_81d9008a549f95::t_a00560c3b43707 1-14
+packages/effects-core/src/effects-object-server.ts
+  s_81d9008a549f95::t_e8645387e84642 2,4,10,12-13,15-17,19,26-27,116-121,123-125,133-134,159
+  s_81d9008a549f95::t_a5b83d0287f268 24,100-101,103,108,113,126-130,141
+  s_81d9008a549f95::t_5970ad9adfd748 14,18,28,122,135-140,142-144,147-158,162
+plugin-packages/editor-gizmo/src/2d/items/default-vfx-items.ts
+  s_8be3224948412b::t_5acfb30e365cc8 108
+plugin-packages/multimedia/src/video/video-loader.ts
+  s_32ce5d4a71b8e1::t_eac09ee2428957 16
 web-packages/test/unit/src/effects-core/composition/composition-component.spec.ts
   s_d5aaf58010768c::t_88092d43760d6a 3,61,64-66,68-70,72-73,98,106,188,190-191,211-217,230-236
-packages/effects-core/src/effects-object.ts
-  h_f2571758b99ad7 66
-  h_f2571758b99ad7 3,19,43-45,79,81
-packages/effects-core/src/components/animator.ts
-  s_5b780b69410eb0::t_9aaed72af24611 152
-web-packages/dev-tools/src/features/sequencer/sequencer-document.ts
-  s_32ce5d4a71b8e1::t_684bf19a9f9773 1477,1482,1487,1489
-  s_32ce5d4a71b8e1::t_1532cdc4538dde 1474-1476
-  h_f2571758b99ad7 1468-1469,1472
-plugin-packages/editor-gizmo/src/2d/items/default-vfx-items.ts
-  s_8be3224948412b::t_8683fd2e902dc2 108
-plugin-packages/multimedia/test/src/video-component.spec.ts
-  s_32ce5d4a71b8e1::t_dec5129a435f43 114,222,255,288,321,723,813-816,941-944,1235,1245
-  s_554a6251d2f8aa::t_752cb8fb45daa3 910
-  s_554a6251d2f8aa::t_bb3091153fa730 911-940,1351,1354-1355,1360-1361,1366-1367,1370-1371
-  s_554a6251d2f8aa::t_d5211b54a6413f 39,51,811,832,870
-  s_554a6251d2f8aa::t_93c34a0244dfe0 845
-  s_554a6251d2f8aa::t_e2e08648a22da6 844,846-849,852-853,855-857,859,861-865,867-869,872-873,877-909
+packages/effects-core/src/downloader.ts
+  s_554a6251d2f8aa::t_734f3f28ba7dfe 305-308
+packages/effects-core/src/scene-server.ts
+  s_41a2855eb678e1::t_86f21885a38398 1,5-6,10-11,50-100,108-109,111,113,115
+packages/effects-core/src/composition.ts
+  s_32ce5d4a71b8e1::t_4e674d7e559ee1 719-728,730
+  s_32ce5d4a71b8e1::t_f987764bdfc21c 718
+  s_32ce5d4a71b8e1::t_f62199ed6ab1f8 729
+  h_f2571758b99ad7 5,9,17,19,213,255,261,264,356,359,578-580,732,840,851,855-868
+web-packages/demo/src/gizmo-2d/editor.ts
+  h_f2571758b99ad7 569,578
+packages/effects-core/src/components/component.ts
+  s_d5aaf58010768c::t_24c08decac30a4 7,233-241,243-244
+  h_f2571758b99ad7 4
 web-packages/dev-tools/src/features/scene/serialization/shape-component-data.ts
   s_8d754ae2836942::t_d0c4921d571b22 35,51
   s_d5aaf58010768c::t_24c08decac30a4 27,52
 web-packages/dev-tools/src/features/assets/runtime/asset-object-cache.ts
   h_f2571758b99ad7 99
   s_32ce5d4a71b8e1::t_9662837dc0f2b4 121
-  s_32ce5d4a71b8e1::t_e761a5c9aaab5b 118-120
-  s_32ce5d4a71b8e1::t_5af5f9f9ee4678 122-123
+  s_32ce5d4a71b8e1::t_a4c52c050e9c0f 118-120
+  s_32ce5d4a71b8e1::t_9e63aaec13d031 122-123
   h_f2571758b99ad7 3,16-20,22,32,34,36,40,45,53,68-70,78,84-87,95-97,100,102-117,125-139,144-145,153
-web-packages/test/unit/src/effects-core/composition/index.ts
-  s_ca27485c737bfd::t_3090c5bafa54cf 11
-packages/effects-core/src/texture/utils.ts
-  s_32ce5d4a71b8e1::t_4e66771b419655 45,54
-  h_f2571758b99ad7 2,5-38
-web-packages/test/unit/src/effects-core/mask-processor.spec.ts
-  h_f2571758b99ad7 46-47,56-57,341,345,354,375,377,390
-  s_f733b02a892418::t_6421740d1906bf 238
-web-packages/dev-tools/src/features/scene/factories/scene-item-factory.ts
-  s_d5aaf58010768c::t_54f213eb5931b1 66
-  s_d5aaf58010768c::t_24c08decac30a4 10,42
-web-packages/dev-tools/src/features/scene/serialization/scene-serializer.ts
-  s_d5aaf58010768c::t_24c08decac30a4 292,441,479-480
-  s_d5aaf58010768c::t_71a1da0048ee5c 232
-  s_d5aaf58010768c::t_b191ae1165b3a1 233
-  h_f2571758b99ad7 124,151,158-166,172-173,175,482
-packages/effects-core/src/components/component.ts
-  s_d5aaf58010768c::t_24c08decac30a4 7,233-241,243-244
-  h_f2571758b99ad7 4
-web-packages/dev-tools/src/features/assets/ui/asset-reference-field.ts
-  s_ca27485c737bfd::t_e92d9574570081 136
-web-packages/dev-tools/src/features/assets/runtime/runtime-asset-changes.ts
-  s_32ce5d4a71b8e1::t_ed53ffe08f5f46 1,6,9,12,16,58
+web-packages/test/unit/src/effects-webgl/rendering-device-three.spec.ts
+  s_32ce5d4a71b8e1::t_a16f575cb5f299 81
+  s_32ce5d4a71b8e1::t_93e265106811a6 78-80
+  s_32ce5d4a71b8e1::t_545544adc6b6dc 82-84
+  h_f2571758b99ad7 1-4,6,12-14,69-77,85-108,242,254
 web-packages/dev-tools/src/features/scene/factories/scene-template.ts
   s_d5aaf58010768c::t_b4bf33e429799d 7
   s_d5aaf58010768c::t_5a7db680139362 5
+web-packages/test/unit/src/effects-core/engine-server.spec.ts
+  s_32ce5d4a71b8e1::t_b48d7e64a939c3 281-307
+  s_32ce5d4a71b8e1::t_ee11e6898b93ab 278-280
+  s_32ce5d4a71b8e1::t_bb19cdafcc2341 308-310
+  h_f2571758b99ad7 2-5,244,254-261,265-277,311-350,358,372,375,378,387-414,433,445-446,473
+web-packages/dev-tools/src/features/assets/runtime/runtime-asset-source.ts
+  s_32ce5d4a71b8e1::t_8f10ee613258e2 1,23-24,34
+packages/effects-core/src/texture/texture.ts
+  s_39cdf2d9198efa::t_23a3f4b780cb1f 108
+  s_39cdf2d9198efa::t_6f05cf84665a22 99
+  s_82bbea610da12c::t_075458c5dcff0e 7,32,36,231,236,280
+  s_32ce5d4a71b8e1::t_0e3adc7dcc6a2b 185-189
+  s_82bbea610da12c::t_b0815ffd539ccd 5,21
+  s_554a6251d2f8aa::t_f8bf75b71a802f 285,287-288
+  s_554a6251d2f8aa::t_2f3640970feea9 47-50,86,228,276,283-284,286,289-292,295-297,337
+  s_82bbea610da12c::t_6d3093b10fdd07 281-282
+plugin-packages/multimedia/src/video/video-component.ts
+  s_60ba6bcc05ed2b::t_f06f3cb747af17 38-39,198,248,402
+  s_32ce5d4a71b8e1::t_c27554ea0d9cf5 161,163,169-170,215,240,242-246,251-253
+  s_554a6251d2f8aa::t_f8bf75b71a802f 181-184,199,220,415-416
+  s_554a6251d2f8aa::t_0ce76af2497bb3 68,247
+  h_f2571758b99ad7 217
+web-packages/test/unit/src/plugin-gui/gui-deserialization.spec.ts
+  h_f2571758b99ad7 579
+  h_f2571758b99ad7 1,573,575,585
+web-packages/test/unit/src/effects-core/composition/index.ts
+  s_ca27485c737bfd::t_5fbbe39a9b8a3d 11
+plugin-packages/editor-gizmo/src/2d/items/item-hierarchy.ts
+  s_32ce5d4a71b8e1::t_75e0fcd0440d3d 109
+packages/effects-core/src/scene.ts
+  s_32ce5d4a71b8e1::t_c8a678d2a0368f 19-20
+web-packages/test/unit/src/effects-core/composition/runtime-instance-ids.spec.ts
+  s_32ce5d4a71b8e1::t_705f819792ba15 163
+  s_d5aaf58010768c::t_24c08decac30a4 131-132
+  s_d5aaf58010768c::t_c944d83eb29b24 128-130
+  s_32ce5d4a71b8e1::t_5b05be0d058c5c 164-166
+  h_f2571758b99ad7 1-127,133-162,167-199
+web-packages/dev-tools/src/features/sequencer/sequencer-document.ts
+  s_32ce5d4a71b8e1::t_684bf19a9f9773 1477,1487,1489
+  s_48f6fa578d3d87::t_9cd31252d8e655 1468-1469,1472,1474-1476,1482
+web-packages/demo/src/gizmo-2d/scene.ts
+  h_f2571758b99ad7 167
+web-packages/test/unit/src/effects-core/mask-processor.spec.ts
+  h_f2571758b99ad7 46-47,56-57,341,345,354,375,377,390
+plugin-packages/multimedia/test/src/video-component.spec.ts
+  s_554a6251d2f8aa::t_d5211b54a6413f 39,51,811,832,870
+  s_32ce5d4a71b8e1::t_dec5129a435f43 114,222,255,288,321,723,813-816,941-944,1235,1245
+  s_554a6251d2f8aa::t_93c34a0244dfe0 845
+  s_554a6251d2f8aa::t_752cb8fb45daa3 910
+  s_554a6251d2f8aa::t_bb3091153fa730 911-940,1351,1354-1355,1360-1361,1366-1367,1370-1371
+  s_554a6251d2f8aa::t_e2e08648a22da6 844,846-849,852-853,855-857,859,861-865,867-869,872-873,877-909
+packages/effects-core/src/effects-object.ts
+  h_f2571758b99ad7 66
+  h_f2571758b99ad7 3,19,43-45,79,81
+web-packages/dev-tools/src/features/assets/editors/runtime-asset-editor.ts
+  s_51c439f7af958a::t_769a3ad4cb5eb2 109
+packages/effects-core/src/scene-objects-factory.ts
+  s_81d9008a549f95::t_adc820d1dede94 28,77
+  s_81d9008a549f95::t_fd60ef376d9498 11-26,33-37,79-86
+  s_81d9008a549f95::t_9257891883ab28 1-2,5,8,10,27,29,31-32,38-40,42-43,45-50,52-53,55-70,72,74-76,78,88,90-91,93-97,100-103,106-118,121-122,124-132,134-135,137-149
 packages/effects-core/src/components/composition-component.ts
   s_d5aaf58010768c::t_26900bca7bb97e 306,316,334
   h_f2571758b99ad7 56,76-80,86,143-144,337-343
-web-packages/demo/src/gizmo-2d/editor.ts
-  h_f2571758b99ad7 569,578
+plugin-packages/multimedia/src/audio/audio-loader.ts
+  s_32ce5d4a71b8e1::t_e9d40e6ca93634 1,16
+packages/effects-core/src/asset-server.ts
+  s_32ce5d4a71b8e1::t_d25fc6ed037d4d 159-161
+  s_32ce5d4a71b8e1::t_d946c63222d7e1 65,72,79,87,92,117,122,125-126,177-178,180,182-183,185-188,190
+  s_32ce5d4a71b8e1::t_d8df717f5b221d 62-64
+  s_32ce5d4a71b8e1::t_ae53ec31f46a7c 66-71
+  s_32ce5d4a71b8e1::t_929459da5f732f 73-78
+  s_32ce5d4a71b8e1::t_38e9106d95a787 80-82,84-86
+  s_32ce5d4a71b8e1::t_720bd9a5e86594 88-91
+  s_32ce5d4a71b8e1::t_7d31de99cff7e7 93-95
+  s_32ce5d4a71b8e1::t_3ee1d1856a8d4c 114-116
+  s_32ce5d4a71b8e1::t_b7ce1b88ceb41b 118-121
+  h_f2571758b99ad7 3,5,7,11-19,26-27,29-30,41-42,45-46,49-51,55,59,83,96-100,102,108,113,153-155,173-175,196-197,199,206-208
+web-packages/test/unit/src/effects-core/components/lifecycle.spec.ts
+  h_f2571758b99ad7 71
+  h_f2571758b99ad7 62,77,81-82,542,609
+plugin-packages/model/test/src/plugin-unit.spec.ts
+  s_32ce5d4a71b8e1::t_d2385542f8c00b 775-776,1122-1123
+  s_32ce5d4a71b8e1::t_46e278b6aeb56c 774
+  s_32ce5d4a71b8e1::t_b04be5db80de86 1124
+  h_f2571758b99ad7 2
+web-packages/dev-tools/src/features/scene/serialization/scene-serializer.ts
+  s_d5aaf58010768c::t_24c08decac30a4 292,441,479-480
+  s_d5aaf58010768c::t_71a1da0048ee5c 232
+  s_d5aaf58010768c::t_fbb02aeceda207 233
+  h_f2571758b99ad7 124,151,158-166,172-173,175,482
+packages/effects-core/src/components/animator.ts
+  s_5b780b69410eb0::t_9aaed72af24611 152
 packages/effects-core/src/asset.ts
   h_f2571758b99ad7 2,36,39-42
 packages/effects-core/src/components/effect-component.ts
@@ -196,12 +192,16 @@ packages/effects/src/player.ts
   h_f2571758b99ad7 295,416,420
 plugin-packages/model/src/plugin/model-item.ts
   h_f2571758b99ad7 2,5,132
+plugin-packages/model/src/runtime/material.ts
+  h_f2571758b99ad7 872
 web-packages/dev-tools/src/chrome-extension/bridge/runtime-agent.ts
   h_f2571758b99ad7 154
 web-packages/dev-tools/src/features/assets/model/resource-identity.ts
   h_f2571758b99ad7 46
 web-packages/dev-tools/src/features/assets/runtime/asset-texture-cache.ts
   h_f2571758b99ad7 47,58,100
+web-packages/dev-tools/src/features/assets/ui/asset-reference-field.ts
+  h_f2571758b99ad7 136
 web-packages/dev-tools/src/features/scene/operations/instantiate-items.ts
   h_f2571758b99ad7 1-34
 web-packages/dev-tools/src/features/scene/operations/scene-item-operations.ts
@@ -306,6 +306,14 @@ web-packages/test/unit/src/effects-webgl/texture-utils.ts
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     },
+    "s_82bbea610da12c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2632a-4ff2-72e3-a7ea-5121f5e7e6ac",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
     "s_8be3224948412b": {
       "agent_id": {
         "tool": "codex",
@@ -337,14 +345,6 @@ web-packages/test/unit/src/effects-webgl/texture-utils.ts
         "model": "gpt-6.1-sol"
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
-    },
-    "s_f733b02a892418": {
-      "agent_id": {
-        "tool": "codex",
-        "id": "01a1f1eb-9633-7ca0-a7b2-1d6458d48ef7",
-        "model": "gpt-6.2-sol"
-      },
-      "human_author": "澄弈 <chengyi.zzm@gmail.com>"
     }
   }
 }
