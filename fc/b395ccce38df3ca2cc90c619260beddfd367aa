@@ -15,6 +15,14 @@ plugin-packages/editor-gizmo/src/3d/rendering/selection-outline.frag.glsl
   "base_commit_sha": "fcb395ccce38df3ca2cc90c619260beddfd367aa",
   "prompts": {},
   "sessions": {
+    "s_1522690e9f2fde": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25ef6-ec03-78f1-b9e2-a74ed95d341a",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
     "s_48f6fa578d3d87": {
       "agent_id": {
         "tool": "antcc",
