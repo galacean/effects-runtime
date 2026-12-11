@@ -132,6 +132,7 @@ packages/effects-core/src/texture/utils.ts
   h_f2571758b99ad7 2,5-38
 web-packages/test/unit/src/effects-core/mask-processor.spec.ts
   h_f2571758b99ad7 46-47,56-57,341,345,354,375,377,390
+  s_f733b02a892418::t_6421740d1906bf 238
 web-packages/dev-tools/src/features/scene/factories/scene-item-factory.ts
   s_d5aaf58010768c::t_54f213eb5931b1 66
   s_d5aaf58010768c::t_24c08decac30a4 10,42
@@ -336,6 +337,14 @@ web-packages/test/unit/src/effects-webgl/texture-utils.ts
         "model": "gpt-6.1-sol"
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_f733b02a892418": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f1eb-9633-7ca0-a7b2-1d6458d48ef7",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "澄弈 <chengyi.zzm@gmail.com>"
     }
   }
 }

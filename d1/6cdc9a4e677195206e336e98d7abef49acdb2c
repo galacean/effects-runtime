@@ -206,6 +206,8 @@ packages/effects/src/player.ts
   s_ca27485c737bfd::t_e2eb405dc6cbfd 416-419
 web-packages/dev-tools/src/features/sequencer/sequencer-properties.ts
   s_51c439f7af958a::t_3cd7754d40e2af 146
+plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/resize-selection-gizmo.ts
+  s_aeb2d42f373258::t_1bd1e295623b1a 928
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -292,6 +294,14 @@ web-packages/dev-tools/src/features/sequencer/sequencer-properties.ts
         "model": "gpt-6.2-sol"
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_aeb2d42f373258": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1c8a9-28a4-7d21-beb3-0f456d65e63a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": null
     },
     "s_bf6085b935a894": {
       "agent_id": {
