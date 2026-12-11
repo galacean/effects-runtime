@@ -1,0 +1,19 @@
+plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/resize-selection-gizmo.ts
+  s_aeb2d42f373258::t_1bd1e295623b1a 806
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "c4e0a81529087b66120f25c9c55ed34cef0bd9e4",
+  "prompts": {},
+  "sessions": {
+    "s_aeb2d42f373258": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1c8a9-28a4-7d21-beb3-0f456d65e63a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": null
+    }
+  }
+}
