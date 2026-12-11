@@ -7,6 +7,14 @@ web-packages/test/unit/src/plugin-spine/spine-mesh.spec.ts
   "base_commit_sha": "81c5521f1ec00a5902b6eecf68c6e5a3060a2dc9",
   "prompts": {},
   "sessions": {
+    "s_a2dcef6c33d20d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1be4b-d762-7640-8181-ea7ce4c5a88e",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
     "s_b95fdb585843ae": {
       "agent_id": {
         "tool": "codex",
