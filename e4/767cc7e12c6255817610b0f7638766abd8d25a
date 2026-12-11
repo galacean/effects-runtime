@@ -1,11 +1,11 @@
 packages/effects-core/src/effects-object-server.ts
-  s_81d9008a549f95::t_c4779bbe972d35 24,100-101,103,108,113,126-130,141
+  s_81d9008a549f95::t_a5b83d0287f268 24,100-101,103,108,113,126-130,141
 packages/effects-core/src/scene-objects-factory.ts
-  s_81d9008a549f95::t_a1bef53cb8f99e 12,23,28,30-31,36-37,39-40,80,82-87,89-95
+  s_81d9008a549f95::t_fd60ef376d9498 12,23,28,30-31,36-37,39-40,80,82-87,89-95
+packages/effects-core/src/texture/texture.ts
+  s_82bbea610da12c::t_075458c5dcff0e 7,31,35,181,186,225
 web-packages/dev-tools/src/features/assets/editors/runtime-asset-editor.ts
-  s_51c439f7af958a::t_3240c7572c968f 109
-web-packages/dev-tools/src/features/assets/ui/asset-reference-field.ts
-  s_ca27485c737bfd::t_e92d9574570081 136
+  s_51c439f7af958a::t_769a3ad4cb5eb2 109
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -29,11 +29,11 @@ web-packages/dev-tools/src/features/assets/ui/asset-reference-field.ts
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     },
-    "s_ca27485c737bfd": {
+    "s_82bbea610da12c": {
       "agent_id": {
         "tool": "codex",
-        "id": "01a1f288-de65-7c23-a28c-b017a1053d6f",
-        "model": "gpt-6.1-sol"
+        "id": "01a2632a-4ff2-72e3-a7ea-5121f5e7e6ac",
+        "model": "gpt-6.2-astra"
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     }
