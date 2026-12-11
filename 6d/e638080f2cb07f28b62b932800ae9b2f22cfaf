@@ -1,0 +1,17 @@
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "6de638080f2cb07f28b62b932800ae9b2f22cfaf",
+  "prompts": {},
+  "sessions": {
+    "s_a2dcef6c33d20d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1be4b-d762-7640-8181-ea7ce4c5a88e",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}

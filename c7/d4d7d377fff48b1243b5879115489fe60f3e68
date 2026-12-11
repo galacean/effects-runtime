@@ -1,7 +1,7 @@
 packages/effects-core/src/render/graphics.ts
   s_b7f7b9926aec69::t_3e33810b477058 922
 packages/effects-core/src/plugins/shape/shape-component.ts
-  s_b7f7b9926aec69::t_5e0002cf7f4953 206-207
+  s_b7f7b9926aec69::t_5e0002cf7f4953 206-207,595-596,600,601,604,834,879-880,888
 plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/resize-selection-gizmo.ts
   s_aeb2d42f373258::t_1bd1e295623b1a 806
 ---
