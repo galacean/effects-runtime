@@ -48,6 +48,7 @@ web-packages/test/unit/src/effects-webgl/gl-mesh.spec.ts
 packages/effects-core/src/plugins/shape/shape-component.ts
   s_13b128c446dab7::t_729437e9c69493 550
   s_13b128c446dab7::t_d437839021ad83 553
+  s_b7f7b9926aec69::t_5e0002cf7f4953 177-178,685,887
 packages/effects-core/src/render/geometry.ts
   s_13b128c446dab7::t_811790121d6114 126-127,157-158,188,577
   s_13b128c446dab7::t_76b98dabda6106 136,139-141,144-145,147,149,151-152,161-167,170-175,178,509-510
@@ -68,6 +69,8 @@ packages/effects-threejs/src/rendering-device-three.ts
   s_13b128c446dab7::t_f35fed980952a7 5,8,84-87,92,95-97,100-102
 plugin-packages/spine/src/spine-mesh.ts
   s_13b128c446dab7::t_729437e9c69493 138
+packages/effects-core/src/render/graphics.ts
+  s_b7f7b9926aec69::t_3e33810b477058 854
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -82,6 +85,14 @@ plugin-packages/spine/src/spine-mesh.ts
         "model": "gpt-6-astra"
       },
       "human_author": null
+    },
+    "s_b7f7b9926aec69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a54c-b3f4-7280-a196-f604ffdb00b4",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     }
   }
 }
