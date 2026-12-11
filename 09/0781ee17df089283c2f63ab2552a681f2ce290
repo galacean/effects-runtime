@@ -6,6 +6,11 @@ packages/effects-core/src/scene-objects-factory.ts
   "git_ai_version": "1.7.8",
   "base_commit_sha": "090781ee17df089283c2f63ab2552a681f2ce290",
   "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
   "sessions": {
     "s_81d9008a549f95": {
       "agent_id": {
