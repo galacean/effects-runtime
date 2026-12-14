@@ -61,9 +61,6 @@ function readFloat3 (source: Geometry, kind: VertexElementType): Float32Array {
 }
 
 export function readMesh (source: Geometry): MeshData {
-  if (source.mode !== glContext.TRIANGLES) {
-    throw new Error(`Geometry ${source.name} needs triangles.`);
-  }
   const positions = readFloat3(source, VertexElementType.Position);
   const normals = readFloat3(source, VertexElementType.Normal);
   let indices = source.getIndexData();

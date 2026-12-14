@@ -47,7 +47,10 @@ export class EditorApplication {
     const bar = append(menuPanel, new EditorMenuBar(engine));
 
     bar.setCustomMinimumSize(0, editorMetrics.menuHeight);
-    append(root, margin(engine, new EditorMainToolbar(engine), 8, 6));
+    const toolbar = new EditorMainToolbar(engine);
+
+    append(toolbar, this.lighting.previewStatus);
+    append(root, margin(engine, toolbar, 8, 6));
     const state = editorLayout.load();
 
     this.dock = append(root, expand(new DockWorkspace(engine, new DockModel(state.dock))));

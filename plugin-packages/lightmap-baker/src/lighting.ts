@@ -9,6 +9,8 @@ import { lightmapPath } from './scene';
 export interface AppliedLighting {
   bake: LightingBake,
   originals: ReadonlyMap<MeshComponent, Geometry>,
+  /** Update the texture in place when the new result uses the same atlas layout and owner. */
+  update (bake: LightingBake): boolean,
   refreshUsers (): void,
   dispose (): void,
 }
@@ -40,7 +42,7 @@ export class LightingBake {
 
   /** Apply only to the scene that was sampled. Dispose to restore its original assets. */
   apply (): AppliedLighting {
-    const { owner, status, pixels } = this;
+    const { owner, status, pixels, meshes } = this;
     const { engine } = owner;
     const image = new Texture(engine, {
       sourceType: TextureSourceType.data,
@@ -58,7 +60,7 @@ export class LightingBake {
     const originals = new Map<MeshComponent, Geometry>();
     const geometries: Geometry[] = [];
 
-    for (const { component, geometry } of this.meshes) {
+    for (const { component, geometry } of meshes) {
       const replacement = Geometry.create(engine, geometry);
 
       replacement.subMeshes = geometry.subMeshes;
@@ -70,16 +72,18 @@ export class LightingBake {
     const lightmap = existing ?? owner.addComponent(LightmapGI);
     const previous = lightmap.lightData;
 
+    if (!existing) {
+      // This temporary component belongs to the displayed bake, outside the editable scene.
+      lightmap.isVisualizationComponent = true;
+    }
     const refreshUsers = () => {
       data.clearUsers();
-      for (const mesh of this.meshes) {
+      for (const mesh of meshes) {
         // Detached items keep their geometry for undo, but have no scene path.
         if (!owner.composition || mesh.component.item.composition !== owner.composition) {
           continue;
         }
-        const user = this.getUser(mesh);
-
-        data.addUser(user.path, user.uvScale, user.sliceIndex);
+        data.addUser(lightmapPath(owner, mesh.component.item), mesh.user.uvScale, mesh.user.sliceIndex);
       }
     };
 
@@ -90,6 +94,16 @@ export class LightingBake {
       bake: this,
       originals,
       refreshUsers,
+      update (bake) {
+        if (bake.meshes !== meshes || bake.owner !== owner) {
+          return false;
+        }
+        this.bake = bake;
+        image.updateSource({ data: { data: bake.pixels, width: status.resolution, height: status.resolution } });
+        texture.updateLayer(image, 0);
+
+        return true;
+      },
       dispose () {
         if (lightmap.isRegistered) {
           if (existing) {

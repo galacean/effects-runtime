@@ -1,7 +1,9 @@
-import type { Composition } from '@galacean/effects';
+import type { Composition, Geometry } from '@galacean/effects';
+import type { MeshComponent } from '@galacean/effects-plugin-model';
 import { collectScene } from './scene';
-import { buildAtlas } from './atlas';
-import { computeLighting } from './compute';
+import { type Atlas, buildAtlas } from './atlas';
+import { computeLighting, createBakeGPU } from './compute';
+import type { BakeGPU } from './gpu';
 import { LightingBake } from './lighting';
 
 export type { BakedMesh } from './atlas';
@@ -39,45 +41,110 @@ export interface BakeOptions {
   denoise?: boolean,
   stitchSeams?: boolean,
   fillGutters?: boolean,
+  /** Sample the source meshes while a previous bake is still displayed. */
+  sourceGeometries?: ReadonlyMap<MeshComponent, Geometry>,
   signal?: AbortSignal,
   onProgress?: (status: BakeStatus) => void,
+  /** Prioritize the composition camera and publish intermediate lightmaps before final filtering. */
+  onPreview?: (bake: LightingBake) => void,
 }
 
-/** Sample the live composition. Its meshes and lighting stay untouched until apply(). */
-export async function bakeLighting (composition: Composition, options: BakeOptions = {}): Promise<LightingBake> {
-  const { resolution = 1024, rays = 512, bounces = 16, cacheSize = 256, cacheSamples = 32, signal } = options;
+/** Reuse the device and scene preparation while editing a composition. */
+export class LightmapBaker {
+  private gpu?: BakeGPU;
+  private atlas?: Atlas;
+  private pending?: Promise<LightingBake | void>;
 
-  checkRange('resolution', resolution, 16, 4096);
-  checkRange('rays', rays, 1, 1024);
-  checkRange('bounces', bounces, 0, 64);
-  checkRange('cacheSize', cacheSize, 8, 2048);
-  checkRange('cacheSamples', cacheSamples, 1, 256);
-  const start = performance.now();
+  bake (composition: Composition, options: BakeOptions = {}): Promise<LightingBake> {
+    // Cancellation can arrive while the previous readback still owns the shared buffer.
+    const run = () => this.run(composition, options);
+    const task = this.pending ? this.pending.then(run, run) : run();
 
-  function report (phase: BakePhase, bakedRays: number, samples: number): BakeStatus {
-    const status = {
-      phase, done: phase === BakePhase.Finished, resolution, bakedRays, targetRays: rays, samples,
-      progress: Math.min(bakedRays / rays, 1), elapsedMs: performance.now() - start,
-    };
+    this.pending = task;
 
-    options.onProgress?.(status);
-
-    return status;
+    return task;
   }
 
-  signal?.throwIfAborted();
-  report(BakePhase.Preparing, 0, 0);
-  const scene = collectScene(composition);
-  const atlas = buildAtlas(scene, resolution);
+  dispose (): void {
+    const release = () => {
+      this.gpu?.device.destroy();
+      this.gpu = undefined;
+      this.atlas = undefined;
+    };
 
-  report(BakePhase.Baking, 0, 0);
-  const result = await computeLighting(scene, atlas, {
-    resolution, rays, bounces, cacheSize, cacheSamples, signal,
-    denoise: options.denoise === true, stitchSeams: options.stitchSeams !== false, fillGutters: options.fillGutters !== false,
-    onBatch: (baked, samples) => report(BakePhase.Baking, baked, samples),
-  });
+    this.pending = this.pending?.then(release, release);
+  }
 
-  return new LightingBake(scene.owner, atlas.meshes, result.pixels, report(BakePhase.Finished, result.bakedRays, result.samples));
+  private async run (composition: Composition, options: BakeOptions): Promise<LightingBake> {
+    const { resolution = 1024, rays = 512, bounces = 16, cacheSize = 256, cacheSamples = 32, signal } = options;
+
+    checkRange('resolution', resolution, 16, 4096);
+    checkRange('rays', rays, 1, 1024);
+    checkRange('bounces', bounces, 0, 64);
+    checkRange('cacheSize', cacheSize, 8, 2048);
+    checkRange('cacheSamples', cacheSamples, 1, 256);
+    const start = performance.now();
+
+    function status (phase: BakePhase, bakedRays: number, samples: number): BakeStatus {
+      return {
+        phase, done: phase === BakePhase.Finished, resolution, bakedRays, targetRays: rays, samples,
+        progress: Math.min(bakedRays / rays, 1), elapsedMs: performance.now() - start,
+      };
+    }
+
+    function report (phase: BakePhase, bakedRays: number, samples: number): BakeStatus {
+      const progress = status(phase, bakedRays, samples);
+
+      options.onProgress?.(progress);
+
+      return progress;
+    }
+
+    signal?.throwIfAborted();
+    report(BakePhase.Preparing, 0, 0);
+    const scene = collectScene(composition);
+    const atlas = buildAtlas(scene, resolution, options.sourceGeometries, this.atlas);
+
+    this.atlas = atlas;
+
+    report(BakePhase.Baking, 0, 0);
+    if (!this.gpu) {
+      const gpu = await createBakeGPU();
+
+      this.gpu = gpu;
+      // A preview may outlive its device after a GPU reset.
+      void gpu.device.lost.then(() => {
+        if (this.gpu === gpu) {
+          this.gpu = undefined;
+        }
+      });
+    }
+
+    signal?.throwIfAborted();
+    const { onPreview } = options;
+    const result = await computeLighting(this.gpu, scene, atlas, {
+      resolution, rays, bounces, cacheSize, cacheSamples, signal,
+      denoise: options.denoise === true, stitchSeams: options.stitchSeams !== false, fillGutters: options.fillGutters !== false,
+      onBatch: (baked, samples) => report(BakePhase.Baking, baked, samples),
+      preview: onPreview && {
+        camera: composition.camera,
+        display: (pixels, baked, samples) => onPreview(new LightingBake(scene.owner, atlas.meshes, pixels, status(BakePhase.Baking, baked, samples))),
+      },
+    });
+
+    return new LightingBake(scene.owner, atlas.meshes, result.pixels, report(BakePhase.Finished, result.bakedRays, result.samples));
+  }
+}
+
+/** Sample once without retaining any GPU resources after completion. */
+export async function bakeLighting (composition: Composition, options: BakeOptions = {}): Promise<LightingBake> {
+  const baker = new LightmapBaker();
+
+  try {
+    return await baker.bake(composition, options);
+  } finally {
+    baker.dispose();
+  }
 }
 
 function checkRange (name: string, value: number, min: number, max: number): void {

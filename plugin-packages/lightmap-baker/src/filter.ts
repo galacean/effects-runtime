@@ -1,6 +1,6 @@
 import type { Atlas } from './atlas';
 import type { Sampling } from './compute';
-import { bind, compute, dispatch, texture, upload } from './gpu';
+import { type AtlasBuffers, type BakeGPU, bind, dispatch } from './gpu';
 import seams from './seams.wgsl?raw';
 import gutters from './gutter.wgsl?raw';
 
@@ -148,23 +148,40 @@ function createSystem (pairs: number[], size: number) {
   return { texels: new Uint32Array(ranges), constraints, entries, count, unknowns: unknowns.size };
 }
 
-function stitch (device: GPUDevice, encoder: GPUCommandEncoder, atlas: Atlas, image: GPUTexture): void {
+export interface SeamBuffers {
+  texels: GPUBufferBinding,
+  constraints: GPUBufferBinding,
+  entries: GPUBufferBinding,
+  count: number,
+  unknowns: number,
+}
+
+function prepareSeams (gpu: BakeGPU, atlas: Atlas): SeamBuffers | null {
   const pairs = findSeams(atlas);
 
   if (!pairs.length) {
-    return;
+    return null;
   }
-  const system = createSystem(pairs, image.width);
-  const module = device.createShaderModule({ code: seams });
-  const texels = { buffer: upload(device, system.texels) };
-  const constraints = { buffer: upload(device, system.constraints) };
-  const entries = { buffer: upload(device, system.entries) };
-  const values = { buffer: device.createBuffer({ size: system.unknowns * 64, usage: GPUBufferUsage.STORAGE }) };
-  const residuals = { buffer: device.createBuffer({ size: system.count * 16, usage: GPUBufferUsage.STORAGE }) };
+  const system = createSystem(pairs, atlas.resolution);
+
+  return {
+    texels: { buffer: gpu.upload('seamTexels', system.texels) },
+    constraints: { buffer: gpu.upload('seamConstraints', system.constraints) },
+    entries: { buffer: gpu.upload('seamEntries', system.entries) },
+    count: system.count, unknowns: system.unknowns,
+  };
+}
+
+function stitch (gpu: BakeGPU, encoder: GPUCommandEncoder, system: SeamBuffers, image: GPUTexture): void {
+  const { device } = gpu;
+  const { texels, constraints, entries } = system;
+  const program = gpu.shader(seams);
+  const values = { buffer: gpu.buffer('seamValues', system.unknowns * 64, GPUBufferUsage.STORAGE) };
+  const residuals = { buffer: gpu.buffer('seamResiduals', system.count * 16, GPUBufferUsage.STORAGE) };
   const pass = encoder.beginComputePass();
 
   function step (name: string, resources: (GPUBindingResource | undefined)[], count = system.unknowns) {
-    const pipeline = compute(device, module, name);
+    const pipeline = program.compute(name);
     const group = bind(device, pipeline, resources);
 
     return () => dispatch(pass, pipeline, group, Math.ceil(count / 64));
@@ -186,22 +203,27 @@ function stitch (device: GPUDevice, encoder: GPUCommandEncoder, atlas: Atlas, im
   pass.end();
 }
 
-export function filterAtlas (device: GPUDevice, encoder: GPUCommandEncoder, atlas: Atlas, image: GPUTexture, options: Sampling): GPUTexture {
+export function filterAtlas (gpu: BakeGPU, encoder: GPUCommandEncoder, geometry: AtlasBuffers, image: GPUTexture, options: Sampling): GPUTexture {
   if (options.stitchSeams) {
-    stitch(device, encoder, atlas, image);
+    if (geometry.seams === undefined) {
+      geometry.seams = prepareSeams(gpu, geometry.atlas);
+    }
+    if (geometry.seams) {
+      stitch(gpu, encoder, geometry.seams, image);
+    }
   }
   if (!options.fillGutters) {
     return image;
   }
-  const module = device.createShaderModule({ code: gutters });
-  const push = compute(device, module, 'push');
-  const pull = compute(device, module, 'pull');
-  const sampler = device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
+  const { device, sampler } = gpu;
+  const program = gpu.shader(gutters);
+  const push = program.compute('push');
+  const pull = program.compute('pull');
   const levels = [image];
   const pass = encoder.beginComputePass();
 
   for (let size = image.width >> 1; size > 0; size >>= 1) {
-    const lower = texture(device, size);
+    const lower = gpu.texture('gutter' + levels.length, size);
     const group = bind(device, push, [levels[levels.length - 1].createView(), lower.createView()]);
 
     dispatch(pass, push, group, Math.ceil(size / 8), Math.ceil(size / 8));
@@ -212,7 +234,7 @@ export function filterAtlas (device: GPUDevice, encoder: GPUCommandEncoder, atla
     const above = levels[Math.max(0, i - 1)];
 
     if (i === 0) {
-      levels[i] = texture(device, size);
+      levels[i] = gpu.texture('gutter0', size);
     }
     const group = bind(device, pull, [above.createView(), levels[i].createView(), levels[i + 1].createView(), sampler]);
 

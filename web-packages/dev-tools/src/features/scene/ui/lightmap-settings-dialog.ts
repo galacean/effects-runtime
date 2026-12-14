@@ -53,7 +53,8 @@ function matchingQuality (settings: LightmapBakeSettings): LightingQuality | und
 }
 
 export class LightmapSettingsDialog extends EditorDialog {
-  options = presets.Preview;
+  static readonly previewOptions = presets.Preview;
+  options = LightmapSettingsDialog.previewOptions;
 
   get quality (): string {
     return matchingQuality(this.options) ?? 'Custom';

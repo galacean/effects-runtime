@@ -1,13 +1,28 @@
+import type { Camera } from '@galacean/effects';
 import type { Atlas } from './atlas';
 import type { BakeScene } from './scene';
-import { buildBVH } from './bvh';
-import { bind, compute, dispatch, drawSurfaces, target, texture, upload } from './gpu';
+import { BakeGPU, bind, dispatch, drawSurfaces, surfaceVertexLayout } from './gpu';
+import { markVisible } from './visibility';
 import { prepareSky, readSky } from './sky';
 import { filterAtlas } from './filter';
 import { denoise } from './denoise';
 import traceShader from './trace.wgsl?raw';
 import bakeShader from './bake.wgsl?raw';
 import resolveShader from './resolve.wgsl?raw';
+
+const radiosityShader = traceShader + '\n' + bakeShader;
+const blendable = 'float32-blendable' as GPUFeatureName;
+
+enum SampleRegion {
+  All = 0,
+  Visible = 1,
+  Hidden = 2,
+}
+
+interface Preview {
+  camera: Camera,
+  display (pixels: Uint16Array, rays: number, samples: number): void,
+}
 
 export interface Sampling {
   resolution: number,
@@ -19,13 +34,19 @@ export interface Sampling {
   stitchSeams: boolean,
   fillGutters: boolean,
   signal?: AbortSignal,
+  preview?: Preview,
   onBatch (rays: number, samples: number): void,
+}
+
+interface SampleBatch {
+  rays: number,
+  samples: number,
+  perSample: number,
 }
 
 interface PendingBatch {
   done: Promise<void>,
-  rays: number,
-  samples: number,
+  progress?: SampleBatch,
 }
 
 function halton (index: number, base: number): number {
@@ -41,10 +62,11 @@ function halton (index: number, base: number): number {
   return value;
 }
 
-function readPixels (device: GPUDevice, encoder: GPUCommandEncoder, image: GPUTexture): Promise<Uint16Array> {
+function readPixels (gpu: BakeGPU, encoder: GPUCommandEncoder, image: GPUTexture): Promise<Uint16Array> {
+  const { device } = gpu;
   const size = image.width;
   const bytesPerRow = Math.ceil(size * 8 / 256) * 256;
-  const buffer = device.createBuffer({ size: size * bytesPerRow, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+  const buffer = gpu.buffer('readback', size * bytesPerRow, GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST);
 
   encoder.copyTextureToBuffer({ texture: image }, { buffer, bytesPerRow }, [size, size]);
   device.queue.submit([encoder.finish()]);
@@ -70,41 +92,44 @@ function readPixels (device: GPUDevice, encoder: GPUCommandEncoder, image: GPUTe
   });
 }
 
-export async function computeLighting (scene: BakeScene, atlas: Atlas, sampling: Sampling) {
+export async function createBakeGPU (): Promise<BakeGPU> {
   const adapter = await navigator.gpu?.requestAdapter();
 
   if (!adapter) {
     throw new Error('Lightmap baking requires a WebGPU device in a secure browser context.');
   }
-  const blendable = 'float32-blendable' as GPUFeatureName;
   const floatSums = adapter.features.has(blendable);
   const device = await adapter.requestDevice({ requiredFeatures: floatSums ? [blendable] : [] });
 
-  // The device and all of its allocations belong to this bake, including on cancellation.
-  try {
-    // Invalid commands can otherwise make a successful readback return only zeros.
-    device.pushErrorScope('validation');
-    const result = await render(device, scene, atlas, sampling, floatSums);
-    const error = await device.popErrorScope();
-
-    if (error) {
-      throw new Error(error.message);
-    }
-
-    return result;
-  } finally {
-    device.destroy();
-  }
+  return new BakeGPU(device);
 }
 
-async function render (
-  device: GPUDevice, scene: BakeScene, atlas: Atlas, options: Sampling, floatSums: boolean,
-) {
+export async function computeLighting (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, sampling: Sampling) {
+  const { device } = gpu;
+  let error: GPUError | null;
+  let result;
+
+  // Pop the matching scope even when a preview is cancelled between batches.
+  device.pushErrorScope('validation');
+  try {
+    result = await render(gpu, scene, atlas, sampling);
+  } finally {
+    error = await device.popErrorScope();
+  }
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return result;
+}
+
+async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sampling) {
   const { resolution, rays, bounces, cacheSize, cacheSamples, signal } = options;
+  const { device, sampler } = gpu;
+  const floatSums = device.features.has(blendable);
   const images = readSky(scene);
-  const bvh = buildBVH(atlas);
-  const module = device.createShaderModule({ label: 'Radiosity', code: traceShader + '\n' + bakeShader });
-  const resolveModule = device.createShaderModule({ label: 'Resolve', code: resolveShader });
+  const { module } = gpu.shader(radiosityShader);
+  const resolveProgram = gpu.shader(resolveShader);
   const format = floatSums ? 'rgba32float' : 'rgba16float';
   const blend: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one', operation: 'add' };
   const moments = options.denoise && floatSums;
@@ -114,45 +139,52 @@ async function render (
     useCache: Number(bounces > 0), useLights: Number(scene.lights.length > 0),
   };
 
+  // A single sample already covers the entire atlas.
+  const preview = rays > 8 ? options.preview : undefined;
+
   function createRaster (variance: boolean) {
+    const key = JSON.stringify({ ...constants, variance });
+    const cached = gpu.rasterPipelines.get(key);
+
+    if (cached) {
+      return cached;
+    }
     const targets: GPUColorTargetState[] = [{ format, blend: { color: blend, alpha: blend } }];
 
     if (variance) {
       targets.push({ format: 'rg32float', blend: { color: blend, alpha: blend } });
     }
 
-    return device.createRenderPipelineAsync({
+    const pipeline = device.createRenderPipelineAsync({
       layout: 'auto',
-      vertex: {
-        module, entryPoint: 'raster',
-        buffers: [{
-          arrayStride: 32, attributes: [
-            { shaderLocation: 0, offset: 0, format: 'float32x4' },
-            { shaderLocation: 1, offset: 16, format: 'float32x4' },
-          ],
-        }],
-      },
+      vertex: { module, entryPoint: 'raster', buffers: [surfaceVertexLayout] },
       fragment: { module, entryPoint: variance ? 'bakeMoments' : 'bake', constants, targets },
     });
+
+    gpu.rasterPipelines.set(key, pipeline);
+
+    return pipeline;
   }
 
   const raster = createRaster(false);
   const finalRaster = moments ? createRaster(true) : raster;
-  const vertices = upload(device, atlas.vertices, GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE);
-  const indices = upload(device, atlas.indices, GPUBufferUsage.INDEX | GPUBufferUsage.STORAGE);
-  const sampler = device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
-  const cache = texture(device, bounces ? cacheSize : 1);
+  const geometry = gpu.prepareAtlas(atlas);
+  const { vertices, indices } = geometry;
+  const cache = gpu.texture('bounceCache', bounces ? cacheSize : 1, 'rgba16float',
+    GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT);
   const setup = device.createCommandEncoder();
-  const sky = prepareSky(device, setup, sampler, images, !!scene.sky?.source.isRGBD);
+  const sky = prepareSky(gpu, setup, images, !!scene.sky?.source.isRGBD);
+  // The shared layout requires a texture even when full-atlas sampling skips the mask.
+  const cacheView = cache.createView();
+  const visibility = preview ? gpu.target('visibility', resolution, 'r8unorm').createView() : cacheView;
   const resources = [
-    { buffer: upload(device, bvh.nodes) }, { buffer: upload(device, bvh.triangles) }, { buffer: vertices },
-    { buffer: upload(device, atlas.materials) }, { buffer: upload(device, new Float32Array(scene.lights)) },
-    { buffer: upload(device, atlas.emitters) }, { buffer: sky.buffer }, cache.createView(), sky.view, sampler, { buffer: indices },
+    { buffer: geometry.nodes }, { buffer: geometry.triangles }, { buffer: vertices },
+    { buffer: geometry.materials }, { buffer: gpu.upload('lights', new Float32Array(scene.lights)) },
+    { buffer: geometry.emitters }, { buffer: sky.buffer }, cacheView, sky.view, sampler, { buffer: indices }, visibility,
   ];
   const stride = device.limits.minUniformBufferOffsetAlignment;
-  const uniforms = device.createBuffer({
-    size: stride * (bounces + cacheSamples + Math.ceil(rays / 2) + 1), usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-  });
+  const uniforms = gpu.buffer('uniforms', stride * (bounces + cacheSamples + Math.ceil(rays / 2) + 1),
+    GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
   const data = new Float32Array(16);
   const words = new Uint32Array(data.buffer);
   let firstRay = 8;
@@ -162,16 +194,16 @@ async function render (
   words[6] = scene.lights.length / 16;
   words[7] = atlas.emitters.length / 16;
   words[8] = atlas.indexCount / 3;
-  // The vec3 starts at the next 16-byte boundary after the solving flag.
+  // The vec3 starts at the next 16-byte boundary.
   scene.ambientColor.fill(data, 12);
 
   function lightMapper (image: GPUTexture, pipeline: GPURenderPipeline, solving: boolean) {
     const size = image.width;
-    const accum = target(device, size, format);
+    const accum = gpu.target(solving ? 'bounceSum' : 'finalSum', size, format);
     const group = bind(device, pipeline, resources);
-    const moment = !solving && moments ? target(device, size, 'rg32float') : undefined;
-    const variance = moment ? texture(device, size, 'r32float') : undefined;
-    const normalize = compute(device, resolveModule, moment ? 'estimateVariance' : 'normalizeColor');
+    const moment = !solving && moments ? gpu.target('moments', size, 'rg32float') : undefined;
+    const variance = moment ? gpu.texture('variance', size, 'r32float') : undefined;
+    const normalize = resolveProgram.compute(moment ? 'estimateVariance' : 'normalizeColor');
     const output = bind(device, normalize, [accum.createView(), image.createView(), moment?.createView(), variance?.createView()]);
     const views = [accum.createView()];
 
@@ -179,7 +211,7 @@ async function render (
       views.push(moment.createView());
     }
 
-    function update (encoder: GPUCommandEncoder, start: number, count: number, perSample: number): void {
+    function update (encoder: GPUCommandEncoder, start: number, count: number, perSample: number, region = SampleRegion.All): void {
       for (let i = start; i < start + count; i++) {
         data[0] = (halton(i + 1, 2) - 0.5) * (2 / size);
         data[1] = (halton(i + 1, 3) - 0.5) * (2 / size);
@@ -187,6 +219,8 @@ async function render (
         words[4] = firstRay;
         words[5] = perSample;
         words[9] = Number(solving);
+        // One sample covers the entire atlas before the two regions diverge.
+        words[10] = i === 0 ? SampleRegion.All : region;
         device.queue.writeBuffer(uniforms, offset, data);
 
         const colorAttachments: GPURenderPassColorAttachment[] = [];
@@ -207,13 +241,19 @@ async function render (
         offset += stride;
       }
 
-      const resolve = encoder.beginComputePass();
-
-      dispatch(resolve, normalize, output, Math.ceil(size / 8), Math.ceil(size / 8));
-      resolve.end();
+      if (solving) {
+        resolve(encoder);
+      }
     }
 
-    return { update, variance };
+    function resolve (encoder: GPUCommandEncoder): void {
+      const pass = encoder.beginComputePass();
+
+      dispatch(pass, normalize, output, Math.ceil(size / 8), Math.ceil(size / 8));
+      pass.end();
+    }
+
+    return { update, resolve, variance };
   }
 
   const [cachePipeline, finalPipeline] = await Promise.all([raster, finalRaster]);
@@ -222,41 +262,64 @@ async function render (
   if (bounces) {
     const bounce = lightMapper(cache, cachePipeline, true);
 
-    // A new WebGPU texture is zero-filled. Each solve reads the last complete
-    // cache, clears the accumulation and resolves once after all its samples.
+    // The first solve must not gather light left by a previous bake.
+    setup.beginRenderPass({ colorAttachments: [
+      { view: cache.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] },
+    ] }).end();
     for (let i = 0; i < bounces; i++) {
       bounce.update(setup, 0, 1, 8);
     }
     bounce.update(setup, 0, cacheSamples, 8);
   }
+  if (preview) {
+    markVisible(gpu, setup, geometry, preview.camera, visibility);
+  }
   device.queue.submit([setup.finish()]);
 
-  const image = texture(device, resolution);
+  const image = gpu.texture('lightmap', resolution);
   const mapper = lightMapper(image, finalPipeline, false);
   const firstSample = offset;
+  const rayStart = firstRay;
   const frames: number[] = [];
   const pending: PendingBatch[] = [];
+  const deferred: SampleBatch[] = [];
+  let nextPreview = 0;
   let last = 0;
   let average = 0;
   let perFrame = 8;
   let samples = 0;
   let submittedRays = 0;
 
-  while (submittedRays < rays || pending.length > 0) {
-    // Keep at most two batches in flight and report them in GPU completion order.
-    if (pending.length === 2 || submittedRays >= rays) {
-      const batch = pending.shift()!;
+  function submit (encoder: GPUCommandEncoder, progress?: SampleBatch): void {
+    device.queue.submit([encoder.finish()]);
+    pending.push({ done: device.queue.onSubmittedWorkDone(), progress });
+  }
 
-      await batch.done;
-      signal?.throwIfAborted();
-      options.onBatch(batch.rays, batch.samples);
+  async function completeBatch (): Promise<void> {
+    const { done, progress } = pending.shift()!;
 
-      continue;
+    await done;
+    signal?.throwIfAborted();
+    if (progress) {
+      options.onBatch(progress.rays, progress.samples);
+    }
+  }
+
+  async function beginBatch (): Promise<GPUCommandEncoder> {
+    // Keep at most two batches in flight, including the deferred pass.
+    if (pending.length === 2) {
+      await completeBatch();
     }
     if (last) {
       await new Promise(requestAnimationFrame);
     }
     signal?.throwIfAborted();
+
+    return device.createCommandEncoder();
+  }
+
+  while (submittedRays < rays) {
+    const encoder = await beginBatch();
     const now = performance.now();
 
     if (last) {
@@ -274,24 +337,57 @@ async function render (
     const budget = Math.min(perFrame, rays - submittedRays);
     const count = Math.ceil(budget / 8);
     const perSample = Math.max(2, Math.ceil(budget / count));
-    const encoder = device.createCommandEncoder();
 
-    mapper.update(encoder, samples, count, perSample);
-    device.queue.submit([encoder.finish()]);
+    mapper.update(encoder, samples, count, perSample, preview ? SampleRegion.Visible : SampleRegion.All);
     samples += count;
     submittedRays += count * perSample;
-    pending.push({ done: device.queue.onSubmittedWorkDone(), rays: submittedRays, samples });
+    const batch = { rays: submittedRays, samples, perSample };
+
+    if (preview) {
+      deferred.push(batch);
+      if (now >= nextPreview || submittedRays >= rays) {
+        mapper.resolve(encoder);
+        const pixels = await readPixels(gpu, encoder, image);
+
+        signal?.throwIfAborted();
+        preview.display(pixels, submittedRays, samples);
+        nextPreview = performance.now() + 100;
+
+        continue;
+      }
+    }
+    submit(encoder, preview ? undefined : batch);
+  }
+
+  if (deferred.length) {
+    // The visible pass has been read back. Reuse its uniform slots and exact
+    // ray sequence, skipping the first sample that already covers both regions.
+    let start = 1;
+
+    offset = firstSample + stride;
+    firstRay = rayStart + deferred[0].perSample;
+    for (const batch of deferred) {
+      const encoder = await beginBatch();
+
+      mapper.update(encoder, start, batch.samples - start, batch.perSample, SampleRegion.Hidden);
+      start = batch.samples;
+      submit(encoder, batch);
+    }
+  }
+  while (pending.length) {
+    await completeBatch();
   }
 
   signal?.throwIfAborted();
   const finish = device.createCommandEncoder();
   let output = image;
 
+  mapper.resolve(finish);
   if (options.denoise) {
-    output = denoise(device, finish, atlas, vertices, indices, uniforms, firstSample, samples, image, mapper.variance);
+    output = denoise(gpu, finish, geometry, uniforms, firstSample, samples, image, mapper.variance);
   }
-  output = filterAtlas(device, finish, atlas, output, options);
-  const pixels = await readPixels(device, finish, output);
+  output = filterAtlas(gpu, finish, geometry, output, options);
+  const pixels = await readPixels(gpu, finish, output);
 
   signal?.throwIfAborted();
 
