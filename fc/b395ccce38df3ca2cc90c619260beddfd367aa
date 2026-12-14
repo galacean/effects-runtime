@@ -23,6 +23,14 @@ plugin-packages/editor-gizmo/src/3d/rendering/selection-outline.frag.glsl
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     },
+    "s_36c85054d2f9dd": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27415-2e04-7b61-947e-409a14072c16",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
     "s_48f6fa578d3d87": {
       "agent_id": {
         "tool": "antcc",
