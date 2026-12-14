@@ -83,7 +83,7 @@ export function packMeshes (sizes: Size[], names: string[], limit: number, layer
     const height = sizes[index].height + margin * 2;
 
     if (width > limit || height > limit) {
-      throw new Error(`"${names[index]}" needs ${width} × ${height} px including margins. Increase Max Atlas Size or Texel Size.`);
+      throw new Error(`"${names[index]}" needs ${width} × ${height} px including margins. Increase Max Atlas Size or reduce Texel Scale.`);
     }
     sorted.push({ index, width, height });
     largest = Math.max(largest, width, height);
@@ -113,7 +113,7 @@ export function packMeshes (sizes: Size[], names: string[], limit: number, layer
     }
   }
   if (!best) {
-    throw new Error(`The lightmap exceeds the device limit of ${layerLimit} layers. Increase Max Atlas Size or Texel Size.`);
+    throw new Error(`The lightmap exceeds the device limit of ${layerLimit} layers. Increase Max Atlas Size or reduce Texel Scale.`);
   }
 
   return best;

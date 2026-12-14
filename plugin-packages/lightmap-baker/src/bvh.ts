@@ -1,8 +1,13 @@
-import type { Atlas } from './atlas';
-
 const floatEpsilon = 2 ** -24;
 const nodeStride = 16;
 const leafMask = 0xffff0000;
+
+export interface BVHInput {
+  vertices: Float32Array,
+  indices: Uint32Array,
+  materialIndices: Uint32Array,
+  sliceIndices: Uint32Array,
+}
 
 export interface BVH {
   nodes: Uint32Array,
@@ -10,8 +15,7 @@ export interface BVH {
 }
 
 // Each triangle keeps its raster vertex offset and material when partitioned.
-export function buildBVH (atlas: Atlas): BVH {
-  const { vertices, indices, materialIndices } = atlas;
+export function buildBVH ({ vertices, indices, materialIndices, sliceIndices }: BVHInput): BVH {
   const count = materialIndices.length;
   const centers = new Float32Array(count * 6);
   const order = new Uint32Array(count);
@@ -124,7 +128,7 @@ export function buildBVH (atlas: Atlas): BVH {
     }
     triangles[dest + 3] = triangle;
     triangles[dest + 7] = materialIndices[triangle];
-    triangles[dest + 11] = atlas.sliceIndices[triangle];
+    triangles[dest + 11] = sliceIndices[triangle];
   }
 
   return { nodes: nodes.subarray(0, nodeCount * nodeStride), triangles };

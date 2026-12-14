@@ -1,5 +1,6 @@
 import { AssetManager, generateGUID, math } from '@galacean/effects';
 import type { Scene, VFXItem, spec } from '@galacean/effects';
+import { MeshComponent } from '@galacean/effects-plugin-model';
 import { EditorSelection } from '../../../framework/selection/editor-selection';
 import { assetLibrary } from '../../assets/asset-library';
 import type { AssetEntry, AssetModel } from '../../assets/model/asset-types';
@@ -112,6 +113,9 @@ function insertModel (document: SceneDocument, model: PreparedModel, target: Mod
 
   for (const object of objects.values()) {
     serializer.id(object);
+    if (object instanceof MeshComponent) {
+      object.lightmapTexelSize = model.asset.settings.lightmapTexelSize;
+    }
   }
   serializer.modelAssets.set(instance, model.asset.id);
   instance.setParent(parent);

@@ -29,6 +29,7 @@ export interface AssetEntry {
 export interface AssetImage { id: string, kind: 'texture', blob: Blob, thumbnail: Blob }
 export interface ModelImportSettings {
   scale: number,
+  lightmapTexelSize: number,
   fbxCentimeters: boolean,
   animations: boolean,
   lights: boolean,

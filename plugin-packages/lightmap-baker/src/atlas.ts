@@ -2,15 +2,21 @@ import type { Geometry, Material } from '@galacean/effects';
 import { glContext, math, spec, VertexElementType } from '@galacean/effects';
 import type { LightmapUserData, MeshComponent } from '@galacean/effects-plugin-model';
 import type { BakeScene, Receiver } from './scene';
+import type { BVHInput } from './bvh';
+import { nextBakeFrame } from './batches';
 import { lightmapPath } from './scene';
 import type { BakedGeometry, MeshData } from './geometry';
 import { readMesh, writeMesh } from './geometry';
 import { materialGroups, unwrap } from './unwrap';
-import { type Layout, packMeshes } from './packing';
+import { type Layout, packMeshes, type Size } from './packing';
 
 interface DrawRange {
   first: number,
   count: number,
+}
+
+export interface SurfaceRange extends DrawRange {
+  uvScale: math.Vector4Like,
 }
 
 export interface BakedMesh {
@@ -20,32 +26,29 @@ export interface BakedMesh {
 }
 
 export interface AtlasPage {
-  ranges: DrawRange[],
+  ranges: SurfaceRange[],
   firstVertex: number,
   vertexCount: number,
   firstIndex: number,
   indexCount: number,
 }
 
-export interface Atlas {
+export interface Atlas extends BVHInput {
   resolution: number,
-  texelSize: number,
   layout: Layout,
   pages: AtlasPage[],
   sources: MeshSource[],
   meshes: BakedMesh[],
-  vertices: Float32Array,
   chartIds: Float32Array,
-  sliceIndices: Uint32Array,
-  indices: Uint32Array,
   indexCount: number,
-  materialIndices: Uint32Array,
   materials: Float32Array,
   emitters: Float32Array,
 }
 
 interface MeshSource extends Receiver {
   geometry: Geometry,
+  texelSize: number,
+  texelScale: number,
   subMeshes: spec.SubMesh[],
   materialIds: number[],
   path?: string,
@@ -235,7 +238,7 @@ function sameShape (a: math.Matrix4, b: math.Matrix4): boolean {
 
 interface AtlasOptions {
   resolution: number,
-  texelSize: number,
+  texelScale: number,
   layerLimit: number,
   sourceGeometries?: ReadonlyMap<MeshComponent, Geometry>,
   signal?: AbortSignal,
@@ -243,13 +246,13 @@ interface AtlasOptions {
 }
 
 export async function buildAtlas (scene: BakeScene, options: AtlasOptions, previous?: Atlas): Promise<Atlas> {
-  const { resolution, texelSize, layerLimit, sourceGeometries, signal, onUnwrap } = options;
+  const { resolution, layerLimit, sourceGeometries, signal, onUnwrap } = options;
   const sources: MeshSource[] = [];
   const lookup = new Map<Material, number>();
   const materials: number[] = [];
   const paths = new Set<string>();
   const receiverCount = scene.receivers.length;
-  let reuseLayout = previous?.resolution === resolution && previous.texelSize === texelSize
+  let reuseLayout = previous?.resolution === resolution
     && previous.meshes.length === receiverCount && previous.pages.length <= layerLimit;
   let unchanged = previous?.sources.length === receiverCount + scene.occluders.length;
 
@@ -275,14 +278,20 @@ export async function buildAtlas (scene: BakeScene, options: AtlasOptions, previ
       materialIds.push(id);
     }
 
+    const texelSize = component.lightmapTexelSize;
+    const texelScale = options.texelScale * component.lightmapTexelScale;
     const old = previous?.sources[sources.length];
     const sameMesh = old && old.component === component && old.geometry === geometry
+      && old.texelSize === texelSize && old.texelScale === texelScale
       && old.materialIds.length === materialIds.length && sameSubMeshes(old.subMeshes, geometry.subMeshes);
     const sameTransform = sameMesh && sameValues(old.world.elements, world.elements);
     let path: string | undefined;
 
     if (sources.length < receiverCount) {
       path = lightmapPath(scene.owner, component.item);
+      if (!Number.isFinite(texelScale) || texelScale <= 0) {
+        throw new Error('Lightmap Texel Scale must be a positive number for ' + path);
+      }
       if (paths.has(path)) {
         throw new Error('Ambiguous lightmap path "' + path + '". Give sibling meshes unique names.');
       }
@@ -297,7 +306,7 @@ export async function buildAtlas (scene: BakeScene, options: AtlasOptions, previ
       for (const subMesh of geometry.subMeshes) {
         subMeshes.push({ ...subMesh });
       }
-      sources.push({ component, geometry, world: world.clone(), subMeshes, materialIds, path });
+      sources.push({ component, geometry, world: world.clone(), subMeshes, materialIds, path, texelSize, texelScale });
       unchanged = false;
     }
   }
@@ -311,6 +320,15 @@ export async function buildAtlas (scene: BakeScene, options: AtlasOptions, previ
   const inputs = new Map<Geometry, MeshData>();
   const placements: Placement[] = [];
   let count = 0;
+  let sliceStart = performance.now();
+
+  // Reading attributes and remapping the unwrapped vertices both run on the editor thread.
+  async function yieldIfBusy (): Promise<void> {
+    if (performance.now() - sliceStart >= 8) {
+      await nextBakeFrame(signal);
+      sliceStart = performance.now();
+    }
+  }
 
   for (const source of sources) {
     const mesh = inputs.get(source.geometry) ?? readMesh(source.geometry);
@@ -318,6 +336,7 @@ export async function buildAtlas (scene: BakeScene, options: AtlasOptions, previ
     inputs.set(source.geometry, mesh);
     placements.push(createSurface(source, mesh));
     count += mesh.indices.length;
+    await yieldIfBusy();
   }
 
   const tasks = [];
@@ -329,7 +348,7 @@ export async function buildAtlas (scene: BakeScene, options: AtlasOptions, previ
       const { mesh, groups, receiver } = placements[i];
 
       names.push(receiver.path!);
-      tasks.push(unwrap(mesh, groups, receiver.world, texelSize).then(result => {
+      tasks.push(unwrap(mesh, groups, receiver.world, receiver.texelSize).then(result => {
         signal?.throwIfAborted();
         onUnwrap(++completed);
 
@@ -338,7 +357,19 @@ export async function buildAtlas (scene: BakeScene, options: AtlasOptions, previ
     }
   }
   const outputs = await Promise.all(tasks);
-  const layout = reuseLayout ? previous!.layout : packMeshes(outputs, names, resolution, layerLimit);
+  const sizes: Size[] = [];
+
+  sliceStart = performance.now();
+  // Preserve the cached UVs and size hints when only the bake density changes.
+  for (let i = 0; i < outputs.length; i++) {
+    const scale = sources[i].texelScale;
+
+    sizes.push({
+      width: Math.max(1, Math.floor(outputs[i].width * scale)),
+      height: Math.max(1, Math.floor(outputs[i].height * scale)),
+    });
+  }
+  const layout = reuseLayout ? previous!.layout : packMeshes(sizes, names, resolution, layerLimit);
   const meshes: BakedMesh[] = [];
   const buckets: number[][] = [];
   let vertexCount = 0;
@@ -354,6 +385,7 @@ export async function buildAtlas (scene: BakeScene, options: AtlasOptions, previ
     meshes.push({ component: receiver.component, geometry, user });
     buckets[user.sliceIndex].push(i);
     vertexCount += geometry.attributes[VertexElementType.TexCoord1].data.length / 2;
+    await yieldIfBusy();
   }
   const chartIds = reuseLayout ? previous!.chartIds : new Float32Array(vertexCount);
 
@@ -361,7 +393,7 @@ export async function buildAtlas (scene: BakeScene, options: AtlasOptions, previ
     vertexCount += placements[i].points.length;
   }
   const atlas: Atlas = {
-    resolution, texelSize, layout, sources, meshes, pages: [], chartIds,
+    resolution, layout, sources, meshes, pages: [], chartIds,
     vertices: new Float32Array(vertexCount * 8), indices: new Uint32Array(count), indexCount: 0,
     materialIndices: new Uint32Array(count / 3), sliceIndices: new Uint32Array(count / 3),
     materials: materialData, emitters: new Float32Array(),
@@ -375,14 +407,14 @@ export async function buildAtlas (scene: BakeScene, options: AtlasOptions, previ
   for (const bucket of buckets) {
     const firstVertex = baseVertex;
     const firstIndex = first;
-    const ranges: DrawRange[] = [];
+    const ranges: SurfaceRange[] = [];
 
     for (const i of bucket) {
       const surface = placements[i];
 
       writeSurface(atlas, surface, first, baseVertex, materials, emitters, meshes[i]);
       for (const range of surface.ranges) {
-        ranges.push({ first: first + range.first, count: range.count });
+        ranges.push({ first: first + range.first, count: range.count, uvScale: meshes[i].user.uvScale });
       }
       if (!reuseLayout) {
         const ids = outputs[i].chartIds;
@@ -393,6 +425,7 @@ export async function buildAtlas (scene: BakeScene, options: AtlasOptions, previ
       }
       baseVertex += meshes[i].geometry.attributes[VertexElementType.TexCoord1].data.length / 2;
       first += surface.mesh.indices.length;
+      await yieldIfBusy();
     }
     atlas.sliceIndices.fill(atlas.pages.length, firstIndex / 3, first / 3);
     atlas.pages.push({ ranges, firstVertex, firstIndex, vertexCount: baseVertex - firstVertex, indexCount: first - firstIndex });
@@ -404,6 +437,7 @@ export async function buildAtlas (scene: BakeScene, options: AtlasOptions, previ
     writeSurface(atlas, surface, first, baseVertex, materials, emitters);
     baseVertex += surface.points.length;
     first += surface.mesh.indices.length;
+    await yieldIfBusy();
   }
 
   let power = 0;

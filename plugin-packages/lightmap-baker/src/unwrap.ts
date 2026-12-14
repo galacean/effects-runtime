@@ -2,8 +2,6 @@ import type { math, spec } from '@galacean/effects';
 import type { MeshInput, UnwrappedMesh } from './geometry';
 import UnwrapWorker from './unwrap-worker?worker';
 
-export const defaultTexelSize = 0.2;
-
 export interface UnwrapRequest {
   positions: Float32Array,
   normals: Float32Array,
@@ -82,6 +80,9 @@ export function materialGroups (indices: MeshInput['indices'], subMeshes: spec.S
 }
 
 export async function unwrap (mesh: MeshInput, groups: Uint32Array, world: math.Matrix4, texelSize: number): Promise<UnwrappedMesh> {
+  if (!Number.isFinite(texelSize) || texelSize <= 0) {
+    throw new Error('Lightmap Texel Size must be a positive number.');
+  }
   const scale: number[] = [];
   const m = world.elements;
 

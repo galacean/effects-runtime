@@ -2,7 +2,7 @@ import type { VFXItem } from '@galacean/effects';
 import { spec, StaticFlags } from '@galacean/effects';
 import type { LightingBake } from '@galacean/effects-plugin-lightmap-baker';
 import { BakeMode, LightComponent, MeshComponent, SkyboxComponent } from '@galacean/effects-plugin-model';
-import type { SceneSerializer } from '../serialization/scene-serializer';
+import type { SceneDocument } from './scene-document';
 import type { UnbuiltLightingObject } from './scene-types';
 
 function lightInputs (light: LightComponent): string | undefined {
@@ -36,12 +36,16 @@ function lightInputs (light: LightComponent): string | undefined {
   return JSON.stringify(values);
 }
 
-function meshInputs (mesh: MeshComponent, serializer: SceneSerializer): string {
+function meshInputs (mesh: MeshComponent, document: SceneDocument): string {
+  const { serializer } = document;
   const geometry = serializer.lighting?.originals.get(mesh) ?? mesh.geometry;
   const values: (string | number | null | undefined)[] = [
     geometry && serializer.id(geometry), mesh.item.staticFlags & StaticFlags.Lightmap, ...mesh.transform.getWorldMatrix().elements,
   ];
 
+  if (mesh.item.staticFlags & StaticFlags.Lightmap) {
+    values.push(mesh.lightmapTexelSize, document.lightmapTexelScale * mesh.lightmapTexelScale);
+  }
   for (const material of mesh.materials) {
     const base = material.getColor('_BaseColorFactor');
     const emission = material.getColor('_EmissiveFactor');
@@ -54,7 +58,8 @@ function meshInputs (mesh: MeshComponent, serializer: SceneSerializer): string {
   return JSON.stringify(values);
 }
 
-function captureInputs (serializer: SceneSerializer): Map<string, string> {
+function captureInputs (document: SceneDocument): Map<string, string> {
+  const { serializer } = document;
   const inputs = new Map<string, string>();
 
   function visit (item: VFXItem): void {
@@ -73,7 +78,7 @@ function captureInputs (serializer: SceneSerializer): Map<string, string> {
         }
       } else if (component instanceof MeshComponent) {
         if (!component.hide && !component.rootBone && !component.morph && !component.defaultMorphWeights) {
-          inputs.set(serializer.id(component), meshInputs(component, serializer));
+          inputs.set(serializer.id(component), meshInputs(component, document));
         }
       } else if (component instanceof SkyboxComponent && component.environmentTexture) {
         inputs.set(serializer.id(component), JSON.stringify([serializer.id(component.environmentTexture), component.intensity]));
@@ -95,8 +100,8 @@ export class LightingState {
   private revision?: number;
   private changes: UnbuiltLightingObject[] = [];
 
-  constructor (private readonly serializer: SceneSerializer, readonly bake?: LightingBake, changes: UnbuiltLightingObject[] = []) {
-    this.baked = captureInputs(serializer);
+  constructor (private readonly document: SceneDocument, readonly bake?: LightingBake, changes: UnbuiltLightingObject[] = []) {
+    this.baked = captureInputs(document);
     // The saved scene already contains all unchanged inputs. Restore only the differences.
     for (const { id, baked } of changes) {
       if (baked === null) {
@@ -109,7 +114,7 @@ export class LightingState {
 
   unbuiltObjects (revision: number): UnbuiltLightingObject[] {
     if (this.revision !== revision) {
-      const current = captureInputs(this.serializer);
+      const current = captureInputs(this.document);
 
       this.changes = [];
       for (const [id, baked] of this.baked) {

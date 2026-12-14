@@ -1,6 +1,8 @@
 import type { Atlas, AtlasPage } from './atlas';
+import type { BakeRegion } from './batches';
 import type { Size } from './packing';
-import { buildBVH } from './bvh';
+import type { BVH, BVHInput } from './bvh';
+import BVHWorker from './bvh-worker?worker';
 import type { SeamBuffers } from './filter';
 
 export const surfaceVertexLayout: GPUVertexBufferLayout = {
@@ -22,9 +24,48 @@ export interface AtlasBuffers {
   seams?: SeamBuffers | null,
 }
 
+interface BVHResult {
+  input: BVHInput,
+  bvh: BVH,
+}
+
+function prepareBVH (atlas: Atlas, signal?: AbortSignal): Promise<BVH> {
+  signal?.throwIfAborted();
+
+  return new Promise((resolve, reject) => {
+    const worker = new BVHWorker();
+
+    function stop (): void {
+      signal?.removeEventListener('abort', abort);
+      worker.terminate();
+    }
+
+    function abort (): void {
+      stop();
+      reject(signal!.reason);
+    }
+
+    signal?.addEventListener('abort', abort);
+    worker.onmessage = (event: MessageEvent<BVHResult>) => {
+      stop();
+      // Seam stitching needs the same input buffers after the worker has built the tree.
+      Object.assign(atlas, event.data.input);
+      resolve(event.data.bvh);
+    };
+    worker.onerror = event => {
+      stop();
+      reject(new Error(event.message));
+    };
+    const { vertices, indices, materialIndices, sliceIndices } = atlas;
+
+    worker.postMessage({ vertices, indices, materialIndices, sliceIndices },
+      [vertices.buffer, indices.buffer, materialIndices.buffer, sliceIndices.buffer]);
+  });
+}
+
 // Derivatives on small triangles can change when adjacent meshes are merged
 // into one draw. Keep the same mesh and material boundaries for both passes.
-export function drawSurfaces (pass: GPURenderPassEncoder, page: AtlasPage): void {
+export function drawSurfaces (pass: GPURenderPassEncoder, page: AtlasPage | BakeRegion): void {
   for (const { first, count } of page.ranges) {
     pass.drawIndexed(count, 1, first);
   }
@@ -65,9 +106,14 @@ export class BakeGPU {
     this.sampler = device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
   }
 
-  prepareAtlas (atlas: Atlas): AtlasBuffers {
+  // Only a completed upload owns a reusable atlas. A cancelled worker may still own its inputs.
+  get atlas (): Atlas | undefined {
+    return this.geometry?.atlas;
+  }
+
+  async prepareAtlas (atlas: Atlas, signal?: AbortSignal): Promise<AtlasBuffers> {
     if (this.geometry?.atlas !== atlas) {
-      const bvh = buildBVH(atlas);
+      const bvh = await prepareBVH(atlas, signal);
 
       this.geometry = {
         atlas,

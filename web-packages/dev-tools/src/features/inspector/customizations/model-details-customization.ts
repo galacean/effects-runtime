@@ -9,7 +9,9 @@ import { sceneWorkspace } from '../../scene/scene-workspace';
 export class MeshDetailsCustomization implements DetailsCustomization {
   target: MeshComponent;
 
-  getSearchTerms (): string[] { return ['Geometry', 'Root Bone', 'Hide Geometry', 'Hit Behavior', 'Morph Weight', 'Render Order']; }
+  getSearchTerms (): string[] {
+    return ['Geometry', 'Root Bone', 'Hide Geometry', 'Lightmap Texel Scale', 'Hit Behavior', 'Morph Weight', 'Render Order'];
+  }
 
   build (group: PropertyGroup): void {
     const component = this.target;
@@ -18,6 +20,10 @@ export class MeshDetailsCustomization implements DetailsCustomization {
       group.reference('Geometry', propertyBinding(component, 'geometry'), 'Geometry', true);
       if (component.rootBone) { group.reference('Root Bone', propertyBinding(component, 'rootBone'), 'VFXItem', true); }
       group.boolean('Hide Geometry', { read: () => component.hide === true, write: hidden => { component.hide = hidden; } });
+      if (!component.rootBone && !component.morph && !component.defaultMorphWeights) {
+        group.number('Lightmap Texel Scale', propertyBinding(component, 'lightmapTexelScale'), { min: 0.01, step: 0.0001, precision: 4 },
+          { tooltip: 'Multiply the scene texel scale for this mesh only. Higher values add detail when baking.' });
+      }
 
       const behavior = spec.InteractBehavior;
       const behaviors: (number | undefined)[] = [undefined, behavior.NONE, behavior.NOTIFY, behavior.RESUME_PLAYER, behavior.REMOVE, behavior.PAUSE];

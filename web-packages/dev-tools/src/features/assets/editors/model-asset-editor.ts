@@ -133,6 +133,7 @@ export class ModelAssetEditor extends EditorWindow {
 
     source.readOnly('Source File', () => entry.sourceName!);
     source.readOnly('Uniform Scale', () => String(settings.scale));
+    source.readOnly('Lightmap Texel Size', () => String(settings.lightmapTexelSize));
     if (/\.fbx$/i.test(entry.sourceName!)) {
       source.readOnly('FBX in Centimeters', () => settings.fbxCentimeters ? 'Yes' : 'No');
     }

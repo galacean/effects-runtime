@@ -8,7 +8,7 @@ import { EditorSelection } from '../../../framework/selection/editor-selection';
 import type { ObjectState } from '../serialization/scene-serializer';
 import { writeLighting } from '../serialization/scene-lighting';
 import { SceneSerializer } from '../serialization/scene-serializer';
-import { jsonData, sameData } from '../serialization/scene-values';
+import { applyDataChanges, type DataChange, diffData, jsonData, sameData } from '../serialization/scene-values';
 import { getEditorRotation } from '../operations/editor-transform';
 import { LightingState } from './lighting-state';
 import type { SceneEditorData, SequenceEditorData } from './scene-types';
@@ -109,7 +109,7 @@ export class SceneDocument {
     this.serializer.stabilizeRenderOrder(this.scene);
     this.refreshRenderSettings();
     if (this.scene.miscs.some(entry => String(entry.dataType) === 'LightmapGIData')) {
-      this.lightingState = new LightingState(this.serializer, undefined, this.editor.unbuiltLighting);
+      this.lightingState = new LightingState(this, undefined, this.editor.unbuiltLighting);
       delete this.editor.unbuiltLighting;
     }
     if (this.scene.renderSettings?.postProcessingEnabled === undefined && this.postProcessVolumes.length) {
@@ -132,6 +132,11 @@ export class SceneDocument {
   get revision (): number { return this.version; }
   get editingContent (): boolean { return !!this.transaction?.before || !!this.transaction?.contentChanged; }
   get hasBakedLighting (): boolean { return !!this.lightingState; }
+
+  get lightmapTexelScale (): number {
+    return this.editor.lightmapTexelScale ?? 1;
+  }
+
   get unbuiltLightingCount (): number {
     const state = this.lightingState;
 
@@ -258,9 +263,26 @@ export class SceneDocument {
     this.serializer.lighting = lighting?.apply();
   }
 
+  setLightmapTexelScale (value: number): void {
+    if (value === this.lightmapTexelScale) {
+      return;
+    }
+    const previous = this.editor.lightmapTexelScale;
+
+    this.applyContentMutation('Set lightmap texel scale', {
+      redo: () => {
+        this.editor.lightmapTexelScale = value;
+      },
+      undo: () => {
+        this.editor.lightmapTexelScale = previous;
+      },
+    });
+    this.commit(true);
+  }
+
   applyLighting (bake: LightingBake): void {
     const previous = this.lightingState;
-    const state = new LightingState(this.serializer, bake);
+    const state = new LightingState(this, bake);
     const apply = (next?: LightingState) => {
       this.lightingState = next;
       this.displayLighting();
@@ -646,9 +668,9 @@ export class SceneDocument {
     if (!transaction || this.restoring || !force && this.scopes.size) {
       return;
     }
-    const after = transaction.before ? this.captureSnapshot() : undefined;
+    const edits = transaction.before && diffData(transaction.before, this.captureSnapshot());
     const states = this.readEditorStates();
-    const contentChanged = transaction.contentChanged || !!transaction.before && !sameData(transaction.before, after);
+    const contentChanged = transaction.contentChanged || !!edits;
     const editorChanged = this.statesChanged(transaction.states, states);
 
     this.transaction = undefined; this.scopes.clear(); this.runtimeEdits.clear(); this.sequenceStates.clear();
@@ -660,29 +682,14 @@ export class SceneDocument {
     }
     const version = this.version;
     const mutations = contentChanged ? Array.from(transaction.mutations.values()) : [];
-    const beforeSnapshot = contentChanged ? transaction.before : undefined;
-    const afterSnapshot = contentChanged ? after : undefined;
     const beforeStates = transaction.states;
     const beforeVersion = transaction.version;
 
-    // Restore copies the scene, so both history snapshots can share unchanged binary resources.
-    if (beforeSnapshot && afterSnapshot) {
-      const before = beforeSnapshot.scene;
-      const after = afterSnapshot.scene;
-
-      if (sameData(before.geometries, after.geometries)) {
-        after.geometries = before.geometries;
-      }
-      if (after.bins && sameData(before.bins, after.bins)) {
-        after.bins = before.bins;
-      }
-    }
-
     this.history.push({ label: contentChanged ? transaction.label : transaction.editorLabel ?? transaction.label,
-      bytes: historyBytes([beforeSnapshot, afterSnapshot, Array.from(beforeStates.values()), Array.from(states.values())]) + mutations.reduce((total, mutation) => total + (mutation.bytes ?? 0), 0),
+      bytes: historyBytes([edits, Array.from(beforeStates.values()), Array.from(states.values())]) + mutations.reduce((total, mutation) => total + (mutation.bytes ?? 0), 0),
       valid: () => !this.disposed && !this.composition.isDestroyed && mutations.every(mutation => !mutation.valid || mutation.valid()),
-      undo: () => { this.restore(beforeSnapshot, mutations, false, beforeStates); this.version = beforeVersion; },
-      redo: () => { this.restore(afterSnapshot, mutations, true, states); this.version = version; },
+      undo: () => { this.restore(edits, mutations, false, beforeStates); this.version = beforeVersion; },
+      redo: () => { this.restore(edits, mutations, true, states); this.version = version; },
     });
     this.notifyChanged();
   }
@@ -801,7 +808,7 @@ export class SceneDocument {
     return this.selectionObjects.get(key)?.deref();
   }
 
-  private restore (snapshot: Snapshot | undefined, mutations: Mutation[], redo: boolean, states: EditorStates): void {
+  private restore (snapshot: Snapshot | DataChange[] | undefined, mutations: Mutation[], redo: boolean, states: EditorStates): void {
     this.restoring = true; this.replay++;
     const current = snapshot ? this.captureSnapshot() : undefined;
     const previousStates = this.readEditorStates();
@@ -809,7 +816,9 @@ export class SceneDocument {
 
     try {
       EditorSelection.batch(() => {
-        if (snapshot) {
+        if (Array.isArray(snapshot)) {
+          applyDataChanges(this, snapshot, redo);
+        } else if (snapshot) {
           this.scene = jsonData(snapshot.scene);
           this.editor = jsonData(snapshot.editor);
         }

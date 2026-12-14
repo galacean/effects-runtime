@@ -18,6 +18,12 @@ export interface LightmapBinding {
 
 @effectsClass(spec.DataType.MeshComponent)
 export class MeshComponent extends RendererComponent {
+  static readonly defaultLightmapTexelSize = 0.2;
+
+  /** World units per texel used when unwrapping this model. */
+  lightmapTexelSize = MeshComponent.defaultLightmapTexelSize;
+  /** Per-instance density multiplier applied when packing the lightmap. */
+  lightmapTexelScale = 1;
   rootBone?: VFXItem;
   hide?: boolean;
   defaultMorphWeights?: number[];

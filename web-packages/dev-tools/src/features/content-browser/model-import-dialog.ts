@@ -49,6 +49,8 @@ export async function showModelImport (dialog: EditorDialog, source: Control, mo
     const options = sheet.section('options', 'Import Settings');
 
     options.number('Uniform Scale', propertyBinding(settings, 'scale'), { min: 0.0001, step: 0.01, precision: 4 });
+    options.number('Lightmap Texel Size', propertyBinding(settings, 'lightmapTexelSize'), { min: 0.001, max: 100, step: 0.001, precision: 3 },
+      { tooltip: 'World units per texel when generating lightmap UVs. Smaller values give the model more detail.' });
     if (models.some(file => /\.fbx$/i.test(file.name))) {
       options.boolean('FBX in Centimeters', propertyBinding(settings, 'fbxCentimeters'), { tooltip: 'Convert FBX centimeters to meters before applying the uniform scale.' });
     }
@@ -66,6 +68,6 @@ export async function showModelImport (dialog: EditorDialog, source: Control, mo
   }, [
     { label: 'Cancel', action: () => dialog.close() },
     { label: replacement ? 'Reimport' : models.length > 1 ? 'Import All' : 'Import', primary: true,
-      enabled: () => settings.scale > 0 && project === assetLibrary.projectId, action: run },
+      enabled: () => settings.scale > 0 && settings.lightmapTexelSize > 0 && project === assetLibrary.projectId, action: run },
   ], 472);
 }

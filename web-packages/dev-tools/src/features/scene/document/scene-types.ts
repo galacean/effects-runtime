@@ -27,6 +27,7 @@ export interface SceneEditorData {
   sequences?: Record<string, SequenceEditorData>,
   hierarchy?: SceneHierarchyData,
   rulerGuides?: RulerGuides,
+  lightmapTexelScale?: number,
   unbuiltLighting?: UnbuiltLightingObject[],
 }
 export interface SceneMetadata { id: string, name: string, updatedAt: number, parentId?: string, projectId?: string }

@@ -1,12 +1,18 @@
 import { getStandardJSON, math, spec, Transform } from '@galacean/effects';
-import { LoaderImpl } from '@galacean/effects-plugin-model';
+import { LoaderImpl, MeshComponent } from '@galacean/effects-plugin-model';
 import type { GLTFResources, GLTFTools } from '@vvfx/resource-detection';
 import { blobDataURL } from '../../../platform/browser-files/blob-data-url';
 import { jsonData } from '../../scene/serialization/scene-values';
 import type { ModelData, ModelImportSettings } from '../model/asset-types';
 import { ModelFiles } from './model-files';
 
-export const defaultModelSettings: ModelImportSettings = { scale: 1, fbxCentimeters: true, animations: true, lights: false };
+export const defaultModelSettings: ModelImportSettings = {
+  scale: 1,
+  lightmapTexelSize: MeshComponent.defaultLightmapTexelSize,
+  fbxCentimeters: true,
+  animations: true,
+  lights: false,
+};
 
 interface ExternalResource {
   uri?: string,
@@ -59,7 +65,7 @@ async function readModel (source: File | URL, files: ModelFiles, tools: typeof G
   return tools.loadGLTF(new Uint8Array(await source.arrayBuffer()));
 }
 
-async function prepareLightmaps (scene: spec.JSONScene, transforms: Map<string, Transform>): Promise<void> {
+async function prepareLightmaps (scene: spec.JSONScene, transforms: Map<string, Transform>, texelSize: number): Promise<void> {
   const { prepareLightmapUVs } = await import('@galacean/effects-plugin-lightmap-baker');
   const geometries = new Map<string, spec.GeometryData>();
   const jobs: Promise<void>[] = [];
@@ -73,7 +79,7 @@ async function prepareLightmaps (scene: spec.JSONScene, transforms: Map<string, 
       const geometry = geometries.get(mesh.geometry.id)!;
 
       if (!mesh.rootBone && !mesh.morph) {
-        jobs.push(prepareLightmapUVs(geometry, transforms.get(mesh.item.id)!.getWorldMatrix()));
+        jobs.push(prepareLightmapUVs(geometry, transforms.get(mesh.item.id)!.getWorldMatrix(), texelSize));
       }
     }
   }
@@ -81,7 +87,7 @@ async function prepareLightmaps (scene: spec.JSONScene, transforms: Map<string, 
   await Promise.allSettled(jobs);
 }
 
-function modelBounds (scene: spec.JSONScene, resources: GLTFResources): ModelData['bounds'] {
+function modelBounds (scene: spec.JSONScene, resources: GLTFResources, texelSize: number): ModelData['bounds'] {
   const bounds = new math.Box3();
   const boxes = new Map<string, math.Box3>();
   const transforms = new Map<string, Transform>();
@@ -111,7 +117,7 @@ function modelBounds (scene: spec.JSONScene, resources: GLTFResources): ModelDat
   }
 
   if (navigator.gpu) {
-    void prepareLightmaps(scene, transforms);
+    void prepareLightmaps(scene, transforms, texelSize);
   }
 
   return { min: bounds.min.toArray(), max: bounds.max.toArray() };
@@ -210,7 +216,7 @@ export async function importModel (name: string, source: File | URL, files: Mode
     item.endBehavior = spec.EndBehavior.freeze;
   }
   composition.name = name;
-  const bounds = modelBounds(scene, resources);
+  const bounds = modelBounds(scene, resources, settings.lightmapTexelSize);
 
   return { scene: jsonData(scene), bounds, settings };
 }

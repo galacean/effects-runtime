@@ -1,7 +1,7 @@
 import type { EffectsObject, Engine, Texture } from '@galacean/effects';
 import { generateGUID } from '@galacean/effects';
 import { createEmptyScene } from '../scene/factories/scene-template';
-import { importModel } from './importers/model-importer';
+import { defaultModelSettings, importModel } from './importers/model-importer';
 import type { ModelFiles } from './importers/model-files';
 import { createImageThumbnail, decodeImage } from './importers/image-importer';
 import type { AssetBrowserPreferences, AssetEntry, AssetModel, AssetObject, AssetPayload, ModelImportSettings, ObjectAssetKind } from './model/asset-types';
@@ -226,6 +226,7 @@ export class AssetLibrary {
     if (payload?.kind !== 'model') {
       throw new Error('The model asset is missing: ' + entry.name);
     }
+    payload.settings.lightmapTexelSize ??= defaultModelSettings.lightmapTexelSize;
 
     return payload;
   }

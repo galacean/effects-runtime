@@ -8,7 +8,7 @@ import { bakeLighting } from '@galacean/effects-plugin-lightmap-baker';
 const controller = new AbortController();
 const bake = await bakeLighting(composition, {
   resolution: 2048,
-  texelSize: 0.2,
+  texelScale: 1,
   rays: 64,
   bounces: 3,
   signal: controller.signal,
@@ -18,7 +18,7 @@ const bake = await bakeLighting(composition, {
 const lighting = bake.apply();
 ```
 
-传入已加载的 `Composition`。烘焙器直接读取当前场景的变换、顶点缓冲区、材质、灯光和环境纹理。烘焙完成后调用 `bake.apply()` 才会替换网格几何并绑定光照。可以直接丢弃未应用的结果，或用 `controller.abort()` 在采样批次之间取消。撤销、替换结果或关闭场景时调用 `lighting.dispose()`，恢复原始几何体和光照并释放本次生成的资源。
+传入已加载的 `Composition`。烘焙器直接读取当前场景的变换、顶点缓冲区、材质、灯光和环境纹理。烘焙完成后调用 `bake.apply()` 才会替换网格几何并绑定光照。可以直接丢弃未应用的结果。调用 `controller.abort()` 会终止正在构建 BVH 的 Worker，或在当前 GPU 批次完成后停止采样。撤销、替换结果或关闭场景时调用 `lighting.dispose()`，恢复原始几何体和光照并释放本次生成的资源。
 
 再次烘焙时，可以传入 `sourceGeometries: lighting.originals`，在保留当前画面的同时使用原始网格和已有的 UV2 缓存。新结果就绪后，先调用 `lighting.dispose()`，再应用新结果。
 
@@ -26,12 +26,26 @@ const lighting = bake.apply();
 
 传入 `onPreview(bake)` 可接收过滤前的中间结果。回调中的 `status.done` 为 `false`，采样数和射线数表示优先区域的进度。图集布局和挂载节点相同时，`lighting.update(bake)` 会原地更新纹理并返回 `true`。等待 `baker.bake()` 返回即可取得完整结果。一次采样就能完成的任务会直接返回完整结果。
 
+## DevTools 光照贴图密度
+
+| 位置 | 参数 | 默认值 | 作用 |
+| --- | --- | --- | --- |
+| 模型导入 | `Lightmap Texel Size` | 0.2 | 展开 UV2 时每个纹素对应的世界单位数，越小越精细 |
+| Lightmap Settings | `Texel Scale` | 1 | 调整整个场景的纹素密度，越大越精细 |
+| Mesh 组件 | `Lightmap Texel Scale` | 1 | 只调整当前网格实例的纹素密度 |
+
+烘焙时，网格在图集中的宽和高分别乘以全局倍率和组件倍率的乘积，再加上固定留白。例如全局倍率为 1.5、组件倍率为 2，网格的宽和高各为原来的 3 倍，纹素数约为原来的 9 倍。倍率不参与 UV2 的缓存键。
+
+两个倍率随场景保存，切换 `Lighting Quality` 时保持不变。已有场景无需重新导入，没有导入尺寸的网格按 0.2 展开。重新导入模型后，新放置的实例使用新的导入尺寸，已放置的实例保留原有设置。
+
+直接调用烘焙器时，从 `MeshComponent.lightmapTexelSize` 读取导入尺寸，从 `MeshComponent.lightmapTexelScale` 读取实例倍率。全局倍率由 `BakeOptions.texelScale` 指定。
+
 ## DevTools 光照预览
 
 在 `Build → Lighting Data` 中切换显示模式。
 
 - `Baked` 默认显示场景已保存或手动应用的烘焙结果。
-- `Preview` 每页最大边长 512 像素，每个纹素对应 0.2 个世界单位，目标为 32 条射线和 2 次反弹。暂停播放时，场景内容编辑、撤销或重做结束 500 毫秒后自动更新。预览期间可以继续编辑，新修改会取消正在计算的预览。工具栏显示预览状态，悬停可查看不可用的原因。
+- `Preview` 沿用场景和网格的纹素密度设置，每页最大边长 512 像素，目标为 32 条射线和 2 次反弹。暂停播放时，场景内容编辑、撤销或重做结束 500 毫秒后自动更新。预览期间可以继续编辑，新修改会取消正在计算的预览。工具栏显示预览状态，悬停可查看不可用的原因。
 
 预览先为整张图集采样一次，再优先细化视口内未被遮挡的纹素，最后补齐其余区域并处理接缝和边缘。每次预览按采样开始时的相机计算一次可见范围。移动视口不会触发重烘焙，也不会改变本轮的优先顺序。
 
@@ -58,7 +72,7 @@ const lighting = bake.apply();
 | 选项 | 默认值 | 说明 |
 | --- | --- | --- |
 | `resolution` | 2048 | 每页图集的最大边长，16 至 4096 |
-| `texelSize` | 0.2 | 每个纹素对应的世界单位数。数值越小，细节越多 |
+| `texelScale` | 1 | 全局纹素密度倍率 |
 | `rays` | 512 | 每个纹素的目标射线数，1 至 1024 |
 | `bounces` | 16 | 漫反射缓存迭代次数，0 至 64。设为 0 关闭缓存 |
 | `cacheSize` | 256 | 每页反弹缓存的最大宽度，8 至 2048，高度保持图集比例 |
@@ -67,7 +81,11 @@ const lighting = bake.apply();
 | `stitchSeams` | true | 对法线连续的接缝执行 64 轮阻尼 Jacobi 迭代 |
 | `fillGutters` | true | 用覆盖率金字塔逐级填充 UV 岛外的空白 |
 
-烘焙使用原生 WebGPU。按三角形中心分布最长轴的中点划分 BVH，最近交点用于反弹，阴影射线找到遮挡后立即返回。所有页共享 BVH。反弹命中三角形时读取对应层的上一轮缓存，整轮完成后交换两套缓存。正式烘焙逐页复用累积、降噪和回读资源。渐进预览同时累积各页的可见区域。每帧会根据最近的帧耗时调整工作量，每个样本投射 2 到 8 条射线。`status.samples` 与 `status.bakedRays` 分别报告实际样本和射线数。为完成整个样本，实际射线数可能略高于目标。
+Web Worker 按三角形中心分布最长轴的中点划分 BVH，所有页共享同一棵树。WebGPU 采样时，最近交点用于反弹，阴影射线找到遮挡后立即返回。反弹命中三角形时读取对应层的上一轮缓存，整轮完成后交换两套缓存。正式烘焙逐页复用累积、降噪和回读资源。渐进预览同时累积各页的可见区域。
+
+间接光缓存和最终采样按最多 128 × 128 像素的区域划分工作量。烘焙器以编辑器 30 FPS 为目标，根据浏览器的实际帧间隔调整每帧的射线预算，并根据 GPU 完成一批工作的耗时调整每批区域数。同一帧内的多个批次共享预算。上一批完成后，有余量就继续提交，耗尽射线预算或达到帧时长上限时等到下一帧。每个样本投射 2 到 8 条射线。为完成整个样本，实际射线数可能略高于目标。
+
+`onProgress` 依次报告 `preparing`、`building-bvh`、`indirect`、`baking` 和 `finished`。复用 BVH 或关闭反弹时会跳过相应阶段。`status.progress` 按间接光缓存和最终采样的预计射线工作量加权。`status.samples` 与 `status.bakedRays` 只统计最终采样，间接光阶段这两项为 0。
 
 启用降噪会增加显存开销。设备支持 `float32-blendable` 时，以 32 位浮点精度累积，并在降噪时估计亮度方差。其他设备使用带权半浮点累积，降噪时按亮度估计噪声。
 

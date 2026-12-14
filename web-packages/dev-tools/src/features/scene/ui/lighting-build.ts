@@ -1,5 +1,5 @@
 import { loadBlob, type Engine, type spec } from '@galacean/effects';
-import type { BakeStatus, LightingBake, LightmapBaker } from '@galacean/effects-plugin-lightmap-baker';
+import type { BakeOptions, BakeStatus, LightingBake, LightmapBaker } from '@galacean/effects-plugin-lightmap-baker';
 import type { Label } from '@galacean/effects-plugin-gui';
 import { Button, Control, MouseFilter, PanelContainer, ProgressBar, VerticalAlignment } from '@galacean/effects-plugin-gui';
 import { editorCommands } from '../../../framework/commands/editor-commands';
@@ -30,6 +30,13 @@ interface LightingPreview {
   scheduledAt?: number,
   controller?: AbortController,
   error?: string,
+}
+
+function sceneBakeOptions (document: SceneDocument): BakeOptions {
+  return {
+    texelScale: document.lightmapTexelScale,
+    sourceGeometries: document.serializer.lighting?.originals,
+  };
 }
 
 function atlasLabel (status: BakeStatus): string {
@@ -181,7 +188,7 @@ export class LightingBuild extends PanelContainer {
       }
       preview.baker ??= new LightmapBaker();
       const result = await preview.baker.bake(document.composition, {
-        ...LightmapSettingsDialog.previewOptions, sourceGeometries: document.serializer.lighting?.originals, signal,
+        ...LightmapSettingsDialog.previewOptions, ...sceneBakeOptions(document), signal,
         onPreview: display,
       });
 
@@ -218,7 +225,7 @@ export class LightingBuild extends PanelContainer {
     try {
       const { bakeLighting, BakePhase } = await import('@galacean/effects-plugin-lightmap-baker');
       const result = await bakeLighting(document.composition, {
-        ...options, sourceGeometries: document.serializer.lighting?.originals, signal,
+        ...options, ...sceneBakeOptions(document), signal,
         onProgress: status => {
           if (signal.aborted) {
             return;
@@ -228,9 +235,16 @@ export class LightingBuild extends PanelContainer {
 
             return;
           }
+          if (status.phase === BakePhase.BuildingBVH) {
+            this.detail.text = `Building BVH…  ·  ${atlasLabel(status)}`;
+
+            return;
+          }
+          const stage = status.phase === BakePhase.Indirect ? 'Indirect lighting' : `${status.bakedRays} / ${status.targetRays} rays`;
+
           this.progress.ratio = status.progress;
           this.detail.text = status.progress === 1 ? 'Finishing lightmap…'
-            : `${Math.floor(status.progress * 100)}%  ·  ${status.bakedRays} / ${status.targetRays} rays  ·  ${atlasLabel(status)}`;
+            : `${Math.floor(status.progress * 100)}%  ·  ${stage}  ·  ${atlasLabel(status)}`;
         },
       });
 

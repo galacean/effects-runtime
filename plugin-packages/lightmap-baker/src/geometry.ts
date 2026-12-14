@@ -1,7 +1,8 @@
 import type { Geometry, GeometryProps, IndexData, math, spec, VertexBuffer } from '@galacean/effects';
 import { createTypedArray, getBytesPerElement, getGeometryProps, glContext, VertexElementType } from '@galacean/effects';
+import { MeshComponent } from '@galacean/effects-plugin-model';
 import type { Size } from './packing';
-import { defaultTexelSize, materialGroups, unwrap } from './unwrap';
+import { materialGroups, unwrap } from './unwrap';
 
 export interface MeshData extends MeshInput {
   source: Geometry,
@@ -67,7 +68,7 @@ function readFloat3 (source: Geometry, kind: VertexElementType): Float32Array {
 }
 
 /** Prime the same unwrap cache used by a later scene bake, before the model is instantiated. */
-export async function prepareLightmapUVs (data: spec.GeometryData, world: math.Matrix4): Promise<void> {
+export async function prepareLightmapUVs (data: spec.GeometryData, world: math.Matrix4, texelSize = MeshComponent.defaultLightmapTexelSize): Promise<void> {
   const props = getGeometryProps(data);
   const position = props?.attributes[VertexElementType.Position];
   const normal = props?.attributes[VertexElementType.Normal];
@@ -79,7 +80,7 @@ export async function prepareLightmapUVs (data: spec.GeometryData, world: math.M
   const indices = props.indices?.data ?? sequentialIndices(position.data.length / 3);
   const groups = materialGroups(indices, data.subMeshes, !!props.indices);
 
-  await unwrap({ positions: position.data, normals: normal.data, indices }, groups, world, defaultTexelSize);
+  await unwrap({ positions: position.data, normals: normal.data, indices }, groups, world, texelSize);
 }
 
 function sequentialIndices (count: number): Uint32Array {
