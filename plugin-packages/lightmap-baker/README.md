@@ -1,0 +1,54 @@
+# @galacean/effects-plugin-lightmap-baker
+
+在支持 WebGPU 的浏览器中烘焙 Effects 场景的静态漫反射光照。使用 HTTPS 或 localhost，在需要烘焙时加载插件。播放导出的场景只需要 Effects 和 model 插件。
+
+```ts
+import { bakeLighting } from '@galacean/effects-plugin-lightmap-baker';
+
+const controller = new AbortController();
+const bake = await bakeLighting(composition, {
+  resolution: 512,
+  rays: 64,
+  bounces: 3,
+  signal: controller.signal,
+  onProgress: ({ phase, progress }) => console.log(phase, progress),
+});
+
+const lighting = bake.apply();
+```
+
+传入已加载的 `Composition`。烘焙器直接读取当前场景的变换、顶点缓冲区、材质、灯光和环境纹理。烘焙完成后调用 `bake.apply()` 才会替换网格几何并绑定光照。可以直接丢弃未应用的结果，或用 `controller.abort()` 在采样批次之间取消。撤销、替换结果或关闭场景时调用 `lighting.dispose()`，恢复原始几何体和光照并释放本次生成的资源。
+
+## 场景约定
+
+- 首次应用烘焙结果时在主合成根上创建 `LightmapGI`。存在一个启用的组件时复用它，网格路径以该组件为起点。一次生成一张图集，不支持多个或预合成内部启用的 `LightmapGI`。
+- 接收网格需要三角形、Float32 的 `POSITION` 和 `NORMAL`，以及可唯一定位的节点名称。设置 `StaticFlags.Lightmap` 的网格接收烘焙。未填写静态标记时默认接收。未勾选的网格仍可遮挡和发光。隐藏、蒙皮和形变网格会跳过。
+- 按世界空间面积分配图集。展开时按相邻面的法线和材质分组，投影并检查拉伸与重叠，按统一密度打包。每个 UV 岛留 3 像素间距，写入 Float32 前后都会校验。跨岛顶点连同原属性一起拆分，生成 `TEXCOORD1`。
+- 每个接收网格独立展开 UV2。共用同一份原始几何体的多个实例各自取得图集区域，原始顶点缓冲区保持不变。
+- 方向光、点光和聚光灯遵循 `lightBakeMode`。未指定时与运行时一样采用 `Dynamic`，直射留到播放时计算，烘焙只记录间接光。选择 `Static` 会连同带阴影的直射一起烘焙。`Disabled` 和跟随相机的灯光不参与。
+- 自发光三角形按面积、亮度和发光面数采样。天空盒使用内存中可读取的立方体贴图首级，支持 RGBD 与 sRGB。环境光常量不参与烘焙。材质使用基础色、金属度和自发光系数，不读取材质纹理。
+
+## 采样与后处理
+
+| 选项 | 默认值 | 说明 |
+| --- | --- | --- |
+| `resolution` | 1024 | 正方形图集边长，16 至 4096。尺寸不足以放下 UV 岛时需要提高分辨率 |
+| `rays` | 512 | 每个纹素的目标射线数，1 至 1024 |
+| `bounces` | 16 | 漫反射缓存迭代次数，0 至 64。设为 0 关闭缓存 |
+| `cacheSize` | 256 | 反弹缓存边长，8 至 2048 |
+| `cacheSamples` | 32 | 迭代结束后的缓存累积样本数，1 至 256 |
+| `denoise` | false | 使用世界位置、法线、UV 岛和亮度方差进行四轮降噪 |
+| `stitchSeams` | true | 对法线连续的接缝执行 64 轮阻尼 Jacobi 迭代 |
+| `fillGutters` | true | 用覆盖率金字塔逐级填充 UV 岛外的空白 |
+
+烘焙使用原生 WebGPU。按三角形中心分布最长轴的中点划分 BVH，最近交点用于反弹，阴影射线找到遮挡后立即返回。每次缓存迭代使用上轮完整结果，最终图集在固定缓存上继续低差异采样。每帧会根据最近的帧耗时调整工作量，每个样本投射 2 到 8 条射线。`status.samples` 与 `status.bakedRays` 分别报告实际样本和射线数。为完成整个样本，实际射线数可能略高于目标。
+
+启用降噪会增加显存开销。设备支持 `float32-blendable` 时，以 32 位浮点精度累积，并在降噪时估计亮度方差。其他设备使用带权半浮点累积，降噪时按亮度估计噪声。
+
+## 输出
+
+`bake.pixels` 保存线性 RGB16F 辐照度，`bake.meshes` 保存对应网格和展开后的几何数据。DevTools 将应用记为一次可撤销的编辑。保存或导出时才把 UV2、`LightmapGIData`、`Texture2DArray` 和半浮点纹理写入场景，图集以 data URL 存入 `bins`。
+
+实现依据为 three.js 的 `examples/webgpu_lightmap_baking.html` 和该示例使用的 three-mesh-bvh 0.9.18。移植来源及许可见 [NOTICE](./NOTICE)。构建和烘焙均无需安装这两个包。
+
+在仓库根目录执行 `pnpm --filter @galacean/effects-plugin-lightmap-baker... build` 可构建插件及工作区依赖。

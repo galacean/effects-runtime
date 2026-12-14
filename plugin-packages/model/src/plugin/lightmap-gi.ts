@@ -47,72 +47,68 @@ function findRelativeItem (from: VFXItem, path: string): VFXItem | undefined {
 export class LightmapGI extends Component {
   specularIntensity = 0;
   private _lightData: LightmapGIData | null = null;
-  private readonly assignedBindings = new Set<LightmapBinding>();
+  private assignedBindings?: Set<LightmapBinding>;
 
   get lightData (): LightmapGIData | null {
     return this._lightData;
   }
 
   set lightData (data: LightmapGIData | null) {
-    this.clearLightmaps();
     this._lightData = data;
-    if (this.isEnableCalled && data) {
-      this.assignLightmaps(data);
-    }
+    this.updateBindings();
   }
 
   override onEnable (): void {
-    if (this._lightData) {
-      this.assignLightmaps(this._lightData);
-    }
+    this.assignedBindings = new Set<LightmapBinding>();
+    this.updateBindings();
   }
 
   override onDisable (): void {
-    this.clearLightmaps();
+    this.clearBindings();
+    this.assignedBindings = undefined;
   }
 
   override onParentChanged (): void {
-    if (this.isEnableCalled && this._lightData) {
-      this.clearLightmaps();
-      this.assignLightmaps(this._lightData);
-    }
+    this.updateBindings();
   }
 
-  private assignLightmaps (data: LightmapGIData): void {
-    const missing: string[] = [];
+  private clearBindings (): void {
+    const assignedBindings = this.assignedBindings!;
 
-    for (let i = 0; i < data.getUserCount(); i++) {
-      const path = data.getUserPath(i);
-      const node = findRelativeItem(this.item, path);
-
-      if (!node) {
-        missing.push(path);
-
-        continue;
-      }
-      const binding = node.getComponent(MeshComponent)?.getLightmapBinding();
-
-      if (binding) {
-        binding.lightmap = this;
-        data.getUserLightmapUvScale(i, binding.lightmapUvScale);
-        binding.lightmapSliceIndex = data.getUserLightmapSliceIndex(i);
-        this.assignedBindings.add(binding);
-      }
-    }
-    if (missing.length) {
-      console.warn('Missing baked lightmap users:', missing.join(', '));
-    }
-  }
-
-  private clearLightmaps (): void {
-    for (const binding of this.assignedBindings) {
+    for (const binding of assignedBindings) {
       if (binding.lightmap === this) {
         binding.lightmap = null;
         binding.lightmapUvScale.set(0, 0, 0, 0);
         binding.lightmapSliceIndex = 0;
       }
     }
-    this.assignedBindings.clear();
+    assignedBindings.clear();
+  }
+
+  /** Re-resolve user paths after the scene hierarchy changes. */
+  updateBindings (): void {
+    const { assignedBindings, lightData: data } = this;
+
+    if (!assignedBindings) {
+      return;
+    }
+    this.clearBindings();
+    if (!data) {
+      return;
+    }
+
+    for (let i = 0; i < data.getUserCount(); i++) {
+      const node = findRelativeItem(this.item, data.getUserPath(i));
+      const binding = node?.getComponent(MeshComponent)?.getLightmapBinding();
+
+      if (!binding) {
+        continue;
+      }
+      binding.lightmap = this;
+      data.getUserLightmapUvScale(i, binding.lightmapUvScale);
+      binding.lightmapSliceIndex = data.getUserLightmapSliceIndex(i);
+      assignedBindings.add(binding);
+    }
   }
 
   override fromData (data: LightmapGIComponentData): void {

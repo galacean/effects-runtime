@@ -1,0 +1,208 @@
+import { loadBlob, type Engine, type spec } from '@galacean/effects';
+import type { LightingBake } from '@galacean/effects-plugin-lightmap-baker';
+import type { Label } from '@galacean/effects-plugin-gui';
+import { Button, Control, MouseFilter, PanelContainer, ProgressBar } from '@galacean/effects-plugin-gui';
+import { editorCommands } from '../../../framework/commands/editor-commands';
+import { blobDataURL } from '../../../platform/browser-files/blob-data-url';
+import { downloadBlob } from '../../../platform/browser-files/file-dialog';
+import { append, column, expand, label, row } from '../../../ui/controls/layout';
+import type { MenuAction } from '../../../ui/controls/menu';
+import { EditorPrimaryButton } from '../../../ui/controls/primary-button';
+import { setTooltip } from '../../../ui/controls/tooltip';
+import { EditorIconControl } from '../../../ui/icons/control-icons';
+import { commandMenuItem } from '../../../ui/menus/command-menu-item';
+import { editorBox, editorColors } from '../../../ui/theme/control-theme';
+import type { SceneDocument } from '../document/scene-document';
+import { sceneWorkspace } from '../scene-workspace';
+import { LightmapSettingsDialog } from './lightmap-settings-dialog';
+
+interface LightingJob {
+  document: SceneDocument,
+  revision: number,
+  controller: AbortController,
+  result?: LightingBake,
+}
+
+function currentDocument (): SceneDocument {
+  sceneWorkspace.flushEdits();
+  const document = sceneWorkspace.current!;
+
+  document.commit(true);
+
+  return document;
+}
+
+export class LightingBuild extends PanelContainer {
+  private readonly settings: LightmapSettingsDialog;
+  private job?: LightingJob;
+  private readonly heading: Label;
+  private readonly qualityLabel: Label;
+  private readonly detail: Label;
+  private readonly notice: Label;
+  private readonly progress: ProgressBar;
+  private readonly apply: Button;
+  private readonly discard: Button;
+  private readonly download: Button;
+
+  constructor (engine: Engine) {
+    super(engine);
+    this.settings = new LightmapSettingsDialog(engine);
+    this.visible = false;
+    this.mouseFilter = MouseFilter.Stop;
+    this.setAnchorMin(1, 1);
+    this.setAnchorMax(1, 1);
+    this.setOffsetMin(-392, -137);
+    this.setOffsetMax(-16, -16);
+    this.setThemeStyleBoxOverride('panel', editorBox(editorColors.panel, 14, 5, editorColors.hover));
+    const body = append(this, column(engine, [], 7));
+
+    const header = append(body, row(engine, [], 6));
+
+    append(header, new EditorIconControl(engine, 'light'));
+    this.heading = append(header, expand(label(engine, '', editorColors.foregroundHover), true, false));
+    this.qualityLabel = append(header, label(engine, '', editorColors.foreground));
+    this.detail = append(body, label(engine, ''));
+    this.progress = append(body, new ProgressBar(engine));
+    this.progress.showPercentage = false;
+    this.progress.setCustomMinimumSize(0, 5);
+    this.progress.setThemeStyleBoxOverride('background', editorBox(editorColors.input, 0, 2));
+    this.progress.setThemeStyleBoxOverride('fill', editorBox(editorColors.primary, 0, 2));
+    this.notice = append(body, label(engine, ''));
+    const actions = append(body, row(engine, [], 8));
+
+    this.download = append(actions, new Button(engine, 'Export JSON…'));
+    this.download.on('pressed', () => editorCommands.execute('scene.export-baked'));
+    setTooltip(this.download, 'Download this build without changing the open scene.');
+    append(actions, expand(new Control(engine), true, false));
+    this.apply = append(actions, new EditorPrimaryButton(engine, 'Apply Now'));
+    this.apply.on('pressed', () => this.applyResult());
+    setTooltip(this.apply, 'Preview the baked lighting in the scene. Save to keep the changes.');
+    this.discard = append(actions, new Button(engine, 'Cancel'));
+    this.discard.on('pressed', () => this.dismiss());
+  }
+
+  actions (): MenuAction[] {
+    return [
+      { label: 'Lighting', heading: true },
+      { ...commandMenuItem('scene.build-lighting'), icon: 'light' },
+      { label: 'Lighting Quality', children: this.settings.qualityActions(this) },
+      { label: 'Lightmap Settings…', icon: 'settings', action: () => this.settings.open(this) },
+      { label: '', separator: true },
+      { ...commandMenuItem('scene.export-baked'), icon: 'export' },
+    ];
+  }
+
+  async build (): Promise<void> {
+    const document = currentDocument();
+    const job: LightingJob = { document, revision: document.revision, controller: new AbortController() };
+    const { signal } = job.controller;
+    const options = this.settings.options;
+
+    this.job = job;
+    this.heading.text = 'Building lighting';
+    this.qualityLabel.text = this.settings.quality;
+    this.detail.text = 'Preparing scene…';
+    this.progress.visible = true;
+    this.progress.ratio = 0;
+    this.notice.visible = this.apply.visible = this.download.visible = false;
+    this.discard.text = 'Cancel';
+    this.visible = true;
+    try {
+      const { bakeLighting, BakePhase } = await import('@galacean/effects-plugin-lightmap-baker');
+      const result = await bakeLighting(document.composition, {
+        ...options, signal,
+        onProgress: status => {
+          if (signal.aborted || status.phase !== BakePhase.Baking) {
+            return;
+          }
+          this.progress.ratio = status.progress;
+          this.detail.text = status.progress === 1 ? 'Finishing lightmap…'
+            : `${Math.floor(status.progress * 100)}%  ·  ${status.bakedRays} / ${status.targetRays} rays  ·  ${status.resolution} × ${status.resolution}`;
+        },
+      });
+
+      if (signal.aborted) {
+        return;
+      }
+      job.result = result;
+      this.heading.text = 'Lighting build completed';
+      this.detail.text = `${result.meshes.length} ${result.meshes.length === 1 ? 'mesh' : 'meshes'}  ·  ${options.resolution} × ${options.resolution}  ·  ${(result.status.elapsedMs / 1000).toFixed(1)} s`;
+      this.progress.visible = false;
+      this.notice.visible = this.apply.visible = this.download.visible = true;
+      this.discard.text = 'Discard';
+    } catch (error) {
+      if (!signal.aborted) {
+        this.dismiss();
+        throw error;
+      }
+    }
+  }
+
+  private applyResult (): void {
+    const job = this.job!;
+
+    sceneWorkspace.flushEdits();
+    job.document.commit(true);
+    if (job.document.revision !== job.revision) {
+      return;
+    }
+    job.document.applyLighting(job.result!);
+    this.dismiss();
+  }
+
+  get canExport (): boolean {
+    if (this.job) {
+      return !!this.job.result && this.job.document.revision === this.job.revision;
+    }
+    const document = sceneWorkspace.current;
+
+    return !!document?.serializer.lighting || !!document?.scene.miscs.some(entry => String(entry.dataType) === 'LightmapGIData');
+  }
+
+  async exportScene (): Promise<void> {
+    const document = currentDocument();
+
+    if (this.job && this.job.revision !== document.revision) {
+      return;
+    }
+    document.validate();
+    const scene = document.snapshot(this.job?.result).scene;
+    const name = document.name.replace(/[/\\:*?"<>|]/g, '_');
+    const bins: spec.BinaryFile[] = [];
+
+    // Bundle geometry and environment binaries alongside the embedded lightmap.
+    for (const bin of scene.bins ?? []) {
+      const url = bin.url.startsWith('data:') ? bin.url : await blobDataURL(await loadBlob(bin.url));
+
+      bins.push({ ...bin, url });
+    }
+
+    downloadBlob(new Blob([JSON.stringify({ ...scene, bins })], { type: 'application/json' }), name + '.json');
+  }
+
+  private dismiss (): void {
+    this.job?.controller.abort();
+    this.job = undefined;
+    this.visible = false;
+  }
+
+  override update (delta: number): void {
+    if (this.job && this.job.document !== sceneWorkspace.current) {
+      this.dismiss();
+    }
+    if (this.job?.result) {
+      const { document, revision } = this.job;
+
+      this.apply.disabled = sceneWorkspace.busy || !document.composition.getPaused() || document.revision !== revision;
+      this.download.disabled = !this.canExport;
+      this.notice.text = document.revision === revision ? 'Apply to preview the lighting. Save the scene to keep it.' : 'Scene changed. Discard this build and rebuild lighting.';
+    }
+    super.update(delta);
+  }
+
+  override dispose (): void {
+    this.dismiss();
+    this.settings.dispose();
+    super.dispose();
+  }
+}

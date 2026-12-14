@@ -26,6 +26,15 @@ export interface TextureCubeJSONOptions extends spec.SerializedTextureCube {
   environment?: EnvironmentTextureData,
 }
 
+/** Raw half-float pixels stored in a BinaryAsset. */
+export interface SerializedHalfFloatTexture extends spec.SerializedTexture2DImageSource {
+  id: string,
+  source: spec.DataPath,
+  type: WebGL2RenderingContext['HALF_FLOAT'],
+  width: number,
+  height: number,
+}
+
 export enum TextureLoadAction {
   whatever = 0,
   //preserve previous attachment

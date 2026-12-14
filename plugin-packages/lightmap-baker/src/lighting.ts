@@ -1,0 +1,123 @@
+import type { VFXItem } from '@galacean/effects';
+import { Geometry, glContext, Texture, Texture2DArray, TextureSourceType } from '@galacean/effects';
+import type { LightmapUserData, MeshComponent } from '@galacean/effects-plugin-model';
+import { LightmapGI, LightmapGIData } from '@galacean/effects-plugin-model';
+import type { BakedMesh } from './atlas';
+import type { BakeStatus } from './index';
+import { lightmapPath } from './scene';
+
+export interface AppliedLighting {
+  bake: LightingBake,
+  originals: ReadonlyMap<MeshComponent, Geometry>,
+  refreshUsers (): void,
+  dispose (): void,
+}
+
+export class LightingBake {
+  constructor (
+    readonly owner: VFXItem,
+    readonly meshes: BakedMesh[],
+    readonly pixels: Uint16Array,
+    readonly status: BakeStatus,
+  ) {}
+
+  get byteLength (): number {
+    let bytes = this.pixels.byteLength;
+
+    for (const { geometry } of this.meshes) {
+      bytes += geometry.indices.data.byteLength;
+      for (const name in geometry.attributes) {
+        bytes += geometry.attributes[name].data.byteLength;
+      }
+    }
+
+    return bytes;
+  }
+
+  getUser (mesh: BakedMesh): LightmapUserData {
+    return { ...mesh.user, path: lightmapPath(this.owner, mesh.component.item) };
+  }
+
+  /** Apply only to the scene that was sampled. Dispose to restore its original assets. */
+  apply (): AppliedLighting {
+    const { owner, status, pixels } = this;
+    const { engine } = owner;
+    const image = new Texture(engine, {
+      sourceType: TextureSourceType.data,
+      data: { data: pixels, width: status.resolution, height: status.resolution },
+      type: glContext.HALF_FLOAT, format: glContext.RGB, target: glContext.TEXTURE_2D,
+      minFilter: glContext.LINEAR, magFilter: glContext.LINEAR,
+      wrapS: glContext.CLAMP_TO_EDGE, wrapT: glContext.CLAMP_TO_EDGE,
+      flipY: false, generateMipmap: false,
+    });
+    const texture = new Texture2DArray(engine);
+    const data = new LightmapGIData(engine);
+
+    texture.images = [image];
+    data.lightmapTextures = [texture];
+    const originals = new Map<MeshComponent, Geometry>();
+    const geometries: Geometry[] = [];
+
+    for (const { component, geometry } of this.meshes) {
+      const replacement = Geometry.create(engine, geometry);
+
+      replacement.subMeshes = geometry.subMeshes;
+      geometries.push(replacement);
+      originals.set(component, component.geometry!);
+      component.geometry = replacement;
+    }
+    const existing = owner.getComponents(LightmapGI).find(component => component.enabled);
+    const lightmap = existing ?? owner.addComponent(LightmapGI);
+    const previous = lightmap.lightData;
+
+    const refreshUsers = () => {
+      data.clearUsers();
+      for (const mesh of this.meshes) {
+        // Detached items keep their geometry for undo, but have no scene path.
+        if (!owner.composition || mesh.component.item.composition !== owner.composition) {
+          continue;
+        }
+        const user = this.getUser(mesh);
+
+        data.addUser(user.path, user.uvScale, user.sliceIndex);
+      }
+    };
+
+    refreshUsers();
+    lightmap.lightData = data;
+
+    return {
+      bake: this,
+      originals,
+      refreshUsers,
+      dispose () {
+        if (lightmap.isRegistered) {
+          if (existing) {
+            lightmap.lightData = previous;
+          } else {
+            lightmap.dispose();
+          }
+        }
+        for (const [component, original] of originals) {
+          if (component.isRegistered) {
+            for (const material of component.materials) {
+              if (material.getTexture('_LightmapTextures') === texture) {
+                material.removeTexture('_LightmapTextures');
+              }
+              if (material.getTexture('_LightmapLayers[0]') === image) {
+                material.removeTexture('_LightmapLayers[0]');
+              }
+            }
+            component.geometry = original;
+          }
+        }
+        for (const geometry of geometries) {
+          geometry.dispose();
+        }
+        data.dispose();
+        texture.dispose();
+        image.dispose();
+      },
+    };
+  }
+}

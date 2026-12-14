@@ -4,6 +4,7 @@ import {
   SpriteComponent, TimelineAsset, TimelineClip, TrackAsset, VFXItem, effectsClassStore, math,
 } from '@galacean/effects';
 import { UICanvas, UIControl } from '@galacean/effects-plugin-gui';
+import type { AppliedLighting } from '@galacean/effects-plugin-lightmap-baker';
 import { AnimationComponent, LightComponent, MeshComponent, SkyboxComponent } from '@galacean/effects-plugin-model';
 import type { Resource, ResourceKind } from '../../assets/model/resource-identity';
 import { isPersistentResource, isResource, resourceIdentity } from '../../assets/model/resource-identity';
@@ -53,7 +54,7 @@ function isRuntimeField (object: EffectsObject, key: string): boolean {
     object instanceof VFXItem && key === 'props' ||
     object instanceof CameraController && ['near', 'far', 'fov', 'clipMode'].includes(key) ||
     object instanceof MeshComponent && [
-      'rootBone', 'hide', 'defaultMorphWeights', 'skin', 'morph', 'subMeshes', 'bounding', 'isBuilt', 'visBoundingBox',
+      'rootBone', 'hide', 'defaultMorphWeights', 'skin', 'morph', 'subMeshes', 'bounding', 'isBuilt', 'visBoundingBox', 'lightmapBinding',
     ].includes(key) ||
     object instanceof AnimationComponent && ['data', 'clips', 'elapsedTime'].includes(key) ||
     (object instanceof LightComponent || object instanceof SkyboxComponent) && key === 'data';
@@ -131,6 +132,7 @@ function restoreEditableValue (current: unknown, next: unknown): unknown {
 }
 
 export class SceneSerializer {
+  lighting?: AppliedLighting;
   private readonly ids = new Map<EffectsObject, string>();
   private readonly objects = new Map<string, EffectsObject>();
   private readonly defaultMaterials = new WeakMap<RendererComponent, Material[]>();
@@ -457,6 +459,9 @@ export class SceneSerializer {
     if (object instanceof VFXItem) {
       const { x, y, z } = object.transform.rotation;
 
+      if (object.getComponent(MeshComponent)) {
+        data.staticFlags = object.staticFlags;
+      }
       Object.assign(data, { name: object.name, type: object.type, duration: object.duration, endBehavior: object.endBehavior,
         transform: { ...jsonData(object.definition.transform ?? {}), position: jsonData(object.transform.position),
           eulerHint: { x, y, z }, scale: jsonData(object.transform.scale),
@@ -478,10 +483,16 @@ export class SceneSerializer {
       }
     }
     if (object instanceof AnimationComponent) { data.animation = object.animation; }
+    if (object instanceof LightComponent) {
+      data.lightBakeMode = object.lightBakeMode;
+    }
     if (object instanceof SkyboxComponent) { data.backgroundIntensity = object.backgroundIntensity; }
     if (object instanceof MeshComponent) {
+      // Keep ordinary edits and their history independent of the generated UV buffers.
+      const geometry = this.lighting?.originals.get(object) ?? object.geometry;
+
       data.name = object.name;
-      data.geometry = object.geometry && this.reference(object.geometry);
+      data.geometry = geometry && this.reference(geometry);
       data.rootBone = object.rootBone && this.reference(object.rootBone);
       data.hide = object.hide;
       data.interaction = object.interaction;
@@ -756,6 +767,9 @@ export class SceneSerializer {
       if (dataChanged) {
         if (object instanceof RendererComponent && !data.materials) {
           this.restoreMaterials(object, extras.materials ?? []);
+        }
+        if (object instanceof MeshComponent && this.lighting?.originals.has(object)) {
+          data.geometry = object.geometry;
         }
         object.fromData({ ...data, enabled });
       }

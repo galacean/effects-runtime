@@ -1,9 +1,12 @@
 import type { GizmoDataChange } from '@galacean/effects-plugin-editor-gizmo';
 import type { Composition } from '@galacean/effects';
 import { CompositionComponent, EffectsObject, PostProcessVolume, TimelineClip, VFXItem, spec } from '@galacean/effects';
+import type { LightingBake } from '@galacean/effects-plugin-lightmap-baker';
+import { LightmapGI } from '@galacean/effects-plugin-model';
 import { EditorHistory, historyBytes } from '../../../framework/history/editor-history';
 import { EditorSelection } from '../../../framework/selection/editor-selection';
 import type { ObjectState } from '../serialization/scene-serializer';
+import { writeLighting } from '../serialization/scene-lighting';
 import { SceneSerializer } from '../serialization/scene-serializer';
 import { jsonData, sameData } from '../serialization/scene-values';
 import { getEditorRotation } from '../operations/editor-transform';
@@ -202,6 +205,7 @@ export class SceneDocument {
   }
 
   dispose (): void {
+    this.serializer.lighting?.dispose();
     this.disposed = true; this.transaction = undefined; this.scopes.clear();
     this.composition.engine.off('update', this.syncPostProcessing); this.postProcessVolumes = [];
     this.autoKeyTransforms = undefined; this.autoKeyProperties = undefined;
@@ -210,7 +214,32 @@ export class SceneDocument {
     this.editorStates.clear(); this.sequenceStates.clear(); this.runtimeEdits.clear(); this.selectionObjects.clear();
   }
 
-  snapshot (): Snapshot { return { scene: jsonData(this.scene), editor: jsonData(this.editor) }; }
+  private captureSnapshot (): Snapshot { return { scene: jsonData(this.scene), editor: jsonData(this.editor) }; }
+
+  snapshot (lighting = this.serializer.lighting?.bake): Snapshot {
+    const snapshot = this.captureSnapshot();
+
+    if (lighting) {
+      writeLighting(snapshot.scene, this.serializer, lighting);
+    }
+
+    return snapshot;
+  }
+
+  applyLighting (bake: LightingBake): void {
+    const previous = this.serializer.lighting?.bake;
+    const apply = (next?: LightingBake) => {
+      this.serializer.lighting?.dispose();
+      this.serializer.lighting = next?.apply();
+    };
+
+    this.applyContentMutation('Build Lighting', {
+      redo: () => apply(bake),
+      undo: () => apply(previous),
+      bytes: bake.byteLength,
+    });
+    this.commit(true);
+  }
 
   setPostProcessingEnabled (enabled: boolean): void {
     if (!!this.scene.renderSettings?.postProcessingEnabled === enabled) {
@@ -222,8 +251,20 @@ export class SceneDocument {
     this.syncPostProcessing();
   }
 
-  refreshRenderSettings (): void {
-    this.postProcessVolumes = [this.composition.sceneRoot, ...this.composition.items].flatMap(item => item.getComponents(PostProcessVolume));
+  refreshRenderSettings (refreshLightmaps = false): void {
+    if (refreshLightmaps) {
+      this.serializer.lighting?.refreshUsers();
+    }
+    this.postProcessVolumes = [];
+    for (const item of [this.composition.sceneRoot, ...this.composition.items]) {
+      for (const component of item.components) {
+        if (component instanceof PostProcessVolume) {
+          this.postProcessVolumes.push(component);
+        } else if (refreshLightmaps && component instanceof LightmapGI) {
+          component.updateBindings();
+        }
+      }
+    }
     for (const volume of this.postProcessVolumes) {
       const id = this.serializer.id(volume);
       const data = this.scene.components.find(component => component.id === id) as spec.PostProcessVolumeData | undefined;
@@ -280,12 +321,12 @@ export class SceneDocument {
 
   begin (label: string, affectsContent = true): void {
     if (!this.restoring && !this.transaction) {
-      this.transaction = { label, before: affectsContent ? this.snapshot() : undefined, version: this.version,
+      this.transaction = { label, before: affectsContent ? this.captureSnapshot() : undefined, version: this.version,
         states: this.editorObservation ?? this.readEditorStates(), mutations: new Map() };
     } else if (!this.restoring && affectsContent && this.transaction && !this.transaction.before) {
       // A click followed by a drag is one operation, including its initial selection.
       this.transaction.editorLabel ??= this.transaction.label;
-      this.transaction.before = this.snapshot();
+      this.transaction.before = this.captureSnapshot();
       if (!this.transaction.contentChanged) {
         this.transaction.label = label;
       }
@@ -572,7 +613,7 @@ export class SceneDocument {
     if (!transaction || this.restoring || !force && this.scopes.size) {
       return;
     }
-    const after = transaction.before ? this.snapshot() : undefined;
+    const after = transaction.before ? this.captureSnapshot() : undefined;
     const states = this.readEditorStates();
     const contentChanged = transaction.contentChanged || !!transaction.before && !sameData(transaction.before, after);
     const editorChanged = this.statesChanged(transaction.states, states);
@@ -590,6 +631,19 @@ export class SceneDocument {
     const afterSnapshot = contentChanged ? after : undefined;
     const beforeStates = transaction.states;
     const beforeVersion = transaction.version;
+
+    // Restore copies the scene, so both history snapshots can share unchanged binary resources.
+    if (beforeSnapshot && afterSnapshot) {
+      const before = beforeSnapshot.scene;
+      const after = afterSnapshot.scene;
+
+      if (sameData(before.geometries, after.geometries)) {
+        after.geometries = before.geometries;
+      }
+      if (after.bins && sameData(before.bins, after.bins)) {
+        after.bins = before.bins;
+      }
+    }
 
     this.history.push({ label: contentChanged ? transaction.label : transaction.editorLabel ?? transaction.label,
       bytes: historyBytes([beforeSnapshot, afterSnapshot, Array.from(beforeStates.values()), Array.from(states.values())]) + mutations.reduce((total, mutation) => total + (mutation.bytes ?? 0), 0),
@@ -684,7 +738,7 @@ export class SceneDocument {
   }
 
   private transactionContentChanged (): boolean {
-    return !!this.transaction?.contentChanged || !!this.transaction?.before && !sameData(this.transaction.before, this.snapshot());
+    return !!this.transaction?.contentChanged || !!this.transaction?.before && !sameData(this.transaction.before, this.captureSnapshot());
   }
 
   private transactionChanged (): boolean {
@@ -716,7 +770,7 @@ export class SceneDocument {
 
   private restore (snapshot: Snapshot | undefined, mutations: Mutation[], redo: boolean, states: EditorStates): void {
     this.restoring = true; this.replay++;
-    const current = snapshot ? this.snapshot() : undefined;
+    const current = snapshot ? this.captureSnapshot() : undefined;
     const previousStates = this.readEditorStates();
     const applied: Mutation[] = [];
 
@@ -735,7 +789,7 @@ export class SceneDocument {
           }
         }
         this.serializer.restoreEditor(this.editor);
-        this.refreshRenderSettings();
+        this.refreshRenderSettings(!!snapshot);
         for (const [state, initial] of this.editorStates) {
           if (!state.valid || state.valid()) {
             state.restore(states.has(state) ? states.get(state) : initial);
@@ -768,7 +822,7 @@ export class SceneDocument {
           this.scene = current.scene;
           this.editor = current.editor;
         }
-        this.refreshRenderSettings();
+        this.refreshRenderSettings(!!snapshot);
         for (const [state, value] of previousStates) {
           if (!state.valid || state.valid()) {
             state.restore(value);

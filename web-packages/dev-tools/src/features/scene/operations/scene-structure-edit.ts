@@ -103,7 +103,7 @@ export function editSceneStructure (document: SceneDocument, label: string, acti
       if (Array.from(after.states.keys()).some(object => object instanceof PostProcessVolume && !before.states.has(object))) {
         document.setPostProcessingEnabled(true);
       }
-      document.refreshRenderSettings();
+      document.refreshRenderSettings(true);
       const removed = new Set(Array.from(before.states).filter(([object]) => !after!.states.has(object) && (object instanceof VFXItem || object instanceof Component)).map(([, state]) => state.data.id));
 
       for (const [object, state] of after.states) {

@@ -121,6 +121,9 @@ export class PSubMesh {
 
     if (this.material.effectMaterial) {
       material = this.material.effectMaterial;
+      if (!this.geometry.hasUVCoords(2)) {
+        material.disableMacro('HAS_UV_SET2');
+      }
 
       materialMacroList.forEach(macro => {
         const { name, value } = macro;

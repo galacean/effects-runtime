@@ -10,7 +10,11 @@ import { isTextComponent } from './serialization/scene-serializer';
 import { jsonData } from './serialization/scene-values';
 import { SceneRepository } from './storage/scene-repository';
 
-type OpenRequest = { source: Scene.LoadType, stored?: StoredScene, created?: boolean };
+interface OpenRequest {
+  source: Scene.LoadType,
+  stored?: StoredScene,
+  created?: boolean,
+}
 type Loader = (source: Scene.LoadType) => Promise<{ composition: Composition, source: spec.JSONScene }>;
 
 export class SceneWorkspace {

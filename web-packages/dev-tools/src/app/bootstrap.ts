@@ -6,7 +6,6 @@ import { clearControlIcons, loadControlIcons } from '../ui/icons/control-icons';
 import { texturePreviewCache } from '../features/assets/preview/texture-preview-cache';
 import { editorApp } from './editor-application';
 import { initializeEditorRuntime } from './initialize-runtime';
-import { registerEditorCommands } from './register-commands';
 import './register-editors';
 import { registerPropertyEditors } from './register-property-editors';
 import './register-runtime-plugins';
@@ -20,7 +19,7 @@ async function initialize (): Promise<void> {
   canvas.addEventListener('dragover', ContentImportController.preventNavigation); canvas.addEventListener('drop', ContentImportController.preventNavigation);
   await editorSurface.initialize(canvas);
   await Promise.all([initializeEditorRuntime(canvas), loadControlIcons(editorSurface.engine)]);
-  registerPropertyEditors(); registerEditorCommands(); editorApp.initialize(editorSurface.engine, editorSurface.root);
+  registerPropertyEditors(); editorApp.initialize(editorSurface.engine, editorSurface.root);
   EditorRuntimeSession.player.engine.on('contextlost', () => { texturePreviewCache.clear(); clearControlIcons(); });
   EditorRuntimeSession.player.engine.on('contextrestored', () => { void loadControlIcons(editorSurface.engine).catch(console.error); });
   window.addEventListener('pagehide', () => editorApp.shutdown(), { once: true });

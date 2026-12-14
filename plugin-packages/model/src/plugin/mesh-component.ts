@@ -18,7 +18,6 @@ export interface LightmapBinding {
 
 @effectsClass(spec.DataType.MeshComponent)
 export class MeshComponent extends RendererComponent {
-  geometry?: Geometry;
   rootBone?: VFXItem;
   hide?: boolean;
   defaultMorphWeights?: number[];
@@ -36,6 +35,7 @@ export class MeshComponent extends RendererComponent {
     lightmapUvScale: new math.Vector4(0, 0, 0, 0),
     lightmapSliceIndex: 0,
   };
+  private _geometry?: Geometry;
   private _interaction?: ModelItemBounding;
   private visible = false;
   private boundingBoxMesh?: BoxMesh;
@@ -52,6 +52,17 @@ export class MeshComponent extends RendererComponent {
     return this.lightmapBinding;
   }
 
+  get geometry (): Geometry | undefined {
+    return this._geometry;
+  }
+
+  set geometry (value: Geometry | undefined) {
+    this._geometry = value;
+    if (this.sceneManager) {
+      this.rebuildMesh();
+    }
+  }
+
   get interaction (): ModelItemBounding | undefined {
     return this._interaction;
   }
@@ -64,14 +75,11 @@ export class MeshComponent extends RendererComponent {
   override fromData (data: MeshComponentData): void {
     super.fromData(data);
     this.name = data.name ?? '';
-    this.geometry = this.findObject<Geometry>(data.geometry);
     this.rootBone = data.rootBone ? this.findObject(data.rootBone, VFXItem) : undefined;
     this.hide = data.hide;
     this.defaultMorphWeights = data.morph?.weights;
     this.interaction = data.interaction;
-    if (this.sceneManager) {
-      this.rebuildMesh();
-    }
+    this.geometry = this.findObject<Geometry>(data.geometry);
   }
 
   override onAwake (): void {

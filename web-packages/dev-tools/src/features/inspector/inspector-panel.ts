@@ -1,5 +1,5 @@
 import { EditorSearchField } from '../../ui/controls/search-field';
-import { Component, Composition, EffectsObject, MaskableGraphic, Material, RendererComponent, Sprite, SpriteRotation, Texture, VFXItem, spec, math } from '@galacean/effects';
+import { Component, Composition, EffectsObject, MaskableGraphic, Material, RendererComponent, Sprite, SpriteRotation, StaticFlags, Texture, VFXItem, spec, math } from '@galacean/effects';
 import type { Engine } from '@galacean/effects';
 import type { InputEventKey } from '@galacean/effects';
 import type { Label, Control, LineEdit } from '@galacean/effects-plugin-gui';
@@ -226,6 +226,16 @@ export class InspectorPanel extends EditorWindow {
     const group = this.sheet!.section('VFXItem', 'VFXItem', true, inspectedObjectIcon(item));
 
     group.boolean('Active', propertyBinding(item, 'isActive'));
+    const mesh = item.getComponent(MeshComponent);
+
+    if (mesh && !mesh.rootBone && !mesh.morph) {
+      group.boolean('Receive Lightmap', {
+        read: () => !!(item.staticFlags & StaticFlags.Lightmap),
+        write: enabled => {
+          item.staticFlags = enabled ? item.staticFlags | StaticFlags.Lightmap : item.staticFlags & ~StaticFlags.Lightmap;
+        },
+      }, { tooltip: 'Include this mesh in the next lighting build. Unchecked meshes can still cast shadows.' });
+    }
     group.readOnly('Item Type', () => propertyLabel(Object.entries(spec.ItemType).find(([, value]) => String(value) === String(item.type))?.[0] ?? String(item.type)));
     group.reference('Parent', propertyBinding(item, 'parent'), undefined, true);
     group.number('Duration', propertyBinding(item, 'duration'), { min: 0, max: 1e8, suffix: ' s' });

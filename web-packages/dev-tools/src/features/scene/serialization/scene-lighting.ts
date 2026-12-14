@@ -1,0 +1,155 @@
+import type { SerializedHalfFloatTexture } from '@galacean/effects';
+import { generateGUID, glContext, spec } from '@galacean/effects';
+import type { LightmapUserData } from '@galacean/effects-plugin-model';
+import { getGeometryDataFromPropsList } from '@galacean/effects-plugin-model';
+import type { BakedMesh, LightingBake } from '@galacean/effects-plugin-lightmap-baker';
+import type { SceneSerializer } from './scene-serializer';
+
+interface LightmapComponent extends spec.ComponentData {
+  lightData?: spec.DataPath,
+}
+
+interface LightmapData extends spec.EffectsObjectData {
+  lightmapTextures?: (spec.DataPath | null)[],
+  usesSphericalHarmonics: boolean,
+  userData: LightmapUserData[],
+}
+
+interface TextureArrayData extends spec.EffectsObjectData {
+  images?: spec.DataPath[],
+}
+
+function writeMeshes (json: spec.JSONScene, serializer: SceneSerializer, bake: LightingBake): LightmapUserData[] {
+  const receivers = new Map<string, BakedMesh>();
+  const slots = new Map<string, number>();
+  const users: LightmapUserData[] = [];
+
+  for (const mesh of bake.meshes) {
+    receivers.set(serializer.id(mesh.component), mesh);
+  }
+  // Reuse an inline geometry slot once, unless another mesh still needs the source.
+  for (let i = 0; i < json.geometries.length; i++) {
+    slots.set(json.geometries[i].id, i);
+  }
+  for (const component of json.components) {
+    if (component.dataType === spec.DataType.MeshComponent && !receivers.has(component.id)) {
+      slots.delete((component as spec.ModelMeshComponentData).geometry.id);
+    }
+  }
+  for (const component of json.components) {
+    const mesh = receivers.get(component.id);
+
+    if (!mesh) {
+      continue;
+    }
+    const target = component as spec.ModelMeshComponentData;
+    const geometry = getGeometryDataFromPropsList([mesh.geometry])!;
+    const slot = slots.get(target.geometry.id);
+
+    geometry.subMeshes = mesh.geometry.subMeshes;
+    geometry.name = mesh.geometry.name;
+    if (slot === undefined) {
+      json.geometries.push(geometry);
+    } else {
+      geometry.id = target.geometry.id;
+      json.geometries[slot] = geometry;
+      slots.delete(geometry.id);
+    }
+    target.geometry = { id: geometry.id };
+    users.push(bake.getUser(mesh));
+  }
+
+  return users;
+}
+
+/** Materialize generated resources only in a save or export snapshot. */
+export function writeLighting (json: spec.JSONScene, serializer: SceneSerializer, bake: LightingBake): void {
+  const root = bake.owner === serializer.composition.sceneRoot
+    ? json.compositions.find(entry => entry.id === json.compositionId)
+    : json.items.find(entry => entry.id === serializer.id(bake.owner));
+
+  if (!root) {
+    return;
+  }
+  const users = writeMeshes(json, serializer, bake);
+  const { resolution } = bake.status;
+  const binBase64 = encodeBase64(new Uint8Array(bake.pixels.buffer));
+  const textures = json.textures ??= [];
+  const bins = json.bins ??= [];
+  let component = json.components.find(entry => String(entry.dataType) === 'LightmapGI'
+    && entry.enabled !== false && root.components.some(ref => ref.id === entry.id)) as LightmapComponent | undefined;
+
+  if (!component) {
+    component = { id: generateGUID(), dataType: 'LightmapGI' as spec.DataType, item: { id: root.id } };
+    root.components.push({ id: component.id });
+    json.components.push(component);
+  }
+
+  let data = json.miscs.find(entry => entry.id === component.lightData?.id) as LightmapData | undefined;
+
+  if (!data) {
+    data = {
+      id: generateGUID(), dataType: 'LightmapGIData' as spec.DataType,
+      lightmapTextures: [], usesSphericalHarmonics: false, userData: [],
+    };
+    component.lightData = { id: data.id };
+    json.miscs.push(data);
+  }
+  let array = json.miscs.find(entry => entry.id === data.lightmapTextures?.[0]?.id) as TextureArrayData | undefined;
+
+  if (!array) {
+    array = { id: generateGUID(), dataType: 'Texture2DArray' as spec.DataType, images: [] };
+    json.miscs.push(array);
+  }
+
+  const image = array.images?.[0];
+  const existing = image ? textures.findIndex(texture => texture.id === image.id
+    && texture.type === glContext.HALF_FLOAT && 'width' in texture) : -1;
+  const previous = textures[existing] as SerializedHalfFloatTexture | undefined;
+  let bin = previous && bins.find(file => file.dataType === spec.DataType.BinaryAsset && file.id === previous.source.id);
+
+  if (!bin) {
+    bin = { id: generateGUID(), dataType: spec.DataType.BinaryAsset, url: '' };
+    bins.push(bin);
+  }
+  bin.url = `data:application/octet-stream;base64,${binBase64}`;
+  const texture: SerializedHalfFloatTexture = {
+    id: previous?.id ?? generateGUID(),
+    dataType: spec.DataType.Texture,
+    source: { id: bin.id },
+    width: resolution,
+    height: resolution,
+    target: glContext.TEXTURE_2D,
+    format: glContext.RGB,
+    type: glContext.HALF_FLOAT,
+    minFilter: glContext.LINEAR,
+    magFilter: glContext.LINEAR,
+    wrapS: glContext.CLAMP_TO_EDGE,
+    wrapT: glContext.CLAMP_TO_EDGE,
+    flipY: false,
+    generateMipmap: false,
+  };
+
+  textures[existing === -1 ? textures.length : existing] = texture;
+  array.images = [{ id: texture.id }];
+  data.lightmapTextures = [{ id: array.id }];
+  data.usesSphericalHarmonics = false;
+  data.userData = users;
+}
+
+interface EncodableBytes extends Uint8Array {
+  toBase64? (): string,
+}
+
+function encodeBase64 (bytes: EncodableBytes): string {
+  if (bytes.toBase64) {
+    return bytes.toBase64();
+  }
+  let binary = '';
+
+  for (let i = 0; i < bytes.length; i += 32768) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  }
+
+  return btoa(binary);
+}

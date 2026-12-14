@@ -7,6 +7,7 @@ import { setFocusedAssetSave } from '../features/assets/editors/asset-editor-reg
 import { AssetEditorManager } from '../features/assets/editors/asset-editor-manager';
 import { projectWorkspace } from '../features/projects/project-workspace';
 import { sceneWorkspace } from '../features/scene/scene-workspace';
+import { LightingBuild } from '../features/scene/ui/lighting-build';
 import { SceneViewportPanel } from '../features/scene/viewport/scene-viewport-panel';
 import { editorLayout } from '../framework/layout/editor-layout';
 import { DockModel } from '../framework/layout/dock-model';
@@ -21,12 +22,14 @@ import { editorBox, editorColors, editorMetrics } from '../ui/theme/control-them
 import { MenuItemNode, MenuNode } from '../ui/menus/menu-tree';
 import { EditorMenus } from './menus/editor-menus';
 import { EditorMainToolbar } from './editor-main-toolbar';
+import { registerEditorCommands } from './register-commands';
 
 export class EditorApplication {
   private windows: EditorWindow[] = [];
   private menuNodes: MenuNode[] = [];
   private lastTime = 0;
   private readonly menus = new EditorMenus();
+  private lighting!: LightingBuild;
   private dock!: DockWorkspace;
   private projectName!: Label;
   private unsubscribeSelection?: () => void;
@@ -35,6 +38,8 @@ export class EditorApplication {
   initialize (engine: Engine, surface: Control): void {
     const root = append(surface, column(engine));
 
+    this.lighting = append(surface, new LightingBuild(engine));
+    registerEditorCommands(this.lighting);
     root.setAnchorMax(1, 1); root.setOffsetMax(0, 0);
     const menuPanel = append(root, new PanelContainer(engine)), menuStyle = editorBox(editorColors.title);
 
@@ -65,6 +70,10 @@ export class EditorApplication {
 
     file.menuBar = edit.menuBar = true;
     file.actions = () => this.menus.fileActions(); edit.actions = () => this.menus.editActions();
+    const build = append(bar, new EditorMenuButton(engine, 'Build'));
+
+    build.menuBar = true;
+    build.actions = () => this.lighting.actions();
     for (const node of this.menuNodes) {
       const button = append(bar, new EditorMenuButton(engine, node.name));
 
@@ -110,6 +119,7 @@ export class EditorApplication {
     this.unsubscribeSelection = () => EditorSelection.removeSelectionListener(selectionChanged);
   }
   shutdown (): void {
+    this.lighting.dispose();
     this.windows.forEach(window => window.dispose()); this.assetEditors?.dispose(); this.unsubscribeSelection?.();
     texturePreviewCache.clear(); editorLayout.shutdown(); this.menus.shutdown(); EditorSelection.setChangeHandler(); sceneWorkspace.current?.dispose();
   }

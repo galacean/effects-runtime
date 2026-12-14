@@ -52,7 +52,9 @@ export class EditorMenus {
     let command = '';
 
     if (event.code === 'KeyW' && !event.altKey && !event.shiftKey) { command = 'window.close-panel'; } else if (event.code === 'KeyS') { command = event.altKey ? 'scene.save-as' : event.shiftKey ? 'scene.save-all' : 'scene.save'; } else if (!event.altKey && !event.shiftKey && event.code === 'KeyN') { command = 'scene.new'; } else if (!event.altKey && !event.shiftKey && event.code === 'KeyO') { command = 'scene.open'; } else if (!(event.target instanceof HTMLTextAreaElement)) {
-      if (event.code === 'KeyZ') { command = event.shiftKey ? 'document.redo' : 'document.undo'; } else if (event.code === 'KeyY') { command = 'document.redo'; }
+      if (event.code === 'Semicolon' && event.shiftKey && !event.altKey) {
+        command = 'scene.build-lighting';
+      } else if (event.code === 'KeyZ') { command = event.shiftKey ? 'document.redo' : 'document.undo'; } else if (event.code === 'KeyY') { command = 'document.redo'; }
     }
     if (!command) { return; }
     event.preventDefault(); event.stopImmediatePropagation();

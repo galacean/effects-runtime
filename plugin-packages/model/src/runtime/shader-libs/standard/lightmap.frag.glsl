@@ -94,7 +94,7 @@ vec3 lightmapLight(MaterialInfo material, vec3 normal, vec3 view) {
     }
     return result;
 #else
-    return l0 * material.diffuseColor;
+    return l0 * diffuse(material);
 #endif
 }
 #endif
