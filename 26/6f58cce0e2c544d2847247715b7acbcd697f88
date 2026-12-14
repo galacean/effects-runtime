@@ -1,0 +1,182 @@
+plugin-packages/model/src/plugin/skybox-component.ts
+  s_a9ab6d6b76876f::t_ffbbeb731825fd 92
+web-packages/dev-tools/src/features/inspector/customizations/light-details-customization.ts
+  s_a9ab6d6b76876f::t_90cd0c63f21f8b 10-19,31,52-57,62-63,65,67-68,70,72-73,75-76
+plugin-packages/model/src/runtime/shader-libs/standard/functions.frag.glsl
+  s_a9ab6d6b76876f::t_2d862e36e67036 9-10,39-43,45-50,57-59,61-63,71
+  s_a9ab6d6b76876f::t_30f58dcd57f0b9 118
+plugin-packages/model/src/plugin/light-component.ts
+  s_a9ab6d6b76876f::t_ffbbeb731825fd 7,9,39,43-49
+  s_a9ab6d6b76876f::t_dd3e1187534386 50
+plugin-packages/model/src/utility/plugin-helper.ts
+  s_a9ab6d6b76876f::t_90cd0c63f21f8b 504,512
+web-packages/dev-tools/src/features/assets/preview/material-preview-renderer.ts
+  s_a9ab6d6b76876f::t_486b38632e84c6 4,92,97-99,181
+plugin-packages/model/src/runtime/lighting.ts
+  s_a9ab6d6b76876f::t_486b38632e84c6 1,4,21-55,79
+  s_a9ab6d6b76876f::t_95341ebc3628ca 2-3,5-20,56-78,80-127
+plugin-packages/model/src/runtime/scene.ts
+  s_a9ab6d6b76876f::t_ffbbeb731825fd 1,10-11,65,67,123,125,151-152,180,235-236,242,248,374-384
+plugin-packages/model/src/runtime/cache.ts
+  s_a9ab6d6b76876f::t_f97d62d53f151a 2
+plugin-packages/model/src/runtime/mesh.ts
+  s_a9ab6d6b76876f::t_486b38632e84c6 3-4,192,378-395,514
+web-packages/dev-tools/src/examples/assets/skybox/README.md
+  s_a9ab6d6b76876f::t_f97d62d53f151a 13,15-17
+plugin-packages/editor-gizmo/src/3d/visualizers/light-component-visualizer.ts
+  s_a9ab6d6b76876f::t_90cd0c63f21f8b 27,29-32,42-43
+plugin-packages/model/src/runtime/shader-libs/standard/metallic-roughness.frag.glsl
+  s_a9ab6d6b76876f::t_2d862e36e67036 293,327,329-330
+  s_a9ab6d6b76876f::t_b2054add375466 24-27,29-30,33-35,38-40,78-79,83-90,92-99,101-109,145,147,149,163,166,168,170-173,175-177,179,181-185,187,190-191,193-199,201,204,206-209,212-213,215-217,220,222-223,225-226,228,230-236,238-240,242,244,246-253,255-258,270-271,300-301,335-338,404-405,407,411,414-417,428-430,458,483-484
+  s_12b707587bfa1e::t_182719c0017b50 200
+plugin-packages/model/src/gltf/loader-impl.ts
+  s_a9ab6d6b76876f::t_9b620e384163a8 274-275,277-279
+plugin-packages/model/src/runtime/shader-libs/standard/primitive.vert.glsl
+  s_a9ab6d6b76876f::t_2d862e36e67036 20-21,116,120
+  s_a9ab6d6b76876f::t_5790d0f2200d4e 102,105,118-119
+  s_a9ab6d6b76876f::t_6931510722a4e8 117
+plugin-packages/model/test/src/plugin-unit.spec.ts
+  s_a9ab6d6b76876f::t_f97d62d53f151a 7,546
+plugin-packages/model/src/plugin/model-plugin.ts
+  s_a9ab6d6b76876f::t_ffbbeb731825fd 216
+plugin-packages/editor-gizmo/src/3d/gizmo/debug-draw.ts
+  s_a9ab6d6b76876f::t_2d862e36e67036 353
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "266f58cce0e2c544d2847247715b7acbcd697f88",
+  "prompts": {},
+  "sessions": {
+    "s_12b707587bfa1e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24045-81c6-7050-b7db-4a3a91ec1571",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_a9ab6d6b76876f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a263c9-5737-7083-90b9-1f6fa43f6429",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_06bdb854b27eaa": 8,
+    "t_087d724156af8f": 8,
+    "t_11ff6861494a2e": 13,
+    "t_150c568560d3bd": 2,
+    "t_182719c0017b50": 8,
+    "t_18e67d6c5c8c40": 4,
+    "t_19c7a0f778a145": 4,
+    "t_1a249a177095d3": 8,
+    "t_1a9f0c6529831c": 3,
+    "t_1ae7bd43c90c2b": 3,
+    "t_1d743eed5c8053": 4,
+    "t_1da09a0c78008c": 8,
+    "t_2148b04ee6e290": 8,
+    "t_230c180b6c7b05": 8,
+    "t_24d4ba8e85ec47": 4,
+    "t_263b3be61de794": 8,
+    "t_29f314cee0eaf4": 2,
+    "t_2b2e8ef1ea24ea": 6,
+    "t_2c994aea2b6436": 12,
+    "t_2cf87d21186189": 3,
+    "t_2d862e36e67036": 9,
+    "t_2f14ea50b30f9d": 4,
+    "t_2f519b6cbe8a43": 4,
+    "t_2f9fc407452d78": 8,
+    "t_30f58dcd57f0b9": 9,
+    "t_312c24f12046eb": 8,
+    "t_318253b01621c2": 12,
+    "t_343a190620d656": 8,
+    "t_3630cc72957b2e": 13,
+    "t_37adbb8ca147f5": 8,
+    "t_38009ff83c6a74": 8,
+    "t_3b385b8d9bfdba": 8,
+    "t_3cf63bc5452adf": 9,
+    "t_3e8e0d991c561c": 9,
+    "t_40aa4c2f0d3941": 4,
+    "t_4527e674348051": 8,
+    "t_47733e4f2c44cc": 8,
+    "t_477f60d06e7617": 8,
+    "t_486b38632e84c6": 9,
+    "t_4bf1253c9648cb": 12,
+    "t_4d3d0d1f48766d": 3,
+    "t_56fc26b7e51a2e": 4,
+    "t_5785fbed5ebd39": 12,
+    "t_5790d0f2200d4e": 9,
+    "t_5aab9fc5695815": 12,
+    "t_5c6102cf387f0e": 14,
+    "t_5d1cb4af6d4ae6": 11,
+    "t_5fa47d9b59580e": 3,
+    "t_60082a6283c472": 4,
+    "t_6313ce96ce40a8": 9,
+    "t_65a08b8b5a1da2": 3,
+    "t_672555bf55410a": 10,
+    "t_6893e0d91a1bfc": 6,
+    "t_68a9f707363d76": 10,
+    "t_6b2a5e83afbd2d": 8,
+    "t_6b93900e22f45f": 4,
+    "t_724dc4a7ccb7a4": 14,
+    "t_758521cbda4cfe": 8,
+    "t_760aca1e2b9556": 8,
+    "t_79155290a28023": 3,
+    "t_79ee79083e4a2e": 9,
+    "t_7a9e2e04bfdd2f": 10,
+    "t_7c1ebd5d4d1cf0": 13,
+    "t_7f46764343c879": 3,
+    "t_807fdd8b207aaa": 8,
+    "t_817718f739ec96": 3,
+    "t_82a224e846e9b7": 8,
+    "t_84618a4e2937a0": 8,
+    "t_855568ad999ffe": 12,
+    "t_88a291356a7aca": 3,
+    "t_90cd0c63f21f8b": 9,
+    "t_91e5382fad99df": 10,
+    "t_95341ebc3628ca": 9,
+    "t_9b620e384163a8": 9,
+    "t_9f1c62f695f437": 3,
+    "t_9fd0ba68877239": 4,
+    "t_a01e4bdcdb709e": 10,
+    "t_a3364e9c0346c9": 3,
+    "t_a60bde31e35cd2": 10,
+    "t_a85bcb31e46587": 13,
+    "t_adec3d80b19058": 4,
+    "t_adf4ebfa0be87b": 10,
+    "t_aeb79a546da9f9": 12,
+    "t_aec83313fc593e": 6,
+    "t_b0176ff8e6ff7e": 2,
+    "t_b2054add375466": 9,
+    "t_b9c44426dd961c": 3,
+    "t_ba8823b6da94ef": 8,
+    "t_baf52231262162": 10,
+    "t_bb886900791409": 4,
+    "t_c31b8c8553ab6c": 4,
+    "t_c4e4998639f556": 13,
+    "t_d1c89bd860bc03": 8,
+    "t_d31d34c1ee1b76": 13,
+    "t_d3bea83d84d49c": 6,
+    "t_dad2d3a298764e": 10,
+    "t_dbe60586c07640": 10,
+    "t_dc65dd27f71f88": 8,
+    "t_dc80bf1c104e11": 3,
+    "t_ddc77b29ad7b6a": 9,
+    "t_de7d108b004459": 10,
+    "t_e271e43028b222": 6,
+    "t_e41c52743c97c2": 10,
+    "t_e70682ed1bcf21": 10,
+    "t_ed90597d9988ed": 10,
+    "t_f1624a0d503a04": 8,
+    "t_f1cd512d852313": 14,
+    "t_f2618433056a19": 8,
+    "t_f97d62d53f151a": 11,
+    "t_fca1541949ab3a": 9,
+    "t_fca44307a1223f": 10,
+    "t_ffbbeb731825fd": 9
+  }
+}
