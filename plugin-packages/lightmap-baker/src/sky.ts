@@ -1,6 +1,6 @@
 import type { TextureSourceCubeData } from '@galacean/effects';
 import type { BakeScene } from './scene';
-import { bind, compute, dispatch } from './gpu';
+import { type BakeGPU, bind, dispatch } from './gpu';
 import code from './sky.wgsl?raw';
 
 export function readSky (scene: BakeScene): TextureSourceCubeData | [] {
@@ -20,14 +20,13 @@ export function readSky (scene: BakeScene): TextureSourceCubeData | [] {
 }
 
 export function prepareSky (
-  device: GPUDevice, encoder: GPUCommandEncoder, sampler: GPUSampler, images: TextureSourceCubeData | [], rgbd: boolean,
+  gpu: BakeGPU, encoder: GPUCommandEncoder, images: TextureSourceCubeData | [], rgbd: boolean,
 ) {
+  const { device, sampler } = gpu;
   const size = images.length ? images[0].width : 1;
-  const source = device.createTexture({
-    size: [size, size, 6], format: rgbd ? 'rgba8unorm' : 'rgba8unorm-srgb',
-    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
-  });
-  const buffer = device.createBuffer({ size: images.length ? (8192 + 64) * 16 : 16, usage: GPUBufferUsage.STORAGE });
+  const source = gpu.texture('skySource', size, rgbd ? 'rgba8unorm' : 'rgba8unorm-srgb',
+    GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT, 6);
+  const buffer = gpu.buffer('skyDistribution', images.length ? (8192 + 64) * 16 : 16, GPUBufferUsage.STORAGE);
 
   if (!images.length) {
     return { buffer, view: source.createView({ dimension: 'cube' }) };
@@ -45,15 +44,13 @@ export function prepareSky (
       device.queue.copyExternalImageToTexture({ source: face }, destination, [size, size]);
     }
   }
-  const module = device.createShaderModule({ code });
+  const program = gpu.shader(code);
   const pass = encoder.beginComputePass();
   let cube = source;
 
   if (rgbd) {
-    cube = device.createTexture({
-      size: [size, size, 6], format: 'rgba16float', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    });
-    const decode = compute(device, module, 'decodeRGBD');
+    cube = gpu.texture('skyDecoded', size, 'rgba16float', GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING, 6);
+    const decode = program.compute('decodeRGBD');
 
     dispatch(pass, decode, bind(device, decode, [undefined, undefined, undefined, source.createView(), cube.createView()]),
       Math.ceil(size / 8), Math.ceil(size / 8), 6);
@@ -61,19 +58,17 @@ export function prepareSky (
   const baseSize = Math.max(256, 2 ** Math.floor(Math.log2(size)));
 
   if (size !== baseSize || !rgbd) {
-    const resample = compute(device, module, 'resample');
-    const mirror = device.createTexture({
-      size: [baseSize, baseSize, 6], format: 'rgba16float', usage: GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING,
-    });
+    const resample = program.compute('resample');
+    const mirror = gpu.texture('skyResampled', baseSize, 'rgba16float', GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING, 6);
     const resources = [cube.createView({ dimension: 'cube' }), sampler, undefined, undefined, mirror.createView()];
 
     dispatch(pass, resample, bind(device, resample, resources), baseSize / 8, baseSize / 8, 6);
     cube = mirror;
   }
   const view = cube.createView({ dimension: 'cube' });
-  const integrate = compute(device, module, 'integrate');
-  const rows = compute(device, module, 'sumRows');
-  const sum = compute(device, module, 'sumSky');
+  const integrate = program.compute('integrate');
+  const rows = program.compute('sumRows');
+  const sum = program.compute('sumSky');
 
   dispatch(pass, integrate, bind(device, integrate, [view, sampler, { buffer }]), 16, 8);
   dispatch(pass, rows, bind(device, rows, [undefined, undefined, { buffer }]), 1);

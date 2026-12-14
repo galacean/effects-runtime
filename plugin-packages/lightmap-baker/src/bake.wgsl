@@ -8,6 +8,7 @@ struct Settings {
   emitterCount: u32,
   receivers: u32,
   solving: u32,
+  region: u32,
   ambientColor: vec3f,
 }
 
@@ -47,6 +48,7 @@ struct Surface {
 @group(0) @binding(7) var bounceCache: texture_2d<f32>;
 @group(0) @binding(8) var environment: texture_cube<f32>;
 @group(0) @binding(9) var linearSampler: sampler;
+@group(0) @binding(11) var visibility: texture_2d<f32>;
 @group(1) @binding(0) var<uniform> _settings: Settings;
 
 override useAmbient: bool;
@@ -245,6 +247,11 @@ fn gather(s: Surface, d: vec3f) -> vec3f {
 fn diffuseLighting(input: Fragment) -> vec4f {
   let n = select(vec3f(0, 1, 0), normalize(input.normal), length(input.normal) > 1e-8);
   let crossNormal = cross(dpdx(input.position), dpdy(input.position));
+  // Finish all screen-space derivatives before skipping neighboring fragments.
+  let pixel = vec2u(input.pixel.xy);
+  if (_settings.region != 0u && (textureLoad(visibility, pixel, 0).r > 0.0) != (_settings.region == 1u)) {
+    return vec4f(0.0);
+  }
   let flatNormal = select(n, normalize(crossNormal), length(crossNormal) > 1e-12);
   let face = select(flatNormal, -flatNormal, dot(flatNormal, n) < 0.0);
   let s = Surface(input.position + face * 0.001, n, face);
@@ -253,7 +260,6 @@ fn diffuseLighting(input: Fragment) -> vec4f {
   let b = n.x * n.y * a;
   let tangent = vec3f(1.0 + n.x * n.x * a * z, b * z, -n.x * z);
   let bitangent = vec3f(b, z + n.y * n.y * a, -n.y);
-  let pixel = vec2u(input.pixel.xy);
   let seed = min(u32(hash(pixel.x + pixel.y * 65536u) * 9.0), 8u) * 8u;
   let shift = vec2f(hash(seed), hash(seed + 1u));
   let emitterShift = vec3f(hash(seed + 2u), hash(seed + 3u), hash(seed + 4u));

@@ -1,9 +1,9 @@
 import type { Geometry, Material } from '@galacean/effects';
-import { math, spec } from '@galacean/effects';
+import { glContext, math, spec, VertexElementType } from '@galacean/effects';
 import type { LightmapUserData, MeshComponent } from '@galacean/effects-plugin-model';
 import type { BakeScene, Receiver } from './scene';
 import { lightmapPath } from './scene';
-import type { BakedGeometry, MeshData, UnwrappedMesh } from './geometry';
+import type { BakedGeometry, MeshData } from './geometry';
 import { readMesh, writeMesh } from './geometry';
 import type { Surface } from './unwrap';
 import { unwrap } from './unwrap';
@@ -20,6 +20,8 @@ export interface BakedMesh {
 }
 
 export interface Atlas {
+  resolution: number,
+  sources: MeshSource[],
   ranges: DrawRange[],
   meshes: BakedMesh[],
   vertices: Float32Array,
@@ -31,9 +33,15 @@ export interface Atlas {
   emitters: Float32Array,
 }
 
-interface Placement extends Surface {
-  receiver: Receiver,
+interface MeshSource extends Receiver {
+  geometry: Geometry,
+  subMeshes: spec.SubMesh[],
   materialIds: number[],
+  path?: string,
+}
+
+interface Placement extends Surface {
+  receiver: MeshSource,
   ranges: DrawRange[],
 }
 
@@ -85,16 +93,17 @@ function addEmitter (emitters: number[], a: math.Vector3, b: math.Vector3, c: ma
 
 function writeSurface (
   atlas: Atlas, surface: Placement, first: number, baseVertex: number, materials: number[], emitters: number[],
-  output?: UnwrappedMesh,
+  output?: BakedGeometry,
 ): void {
   const { mesh, receiver, points } = surface;
   const mirrored = receiver.world.determinant() < 0;
   const matrix = receiver.world.clone().invert().transpose();
   const normal = new math.Vector3();
   const data = atlas.vertices;
+  const uv = output?.attributes[VertexElementType.TexCoord1].data;
 
   for (let i = 0; i < mesh.indices.length; i += 3) {
-    const id = surface.materialIds[surface.groups[i / 3]];
+    const id = receiver.materialIds[surface.groups[i / 3]];
     const offset = id * 8;
     const sign = (materials[offset + 3] as Side) === Side.Back ? -1 : 1;
 
@@ -103,23 +112,24 @@ function writeSurface (
       const corner = i + (mirrored && j > 0 ? 3 - j : j);
       const source = mesh.indices[corner];
       const point = points[source];
-      const index = baseVertex + (output ? output.indices[corner] : source);
+      const vertex = output ? output.indices.data[corner] : source;
+      const index = baseVertex + vertex;
       const dest = index * 8;
 
       atlas.indices[first + i + j] = index;
       data[dest] = point.x;
       data[dest + 1] = point.y;
       data[dest + 2] = point.z;
-      if (output) {
-        const coord = output.indices[corner] * 2;
+      if (uv) {
+        const coord = vertex * 2;
 
         normal.set(mesh.normals[source * 3], mesh.normals[source * 3 + 1], mesh.normals[source * 3 + 2]);
         matrix.transformNormal(normal, normal).normalize();
-        data[dest + 3] = output.uv[coord];
+        data[dest + 3] = uv[coord];
         data[dest + 4] = normal.x * sign;
         data[dest + 5] = normal.y * sign;
         data[dest + 6] = normal.z * sign;
-        data[dest + 7] = output.uv[coord + 1];
+        data[dest + 7] = uv[coord + 1];
       }
     }
     if (materials[offset + 4] + materials[offset + 5] + materials[offset + 6] > 0) {
@@ -132,9 +142,8 @@ function writeSurface (
   }
 }
 
-function createSurface (receiver: Receiver, mesh: MeshData, lookup: Map<Material, number>, materials: number[]): Placement {
+function createSurface (receiver: MeshSource, mesh: MeshData): Placement {
   const points: math.Vector3[] = [];
-  const materialIds: number[] = [];
   const groups = new Uint32Array(mesh.indices.length / 3);
   const ranges: DrawRange[] = [];
   const indexed = mesh.source.getIndexData().length > 0;
@@ -144,17 +153,7 @@ function createSurface (receiver: Receiver, mesh: MeshData, lookup: Map<Material
 
     points.push(receiver.world.transformPoint(p, p));
   }
-  for (const material of receiver.component.materials) {
-    let id = lookup.get(material);
-
-    if (id === undefined) {
-      id = materials.length / 8;
-      lookup.set(material, id);
-      addMaterial(materials, material);
-    }
-    materialIds.push(id);
-  }
-  if (materialIds.length > 1) {
+  if (receiver.materialIds.length > 1) {
     for (let i = 0; i < mesh.source.subMeshes.length; i++) {
       const sub = mesh.source.subMeshes[i];
       const first = indexed ? sub.offset / mesh.indices.BYTES_PER_ELEMENT : sub.offset;
@@ -167,72 +166,178 @@ function createSurface (receiver: Receiver, mesh: MeshData, lookup: Map<Material
     ranges.push({ first: 0, count: mesh.indices.length });
   }
 
-  return { receiver, mesh, points, groups, ranges, materialIds };
+  return { receiver, mesh, points, groups, ranges };
 }
 
-export function buildAtlas (scene: BakeScene, resolution: number): Atlas {
-  const inputs = new Map<Geometry, MeshData>();
-  const placements: Placement[] = [];
+function sameSubMeshes (a: spec.SubMesh[], b: spec.SubMesh[]): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].offset !== b[i].offset || a[i].indexCount !== b[i].indexCount || a[i].vertexCount !== b[i].vertexCount) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function sameValues (a: ArrayLike<number>, b: ArrayLike<number>): boolean {
+  if (a.length !== b.length) {
+    return false;
+  }
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+// The dot products of the three world axes preserve lengths and angles under
+// rigid motion, and detect shear from rotating under a non-uniformly scaled parent.
+function sameShape (a: math.Matrix4, b: math.Matrix4): boolean {
+  const x = a.elements;
+  const y = b.elements;
+
+  function dot (m: number[], i: number, j: number): number {
+    return m[i] * m[j] + m[i + 1] * m[j + 1] + m[i + 2] * m[j + 2];
+  }
+
+  for (let i = 0; i < 12; i += 4) {
+    for (let j = i; j < 12; j += 4) {
+      const delta = dot(x, i, j) - dot(y, i, j);
+
+      if (delta * delta > 1e-12 * dot(x, i, i) * dot(x, j, j)) {
+        return false;
+      }
+    }
+  }
+
+  return true;
+}
+
+export function buildAtlas (
+  scene: BakeScene, resolution: number, sourceGeometries?: ReadonlyMap<MeshComponent, Geometry>, previous?: Atlas,
+): Atlas {
+  const sources: MeshSource[] = [];
   const lookup = new Map<Material, number>();
   const materials: number[] = [];
-  let count = 0;
+  const paths = new Set<string>();
+  const receiverCount = scene.receivers.length;
+  let reuseLayout = previous?.resolution === resolution && previous.meshes.length === receiverCount;
+  let unchanged = previous?.sources.length === receiverCount + scene.occluders.length;
 
-  for (const receiver of [...scene.receivers, ...scene.occluders]) {
-    const geometry = receiver.component.geometry;
+  for (const { component, world } of [...scene.receivers, ...scene.occluders]) {
+    const geometry = sourceGeometries?.get(component) ?? component.geometry;
 
     if (!geometry) {
-      throw new Error('Missing geometry for ' + receiver.component.item.name);
+      throw new Error('Missing geometry for ' + component.item.name);
     }
-    const mesh = inputs.get(geometry) ?? readMesh(geometry);
+    if (geometry.mode !== glContext.TRIANGLES) {
+      throw new Error(`Geometry ${geometry.name} needs triangles.`);
+    }
+    const materialIds: number[] = [];
 
-    inputs.set(geometry, mesh);
-    placements.push(createSurface(receiver, mesh, lookup, materials));
+    for (const material of component.materials) {
+      let id = lookup.get(material);
+
+      if (id === undefined) {
+        id = materials.length / 8;
+        lookup.set(material, id);
+        addMaterial(materials, material);
+      }
+      materialIds.push(id);
+    }
+
+    const old = previous?.sources[sources.length];
+    const sameMesh = old && old.component === component && old.geometry === geometry
+      && old.materialIds.length === materialIds.length && sameSubMeshes(old.subMeshes, geometry.subMeshes);
+    const sameTransform = sameMesh && sameValues(old.world.elements, world.elements);
+    let path: string | undefined;
+
+    if (sources.length < receiverCount) {
+      path = lightmapPath(scene.owner, component.item);
+      if (paths.has(path)) {
+        throw new Error('Ambiguous lightmap path "' + path + '". Give sibling meshes unique names.');
+      }
+      paths.add(path);
+      reuseLayout = reuseLayout && !!sameMesh && (sameTransform || sameShape(world, old.world));
+    }
+    if (sameTransform && old.path === path && sameValues(old.materialIds, materialIds)) {
+      sources.push(old);
+    } else {
+      const subMeshes: spec.SubMesh[] = [];
+
+      for (const subMesh of geometry.subMeshes) {
+        subMeshes.push({ ...subMesh });
+      }
+      sources.push({ component, geometry, world: world.clone(), subMeshes, materialIds, path });
+      unchanged = false;
+    }
+  }
+
+  const materialData = new Float32Array(materials);
+
+  if (previous && reuseLayout && unchanged && sameValues(previous.materials, materialData)) {
+    return previous;
+  }
+
+  const inputs = new Map<Geometry, MeshData>();
+  const placements: Placement[] = [];
+  let count = 0;
+
+  for (const source of sources) {
+    const mesh = inputs.get(source.geometry) ?? readMesh(source.geometry);
+
+    inputs.set(source.geometry, mesh);
+    placements.push(createSurface(source, mesh));
     count += mesh.indices.length;
   }
 
-  const outputs = unwrap(placements.slice(0, scene.receivers.length), resolution);
+  const outputs = reuseLayout ? undefined : unwrap(placements.slice(0, receiverCount), resolution);
+  const meshes: BakedMesh[] = [];
   let vertexCount = 0;
 
   for (let i = 0; i < placements.length; i++) {
-    vertexCount += outputs[i]?.vertices.length ?? placements[i].points.length;
+    const { mesh, receiver, points } = placements[i];
+
+    if (i < receiverCount) {
+      const geometry = outputs ? writeMesh(mesh, outputs[i]) : previous!.meshes[i].geometry;
+
+      meshes.push({
+        component: receiver.component, geometry,
+        user: { path: receiver.path!, uvScale: { x: 0, y: 0, z: 1, w: 1 }, sliceIndex: 0 },
+      });
+      vertexCount += geometry.attributes[VertexElementType.TexCoord1].data.length / 2;
+    } else {
+      vertexCount += points.length;
+    }
   }
   const atlas: Atlas = {
-    meshes: [], ranges: [], vertices: new Float32Array(vertexCount * 8), vertexCount: 0, indices: new Uint32Array(count), indexCount: 0,
+    resolution, sources, meshes, ranges: [], vertices: new Float32Array(vertexCount * 8), vertexCount: 0, indices: new Uint32Array(count), indexCount: 0,
     materialIndices: new Uint32Array(count / 3),
-    materials: new Float32Array(materials), emitters: new Float32Array(),
+    materials: materialData, emitters: new Float32Array(),
   };
-  const paths = new Set<string>();
   const emitters: number[] = [];
   let first = 0;
   let baseVertex = 0;
 
   for (let i = 0; i < placements.length; i++) {
     const surface = placements[i];
-    const output = outputs[i];
+    const output = meshes[i]?.geometry;
 
-    if (!output) {
-      writeSurface(atlas, surface, first, baseVertex, materials, emitters);
-      baseVertex += surface.points.length;
-    } else {
-      const { component } = surface.receiver;
-      const path = lightmapPath(scene.owner, component.item);
-
-      if (paths.has(path)) {
-        throw new Error('Ambiguous lightmap path "' + path + '". Give sibling meshes unique names.');
-      }
-      paths.add(path);
-      atlas.meshes.push({
-        component, geometry: writeMesh(surface.mesh, output),
-        user: { path, uvScale: { x: 0, y: 0, z: 1, w: 1 }, sliceIndex: 0 },
-      });
+    writeSurface(atlas, surface, first, baseVertex, materials, emitters, output);
+    if (output) {
       for (const range of surface.ranges) {
         atlas.ranges.push({ first: first + range.first, count: range.count });
       }
-
-      writeSurface(atlas, surface, first, baseVertex, materials, emitters, output);
-      baseVertex += output.vertices.length;
+      baseVertex += output.attributes[VertexElementType.TexCoord1].data.length / 2;
       atlas.vertexCount = baseVertex;
-      atlas.indexCount += output.indices.length;
+      atlas.indexCount += output.indices.data.length;
+    } else {
+      baseVertex += surface.points.length;
     }
     first += surface.mesh.indices.length;
   }

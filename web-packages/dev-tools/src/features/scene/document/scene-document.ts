@@ -62,6 +62,7 @@ export class SceneDocument {
   private version = 0;
   private nextVersion = 1;
   private savedVersion?: number;
+  private bakedLighting?: LightingBake;
   private transaction?: Transaction;
   private readonly editorStates = new Map<EditorState, any>();
   private readonly scopes = new Set<object>();
@@ -124,6 +125,10 @@ export class SceneDocument {
   get undoLabel (): string { return this.transaction?.label ?? this.history.undoLabel; }
   get redoLabel (): string { return this.history.redoLabel; }
   get revision (): number { return this.version; }
+  get editingContent (): boolean { return !!this.transaction?.before || !!this.transaction?.contentChanged; }
+  get hasBakedLighting (): boolean {
+    return !!this.bakedLighting || this.scene.miscs.some(entry => String(entry.dataType) === 'LightmapGIData');
+  }
 
   registerEditorState<T> (state: EditorState<T>): () => void {
     const initial = state.read();
@@ -216,7 +221,7 @@ export class SceneDocument {
 
   private captureSnapshot (): Snapshot { return { scene: jsonData(this.scene), editor: jsonData(this.editor) }; }
 
-  snapshot (lighting = this.serializer.lighting?.bake): Snapshot {
+  snapshot (lighting = this.bakedLighting): Snapshot {
     const snapshot = this.captureSnapshot();
 
     if (lighting) {
@@ -226,11 +231,22 @@ export class SceneDocument {
     return snapshot;
   }
 
+  /** Only one set of generated meshes and textures is displayed at a time. */
+  displayLighting (lighting = this.bakedLighting): void {
+    const current = this.serializer.lighting;
+
+    if (current?.bake === lighting || (lighting && current?.update(lighting))) {
+      return;
+    }
+    current?.dispose();
+    this.serializer.lighting = lighting?.apply();
+  }
+
   applyLighting (bake: LightingBake): void {
-    const previous = this.serializer.lighting?.bake;
+    const previous = this.bakedLighting;
     const apply = (next?: LightingBake) => {
-      this.serializer.lighting?.dispose();
-      this.serializer.lighting = next?.apply();
+      this.bakedLighting = next;
+      this.displayLighting();
     };
 
     this.applyContentMutation('Build Lighting', {

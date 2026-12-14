@@ -1,4 +1,25 @@
 import type { Atlas } from './atlas';
+import { buildBVH } from './bvh';
+import type { SeamBuffers } from './filter';
+
+export const surfaceVertexLayout: GPUVertexBufferLayout = {
+  arrayStride: 32, attributes: [
+    { shaderLocation: 0, offset: 0, format: 'float32x4' },
+    { shaderLocation: 1, offset: 16, format: 'float32x4' },
+  ],
+};
+
+export interface AtlasBuffers {
+  atlas: Atlas,
+  vertices: GPUBuffer,
+  indices: GPUBuffer,
+  nodes: GPUBuffer,
+  triangles: GPUBuffer,
+  materials: GPUBuffer,
+  emitters: GPUBuffer,
+  chartIds?: GPUBuffer,
+  seams?: SeamBuffers | null,
+}
 
 // Derivatives on small triangles can change when adjacent meshes are merged
 // into one draw. Keep the same mesh and material boundaries for both passes.
@@ -8,29 +29,114 @@ export function drawSurfaces (pass: GPURenderPassEncoder, atlas: Atlas): void {
   }
 }
 
-export function upload (device: GPUDevice, data: Float32Array | Uint32Array, usage = GPUBufferUsage.STORAGE): GPUBuffer {
-  if (data.byteLength > device.limits.maxStorageBufferBindingSize) {
-    throw new Error('The mesh data exceeds the WebGPU storage buffer limit.');
+class BakeShader {
+  readonly module: GPUShaderModule;
+  private readonly pipelines = new Map<string, GPUComputePipeline>();
+
+  constructor (private readonly device: GPUDevice, code: string) {
+    this.module = device.createShaderModule({ code });
   }
-  const buffer = device.createBuffer({ size: data.byteLength || 64, usage, mappedAtCreation: true });
 
-  new Uint8Array(buffer.getMappedRange()).set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
-  buffer.unmap();
+  compute (entryPoint: string): GPUComputePipeline {
+    let pipeline = this.pipelines.get(entryPoint);
 
-  return buffer;
+    if (!pipeline) {
+      pipeline = this.device.createComputePipeline({ layout: 'auto', compute: { module: this.module, entryPoint } });
+      this.pipelines.set(entryPoint, pipeline);
+    }
+
+    return pipeline;
+  }
 }
 
-export function texture (device: GPUDevice, size: number, format: GPUTextureFormat = 'rgba16float'): GPUTexture {
-  return device.createTexture({
-    size: [size, size], format,
-    usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_SRC,
-  });
-}
+/** One set of working resources shared by successive bakes on the same device. */
+export class BakeGPU {
+  readonly sampler: GPUSampler;
+  readonly rasterPipelines = new Map<string, Promise<GPURenderPipeline>>();
+  guidePipeline?: GPURenderPipeline;
+  visibilityPipeline?: GPURenderPipeline;
+  private readonly shaders = new Map<string, BakeShader>();
+  private readonly buffers = new Map<string, GPUBuffer>();
+  private readonly textures = new Map<string, GPUTexture>();
+  private geometry?: AtlasBuffers;
 
-export function target (device: GPUDevice, size: number, format: GPUTextureFormat): GPUTexture {
-  return device.createTexture({
-    size: [size, size], format, usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT,
-  });
+  constructor (readonly device: GPUDevice) {
+    this.sampler = device.createSampler({ minFilter: 'linear', magFilter: 'linear' });
+  }
+
+  prepareAtlas (atlas: Atlas): AtlasBuffers {
+    if (this.geometry?.atlas !== atlas) {
+      const bvh = buildBVH(atlas);
+
+      this.geometry = {
+        atlas,
+        vertices: this.upload('vertices', atlas.vertices, GPUBufferUsage.VERTEX | GPUBufferUsage.STORAGE),
+        indices: this.upload('indices', atlas.indices, GPUBufferUsage.INDEX | GPUBufferUsage.STORAGE),
+        nodes: this.upload('nodes', bvh.nodes),
+        triangles: this.upload('triangles', bvh.triangles),
+        materials: this.upload('materials', atlas.materials),
+        emitters: this.upload('emitters', atlas.emitters),
+      };
+    }
+
+    return this.geometry;
+  }
+
+  shader (code: string): BakeShader {
+    let shader = this.shaders.get(code);
+
+    if (!shader) {
+      shader = new BakeShader(this.device, code);
+      this.shaders.set(code, shader);
+    }
+
+    return shader;
+  }
+
+  buffer (label: string, size: number, usage: GPUBufferUsageFlags): GPUBuffer {
+    let buffer = this.buffers.get(label);
+
+    // Storage shaders use arrayLength, so the binding must match the current data exactly.
+    if (!buffer || buffer.size !== size || buffer.usage !== usage) {
+      buffer?.destroy();
+      buffer = this.device.createBuffer({ label, size, usage });
+      this.buffers.set(label, buffer);
+    }
+
+    return buffer;
+  }
+
+  upload (label: string, data: Float32Array | Uint32Array, usage = GPUBufferUsage.STORAGE): GPUBuffer {
+    if (data.byteLength > this.device.limits.maxStorageBufferBindingSize) {
+      throw new Error('The mesh data exceeds the WebGPU storage buffer limit.');
+    }
+    const buffer = this.buffer(label, data.byteLength || 64, usage | GPUBufferUsage.COPY_DST);
+
+    if (data.byteLength) {
+      this.device.queue.writeBuffer(buffer, 0, data);
+    }
+
+    return buffer;
+  }
+
+  texture (
+    label: string, size: number, format: GPUTextureFormat = 'rgba16float',
+    usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_SRC, layers = 1,
+  ): GPUTexture {
+    let texture = this.textures.get(label);
+
+    if (!texture || texture.width !== size || texture.format !== format || texture.usage !== usage || texture.depthOrArrayLayers !== layers) {
+      texture?.destroy();
+      texture = this.device.createTexture({ label, size: [size, size, layers], format, usage });
+      this.textures.set(label, texture);
+    }
+
+    return texture;
+  }
+
+  target (label: string, size: number, format: GPUTextureFormat): GPUTexture {
+    return this.texture(label, size, format, GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT);
+  }
 }
 
 export function bind (
@@ -47,10 +153,6 @@ export function bind (
   }
 
   return device.createBindGroup({ layout: pipeline.getBindGroupLayout(group), entries });
-}
-
-export function compute (device: GPUDevice, module: GPUShaderModule, entryPoint: string): GPUComputePipeline {
-  return device.createComputePipeline({ layout: 'auto', compute: { module, entryPoint } });
 }
 
 export function dispatch (

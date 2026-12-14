@@ -1,7 +1,7 @@
 import { loadBlob, type Engine, type spec } from '@galacean/effects';
-import type { LightingBake } from '@galacean/effects-plugin-lightmap-baker';
+import type { LightingBake, LightmapBaker } from '@galacean/effects-plugin-lightmap-baker';
 import type { Label } from '@galacean/effects-plugin-gui';
-import { Button, Control, MouseFilter, PanelContainer, ProgressBar } from '@galacean/effects-plugin-gui';
+import { Button, Control, MouseFilter, PanelContainer, ProgressBar, VerticalAlignment } from '@galacean/effects-plugin-gui';
 import { editorCommands } from '../../../framework/commands/editor-commands';
 import { blobDataURL } from '../../../platform/browser-files/blob-data-url';
 import { downloadBlob } from '../../../platform/browser-files/file-dialog';
@@ -23,6 +23,21 @@ interface LightingJob {
   result?: LightingBake,
 }
 
+interface LightingPreview {
+  document: SceneDocument,
+  revision: number,
+  baker?: LightmapBaker,
+  scheduledAt?: number,
+  controller?: AbortController,
+  error?: string,
+}
+
+function previewNeedsUpdate (preview: LightingPreview): boolean {
+  const { document, revision } = preview;
+
+  return document.revision !== revision || document.editingContent || !document.composition.getPaused() || sceneWorkspace.changingDocument;
+}
+
 function currentDocument (): SceneDocument {
   sceneWorkspace.flushEdits();
   const document = sceneWorkspace.current!;
@@ -33,8 +48,10 @@ function currentDocument (): SceneDocument {
 }
 
 export class LightingBuild extends PanelContainer {
+  readonly previewStatus: Label;
   private readonly settings: LightmapSettingsDialog;
   private job?: LightingJob;
+  private preview?: LightingPreview;
   private readonly heading: Label;
   private readonly qualityLabel: Label;
   private readonly detail: Label;
@@ -47,6 +64,11 @@ export class LightingBuild extends PanelContainer {
   constructor (engine: Engine) {
     super(engine);
     this.settings = new LightmapSettingsDialog(engine);
+    this.previewStatus = label(engine, '', editorColors.dropTarget);
+    this.previewStatus.visible = false;
+    this.previewStatus.verticalAlignment = VerticalAlignment.Center;
+    this.previewStatus.mouseFilter = MouseFilter.Pass;
+    setTooltip(this.previewStatus, () => this.preview?.error ?? 'Lighting updates automatically. Only baked lighting is saved or exported.');
     this.visible = false;
     this.mouseFilter = MouseFilter.Stop;
     this.setAnchorMin(1, 1);
@@ -76,7 +98,7 @@ export class LightingBuild extends PanelContainer {
     append(actions, expand(new Control(engine), true, false));
     this.apply = append(actions, new EditorPrimaryButton(engine, 'Apply Now'));
     this.apply.on('pressed', () => this.applyResult());
-    setTooltip(this.apply, 'Preview the baked lighting in the scene. Save to keep the changes.');
+    setTooltip(this.apply, 'Apply the baked lighting to the scene. Save to keep the changes.');
     this.discard = append(actions, new Button(engine, 'Cancel'));
     this.discard.on('pressed', () => this.dismiss());
   }
@@ -86,14 +108,96 @@ export class LightingBuild extends PanelContainer {
       { label: 'Lighting', heading: true },
       { ...commandMenuItem('scene.build-lighting'), icon: 'light' },
       { label: 'Lighting Quality', children: this.settings.qualityActions(this) },
+      { label: 'Lighting Data', children: [
+        { label: 'Baked', checked: !this.preview, action: () => this.stopPreview() },
+        { label: 'Preview', checked: !!this.preview, enabled: editorCommands.canExecute('scene.build-lighting'), action: () => this.startPreview() },
+      ] },
       { label: 'Lightmap Settings…', icon: 'settings', action: () => this.settings.open(this) },
       { label: '', separator: true },
       { ...commandMenuItem('scene.export-baked'), icon: 'export' },
     ];
   }
 
+  private startPreview (): void {
+    if (this.preview) {
+      return;
+    }
+    const document = currentDocument();
+
+    this.preview = { document, revision: document.revision, scheduledAt: 0 };
+    this.previewStatus.visible = true;
+  }
+
+  private stopPreview (): void {
+    const preview = this.preview;
+
+    if (!preview) {
+      return;
+    }
+    preview.controller?.abort();
+    preview.baker?.dispose();
+    this.preview = undefined;
+    this.previewStatus.visible = false;
+    if (preview.document === sceneWorkspace.current) {
+      preview.document.displayLighting();
+    }
+  }
+
+  private updatePreview (preview: LightingPreview): void {
+    if (preview.document !== sceneWorkspace.current) {
+      this.stopPreview();
+    } else if (previewNeedsUpdate(preview)) {
+      preview.controller?.abort();
+      preview.controller = undefined;
+      preview.revision = preview.document.revision;
+      preview.scheduledAt = performance.now() + 500;
+    } else if (preview.scheduledAt !== undefined && performance.now() >= preview.scheduledAt) {
+      preview.scheduledAt = undefined;
+      preview.error = undefined;
+      preview.controller = new AbortController();
+      void this.bakePreview(preview, preview.controller.signal);
+    }
+    this.previewStatus.text = preview.error ? 'Lighting preview unavailable' : preview.controller ? 'Updating lighting preview…' : 'Lighting preview';
+  }
+
+  private async bakePreview (preview: LightingPreview, signal: AbortSignal): Promise<void> {
+    const { document } = preview;
+    const current = () => !signal.aborted && document === sceneWorkspace.current && !previewNeedsUpdate(preview);
+    const display = (bake: LightingBake) => {
+      if (current()) {
+        document.displayLighting(bake);
+      }
+    };
+
+    try {
+      const { LightmapBaker } = await import('@galacean/effects-plugin-lightmap-baker');
+
+      if (signal.aborted) {
+        return;
+      }
+      preview.baker ??= new LightmapBaker();
+      const result = await preview.baker.bake(document.composition, {
+        ...LightmapSettingsDialog.previewOptions, sourceGeometries: document.serializer.lighting?.originals, signal,
+        onPreview: display,
+      });
+
+      display(result);
+    } catch (error) {
+      if (current()) {
+        // A scene can temporarily have no receivers while editing. Retry on the next edit.
+        document.displayLighting();
+        preview.error = error instanceof Error ? error.message : String(error);
+      }
+    }
+    if (!signal.aborted) {
+      preview.controller = undefined;
+    }
+  }
+
   async build (): Promise<void> {
     const document = currentDocument();
+
+    this.stopPreview();
     const job: LightingJob = { document, revision: document.revision, controller: new AbortController() };
     const { signal } = job.controller;
     const options = this.settings.options;
@@ -110,7 +214,7 @@ export class LightingBuild extends PanelContainer {
     try {
       const { bakeLighting, BakePhase } = await import('@galacean/effects-plugin-lightmap-baker');
       const result = await bakeLighting(document.composition, {
-        ...options, signal,
+        ...options, sourceGeometries: document.serializer.lighting?.originals, signal,
         onProgress: status => {
           if (signal.aborted || status.phase !== BakePhase.Baking) {
             return;
@@ -154,9 +258,8 @@ export class LightingBuild extends PanelContainer {
     if (this.job) {
       return !!this.job.result && this.job.document.revision === this.job.revision;
     }
-    const document = sceneWorkspace.current;
 
-    return !!document?.serializer.lighting || !!document?.scene.miscs.some(entry => String(entry.dataType) === 'LightmapGIData');
+    return !!sceneWorkspace.current?.hasBakedLighting;
   }
 
   async exportScene (): Promise<void> {
@@ -187,6 +290,9 @@ export class LightingBuild extends PanelContainer {
   }
 
   override update (delta: number): void {
+    if (this.preview) {
+      this.updatePreview(this.preview);
+    }
     if (this.job && this.job.document !== sceneWorkspace.current) {
       this.dismiss();
     }
@@ -195,12 +301,13 @@ export class LightingBuild extends PanelContainer {
 
       this.apply.disabled = sceneWorkspace.busy || !document.composition.getPaused() || document.revision !== revision;
       this.download.disabled = !this.canExport;
-      this.notice.text = document.revision === revision ? 'Apply to preview the lighting. Save the scene to keep it.' : 'Scene changed. Discard this build and rebuild lighting.';
+      this.notice.text = document.revision === revision ? 'Apply the lighting, then save the scene to keep it.' : 'Scene changed. Discard this build and rebuild lighting.';
     }
     super.update(delta);
   }
 
   override dispose (): void {
+    this.stopPreview();
     this.dismiss();
     this.settings.dispose();
     super.dispose();
