@@ -1,19 +1,17 @@
 packages/effects-core/src/effects-object-server.ts
-  s_12200c52b738f0::t_36611b86a02385 14,18,28,130,135,143-166,170
+  s_12200c52b738f0::t_d9153b14218d3e 14,18,28,130,135,143-166,170
 packages/effects-core/src/material/material.ts
-  s_a9ab6d6b76876f::t_d20d341b849dff 770
-packages/effects-core/src/render/geometry.ts
-  s_f258fe2bf4b20a::t_50f5781e7fe6c7 377,383,427,429
+  s_a9ab6d6b76876f::t_efe181582b6ec7 770
 packages/effects-core/src/scene-server.ts
-  s_41a2855eb678e1::t_a893e73b0e443d 59
+  s_41a2855eb678e1::t_2d84c24e707e11 59
 packages/effects-core/src/texture/texture.ts
-  s_82bbea610da12c::t_981345f031d3aa 45,100,278-283
+  s_82bbea610da12c::t_e0be6a6d4cc4b4 45,100,278-283
 web-packages/dev-tools/src/platform/effects-runtime/deserialize-assets.ts
-  s_81d9008a549f95::t_14a4a987023e88 1-14
+  s_81d9008a549f95::t_305101e09ca8cc 1-14
 ---
 {
   "schema_version": "authorship/3.0.0",
-  "git_ai_version": "1.7.8",
+  "git_ai_version": "1.7.9",
   "base_commit_sha": "2c0644f58e6107ce72f249ce54503c4d119cdf5d",
   "prompts": {},
   "sessions": {
@@ -53,14 +51,6 @@ web-packages/dev-tools/src/platform/effects-runtime/deserialize-assets.ts
       "agent_id": {
         "tool": "codex",
         "id": "01a263c9-5737-7083-90b9-1f6fa43f6429",
-        "model": "gpt-6.3-astra"
-      },
-      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
-    },
-    "s_f258fe2bf4b20a": {
-      "agent_id": {
-        "tool": "codex",
-        "id": "01a273e4-286e-75a1-8038-d4e51dfe0a5c",
         "model": "gpt-6.3-astra"
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
