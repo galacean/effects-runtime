@@ -133,6 +133,7 @@ function restoreEditableValue (current: unknown, next: unknown): unknown {
 
 export class SceneSerializer {
   lighting?: AppliedLighting;
+  readonly modelAssets = new WeakMap<VFXItem, string>();
   private readonly ids = new Map<EffectsObject, string>();
   private readonly objects = new Map<string, EffectsObject>();
   private readonly defaultMaterials = new WeakMap<RendererComponent, Material[]>();
@@ -470,6 +471,11 @@ export class SceneSerializer {
       extras.active = object.isActive;
       extras.renderOrder = object.renderOrder;
       extras.visible = object.isVisible;
+      const modelAssetId = this.modelAssets.get(object);
+
+      if (modelAssetId) {
+        extras.modelAssetId = modelAssetId;
+      }
     }
     if (object instanceof Component) {
       if (object.definition.id) {
@@ -799,6 +805,9 @@ export class SceneSerializer {
       object.enabled = extras.enabled;
     }
     if (object instanceof VFXItem) {
+      if (extras.modelAssetId) {
+        this.modelAssets.set(object, extras.modelAssetId);
+      }
       if ('active' in extras) {
         object.setActive(extras.active);
       }

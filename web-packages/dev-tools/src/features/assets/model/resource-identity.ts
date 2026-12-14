@@ -2,9 +2,9 @@ import type { Engine, Scene } from '@galacean/effects';
 import { Material, Shader, Sprite, Texture, spec } from '@galacean/effects';
 import type { EditorAssetDatabase } from '../../../platform/effects-runtime/asset-database';
 import { assetLibrary } from '../asset-library';
-import type { AssetKind } from './asset-types';
+import type { ObjectAssetKind } from './asset-types';
 
-export type ResourceKind = Exclude<AssetKind, 'folder' | 'scene'>;
+export type ResourceKind = ObjectAssetKind | 'texture';
 export type Resource = Material | Shader | Sprite | Texture;
 export interface ResourceIdentity { id: string, kind: ResourceKind, name: string }
 
@@ -26,7 +26,7 @@ export function resourceIdentity (engine: Engine, resource: string | Resource, s
   const entry = assetLibrary.entry(id);
 
   if (entry) {
-    return entry.kind !== 'folder' && entry.kind !== 'scene' && isContentResource(id, entry.kind) ? { id, kind: entry.kind, name: entry.name } : undefined;
+    return entry.kind !== 'folder' && entry.kind !== 'scene' && entry.kind !== 'model' && isContentResource(id, entry.kind) ? { id, kind: entry.kind, name: entry.name } : undefined;
   }
   if (BUILTIN_TEXTURES[id]) {
     return { id, kind: 'texture', name: BUILTIN_TEXTURES[id] };

@@ -60,6 +60,14 @@ export class TexturePreviewCache {
     return entry.preview;
   }
 
+  invalidate (preview: RenderedPreview): void {
+    const entry = this.rendered.find(entry => entry.preview === preview);
+
+    if (entry) {
+      entry.dirty = true;
+    }
+  }
+
   renderPending (time: number): void {
     const engine = this.engine(), device = engine?.displayServer.renderingDevice as EditorRenderingDevice | undefined;
 

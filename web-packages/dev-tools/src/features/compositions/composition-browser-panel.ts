@@ -42,7 +42,7 @@ export class CompositionBrowserPanel extends EditorWindow {
     const root = column(engine, [], 6), search = new EditorSearchField(engine);
 
     search.placeholderText = 'Search compositions'; append(root, margin(engine, search, 6, 3));
-    this.url = new EditorTextField(engine); this.url.placeholderText = 'Composition URL';
+    this.url = new EditorTextField(engine); this.url.placeholderText = 'Composition or model URL';
     this.url.on('textSubmitted', text => { if (text.trim()) { void sceneWorkspace.requestOpen(text.trim()); } });
     const address = new EditorToolbar(engine, 24);
 

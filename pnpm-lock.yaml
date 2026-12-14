@@ -398,9 +398,15 @@ importers:
         specifier: workspace:*
         version: link:../../plugin-packages/spine
       '@vvfx/resource-detection':
-        specifier: ^0.10.0
-        version: 0.10.0
+        specifier: ^0.12.0
+        version: 0.12.0
+      three:
+        specifier: ^0.149.0
+        version: 0.149.0
     devDependencies:
+      '@types/three':
+        specifier: ^0.149.0
+        version: 0.149.0
       vite:
         specifier: '5'
         version: 5.4.21(@types/node@26.6.6)(terser@5.51.2)
@@ -2039,10 +2045,6 @@ packages:
     peerDependencies:
       terser: ^5.4.0
       vite: ^4.0.0
-
-  '@vvfx/resource-detection@0.10.0':
-    resolution: {integrity: sha512-gzBDmLIM6FQOyU3D8smJent+SGfoGlenka1gbwXy+/hrIN+2ZRsvdL9blYXKLwH0gx+FxSTDjELJiM0JRl2oFg==}
-    engines: {node: '>=10.0.0'}
 
   '@vvfx/resource-detection@0.12.0':
     resolution: {integrity: sha512-dNqfD/muJRy1TgX3SweAalmVdkpveM7c80YnyyThqoHQifZteAD79Qije/eyc6hgSvqRcGpbsvPaaziEbWK/8w==}
@@ -6007,23 +6009,6 @@ snapshots:
       vite: 4.5.14(@types/node@26.6.6)(terser@5.51.2)
     transitivePeerDependencies:
       - supports-color
-
-  '@vvfx/resource-detection@0.10.0':
-    dependencies:
-      '@galacean/effects-math': 1.2.1
-      '@galacean/effects-specification': 2.11.0
-      '@types/draco3dgltf': 1.4.3
-      '@types/ndarray': 1.0.11
-      '@types/sharp': 0.31.1
-      fflate: 0.7.5
-      gl-matrix: 3.4.4
-      ktx-parse: 0.4.5
-      maxrects-packer: 2.7.3
-      meshoptimizer: 0.18.1
-      ndarray: 1.1.1
-      ndarray-lanczos: 0.1.2
-      ndarray-pixels: 1.0.0
-      node-fetch: 3.3.2
 
   '@vvfx/resource-detection@0.12.0':
     dependencies:

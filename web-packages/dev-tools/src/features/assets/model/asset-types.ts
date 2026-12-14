@@ -2,7 +2,7 @@ import type { spec } from '@galacean/effects';
 import type { SceneEditorData } from '../../scene/document/scene-types';
 
 export const ASSET_ROOT = 'content';
-export const ASSET_KINDS = ['folder', 'scene', 'texture', 'material', 'shader', 'sprite'] as const;
+export const ASSET_KINDS = ['folder', 'scene', 'model', 'texture', 'material', 'shader', 'sprite'] as const;
 export type AssetKind = typeof ASSET_KINDS[number];
 export type ObjectAssetKind = 'material' | 'shader' | 'sprite';
 export type AssetPreviewMesh = 'sphere' | 'plane' | 'cube' | 'cylinder';
@@ -27,6 +27,21 @@ export interface AssetEntry {
 }
 
 export interface AssetImage { id: string, kind: 'texture', blob: Blob, thumbnail: Blob }
+export interface ModelImportSettings {
+  scale: number,
+  fbxCentimeters: boolean,
+  animations: boolean,
+  lights: boolean,
+}
+export interface ModelData {
+  scene: spec.JSONScene,
+  bounds: { min: spec.vec3, max: spec.vec3 },
+  settings: ModelImportSettings,
+}
+export interface AssetModel extends ModelData {
+  id: string,
+  kind: 'model',
+}
 export interface AssetScene {
   id: string,
   kind: 'scene',
@@ -35,7 +50,7 @@ export interface AssetScene {
   textureReferences?: Record<string, Record<string, any>>,
 }
 export interface AssetObject { id: string, kind: ObjectAssetKind, objects: AssetObjectData[], previewMesh?: AssetPreviewMesh }
-export type AssetPayload = AssetImage | AssetScene | AssetObject;
+export type AssetPayload = AssetImage | AssetModel | AssetScene | AssetObject;
 
 export function isObjectAsset (payload: AssetPayload): payload is AssetObject {
   return payload.kind === 'material' || payload.kind === 'shader' || payload.kind === 'sprite';

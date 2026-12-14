@@ -23,7 +23,7 @@ export class MaterialPreviewViewport extends VBoxContainer {
   private readonly camera: EditorMenuButton;
   private readonly shading: EditorMenuButton;
 
-  constructor (engine: Engine) {
+  constructor (engine: Engine, showPrimitives = true) {
     super(engine); this.setThemeConstantOverride('separation', 0);
     const toolbar = append(this, new EditorToolbar(engine, 28));
     const options = append(toolbar, new EditorMenuButton(engine, ''));
@@ -43,6 +43,9 @@ export class MaterialPreviewViewport extends VBoxContainer {
     this.shading.iconName = 'viewportLit'; setTooltip(this.shading, 'Shading mode');
     this.shading.actions = () => [true, false].map(lit => ({ label: lit ? 'Lit' : 'Unlit', checked: this.view.lit === lit, action: () => this.view.lit = lit }));
     append(this, expand(new MaterialCanvas(engine, this)));
+    if (!showPrimitives) {
+      return;
+    }
     const models = append(this, new EditorToolbar(engine, 24));
 
     append(models, expand(new Control(engine), true, false));

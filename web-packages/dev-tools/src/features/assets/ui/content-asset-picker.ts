@@ -3,7 +3,7 @@ import type { Engine, math } from '@galacean/effects';
 import type { ValueBinding } from '../../../ui/property-editor/property-sheet';
 import { assetLibrary } from '../asset-library';
 import { openContentAsset, openTextureAsset, revealContentAsset, selectedContentAssets } from '../editors/asset-editor-registry';
-import type { AssetKind } from '../model/asset-types';
+import type { ResourceKind } from '../model/resource-identity';
 import { isContentResource, isPersistentResource } from '../model/resource-identity';
 import { CONTENT_ASSET_PAYLOAD } from './asset-drag';
 import { ASSET_PRESENTATION } from './asset-presentation';
@@ -16,7 +16,7 @@ import { EditorRuntimeSession } from '../../../platform/effects-runtime/editor-r
 export class ContentAssetPicker extends AssetReferenceFieldBase {
   private revision = -1;
 
-  constructor (engine: Engine, readonly kind: Exclude<AssetKind, 'folder' | 'scene'>, private readonly binding: ValueBinding<string | undefined>,
+  constructor (engine: Engine, readonly kind: ResourceKind, private readonly binding: ValueBinding<string | undefined>,
     readonly emptyLabel = 'None', readonly allowEmpty = true) {
     super(engine);
     this.caption.iconName = kind === 'shader' ? ASSET_PRESENTATION[kind].menuIcon : undefined;

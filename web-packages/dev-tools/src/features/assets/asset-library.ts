@@ -1,8 +1,10 @@
 import type { EffectsObject, Engine, Texture } from '@galacean/effects';
 import { generateGUID } from '@galacean/effects';
 import { createEmptyScene } from '../scene/factories/scene-template';
+import { importModel } from './importers/model-importer';
+import type { ModelFiles } from './importers/model-files';
 import { createImageThumbnail, decodeImage } from './importers/image-importer';
-import type { AssetBrowserPreferences, AssetEntry, AssetObject, AssetPayload, ObjectAssetKind } from './model/asset-types';
+import type { AssetBrowserPreferences, AssetEntry, AssetModel, AssetObject, AssetPayload, ModelImportSettings, ObjectAssetKind } from './model/asset-types';
 import { ASSET_ROOT, isObjectAsset } from './model/asset-types';
 import { copyObjectAsset, newObjectAsset, validateObjectAsset } from './model/object-asset-data';
 import { assertUniqueAssetName, contentAssetName } from './model/asset-validation';
@@ -215,6 +217,54 @@ export class AssetLibrary {
       await this.update([next], [data]); await this.objectCache.refresh(next, engine); this.notice = entry.name + ' saved';
 
       return true;
+    });
+  }
+
+  async model (entry: AssetEntry): Promise<AssetModel> {
+    const payload = await this.storage.payload(entry.id, entry.projectId);
+
+    if (payload?.kind !== 'model') {
+      throw new Error('The model asset is missing: ' + entry.name);
+    }
+
+    return payload;
+  }
+
+  async importModels (sources: File[], files: ModelFiles, parentId: string, settings: ModelImportSettings, replaceId?: string): Promise<string[] | undefined> {
+    return this.operation(async () => {
+      const old = replaceId ? this.entry(replaceId) : undefined;
+
+      if (replaceId && (old?.kind !== 'model' || old.deletedAt || sources.length !== 1)) {
+        throw new Error('Select one model to reimport.');
+      }
+      const imported: string[] = [], failures: string[] = [];
+
+      for (const file of sources) {
+        this.progress = 'Importing ' + file.name;
+        const id = old?.id ?? generateGUID();
+        const name = old?.name ?? this.uniqueName(file.name.replace(/\.[^.]+$/, ''), parentId);
+
+        try {
+          const model = await importModel(name, file, files, settings);
+          const payload: AssetModel = { id, kind: 'model', ...model };
+          const now = Date.now();
+          const entry: AssetEntry = {
+            ...old, id, projectId: this.projectId, parentId, name, kind: 'model', sourceName: file.name,
+            size: file.size, createdAt: old?.createdAt ?? now, updatedAt: now,
+          };
+
+          await this.update([entry], [payload]);
+          imported.push(id);
+        } catch (error) {
+          failures.push(file.name + ': ' + (error instanceof Error ? error.message : String(error)));
+        }
+      }
+      this.notice = imported.length + (imported.length === 1 ? ' model imported' : ' models imported');
+      if (failures.length) {
+        this.report(failures.join('\n'));
+      }
+
+      return imported;
     });
   }
 

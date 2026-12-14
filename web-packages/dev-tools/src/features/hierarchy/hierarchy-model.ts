@@ -97,7 +97,7 @@ export class HierarchyModel {
 
         return;
       }
-      const [type, icon] = ITEM_TYPES[item.type] ?? ['VFXItem', 'cube'];
+      const [type, icon] = document.serializer.modelAssets.has(item) ? ['Model', 'mesh'] as const : ITEM_TYPES[item.type] ?? ['VFXItem', 'cube'];
       const node = this.add({ id: itemKey(document, item), label: item.name, type: editable ? type : 'Runtime Object', icon, kind: 'item', item, editable });
 
       if (editable) { this.items.push(item); }
