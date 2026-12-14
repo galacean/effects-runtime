@@ -1,0 +1,52 @@
+web-packages/dev-tools/src/features/assets/editors/model-asset-editor.ts
+  s_af6225be994016::t_a71b3eb2c8434c 12-13,59,144
+web-packages/dev-tools/src/features/content-browser/content-asset-source.ts
+  s_af6225be994016::t_a71b3eb2c8434c 5
+  s_af6225be994016::t_30ac8ed4098ff4 20
+web-packages/dev-tools/src/features/assets/preview/asset-preview-renderer.ts
+  s_af6225be994016::t_6af67553ff4320 19
+web-packages/dev-tools/src/features/assets/preview/texture-preview-cache.ts
+  s_af6225be994016::t_99b93c8f03b515 9-16,64,158-163
+web-packages/dev-tools/src/app/editor-application.ts
+  s_af6225be994016::t_99b93c8f03b515 148
+web-packages/dev-tools/src/features/assets/preview/model-preview.ts
+  s_af6225be994016::t_bcbd26fc07c0d1 18,90-92,95-97,99-100,102-103,109-118,120-122,124,126,131,137,149-151,155-159,175,182,188-197,199-204,207,209-210,213,216,218,220-228,231,242-244,246-248,250,252-256,259-261,263-275,277,281,283-284,288-291,294-299,319-320,322,337,341
+  s_af6225be994016::t_4bcbe515ad0d75 2,19-20,27,55,57,64-71,73,75-83,205,212,214-215,217,219,229-230,232-234,238-240,245,258,276,280,310,312,314,321,334-335
+  s_af6225be994016::t_b9a432650b38ae 48-53,56,206,208,211,237,249,251,257,292-293
+  s_af6225be994016::t_786d2c483711cf 98,119,165-167,169-172,176-178,180-181,184-187,198,279,286-287,315-318
+  s_af6225be994016::t_677aad86e92f05 21,104-105,160-164,173-174,179,183,236,278
+  s_af6225be994016::t_8611b0065fa5d9 108,138
+  s_af6225be994016::t_30ac8ed4098ff4 168
+  s_af6225be994016::t_6af67553ff4320 152-154,235,300-303,311,323-329,333
+  s_af6225be994016::t_fab3021b56a44d 241,282,285,313,336
+web-packages/dev-tools/src/app/bootstrap.ts
+  s_af6225be994016::t_99b93c8f03b515 41-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "6fb829587c7fe00b27181bb23fbe5dae769020fc",
+  "prompts": {},
+  "sessions": {
+    "s_af6225be994016": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a273b9-e16b-7353-a3f0-a64af27d82f9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_30ac8ed4098ff4": 10,
+    "t_4bcbe515ad0d75": 10,
+    "t_677aad86e92f05": 10,
+    "t_6af67553ff4320": 10,
+    "t_786d2c483711cf": 10,
+    "t_8611b0065fa5d9": 10,
+    "t_99b93c8f03b515": 10,
+    "t_a71b3eb2c8434c": 10,
+    "t_b9a432650b38ae": 10,
+    "t_bcbd26fc07c0d1": 10
+  }
+}
