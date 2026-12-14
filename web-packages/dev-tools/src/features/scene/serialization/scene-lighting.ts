@@ -1,13 +1,15 @@
-import type { SerializedHalfFloatTexture } from '@galacean/effects';
+import type { SerializedHalfFloatTexture, VFXItem } from '@galacean/effects';
 import { generateGUID, glContext, spec } from '@galacean/effects';
 import type { LightmapUserData } from '@galacean/effects-plugin-model';
 import { getGeometryDataFromPropsList } from '@galacean/effects-plugin-model';
 import type { BakedMesh, LightingBake } from '@galacean/effects-plugin-lightmap-baker';
+import { objectReferences } from '../../assets/model/object-asset-data';
 import type { SceneSerializer } from './scene-serializer';
 
 // TODO: spec 补齐 LightmapGI 组件协议后改用 spec.LightmapGIComponentData。
 interface LightmapComponent extends spec.ComponentData {
   lightData?: spec.DataPath,
+  specularIntensity?: number,
 }
 
 // TODO: 将 LightmapGIData 的序列化结构移入 spec，供运行时和编辑器共用。
@@ -65,53 +67,17 @@ function writeMeshes (json: spec.JSONScene, serializer: SceneSerializer, bake: L
   return users;
 }
 
-// Generated pages are appended to the binary table. Keep other binary indices
-// stable because mipmaps and geometry can refer to them by position.
-function trimPages (json: spec.JSONScene, array: TextureArrayData, pages: number): void {
-  const images = array.images!;
-  const textures = json.textures!;
-  const bins = json.bins!;
-  const retained = new Set<string>();
-
-  for (const material of json.materials) {
-    for (const key in material.textures) {
-      retained.add(material.textures[key].texture.id);
-    }
-  }
-  for (const entry of json.miscs) {
-    if (entry !== array && String(entry.dataType) === 'Texture2DArray') {
-      for (const ref of (entry as TextureArrayData).images ?? []) {
-        retained.add(ref.id);
-      }
-    }
-  }
-  for (let i = images.length - 1; i >= pages; i--) {
-    const id = images[i].id;
-    const index = textures.findIndex(texture => texture.id === id && texture.type === glContext.HALF_FLOAT && 'width' in texture);
-    const image = textures[index] as SerializedHalfFloatTexture | undefined;
-    const bin = bins[bins.length - 1];
-
-    if (!image || retained.has(id) || bin?.id !== image.source.id || !bin.url.startsWith('data:application/octet-stream;base64,')) {
-      break;
-    }
-    textures.splice(index, 1);
-    bins.pop();
-  }
-}
-
 /** Materialize generated resources only in a save or export snapshot. */
-export function writeLighting (json: spec.JSONScene, serializer: SceneSerializer, bake: LightingBake): void {
-  const root = bake.owner === serializer.composition.sceneRoot
+export function writeLighting (
+  json: spec.JSONScene, serializer: SceneSerializer, owner: VFXItem, specularIntensity: number, bake?: LightingBake,
+): void {
+  const root = owner === serializer.composition.sceneRoot
     ? json.compositions.find(entry => entry.id === json.compositionId)
-    : json.items.find(entry => entry.id === serializer.id(bake.owner));
+    : json.items.find(entry => entry.id === serializer.id(owner));
 
   if (!root) {
     return;
   }
-  const users = writeMeshes(json, serializer, bake);
-  const { width, height, pages } = bake.status;
-  const textures = json.textures ??= [];
-  const bins = json.bins ??= [];
   let component = json.components.find(entry => String(entry.dataType) === 'LightmapGI'
     && entry.enabled !== false && root.components.some(ref => ref.id === entry.id)) as LightmapComponent | undefined;
 
@@ -121,12 +87,18 @@ export function writeLighting (json: spec.JSONScene, serializer: SceneSerializer
     json.components.push(component);
   }
 
+  component.specularIntensity = specularIntensity;
+  if (!bake) {
+    return;
+  }
+
+  const users = writeMeshes(json, serializer, bake);
   let data = json.miscs.find(entry => entry.id === component.lightData?.id) as LightmapData | undefined;
 
   if (!data) {
     data = {
       id: generateGUID(), dataType: 'LightmapGIData' as spec.DataType,
-      lightmapTextures: [], usesSphericalHarmonics: false, userData: [],
+      lightmapTextures: [], usesSphericalHarmonics: bake.status.directional, userData: [],
     };
     component.lightData = { id: data.id };
     json.miscs.push(data);
@@ -138,15 +110,23 @@ export function writeLighting (json: spec.JSONScene, serializer: SceneSerializer
     json.miscs.push(array);
   }
 
-  if (array.images && array.images.length > pages) {
-    trimPages(json, array, pages);
-  }
-  const images: spec.DataPath[] = [];
+  writeLayers(json, array, bake);
+  data.lightmapTextures = [{ id: array.id }];
+  data.usesSphericalHarmonics = bake.status.directional;
+  data.userData = users;
+}
 
-  for (let i = 0; i < pages; i++) {
-    const pixels = bake.getPage(i);
-    const binBase64 = encodeBase64(new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength));
-    const image = array.images?.[i];
+function writeLayers (json: spec.JSONScene, array: TextureArrayData, bake: LightingBake): void {
+  const { width, height } = bake.status;
+  const textures = json.textures ??= [];
+  const bins = json.bins ??= [];
+  const previousImages = array.images ?? [];
+
+  array.images = [];
+  for (let i = 0; i < bake.layerCount; i++) {
+    const image = previousImages[i];
+    const layer = bake.getLayer(i);
+    const binBase64 = encodeBase64(new Uint8Array(layer.buffer, layer.byteOffset, layer.byteLength));
     const existing = image ? textures.findIndex(texture => texture.id === image.id
       && texture.type === glContext.HALF_FLOAT && 'width' in texture) : -1;
     const previous = textures[existing] as SerializedHalfFloatTexture | undefined;
@@ -174,12 +154,26 @@ export function writeLighting (json: spec.JSONScene, serializer: SceneSerializer
     };
 
     textures[existing === -1 ? textures.length : existing] = texture;
-    images.push({ id: texture.id });
+    array.images.push({ id: texture.id });
   }
-  array.images = images;
-  data.lightmapTextures = [{ id: array.id }];
-  data.usesSphericalHarmonics = false;
-  data.userData = users;
+
+  if (previousImages.length > bake.layerCount) {
+    // Remove only unused layers appended by the baker. Geometry and mipmaps can refer to bins by index.
+    const used = objectReferences([json.miscs, json.materials, json.components]);
+
+    for (let i = previousImages.length - 1; i >= bake.layerCount; i--) {
+      const { id } = previousImages[i];
+      const index = textures.findIndex(texture => texture.id === id && texture.type === glContext.HALF_FLOAT && 'width' in texture);
+      const texture = textures[index] as SerializedHalfFloatTexture | undefined;
+      const bin = bins[bins.length - 1];
+
+      if (!texture || used.has(id) || bin?.id !== texture.source.id || !bin.url.startsWith('data:application/octet-stream;base64,')) {
+        break;
+      }
+      textures.splice(index, 1);
+      bins.pop();
+    }
+  }
 }
 
 interface EncodableBytes extends Uint8Array {

@@ -22,6 +22,30 @@ fn writeGuide(input: Guide) -> GuideOutput {
   return GuideOutput(vec4f(input.world.xyz, round(input.world.w)), vec4f(normalize(input.normal), 1.0));
 }
 
+struct DirectionalGuide {
+  @location(0) position: vec4f,
+  @location(1) normal: vec4f,
+  @location(2) face: vec4f,
+}
+
+@vertex
+fn guideDirectional(@location(0) pos: vec4f, @location(1) n: vec4f, @builtin(instance_index) material: u32) -> Guide {
+  let uv = vec2f(pos.w, 1.0 - n.w);
+  return Guide(vec4f(uv * 2.0 - 1.0 + _jitter, 0.0, 1.0), vec4f(pos.xyz, f32(material)), n.xyz);
+}
+
+@fragment
+fn writeDirectionalGuide(input: Guide) -> DirectionalGuide {
+  let dx = dpdx(input.world.xyz);
+  let dy = dpdy(input.world.xyz);
+  let delta = max(abs(dx), abs(dy));
+  let texelSize = max(max(delta.x, delta.y), delta.z) * sqrt(2.0);
+  let normal = normalize(input.normal);
+  let face = normalize(cross(dx, dy));
+  let oriented = select(face, -face, dot(face, normal) < 0.0);
+  return DirectionalGuide(input.world, vec4f(normal, 1.0), vec4f(oriented, texelSize));
+}
+
 @group(0) @binding(1) var inputMap: texture_2d<f32>;
 @group(0) @binding(2) var outputMap: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(3) var positions: texture_2d<f32>;

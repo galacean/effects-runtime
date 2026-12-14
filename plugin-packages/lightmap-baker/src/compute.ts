@@ -3,9 +3,11 @@ import type { Atlas } from './atlas';
 import type { BakeScene } from './scene';
 import { BakeGPU, bind, dispatch, drawSurfaces, surfaceVertexLayout } from './gpu';
 import { BakeScheduler, bakeRegions, maxRaysPerSample, type BakeRegion } from './batches';
+import { layersPerPage } from './lighting';
 import { markVisible } from './visibility';
 import { prepareSky, readSky } from './sky';
 import { filterAtlas } from './filter';
+import { filterDirectional } from './directional-filter';
 import { denoise } from './denoise';
 import traceShader from './trace.wgsl?raw';
 import bakeShader from './bake.wgsl?raw';
@@ -30,6 +32,7 @@ export interface Sampling {
   bounces: number,
   cacheSize: number,
   cacheSamples: number,
+  directional: boolean,
   denoise: boolean,
   stitchSeams: boolean,
   fillGutters: boolean,
@@ -62,18 +65,25 @@ function layerView (image: GPUTexture, slice: number): GPUTextureView {
   return image.createView({ dimension: '2d', baseArrayLayer: slice, arrayLayerCount: 1 });
 }
 
-function readPixels (gpu: BakeGPU, encoder: GPUCommandEncoder, image: GPUTexture, pixels: Uint16Array, slice: number): Promise<void> {
+async function readPixels (
+  gpu: BakeGPU, encoder: GPUCommandEncoder, image: GPUTexture, pixels: Uint16Array, slice: number, options: Sampling,
+): Promise<void> {
   const { device } = gpu;
   const { width, height } = image;
+  const layers = layersPerPage(options.directional);
   const bytesPerRow = Math.ceil(width * 8 / 256) * 256;
   const buffer = gpu.buffer('readback', height * bytesPerRow, GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST);
+  let dest = slice * width * height * 3 * layers;
 
-  encoder.copyTextureToBuffer({ texture: image }, { buffer, bytesPerRow }, [width, height]);
-  device.queue.submit([encoder.finish()]);
-
-  return buffer.mapAsync(GPUMapMode.READ).then(() => {
+  // Read one layer at a time so the staging buffer fits even at 4096².
+  for (let layer = 0; layer < layers; layer++) {
+    if (layer > 0) {
+      encoder = device.createCommandEncoder();
+    }
+    encoder.copyTextureToBuffer({ texture: image, origin: { z: layer } }, { buffer, bytesPerRow }, [width, height]);
+    device.queue.submit([encoder.finish()]);
+    await buffer.mapAsync(GPUMapMode.READ);
     const data = new Uint16Array(buffer.getMappedRange());
-    let dest = slice * width * height * 3;
 
     for (let y = 0; y < height; y++) {
       let offset = y * bytesPerRow / 2;
@@ -86,7 +96,8 @@ function readPixels (gpu: BakeGPU, encoder: GPUCommandEncoder, image: GPUTexture
       }
     }
     buffer.unmap();
-  });
+    options.signal?.throwIfAborted();
+  }
 }
 
 export async function createBakeGPU (): Promise<BakeGPU> {
@@ -123,7 +134,7 @@ export async function computeLighting (gpu: BakeGPU, scene: BakeScene, atlas: At
 }
 
 async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sampling, scheduler: BakeScheduler) {
-  const { rays, bounces, cacheSize, cacheSamples, signal } = options;
+  const { directional, rays, bounces, cacheSize, cacheSamples, signal } = options;
   const { layout, pages } = atlas;
   const { device, sampler } = gpu;
 
@@ -133,7 +144,7 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
   const resolveProgram = gpu.shader(resolveShader);
   const format = floatSums ? 'rgba32float' : 'rgba16float';
   const blend: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one', operation: 'add' };
-  const moments = options.denoise && floatSums;
+  const moments = options.denoise && floatSums && !directional;
   const constants = {
     useAmbient: Number(!scene.ambientColor.isZero()),
     useSky: Number(images.length > 0), useEmitters: Number(atlas.emitters.length > 0),
@@ -143,15 +154,20 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
   // A single sample already covers the entire atlas.
   const preview = rays > maxRaysPerSample ? options.preview : undefined;
 
-  function createRaster (variance: boolean) {
-    const key = JSON.stringify({ ...constants, variance });
+  function createRaster (variance: boolean, useSH: boolean) {
+    const key = JSON.stringify({ ...constants, variance, useSH });
     const cached = gpu.rasterPipelines.get(key);
 
     if (cached) {
       return cached;
     }
-    const targets: GPUColorTargetState[] = [{ format, blend: { color: blend, alpha: blend } }];
+    const targets: GPUColorTargetState[] = [];
+    const entryPoint = useSH ? 'bakeDirectional' : variance ? 'bakeMoments' : 'bake';
 
+    // Four half-float targets fit the 32-byte color attachment budget.
+    for (let i = 0; i < layersPerPage(useSH); i++) {
+      targets.push({ format: useSH ? 'rgba16float' : format, blend: { color: blend, alpha: blend } });
+    }
     if (variance) {
       targets.push({ format: 'rg32float', blend: { color: blend, alpha: blend } });
     }
@@ -159,7 +175,7 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
     const pipeline = device.createRenderPipelineAsync({
       layout: 'auto',
       vertex: { module, entryPoint: 'raster', buffers: [surfaceVertexLayout] },
-      fragment: { module, entryPoint: variance ? 'bakeMoments' : 'bake', constants, targets },
+      fragment: { module, entryPoint, constants: { ...constants, directional: Number(useSH) }, targets },
     });
 
     gpu.rasterPipelines.set(key, pipeline);
@@ -167,8 +183,8 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
     return pipeline;
   }
 
-  const raster = createRaster(false);
-  const finalRaster = moments ? createRaster(true) : raster;
+  const finalRaster = createRaster(moments, directional);
+  const raster = bounces ? createRaster(false, false) : finalRaster;
   const [geometry, cachePipeline, finalPipeline] = await Promise.all([gpu.prepareAtlas(atlas, signal), raster, finalRaster]);
 
   signal?.throwIfAborted();
@@ -179,17 +195,19 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
   let cache = gpu.texture('bounceCache', bounces ? cacheExtent : 1, 'rgba16float', cacheUsage, bounces ? pages.length : 1);
   const setup = device.createCommandEncoder();
   const sky = prepareSky(gpu, setup, images, !!scene.sky?.source.isRGBD);
-  const layers = preview ? pages.length : 1;
-  const visibility = gpu.target('visibility', preview ? layout : 1, 'r8unorm', layers);
+  const activePages = preview ? pages.length : 1;
+  const pageLayers = layersPerPage(directional);
+  const visibility = gpu.target('visibility', preview ? layout : 1, 'r8unorm', activePages);
   const resources = [
     { buffer: geometry.nodes }, { buffer: geometry.triangles }, { buffer: vertices },
     { buffer: geometry.materials }, { buffer: gpu.upload('lights', new Float32Array(scene.lights)) },
     { buffer: geometry.emitters }, { buffer: sky.buffer },
   ];
-  const stride = device.limits.minUniformBufferOffsetAlignment;
+  const data = new Float32Array(48);
+  const alignment = device.limits.minUniformBufferOffsetAlignment;
+  const stride = Math.ceil(data.byteLength / alignment) * alignment;
   const uniforms = gpu.buffer('uniforms', stride * (bounces + cacheSamples + Math.ceil(rays / 2) + 1),
     GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
-  const data = new Float32Array(16);
   const words = new Uint32Array(data.buffer);
   let firstRay = 8;
   let offset = 0;
@@ -200,6 +218,12 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
   words[8] = atlas.indexCount / 3;
   // The vec3 starts at the next 16-byte boundary.
   scene.ambientColor.fill(data, 12);
+  if (directional) {
+    const world = scene.owner.transform.getWorldMatrix();
+
+    data.set(world.clone().invert().elements, 16);
+    data.set(world.elements, 32);
+  }
 
   function samplesFor (
     start: number, count: number, perSample: number, solving: boolean, region = SampleRegion.All,
@@ -210,7 +234,7 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
     for (let i = start; i < start + count; i++) {
       data[0] = (halton(i + 1, 2) - 0.5) * (2 / width);
       data[1] = (halton(i + 1, 3) - 0.5) * (2 / height);
-      data[2] = floatSums ? 1 : (1 + (2 * halton(i + 1, 5) - 1) * Math.min(i / 2048, 1)) / 64;
+      data[2] = directional && !solving ? perSample / rays : floatSums ? 1 : (1 + (2 * halton(i + 1, 5) - 1) * Math.min(i / 2048, 1)) / 64;
       words[4] = firstRay;
       words[5] = perSample;
       words[9] = Number(solving);
@@ -226,21 +250,36 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
 
   function lightMapper (image: GPUTexture, slice: number, solving: boolean, regions: BakeRegion[]) {
     const pipeline = solving ? cachePipeline : finalPipeline;
+    const useSH = directional && !solving;
     const layer = !solving && preview ? slice : 0;
-    const depth = solving ? 1 : layers;
-    const accum = gpu.target(solving ? 'bounceSum' : 'finalSum', image, format, depth);
+    const depth = solving ? 1 : activePages;
+    const accum = useSH
+      ? gpu.directionalTexture('finalSum', image, depth * pageLayers)
+      : gpu.target(solving ? 'bounceSum' : 'finalSum', image, format, depth);
     const group = bind(device, pipeline, [
       ...resources, cache.createView({ dimension: '2d-array' }), sky.view, sampler, { buffer: indices }, layerView(visibility, layer),
     ]);
     const moment = !solving && moments ? gpu.target('moments', image, 'rg32float', depth) : undefined;
     const variance = moment ? gpu.texture('variance', image, 'r32float') : undefined;
-    const normalize = resolveProgram.compute(moment ? 'estimateVariance' : 'normalizeColor');
-    const views = [layerView(accum, layer)];
+    const normalize = resolveProgram.compute(useSH ? 'packDirectional' : moment ? 'estimateVariance' : 'normalizeColor');
+    const views: GPUTextureView[] = [];
+    let output: GPUBindGroup;
 
-    if (moment) {
-      views.push(layerView(moment, layer));
+    if (useSH) {
+      const baseArrayLayer = layer * pageLayers;
+      const coefficients = accum.createView({ dimension: '2d-array', baseArrayLayer, arrayLayerCount: pageLayers });
+
+      for (let i = 0; i < pageLayers; i++) {
+        views.push(layerView(accum, baseArrayLayer + i));
+      }
+      output = bind(device, normalize, [coefficients, image.createView()]);
+    } else {
+      views.push(layerView(accum, layer));
+      if (moment) {
+        views.push(layerView(moment, layer));
+      }
+      output = bind(device, normalize, [views[0], layerView(image, solving ? slice : 0), views[1], variance?.createView()]);
     }
-    const output = bind(device, normalize, [views[0], layerView(image, solving ? slice : 0), views[1], variance?.createView()]);
 
     function draw (encoder: GPUCommandEncoder, groups: GPUBindGroup[], start: number, end: number, clear: boolean): void {
       const colorAttachments: GPURenderPassColorAttachment[] = [];
@@ -282,7 +321,7 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
       pass.end();
     }
 
-    return { draw, resolve, variance, slice, solving, regionCount: regions.length };
+    return { draw, resolve, accum, variance, slice, solving, regionCount: regions.length };
   }
 
   async function accumulate (
@@ -355,10 +394,10 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
   }
 
   options.onBatch(0, 0, 0);
-  const image = gpu.texture('lightmap', layout);
+  const image = directional ? gpu.directionalTexture('lightmap', layout, pageLayers) : gpu.texture('lightmap', layout);
   const firstSample = offset;
   const rayStart = firstRay;
-  const pixels = new Uint16Array(layout.width * layout.height * pages.length * 3);
+  const pixels = new Uint16Array(layout.width * layout.height * pages.length * pageLayers * 3);
 
   // Progressive previews refine the visible region of all pages together.
   // A final build reuses a single accumulation target and readback buffer.
@@ -367,7 +406,7 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
 
     offset = firstSample;
     firstRay = rayStart;
-    for (let layer = 0; layer < layers; layer++) {
+    for (let layer = 0; layer < activePages; layer++) {
       const slice = first + layer;
 
       mappers.push(lightMapper(image, slice, false, bakeRegions(pages[slice], layout)));
@@ -380,13 +419,14 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
     function report (completed: number, sampleCount: number, progressRays = completed): void {
       const fraction = Math.min(progressRays / rays, 1);
 
-      options.onBatch(completed, sampleCount, (first + layers * fraction) / pages.length);
+      options.onBatch(completed, sampleCount, (first + activePages * fraction) / pages.length);
     }
 
     while (submittedRays < rays) {
       const budget = Math.min(scheduler.raysPerFrame, rays - submittedRays);
       const count = Math.ceil(budget / maxRaysPerSample);
-      const perSample = Math.max(2, Math.ceil(budget / count));
+      const batchSize = Math.max(2, Math.ceil(budget / count));
+      const perSample = directional ? Math.min(batchSize, Math.floor((rays - submittedRays) / count)) : batchSize;
       const groups = samplesFor(samples, count, perSample, false, preview ? SampleRegion.Visible : SampleRegion.All);
 
       await accumulate(mappers, groups, perSample, samples === 0, preview ? undefined : fraction => {
@@ -406,8 +446,7 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
             const read = device.createCommandEncoder();
 
             mapper.resolve(read);
-            await readPixels(gpu, read, image, snapshot, mapper.slice);
-            signal?.throwIfAborted();
+            await readPixels(gpu, read, image, snapshot, mapper.slice, options);
           }
           preview.display(snapshot, submittedRays, samples);
           nextPreview = performance.now() + 100;
@@ -432,16 +471,21 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
 
     for (const mapper of mappers) {
       signal?.throwIfAborted();
-      const finish = device.createCommandEncoder();
+      let finish = device.createCommandEncoder();
       const page = pages[mapper.slice];
       let output = image;
 
+      // Resolve in page order so the first page's sums can serve as scratch for every page.
       mapper.resolve(finish);
       if (options.denoise) {
-        output = denoise(gpu, finish, geometry, page, uniforms, firstSample, samples, image, mapper.variance);
+        output = await denoise(gpu, finish, geometry, page, { uniforms, offset: firstSample, stride, samples },
+          image, mapper.accum, mapper.variance, signal);
+        finish = device.createCommandEncoder();
       }
-      output = filterAtlas(gpu, finish, geometry, page, output, options);
-      await readPixels(gpu, finish, output, pixels, mapper.slice);
+      output = directional
+        ? filterDirectional(gpu, finish, geometry, page, output, output === image ? mapper.accum : image, options)
+        : filterAtlas(gpu, finish, geometry, page, output, options);
+      await readPixels(gpu, finish, output, pixels, mapper.slice, options);
     }
 
     return { samples, bakedRays: submittedRays };
@@ -449,7 +493,7 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
 
   let result = await renderPages(0);
 
-  for (let i = layers; i < pages.length; i += layers) {
+  for (let i = activePages; i < pages.length; i += activePages) {
     signal?.throwIfAborted();
     result = await renderPages(i);
   }

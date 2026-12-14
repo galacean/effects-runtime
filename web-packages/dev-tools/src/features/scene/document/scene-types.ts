@@ -22,7 +22,12 @@ export interface UnbuiltLightingObject {
   /** Inputs at the last build, or null for an object added since then. */
   baked: string | null,
 }
+export interface LightmapSettings {
+  directional: boolean,
+  specularIntensity: number,
+}
 export interface SceneEditorData {
+  lightmap?: LightmapSettings,
   objects: Record<string, Record<string, any>>,
   sequences?: Record<string, SequenceEditorData>,
   hierarchy?: SceneHierarchyData,

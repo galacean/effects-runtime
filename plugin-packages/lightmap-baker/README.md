@@ -24,7 +24,7 @@ const lighting = bake.apply();
 
 连续预览时创建一个 `LightmapBaker`，重复调用 `baker.bake(composition, options)`，退出预览时调用 `baker.dispose()`。同一个实例按顺序执行任务，复用 WebGPU 设备、管线和尺寸匹配的缓冲区与纹理。单次调用 `bakeLighting` 会在烘焙结束后释放资源。
 
-传入 `onPreview(bake)` 可接收过滤前的中间结果。回调中的 `status.done` 为 `false`，采样数和射线数表示优先区域的进度。图集布局和挂载节点相同时，`lighting.update(bake)` 会原地更新纹理并返回 `true`。等待 `baker.bake()` 返回即可取得完整结果。一次采样就能完成的任务会直接返回完整结果。
+传入 `onPreview(bake)` 可接收过滤前的中间结果。回调中的 `status.done` 为 `false`，采样数和射线数表示优先区域的进度。图集布局、挂载节点和方向性设置相同时，`lighting.update(bake)` 会原地更新纹理并返回 `true`。等待 `baker.bake()` 返回即可取得完整结果。一次采样就能完成的任务会直接返回完整结果。
 
 ## DevTools 光照贴图密度
 
@@ -41,6 +41,10 @@ const lighting = bake.apply();
 直接调用烘焙器时，从 `MeshComponent.lightmapTexelSize` 读取导入尺寸，从 `MeshComponent.lightmapTexelScale` 读取实例倍率。全局倍率由 `BakeOptions.texelScale` 指定。
 
 ## DevTools 光照预览
+
+在 `Build → Lightmap Settings…` 中勾选 `Directional` 可启用方向性烘焙。这个开关同时影响预览和正式构建，切换质量预设时保持不变。已应用的普通光照需要重新烘焙。
+
+已有方向性光照时，拖动 `Specular Intensity` 可实时预览随视角变化的高光，无需重新烘焙。强度范围为 0 到 10，步长为 0.01，默认值 0 表示关闭。点击 `Apply Settings` 确认，保存或导出场景时会将强度写入 `LightmapGI.specularIntensity`。
 
 在 `Build → Lighting Data` 中切换显示模式。
 
@@ -73,30 +77,39 @@ const lighting = bake.apply();
 | --- | --- | --- |
 | `resolution` | 2048 | 每页图集的最大边长，16 至 4096 |
 | `texelScale` | 1 | 全局纹素密度倍率 |
+| `directional` | false | 烘焙一阶球谐系数，使表面法线贴图参与光照重建 |
 | `rays` | 512 | 每个纹素的目标射线数，1 至 1024 |
 | `bounces` | 16 | 漫反射缓存迭代次数，0 至 64。设为 0 关闭缓存 |
 | `cacheSize` | 256 | 每页反弹缓存的最大宽度，8 至 2048，高度保持图集比例 |
 | `cacheSamples` | 32 | 迭代结束后的缓存累积样本数，1 至 256 |
-| `denoise` | false | 使用世界位置、法线、UV 岛和亮度方差进行四轮降噪 |
-| `stitchSeams` | true | 对法线连续的接缝执行 64 轮阻尼 Jacobi 迭代 |
-| `fillGutters` | true | 用覆盖率金字塔逐级填充 UV 岛外的空白 |
+| `denoise` | false | 普通模式使用四轮平面拟合，方向性模式使用联合非局部均值降噪 |
+| `stitchSeams` | true | 普通模式对接缝执行 64 轮阻尼 Jacobi 迭代，方向性模式按接缝两侧的 UV 混合四层光照 |
+| `fillGutters` | true | 普通模式使用覆盖率金字塔，方向性模式沿八个方向扩展最多 4 像素 |
 
 Web Worker 按三角形中心分布最长轴的中点划分 BVH，所有页共享同一棵树。WebGPU 采样时，最近交点用于反弹，阴影射线找到遮挡后立即返回。反弹命中三角形时读取对应层的上一轮缓存，整轮完成后交换两套缓存。正式烘焙逐页复用累积、降噪和回读资源。渐进预览同时累积各页的可见区域。
 
-间接光缓存和最终采样按最多 128 × 128 像素的区域划分工作量。烘焙器以编辑器 30 FPS 为目标，根据浏览器的实际帧间隔调整每帧的射线预算，并根据 GPU 完成一批工作的耗时调整每批区域数。同一帧内的多个批次共享预算。上一批完成后，有余量就继续提交，耗尽射线预算或达到帧时长上限时等到下一帧。每个样本投射 2 到 8 条射线。为完成整个样本，实际射线数可能略高于目标。
+间接光缓存和最终采样按最多 128 × 128 像素的区域划分工作量。烘焙器以编辑器 30 FPS 为目标，根据浏览器的实际帧间隔调整每帧的射线预算，并根据 GPU 完成一批工作的耗时调整每批区域数。同一帧内的多个批次共享预算。上一批完成后，有余量就继续提交，耗尽射线预算或达到帧时长上限时等到下一帧。每个样本最多投射 8 条射线。普通模式为完成整个样本，实际射线数可能略高于目标。
 
 `onProgress` 依次报告 `preparing`、`building-bvh`、`indirect`、`baking` 和 `finished`。复用 BVH 或关闭反弹时会跳过相应阶段。`status.progress` 按间接光缓存和最终采样的预计射线工作量加权。`status.samples` 与 `status.bakedRays` 只统计最终采样，间接光阶段这两项为 0。
 
-启用降噪会增加显存开销。设备支持 `float32-blendable` 时，以 32 位浮点精度累积，并在降噪时估计亮度方差。其他设备使用带权半浮点累积，降噪时按亮度估计噪声。
+启用降噪会增加显存开销。普通模式下，设备支持 `float32-blendable` 时，以 32 位浮点精度累积，并在降噪时估计亮度方差。其他设备使用带权半浮点累积，降噪时按亮度估计噪声。
+
+## 方向性烘焙
+
+传入 `directional: true` 后，反弹缓存仍存储漫反射光照。最终采样在挂载节点的局部空间中记录方向，并同时写入四个半浮点渲染目标。静态直射光按表面法线与光源方向的夹角分配能量，矩形光的方向取自表面到矩形最近点的向量。间接光按每条射线的入射方向累积。
+
+烘焙器先按颜色通道将 L1 编码为 `clamp(L1 / (8 × L0 + 0.000001) + 0.5, 0, 1)`，再处理降噪、边缘扩展和接缝。开启降噪时，四层共享由 `4 × L0`、漫反射颜色、法线和遮挡计算的权重。滤波以 256 × 256 像素为一块，每个像素在 21 × 21 搜索窗口内比较 7 × 7 邻域。
 
 ## 输出
 
-`status.width`、`status.height` 和 `status.pages` 表示实际页宽、页高和页数。`bake.getPage(i)` 返回第 i 页的视图。
+`status.width`、`status.height` 和 `status.pages` 表示实际页宽、页高和页数。`bake.pixels` 按页连续存储 RGB16F 数据。`bake.getPage(i)` 返回第 i 页全部层的视图，`bake.layerCount` 表示所有页的总层数，`bake.getLayer(i)` 返回第 i 层的视图。
 
-`bake.pixels` 按页连续排列，以线性 RGB16F 保存漫反射光照（辐照度除以 π），与反弹缓存使用相同的约定。运行时采样后直接乘以接收表面的漫反射颜色。此前按辐照度存储的普通 Lightmap 需要重新烘焙。
+普通模式每页一层，以线性 RGB16F 保存漫反射光照（辐照度除以 π），与反弹缓存使用相同的约定。运行时采样后直接乘以接收表面的漫反射颜色。此前按辐照度存储的普通 Lightmap 需要重新烘焙。
+
+方向性模式每页按 L0、L1.y、L1.z、L1.x 的顺序存储四层，运行时通过 `LightmapGIData.usesSphericalHarmonics` 启用方向性光照。以 2048 × 2048 的单页为例，四层共 96 MiB，普通模式为 24 MiB。
 
 `bake.meshes` 保存对应网格和展开后的几何数据。DevTools 将应用记为一次可撤销的编辑。保存或导出时才把 UV2、`LightmapGIData`、`Texture2DArray` 和半浮点纹理写入场景，图集以 data URL 存入 `bins`。
 
-UV2 展开使用 xatlas-wasm。采样和后处理参考了 three.js 的 `examples/webgpu_lightmap_baking.html` 和该示例使用的 three-mesh-bvh 0.9.18。移植来源及许可见 [NOTICE](./NOTICE)。构建和烘焙均无需安装这两个包。
+UV2 展开使用 xatlas-wasm。采样和后处理参考了 three.js 的 `examples/webgpu_lightmap_baking.html` 和该示例使用的 three-mesh-bvh 0.9.18。方向性系数、编码和过滤参考 Godot `1c4f1d9768` 的 `modules/lightmapper_rd`。移植来源及许可见 [NOTICE](./NOTICE)。
 
 在仓库根目录执行 `pnpm --filter @galacean/effects-plugin-lightmap-baker... build` 可构建插件及工作区依赖。

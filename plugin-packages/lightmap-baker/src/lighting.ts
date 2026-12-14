@@ -6,10 +6,15 @@ import type { BakedMesh } from './atlas';
 import type { BakeStatus } from './index';
 import { lightmapPath } from './scene';
 
+export function layersPerPage (directional: boolean): number {
+  return directional ? 4 : 1;
+}
+
 export interface AppliedLighting {
   bake: LightingBake,
+  readonly lightmap: LightmapGI,
   originals: ReadonlyMap<MeshComponent, Geometry>,
-  /** Update the texture in place when the new result uses the same atlas layout and owner. */
+  /** Update the texture in place when the new result uses the same atlas layout, layer count and owner. */
   update (bake: LightingBake): boolean,
   refreshUsers (): void,
   dispose (): void,
@@ -22,6 +27,17 @@ export class LightingBake {
     readonly pixels: Uint16Array,
     readonly status: BakeStatus,
   ) {}
+
+  get layerCount (): number {
+    return this.status.pages * layersPerPage(this.status.directional);
+  }
+
+  /** A view of one RGB16F layer. Directional layers are ordered L0, L1.y, L1.z, L1.x. */
+  getLayer (index: number): Uint16Array {
+    const length = this.status.width * this.status.height * 3;
+
+    return this.pixels.subarray(index * length, (index + 1) * length);
+  }
 
   get byteLength (): number {
     let bytes = this.pixels.byteLength;
@@ -37,7 +53,7 @@ export class LightingBake {
   }
 
   getPage (slice: number): Uint16Array {
-    const size = this.status.width * this.status.height * 3;
+    const size = this.status.width * this.status.height * 3 * layersPerPage(this.status.directional);
 
     return this.pixels.subarray(slice * size, (slice + 1) * size);
   }
@@ -49,14 +65,15 @@ export class LightingBake {
   /** Apply only to the scene that was sampled. Dispose to restore its original assets. */
   apply (): AppliedLighting {
     const { owner, status, meshes } = this;
-    const { width, height, pages } = status;
+    const { width, height, directional } = status;
+    const pageLayers = layersPerPage(directional);
     const { engine } = owner;
     const images: Texture[] = [];
 
-    for (let i = 0; i < pages; i++) {
+    for (let i = 0; i < this.layerCount; i++) {
       images.push(new Texture(engine, {
         sourceType: TextureSourceType.data,
-        data: { data: this.getPage(i), width, height },
+        data: { data: this.getLayer(i), width, height },
         type: glContext.HALF_FLOAT, format: glContext.RGB, target: glContext.TEXTURE_2D,
         minFilter: glContext.LINEAR, magFilter: glContext.LINEAR,
         wrapS: glContext.CLAMP_TO_EDGE, wrapT: glContext.CLAMP_TO_EDGE,
@@ -67,6 +84,7 @@ export class LightingBake {
     const data = new LightmapGIData(engine);
 
     texture.images = images;
+    data.usesSphericalHarmonics = directional;
     data.lightmapTextures = [texture];
     const originals = new Map<MeshComponent, Geometry>();
     const geometries: Geometry[] = [];
@@ -103,15 +121,16 @@ export class LightingBake {
 
     return {
       bake: this,
+      lightmap,
       originals,
       refreshUsers,
       update (bake) {
-        if (bake.meshes !== meshes || bake.owner !== owner) {
+        if (bake.meshes !== meshes || bake.owner !== owner || bake.status.directional !== directional) {
           return false;
         }
         this.bake = bake;
-        for (let i = 0; i < pages; i++) {
-          images[i].updateSource({ data: { data: bake.getPage(i), width, height } });
+        for (let i = 0; i < images.length; i++) {
+          images[i].updateSource({ data: { data: bake.getLayer(i), width, height } });
         }
         texture.images = images;
 
@@ -131,10 +150,13 @@ export class LightingBake {
               if (material.getTexture('_LightmapTextures') === texture) {
                 material.removeTexture('_LightmapTextures');
               }
-              const layer = material.getTexture('_LightmapLayers[0]');
+              for (let i = 0; i < pageLayers; i++) {
+                const name = `_LightmapLayers[${i}]`;
+                const layer = material.getTexture(name);
 
-              if (layer && images.includes(layer)) {
-                material.removeTexture('_LightmapLayers[0]');
+                if (layer && images.includes(layer)) {
+                  material.removeTexture(name);
+                }
               }
             }
             component.geometry = original;

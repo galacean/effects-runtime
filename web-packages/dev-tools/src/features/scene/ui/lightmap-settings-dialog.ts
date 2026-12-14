@@ -71,19 +71,20 @@ export class LightmapSettingsDialog extends EditorDialog {
       } });
     }
     if (!selected) {
-      actions.push({ label: 'Custom…', checked: true, action: () => this.open(source) });
+      actions.push({ label: 'Custom…', checked: true, enabled: !!sceneWorkspace.current, action: () => this.open(source) });
     }
 
     return actions;
   }
 
   open (source: Control): void {
-    const document = sceneWorkspace.current;
-    const density = { texelScale: document?.lightmapTexelScale ?? 1 };
+    const document = sceneWorkspace.current!;
+    const density = { texelScale: document.lightmapTexelScale };
     const draft = { ...this.options };
+    const lighting = { ...document.lightmapSettings };
     const apply = () => {
       this.options = draft;
-      document?.setLightmapTexelScale(density.texelScale);
+      document.setLightmapSettings(lighting, density.texelScale);
       this.close();
     };
     const integer = (key: 'resolution' | 'rays' | 'bounces' | 'cacheSize' | 'cacheSamples'): ValueBinding<number> => ({
@@ -93,6 +94,7 @@ export class LightmapSettingsDialog extends EditorDialog {
       },
     });
 
+    this.canceled = () => document.previewLightmapSpecular();
     this.show(source, 'Lightmap Settings', body => {
       const sheet = append(body, new PropertySheet(this.engine, { change: (title, owner, action) => action(), finish: () => {} }));
       const sampling = sheet.section('sampling', 'Lightmap');
@@ -110,7 +112,19 @@ export class LightmapSettingsDialog extends EditorDialog {
       sampling.number('Max Atlas Size', integer('resolution'), { min: 16, max: 4096, step: 1, precision: 0, suffix: ' px' },
         { tooltip: 'Maximum side length per page. The baker selects the layout with the fewest total pixels.' });
       sampling.number('Texel Scale', propertyBinding(density, 'texelScale'), { min: 0.01, max: 100, step: 0.01, precision: 2 },
-        { enabled: () => !!document, tooltip: 'Multiply lightmap density for all meshes in this scene. Doubling the scale uses about four times as many texels.' });
+        { tooltip: 'Multiply lightmap density for all meshes in this scene. Doubling the scale uses about four times as many texels.' });
+      sampling.boolean('Directional', propertyBinding(lighting, 'directional'),
+        { tooltip: 'Bake light directions for normal maps. Uses four texture layers per page.' });
+      sampling.slider('Specular Intensity', {
+        read: () => lighting.specularIntensity,
+        write: value => {
+          lighting.specularIntensity = value;
+          document.previewLightmapSpecular(value);
+        },
+      }, { min: 0, max: 10, step: 0.01 }, {
+        enabled: () => lighting.directional,
+        tooltip: 'Adjust highlights from directional lightmaps without rebuilding. Set to zero to disable them.',
+      });
       sampling.number('Rays per Texel', integer('rays'), { min: 1, max: 1024, step: 1, precision: 0 },
         { tooltip: 'More rays reduce sampling noise and increase bake time.' });
 
@@ -132,7 +146,7 @@ export class LightmapSettingsDialog extends EditorDialog {
       sheet.columnRatio = 0.46;
       sheet.setCustomMinimumSize(0, sheet.contentHeight);
     }, [
-      { label: 'Cancel', action: () => this.close() },
+      { label: 'Cancel', action: () => this.hidePopup() },
       { label: 'Apply Settings', action: apply },
       { label: 'Build Lighting', primary: true, enabled: () => editorCommands.canExecute('scene.build-lighting'), action: () => {
         apply();

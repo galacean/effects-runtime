@@ -22,6 +22,7 @@ export interface AtlasBuffers {
   emitters: GPUBuffer,
   chartIds?: GPUBuffer,
   seams?: SeamBuffers | null,
+  directionalSeams?: GPUBuffer | null,
 }
 
 interface BVHResult {
@@ -65,9 +66,10 @@ function prepareBVH (atlas: Atlas, signal?: AbortSignal): Promise<BVH> {
 
 // Derivatives on small triangles can change when adjacent meshes are merged
 // into one draw. Keep the same mesh and material boundaries for both passes.
-export function drawSurfaces (pass: GPURenderPassEncoder, page: AtlasPage | BakeRegion): void {
+export function drawSurfaces (pass: GPURenderPassEncoder, page: AtlasPage | BakeRegion, materialIndices?: Uint32Array): void {
   for (const { first, count } of page.ranges) {
-    pass.drawIndexed(count, 1, first);
+    // The directional denoiser reads the material of each draw through the instance index.
+    pass.drawIndexed(count, 1, first, 0, materialIndices?.[first / 3]);
   }
 }
 
@@ -96,6 +98,9 @@ export class BakeGPU {
   readonly sampler: GPUSampler;
   readonly rasterPipelines = new Map<string, Promise<GPURenderPipeline>>();
   guidePipeline?: GPURenderPipeline;
+  directionalGuidePipeline?: GPURenderPipeline;
+  seamLinesPipeline?: GPURenderPipeline;
+  seamMaskPipeline?: GPURenderPipeline;
   visibilityPipeline?: GPURenderPipeline;
   private readonly shaders = new Map<string, BakeShader>();
   private readonly buffers = new Map<string, GPUBuffer>();
@@ -180,6 +185,13 @@ export class BakeGPU {
     }
 
     return texture;
+  }
+
+  directionalTexture (label: string, size: Size, layers: number): GPUTexture {
+    const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT
+      | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST;
+
+    return this.texture(label, size, 'rgba16float', usage, layers);
   }
 
   target (label: string, size: number | Size, format: GPUTextureFormat, layers = 1): GPUTexture {
