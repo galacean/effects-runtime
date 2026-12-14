@@ -8,11 +8,9 @@ import type { AssetEntry } from '../model/asset-types';
 import { texturePreviewCache, type CachedImagePreview } from './texture-preview-cache';
 import { initializePreviewTexture } from './texture-preview';
 import { getSpriteThumbnail, type SpriteThumbnail } from './sprite-thumbnail';
-import { ModelPreviews } from './model-preview';
 
 /** Supplies project-scoped, versioned image requests to the shared preview cache. */
 export class AssetThumbnailCache {
-  readonly models = new ModelPreviews();
   private spriteRequests = new WeakMap<AssetEntry, { engine: Engine, document?: WeakRef<SceneDocument>, project: string, version: number, loading: boolean, failed: boolean }>();
 
   get (id: string, full = false): CachedImagePreview | undefined {
@@ -62,7 +60,6 @@ export class AssetThumbnailCache {
 
   clear (): void {
     texturePreviewCache.clear(this);
-    this.models.clear();
     this.spriteRequests = new WeakMap();
   }
 }

@@ -38,6 +38,8 @@ function frame (time: number): void {
   const delta = editorApp.tick(time);
 
   editorSurface.update(delta);
+  // Visible controls request their previews during the surface update.
+  texturePreviewCache.prune();
   // Fit the camera to the completed dock layout before drawing the scene texture.
   editorApp.getWindow(SceneViewportPanel).prepareViewport();
   EditorRuntimeSession.render(time);

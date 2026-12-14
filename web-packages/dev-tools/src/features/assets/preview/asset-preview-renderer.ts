@@ -16,7 +16,7 @@ export abstract class AssetPreviewRenderer implements RenderedPreview {
   protected readonly renderer: Renderer;
   protected readonly target: GPUFramebuffer;
   private readonly color: Texture;
-  private ready = false;
+  protected ready = false;
   protected disposed = false;
 
   get byteSize (): number {
