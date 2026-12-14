@@ -1,0 +1,29 @@
+plugin-packages/lightmap-baker/README.md
+  s_f258fe2bf4b20a::t_24c1b4ffe015e0 29-31,52-54
+plugin-packages/lightmap-baker/src/atlas.ts
+  s_f258fe2bf4b20a::t_7f62017d299d34 78-82
+plugin-packages/lightmap-baker/src/bake.wgsl
+  s_f258fe2bf4b20a::t_080c3c9b303bd5 11,52,81,216,234,236-241,244-245,270,294,304
+plugin-packages/lightmap-baker/src/compute.ts
+  s_f258fe2bf4b20a::t_8515e652b7281e 112,156,165-166
+plugin-packages/lightmap-baker/src/index.ts
+  s_f258fe2bf4b20a::t_26e32890606b6e 38
+plugin-packages/lightmap-baker/src/scene.ts
+  s_f258fe2bf4b20a::t_625cbd0db7a707 15,21-30,44-45,50,69-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "18935d5b1697ff69ad0429000bf941e54289873a",
+  "prompts": {},
+  "sessions": {
+    "s_f258fe2bf4b20a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a273e4-286e-75a1-8038-d4e51dfe0a5c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
