@@ -5,8 +5,8 @@ import type { BakeScene, Receiver } from './scene';
 import { lightmapPath } from './scene';
 import type { BakedGeometry, MeshData } from './geometry';
 import { readMesh, writeMesh } from './geometry';
-import type { Surface } from './unwrap';
-import { unwrap } from './unwrap';
+import { materialGroups, unwrap } from './unwrap';
+import { type Layout, packMeshes } from './packing';
 
 interface DrawRange {
   first: number,
@@ -19,13 +19,24 @@ export interface BakedMesh {
   user: LightmapUserData,
 }
 
+export interface AtlasPage {
+  ranges: DrawRange[],
+  firstVertex: number,
+  vertexCount: number,
+  firstIndex: number,
+  indexCount: number,
+}
+
 export interface Atlas {
   resolution: number,
+  texelSize: number,
+  layout: Layout,
+  pages: AtlasPage[],
   sources: MeshSource[],
-  ranges: DrawRange[],
   meshes: BakedMesh[],
   vertices: Float32Array,
-  vertexCount: number,
+  chartIds: Float32Array,
+  sliceIndices: Uint32Array,
   indices: Uint32Array,
   indexCount: number,
   materialIndices: Uint32Array,
@@ -40,7 +51,10 @@ interface MeshSource extends Receiver {
   path?: string,
 }
 
-interface Placement extends Surface {
+interface Placement {
+  mesh: MeshData,
+  points: math.Vector3[],
+  groups: Uint32Array,
   receiver: MeshSource,
   ranges: DrawRange[],
 }
@@ -93,14 +107,16 @@ function addEmitter (emitters: number[], a: math.Vector3, b: math.Vector3, c: ma
 
 function writeSurface (
   atlas: Atlas, surface: Placement, first: number, baseVertex: number, materials: number[], emitters: number[],
-  output?: BakedGeometry,
+  baked?: BakedMesh,
 ): void {
   const { mesh, receiver, points } = surface;
   const mirrored = receiver.world.determinant() < 0;
   const matrix = receiver.world.clone().invert().transpose();
   const normal = new math.Vector3();
   const data = atlas.vertices;
+  const output = baked?.geometry;
   const uv = output?.attributes[VertexElementType.TexCoord1].data;
+  const scale = baked?.user.uvScale;
 
   for (let i = 0; i < mesh.indices.length; i += 3) {
     const id = receiver.materialIds[surface.groups[i / 3]];
@@ -120,16 +136,16 @@ function writeSurface (
       data[dest] = point.x;
       data[dest + 1] = point.y;
       data[dest + 2] = point.z;
-      if (uv) {
+      if (uv && scale) {
         const coord = vertex * 2;
 
         normal.set(mesh.normals[source * 3], mesh.normals[source * 3 + 1], mesh.normals[source * 3 + 2]);
         matrix.transformNormal(normal, normal).normalize();
-        data[dest + 3] = uv[coord];
+        data[dest + 3] = uv[coord] * scale.z + scale.x;
         data[dest + 4] = normal.x * sign;
         data[dest + 5] = normal.y * sign;
         data[dest + 6] = normal.z * sign;
-        data[dest + 7] = uv[coord + 1];
+        data[dest + 7] = uv[coord + 1] * scale.w + scale.y;
       }
     }
     if (materials[offset + 4] + materials[offset + 5] + materials[offset + 6] > 0) {
@@ -144,9 +160,9 @@ function writeSurface (
 
 function createSurface (receiver: MeshSource, mesh: MeshData): Placement {
   const points: math.Vector3[] = [];
-  const groups = new Uint32Array(mesh.indices.length / 3);
   const ranges: DrawRange[] = [];
   const indexed = mesh.source.getIndexData().length > 0;
+  const groups = materialGroups(mesh.indices, receiver.materialIds.length > 1 ? receiver.subMeshes : [], indexed);
 
   for (let i = 0; i < mesh.positions.length; i += 3) {
     const p = new math.Vector3(mesh.positions[i], mesh.positions[i + 1], mesh.positions[i + 2]);
@@ -159,7 +175,6 @@ function createSurface (receiver: MeshSource, mesh: MeshData): Placement {
       const first = indexed ? sub.offset / mesh.indices.BYTES_PER_ELEMENT : sub.offset;
       const count = indexed ? sub.indexCount ?? mesh.indices.length - first : sub.vertexCount;
 
-      groups.fill(i, first / 3, (first + count) / 3);
       ranges.push({ first, count });
     }
   } else {
@@ -218,15 +233,24 @@ function sameShape (a: math.Matrix4, b: math.Matrix4): boolean {
   return true;
 }
 
-export function buildAtlas (
-  scene: BakeScene, resolution: number, sourceGeometries?: ReadonlyMap<MeshComponent, Geometry>, previous?: Atlas,
-): Atlas {
+interface AtlasOptions {
+  resolution: number,
+  texelSize: number,
+  layerLimit: number,
+  sourceGeometries?: ReadonlyMap<MeshComponent, Geometry>,
+  signal?: AbortSignal,
+  onUnwrap (completed: number): void,
+}
+
+export async function buildAtlas (scene: BakeScene, options: AtlasOptions, previous?: Atlas): Promise<Atlas> {
+  const { resolution, texelSize, layerLimit, sourceGeometries, signal, onUnwrap } = options;
   const sources: MeshSource[] = [];
   const lookup = new Map<Material, number>();
   const materials: number[] = [];
   const paths = new Set<string>();
   const receiverCount = scene.receivers.length;
-  let reuseLayout = previous?.resolution === resolution && previous.meshes.length === receiverCount;
+  let reuseLayout = previous?.resolution === resolution && previous.texelSize === texelSize
+    && previous.meshes.length === receiverCount && previous.pages.length <= layerLimit;
   let unchanged = previous?.sources.length === receiverCount + scene.occluders.length;
 
   for (const { component, world } of [...scene.receivers, ...scene.occluders]) {
@@ -296,49 +320,89 @@ export function buildAtlas (
     count += mesh.indices.length;
   }
 
-  const outputs = reuseLayout ? undefined : unwrap(placements.slice(0, receiverCount), resolution);
-  const meshes: BakedMesh[] = [];
-  let vertexCount = 0;
+  const tasks = [];
+  const names: string[] = [];
+  let completed = 0;
 
-  for (let i = 0; i < placements.length; i++) {
-    const { mesh, receiver, points } = placements[i];
+  if (!reuseLayout) {
+    for (let i = 0; i < receiverCount; i++) {
+      const { mesh, groups, receiver } = placements[i];
 
-    if (i < receiverCount) {
-      const geometry = outputs ? writeMesh(mesh, outputs[i]) : previous!.meshes[i].geometry;
+      names.push(receiver.path!);
+      tasks.push(unwrap(mesh, groups, receiver.world, texelSize).then(result => {
+        signal?.throwIfAborted();
+        onUnwrap(++completed);
 
-      meshes.push({
-        component: receiver.component, geometry,
-        user: { path: receiver.path!, uvScale: { x: 0, y: 0, z: 1, w: 1 }, sliceIndex: 0 },
-      });
-      vertexCount += geometry.attributes[VertexElementType.TexCoord1].data.length / 2;
-    } else {
-      vertexCount += points.length;
+        return result;
+      }));
     }
   }
+  const outputs = await Promise.all(tasks);
+  const layout = reuseLayout ? previous!.layout : packMeshes(outputs, names, resolution, layerLimit);
+  const meshes: BakedMesh[] = [];
+  const buckets: number[][] = [];
+  let vertexCount = 0;
+
+  for (let i = 0; i < layout.pages; i++) {
+    buckets.push([]);
+  }
+  for (let i = 0; i < receiverCount; i++) {
+    const { mesh, receiver } = placements[i];
+    const geometry = reuseLayout ? previous!.meshes[i].geometry : writeMesh(mesh, outputs[i]);
+    const user = { path: receiver.path!, ...layout.placements[i] };
+
+    meshes.push({ component: receiver.component, geometry, user });
+    buckets[user.sliceIndex].push(i);
+    vertexCount += geometry.attributes[VertexElementType.TexCoord1].data.length / 2;
+  }
+  const chartIds = reuseLayout ? previous!.chartIds : new Float32Array(vertexCount);
+
+  for (let i = receiverCount; i < placements.length; i++) {
+    vertexCount += placements[i].points.length;
+  }
   const atlas: Atlas = {
-    resolution, sources, meshes, ranges: [], vertices: new Float32Array(vertexCount * 8), vertexCount: 0, indices: new Uint32Array(count), indexCount: 0,
-    materialIndices: new Uint32Array(count / 3),
+    resolution, texelSize, layout, sources, meshes, pages: [], chartIds,
+    vertices: new Float32Array(vertexCount * 8), indices: new Uint32Array(count), indexCount: 0,
+    materialIndices: new Uint32Array(count / 3), sliceIndices: new Uint32Array(count / 3),
     materials: materialData, emitters: new Float32Array(),
   };
   const emitters: number[] = [];
   let first = 0;
   let baseVertex = 0;
 
-  for (let i = 0; i < placements.length; i++) {
-    const surface = placements[i];
-    const output = meshes[i]?.geometry;
+  // Consecutive ranges let each page rasterize and stitch only its own meshes.
+  // Ray tracing still uses one index buffer including all pages and occluders.
+  for (const bucket of buckets) {
+    const firstVertex = baseVertex;
+    const firstIndex = first;
+    const ranges: DrawRange[] = [];
 
-    writeSurface(atlas, surface, first, baseVertex, materials, emitters, output);
-    if (output) {
+    for (const i of bucket) {
+      const surface = placements[i];
+
+      writeSurface(atlas, surface, first, baseVertex, materials, emitters, meshes[i]);
       for (const range of surface.ranges) {
-        atlas.ranges.push({ first: first + range.first, count: range.count });
+        ranges.push({ first: first + range.first, count: range.count });
       }
-      baseVertex += output.attributes[VertexElementType.TexCoord1].data.length / 2;
-      atlas.vertexCount = baseVertex;
-      atlas.indexCount += output.indices.data.length;
-    } else {
-      baseVertex += surface.points.length;
+      if (!reuseLayout) {
+        const ids = outputs[i].chartIds;
+
+        for (let j = 0; j < ids.length; j++) {
+          chartIds[baseVertex + j] = baseVertex + ids[j];
+        }
+      }
+      baseVertex += meshes[i].geometry.attributes[VertexElementType.TexCoord1].data.length / 2;
+      first += surface.mesh.indices.length;
     }
+    atlas.sliceIndices.fill(atlas.pages.length, firstIndex / 3, first / 3);
+    atlas.pages.push({ ranges, firstVertex, firstIndex, vertexCount: baseVertex - firstVertex, indexCount: first - firstIndex });
+  }
+  atlas.indexCount = first;
+  for (let i = receiverCount; i < placements.length; i++) {
+    const surface = placements[i];
+
+    writeSurface(atlas, surface, first, baseVertex, materials, emitters);
+    baseVertex += surface.points.length;
     first += surface.mesh.indices.length;
   }
 

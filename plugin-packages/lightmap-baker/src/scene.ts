@@ -92,7 +92,7 @@ export function collectScene (composition: Composition): BakeScene {
         scene.skyIntensity = component.intensity;
       } else if (component instanceof LightmapGI) {
         if (nested || lightmap) {
-          throw new Error('A single atlas cannot replace multiple or nested LightmapGI components.');
+          throw new Error('A bake cannot replace multiple or nested LightmapGI components.');
         }
         lightmap = component;
         scene.owner = item;

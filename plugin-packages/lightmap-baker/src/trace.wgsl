@@ -9,6 +9,7 @@ struct Triangle {
   ab: vec3f,
   material: u32,
   ac: vec3f,
+  slice: u32,
 }
 
 struct Box {
@@ -27,7 +28,7 @@ struct Node {
 struct Hit {
   bary: vec3f,
   side: f32,
-  triangle: vec2u,
+  triangle: vec3u,
 }
 
 @group(0) @binding(0) var<storage, read> nodes: array<Node>;
@@ -99,7 +100,7 @@ fn trace(origin: vec3f, direction: vec3f, reach: f32, shadow: bool) -> Hit {
         if (shadow) {
           return hit;
         }
-        hit.triangle = vec2u(triangle.index, triangle.material);
+        hit.triangle = vec3u(triangle.index, triangle.material, triangle.slice);
         hit.bary = vec3f(1.0 - u - v, u, v);
       }
     }

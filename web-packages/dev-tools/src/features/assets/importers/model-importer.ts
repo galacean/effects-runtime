@@ -59,6 +59,28 @@ async function readModel (source: File | URL, files: ModelFiles, tools: typeof G
   return tools.loadGLTF(new Uint8Array(await source.arrayBuffer()));
 }
 
+async function prepareLightmaps (scene: spec.JSONScene, transforms: Map<string, Transform>): Promise<void> {
+  const { prepareLightmapUVs } = await import('@galacean/effects-plugin-lightmap-baker');
+  const geometries = new Map<string, spec.GeometryData>();
+  const jobs: Promise<void>[] = [];
+
+  for (const geometry of scene.geometries) {
+    geometries.set(geometry.id, geometry);
+  }
+  for (const component of scene.components) {
+    if (component.dataType === spec.DataType.MeshComponent) {
+      const mesh = component as spec.ModelMeshComponentData;
+      const geometry = geometries.get(mesh.geometry.id)!;
+
+      if (!mesh.rootBone && !mesh.morph) {
+        jobs.push(prepareLightmapUVs(geometry, transforms.get(mesh.item.id)!.getWorldMatrix()));
+      }
+    }
+  }
+  // Unbakeable meshes remain valid imported assets. A build reports errors for its actual receivers.
+  await Promise.allSettled(jobs);
+}
+
 function modelBounds (scene: spec.JSONScene, resources: GLTFResources): ModelData['bounds'] {
   const bounds = new math.Box3();
   const boxes = new Map<string, math.Box3>();
@@ -86,6 +108,10 @@ function modelBounds (scene: spec.JSONScene, resources: GLTFResources): ModelDat
   }
   if (bounds.isEmpty() || !Number.isFinite(bounds.min.distance(bounds.max)) || bounds.min.equals(bounds.max)) {
     throw new Error('The model has no renderable geometry.');
+  }
+
+  if (navigator.gpu) {
+    void prepareLightmaps(scene, transforms);
   }
 
   return { min: bounds.min.toArray(), max: bounds.max.toArray() };

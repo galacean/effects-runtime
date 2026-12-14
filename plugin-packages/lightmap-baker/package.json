@@ -23,5 +23,8 @@
     "@galacean/effects": "workspace:*",
     "@galacean/effects-plugin-model": "workspace:*",
     "@webgpu/types": "0.1.52"
+  },
+  "dependencies": {
+    "xatlas-wasm": "0.2.0"
   }
 }

@@ -1,125 +1,120 @@
-interface Rect {
-  x: number,
-  y: number,
+import type { math } from '@galacean/effects';
+
+export interface Size {
   width: number,
   height: number,
 }
 
-interface Box extends Rect {
-  chart: Rect,
+interface Rectangle extends Size {
+  index: number,
 }
 
-function shelves (boxes: Box[], size: number): boolean {
-  const rows: Rect[] = [];
-  let height = 0;
+interface Placement {
+  uvScale: math.Vector4Like,
+  sliceIndex: number,
+}
 
-  for (const box of boxes) {
-    if (box.width > size) {
-      return false;
-    }
-    let best: Rect | undefined;
+export interface Layout extends Size {
+  pages: number,
+  placements: Placement[],
+}
 
-    for (const row of rows) {
-      if (row.height >= box.height && row.x + box.width <= size && (!best || row.x > best.x)) {
-        best = row;
+// Keep adjacent receivers apart during the guide and gutter passes.
+const margin = 5;
+
+function pack (sorted: Rectangle[], width: number, height: number): Layout {
+  const placements: Placement[] = [];
+  const skyline = new Uint16Array(width);
+  let remaining = sorted;
+  let pages = 0;
+
+  while (remaining.length) {
+    const next: Rectangle[] = [];
+
+    skyline.fill(0);
+    for (const rect of remaining) {
+      let left = 0;
+      let bottom = height + 1;
+
+      // Only the beginning of each horizontal span can improve a bottom-left fit.
+      for (let x = 0; x <= width - rect.width; x++) {
+        if (x && skyline[x - 1] === skyline[x]) {
+          continue;
+        }
+        let y = 0;
+
+        for (let j = x; j < x + rect.width && y < bottom; j++) {
+          y = Math.max(y, skyline[j]);
+        }
+        if (y < bottom) {
+          left = x;
+          bottom = y;
+          if (y === 0) {
+            break;
+          }
+        }
+      }
+      if (bottom + rect.height > height) {
+        next.push(rect);
+      } else {
+        skyline.fill(bottom + rect.height, left, left + rect.width);
+        placements[rect.index] = {
+          sliceIndex: pages,
+          uvScale: {
+            x: (left + margin) / width, y: (bottom + margin) / height,
+            z: (rect.width - 2 * margin) / width, w: (rect.height - 2 * margin) / height,
+          },
+        };
       }
     }
-    if (!best) {
-      if (height + box.height > size) {
-        return false;
-      }
-      best = { x: 0, y: height, width: size, height: box.height };
-      height += box.height;
-      rows.push(best);
-    }
-    box.x = best.x;
-    box.y = best.y;
-    best.x += box.width;
+    pages++;
+    remaining = next;
   }
 
-  return true;
+  return { width, height, pages, placements };
 }
 
-// Fill the most recently opened space first. If the near-square result
-// overflows either dimension, retry the height-sorted boxes in rows.
-function pack (boxes: Box[], width: number, size: number): boolean {
-  const spaces: Rect[] = [{ x: 0, y: 0, width, height: Infinity }];
+export function packMeshes (sizes: Size[], names: string[], limit: number, layerLimit: number): Layout {
+  const sorted: Rectangle[] = [];
+  let largest = 16;
 
-  boxes.sort((a, b) => b.height - a.height);
-  for (const box of boxes) {
-    for (let i = spaces.length - 1; i >= 0; i--) {
-      const space = spaces[i];
+  for (let index = 0; index < sizes.length; index++) {
+    const width = sizes[index].width + margin * 2;
+    const height = sizes[index].height + margin * 2;
 
-      if (box.width > space.width || box.height > space.height) {
-        continue;
-      }
-      box.x = space.x;
-      box.y = space.y;
-      if (box.x + box.width > size || box.y + box.height > size) {
-        return shelves(boxes, size);
-      }
-      if (box.height === space.height) {
-        if (box.width === space.width) {
-          spaces[i] = spaces[spaces.length - 1];
-          spaces.pop();
-        } else {
-          space.x += box.width;
-          space.width -= box.width;
-        }
-      } else {
-        if (box.width < space.width) {
-          spaces.push({ x: box.x + box.width, y: box.y, width: space.width - box.width, height: box.height });
-        }
-        space.y += box.height;
-        space.height -= box.height;
-      }
+    if (width > limit || height > limit) {
+      throw new Error(`"${names[index]}" needs ${width} × ${height} px including margins. Increase Max Atlas Size or Texel Size.`);
+    }
+    sorted.push({ index, width, height });
+    largest = Math.max(largest, width, height);
+  }
+  sorted.sort((a, b) => b.height - a.height || b.width - a.width);
+  let width = Math.min(limit, 2 ** Math.ceil(Math.log2(largest)));
+  let height = width;
+  let best: Layout | undefined;
+  let pixels = Infinity;
 
+  // Compare only layouts that fit on the device, retaining the smaller page on ties.
+  while (width * height < pixels) {
+    const candidate = pack(sorted, width, height);
+    const allocated = width * height * candidate.pages;
+
+    if (candidate.pages <= layerLimit && allocated < pixels) {
+      best = candidate;
+      pixels = allocated;
+    }
+    if (height === limit) {
       break;
     }
-  }
-
-  return true;
-}
-
-// Add half a texel to the 3-pixel gutter to keep chart boundaries on texel centers.
-export const border = 3.5;
-
-export function packCharts (charts: Rect[], size: number): number {
-  let area = 0;
-
-  for (const chart of charts) {
-    area += chart.width * chart.height;
-  }
-  let low = 0;
-  let high = size / Math.sqrt(area);
-
-  for (let step = 0; step < 24; step++) {
-    const density = (low + high) / 2;
-    const boxes: Box[] = [];
-    let total = 0;
-    let widest = 0;
-
-    for (const chart of charts) {
-      const width = Math.ceil(chart.width * density + 2 * border);
-      const height = Math.ceil(chart.height * density + 2 * border);
-
-      widest = Math.max(widest, width);
-      total += width * height;
-      boxes.push({ chart, width, height, x: 0, y: 0 });
-    }
-    if (pack(boxes, Math.max(widest, Math.ceil(Math.sqrt(total / 0.95))), size)) {
-      low = density;
-      for (const box of boxes) {
-        box.chart.x = box.x;
-        box.chart.y = box.y;
-      }
+    if (width === height) {
+      width = Math.min(width * 2, limit);
     } else {
-      high = density;
+      height = width;
     }
   }
-  if (!low) {
-    throw new Error('The UV charts do not fit. Increase the lightmap resolution.');
+  if (!best) {
+    throw new Error(`The lightmap exceeds the device limit of ${layerLimit} layers. Increase Max Atlas Size or Texel Size.`);
   }
 
-  return low;
+  return best;
 }

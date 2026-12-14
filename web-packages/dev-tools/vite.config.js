@@ -8,6 +8,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     base: './',
+    optimizeDeps: { exclude: ['xatlas-wasm'] },
     server: {
       host: '0.0.0.0',
       port: 8088,

@@ -15,6 +15,7 @@ enum LightingQuality {
 
 interface LightmapBakeSettings {
   resolution: number,
+  texelSize: number,
   rays: number,
   bounces: number,
   cacheSize: number,
@@ -25,10 +26,10 @@ interface LightmapBakeSettings {
 }
 
 const presets: Record<LightingQuality, LightmapBakeSettings> = {
-  [LightingQuality.Production]: { resolution: 4096, rays: 1024, bounces: 16, cacheSize: 1024, cacheSamples: 64, denoise: true, stitchSeams: true, fillGutters: true },
-  [LightingQuality.High]: { resolution: 2048, rays: 512, bounces: 8, cacheSize: 512, cacheSamples: 32, denoise: true, stitchSeams: true, fillGutters: true },
-  [LightingQuality.Medium]: { resolution: 1024, rays: 128, bounces: 4, cacheSize: 256, cacheSamples: 16, denoise: true, stitchSeams: true, fillGutters: true },
-  [LightingQuality.Preview]: { resolution: 512, rays: 32, bounces: 2, cacheSize: 128, cacheSamples: 4, denoise: false, stitchSeams: true, fillGutters: true },
+  [LightingQuality.Production]: { resolution: 4096, texelSize: 0.015, rays: 1024, bounces: 16, cacheSize: 1024, cacheSamples: 64, denoise: true, stitchSeams: true, fillGutters: true },
+  [LightingQuality.High]: { resolution: 2048, texelSize: 0.05, rays: 512, bounces: 8, cacheSize: 512, cacheSamples: 32, denoise: true, stitchSeams: true, fillGutters: true },
+  [LightingQuality.Medium]: { resolution: 1024, texelSize: 0.1, rays: 128, bounces: 4, cacheSize: 256, cacheSamples: 16, denoise: true, stitchSeams: true, fillGutters: true },
+  [LightingQuality.Preview]: { resolution: 512, texelSize: 0.2, rays: 32, bounces: 2, cacheSize: 128, cacheSamples: 4, denoise: false, stitchSeams: true, fillGutters: true },
 };
 
 const qualities = Object.values(LightingQuality);
@@ -103,8 +104,10 @@ export class LightmapSettingsDialog extends EditorDialog {
 
         return quality ? presets[quality] : draft;
       }, preset => Object.assign(draft, preset)));
-      sampling.number('Resolution', integer('resolution'), { min: 16, max: 4096, step: 1, precision: 0, suffix: ' px' },
-        { tooltip: 'Side length of the square atlas shared by all baked meshes. Larger sizes use more GPU memory.' });
+      sampling.number('Max Atlas Size', integer('resolution'), { min: 16, max: 4096, step: 1, precision: 0, suffix: ' px' },
+        { tooltip: 'Maximum side length per page. The baker selects the layout with the fewest total pixels.' });
+      sampling.number('Texel Size', propertyBinding(draft, 'texelSize'), { min: 0.001, step: 0.001, precision: 3 },
+        { tooltip: 'World units per texel. Smaller values add detail and may require more pages.' });
       sampling.number('Rays per Texel', integer('rays'), { min: 1, max: 1024, step: 1, precision: 0 },
         { tooltip: 'More rays reduce sampling noise and increase bake time.' });
 
@@ -114,7 +117,7 @@ export class LightmapSettingsDialog extends EditorDialog {
       indirect.number('Bounces', integer('bounces'), { min: 0, max: 64, step: 1, precision: 0 },
         { tooltip: 'Diffuse cache iterations. Set to zero to disable the cache.' });
       indirect.number('Cache Resolution', integer('cacheSize'), { min: 8, max: 2048, step: 1, precision: 0, suffix: ' px' },
-        { enabled: useCache, tooltip: 'Side length of the indirect lighting cache.' });
+        { enabled: useCache, tooltip: 'Maximum width of each indirect lighting cache page.' });
       indirect.number('Cache Samples', integer('cacheSamples'), { min: 1, max: 256, step: 1, precision: 0 },
         { enabled: useCache, tooltip: 'Samples accumulated after the last bounce.' });
 

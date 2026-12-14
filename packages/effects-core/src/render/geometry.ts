@@ -423,52 +423,10 @@ export class Geometry extends Asset {
   override fromData (data: spec.GeometryData): void {
     super.fromData(data);
     this.subMeshes = data.subMeshes?.map(subMesh => ({ ...subMesh })) ?? [];
-    let buffer: Uint8Array | undefined;
+    const props = getGeometryProps(data);
 
-    if (data.buffer) {
-      buffer = new Uint8Array(decodeBase64ToArrayBuffer(data.buffer));
-    } else if (data.binaryData) {
-      buffer = data.binaryData.slice();
-    }
-    if (!buffer) {
+    if (!props) {
       return;
-    }
-    const vertexCount = data.vertexData.vertexCount;
-    const props: GeometryProps = {
-      name: data.name,
-      mode: 4,
-      attributes: {},
-    };
-
-    if (hasSemantic(data)) {
-      data.vertexData.channels.forEach(channel => {
-        const attributeName = vertexBufferSemanticMap[channel.semantic] ?? channel.semantic;
-
-        props.attributes[attributeName] = {
-          type: vertexFormatToDataType(channel.format),
-          size: channel.dimension,
-          data: createVertexTypedArray(channel, buffer, vertexCount),
-          normalize: channel.normalize,
-        };
-      });
-    } else {
-      const positionChannel = data.vertexData.channels[0];
-      const uvChannel = data.vertexData.channels[1];
-      const normalChannel = data.vertexData.channels[2];
-
-      props.attributes = {
-        [VertexElementType.Position]: createAttributeFromChannel(positionChannel, buffer, vertexCount, 3),
-        [VertexElementType.TexCoord0]: createAttributeFromChannel(uvChannel, buffer, vertexCount, 2),
-        [VertexElementType.Normal]: createAttributeFromChannel(normalChannel, buffer, vertexCount, 3),
-      };
-    }
-    if (data.indexFormat !== spec.IndexFormatType.None) {
-      const indices = createIndexTypedArray(data.indexFormat, buffer, data.indexOffset);
-
-      props.indices = { data: indices };
-      props.drawCount = indices.length;
-    } else {
-      props.drawCount = vertexCount;
     }
     this.processProps(props);
     this.skin = {
@@ -718,6 +676,59 @@ function shouldUse32Bits (data: IndicesArray): boolean {
   }
 
   return false;
+}
+
+/** Decode the vertex channels without creating rendering resources. */
+export function getGeometryProps (data: spec.GeometryData): GeometryProps | undefined {
+  let buffer: Uint8Array | undefined;
+
+  if (data.buffer) {
+    buffer = new Uint8Array(decodeBase64ToArrayBuffer(data.buffer));
+  } else if (data.binaryData) {
+    buffer = data.binaryData.slice();
+  }
+  if (!buffer) {
+    return;
+  }
+  const vertexCount = data.vertexData.vertexCount;
+  const props: GeometryProps = {
+    name: data.name,
+    mode: 4,
+    attributes: {},
+  };
+
+  if (hasSemantic(data)) {
+    for (const channel of data.vertexData.channels) {
+      const attributeName = vertexBufferSemanticMap[channel.semantic] ?? channel.semantic;
+
+      props.attributes[attributeName] = {
+        type: vertexFormatToDataType(channel.format),
+        size: channel.dimension,
+        data: createVertexTypedArray(channel, buffer, vertexCount),
+        normalize: channel.normalize,
+      };
+    }
+  } else {
+    const positionChannel = data.vertexData.channels[0];
+    const uvChannel = data.vertexData.channels[1];
+    const normalChannel = data.vertexData.channels[2];
+
+    props.attributes = {
+      [VertexElementType.Position]: createAttributeFromChannel(positionChannel, buffer, vertexCount, 3),
+      [VertexElementType.TexCoord0]: createAttributeFromChannel(uvChannel, buffer, vertexCount, 2),
+      [VertexElementType.Normal]: createAttributeFromChannel(normalChannel, buffer, vertexCount, 3),
+    };
+  }
+  if (data.indexFormat !== spec.IndexFormatType.None) {
+    const indices = createIndexTypedArray(data.indexFormat, buffer, data.indexOffset);
+
+    props.indices = { data: indices };
+    props.drawCount = indices.length;
+  } else {
+    props.drawCount = vertexCount;
+  }
+
+  return props;
 }
 
 function createAttributeFromChannel (

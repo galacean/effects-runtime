@@ -36,26 +36,37 @@ export class LightingBake {
     return bytes;
   }
 
+  getPage (slice: number): Uint16Array {
+    const size = this.status.width * this.status.height * 3;
+
+    return this.pixels.subarray(slice * size, (slice + 1) * size);
+  }
+
   getUser (mesh: BakedMesh): LightmapUserData {
     return { ...mesh.user, path: lightmapPath(this.owner, mesh.component.item) };
   }
 
   /** Apply only to the scene that was sampled. Dispose to restore its original assets. */
   apply (): AppliedLighting {
-    const { owner, status, pixels, meshes } = this;
+    const { owner, status, meshes } = this;
+    const { width, height, pages } = status;
     const { engine } = owner;
-    const image = new Texture(engine, {
-      sourceType: TextureSourceType.data,
-      data: { data: pixels, width: status.resolution, height: status.resolution },
-      type: glContext.HALF_FLOAT, format: glContext.RGB, target: glContext.TEXTURE_2D,
-      minFilter: glContext.LINEAR, magFilter: glContext.LINEAR,
-      wrapS: glContext.CLAMP_TO_EDGE, wrapT: glContext.CLAMP_TO_EDGE,
-      flipY: false, generateMipmap: false,
-    });
+    const images: Texture[] = [];
+
+    for (let i = 0; i < pages; i++) {
+      images.push(new Texture(engine, {
+        sourceType: TextureSourceType.data,
+        data: { data: this.getPage(i), width, height },
+        type: glContext.HALF_FLOAT, format: glContext.RGB, target: glContext.TEXTURE_2D,
+        minFilter: glContext.LINEAR, magFilter: glContext.LINEAR,
+        wrapS: glContext.CLAMP_TO_EDGE, wrapT: glContext.CLAMP_TO_EDGE,
+        flipY: false, generateMipmap: false,
+      }));
+    }
     const texture = new Texture2DArray(engine);
     const data = new LightmapGIData(engine);
 
-    texture.images = [image];
+    texture.images = images;
     data.lightmapTextures = [texture];
     const originals = new Map<MeshComponent, Geometry>();
     const geometries: Geometry[] = [];
@@ -99,8 +110,10 @@ export class LightingBake {
           return false;
         }
         this.bake = bake;
-        image.updateSource({ data: { data: bake.pixels, width: status.resolution, height: status.resolution } });
-        texture.updateLayer(image, 0);
+        for (let i = 0; i < pages; i++) {
+          images[i].updateSource({ data: { data: bake.getPage(i), width, height } });
+        }
+        texture.images = images;
 
         return true;
       },
@@ -118,7 +131,9 @@ export class LightingBake {
               if (material.getTexture('_LightmapTextures') === texture) {
                 material.removeTexture('_LightmapTextures');
               }
-              if (material.getTexture('_LightmapLayers[0]') === image) {
+              const layer = material.getTexture('_LightmapLayers[0]');
+
+              if (layer && images.includes(layer)) {
                 material.removeTexture('_LightmapLayers[0]');
               }
             }
@@ -130,7 +145,9 @@ export class LightingBake {
         }
         data.dispose();
         texture.dispose();
-        image.dispose();
+        for (const image of images) {
+          image.dispose();
+        }
       },
     };
   }

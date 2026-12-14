@@ -1,4 +1,5 @@
-import type { Atlas } from './atlas';
+import type { Atlas, AtlasPage } from './atlas';
+import type { Size } from './packing';
 import { buildBVH } from './bvh';
 import type { SeamBuffers } from './filter';
 
@@ -23,8 +24,8 @@ export interface AtlasBuffers {
 
 // Derivatives on small triangles can change when adjacent meshes are merged
 // into one draw. Keep the same mesh and material boundaries for both passes.
-export function drawSurfaces (pass: GPURenderPassEncoder, atlas: Atlas): void {
-  for (const { first, count } of atlas.ranges) {
+export function drawSurfaces (pass: GPURenderPassEncoder, page: AtlasPage): void {
+  for (const { first, count } of page.ranges) {
     pass.drawIndexed(count, 1, first);
   }
 }
@@ -120,22 +121,23 @@ export class BakeGPU {
   }
 
   texture (
-    label: string, size: number, format: GPUTextureFormat = 'rgba16float',
+    label: string, size: number | Size, format: GPUTextureFormat = 'rgba16float',
     usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.COPY_SRC, layers = 1,
   ): GPUTexture {
+    const { width, height } = typeof size === 'number' ? { width: size, height: size } : size;
     let texture = this.textures.get(label);
 
-    if (!texture || texture.width !== size || texture.format !== format || texture.usage !== usage || texture.depthOrArrayLayers !== layers) {
+    if (!texture || texture.width !== width || texture.height !== height || texture.format !== format || texture.usage !== usage || texture.depthOrArrayLayers !== layers) {
       texture?.destroy();
-      texture = this.device.createTexture({ label, size: [size, size, layers], format, usage });
+      texture = this.device.createTexture({ label, size: [width, height, layers], format, usage });
       this.textures.set(label, texture);
     }
 
     return texture;
   }
 
-  target (label: string, size: number, format: GPUTextureFormat): GPUTexture {
-    return this.texture(label, size, format, GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT);
+  target (label: string, size: number | Size, format: GPUTextureFormat, layers = 1): GPUTexture {
+    return this.texture(label, size, format, GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT, layers);
   }
 }
 

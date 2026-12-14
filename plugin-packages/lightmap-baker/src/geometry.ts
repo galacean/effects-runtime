@@ -1,17 +1,23 @@
-import type { Geometry, GeometryProps, IndexData, spec, VertexBuffer } from '@galacean/effects';
-import { createTypedArray, getBytesPerElement, glContext, VertexElementType } from '@galacean/effects';
+import type { Geometry, GeometryProps, IndexData, math, spec, VertexBuffer } from '@galacean/effects';
+import { createTypedArray, getBytesPerElement, getGeometryProps, glContext, VertexElementType } from '@galacean/effects';
+import type { Size } from './packing';
+import { defaultTexelSize, materialGroups, unwrap } from './unwrap';
 
-export interface MeshData {
+export interface MeshData extends MeshInput {
   source: Geometry,
+}
+
+export interface MeshInput {
   positions: Float32Array,
   normals: Float32Array,
   indices: IndexData,
 }
 
-export interface UnwrappedMesh {
-  vertices: number[],
+export interface UnwrappedMesh extends Size {
+  vertices: Uint32Array,
   indices: Uint32Array,
   uv: Float32Array,
+  chartIds: Uint32Array,
 }
 
 interface BakedAttribute extends spec.AttributeWithData {
@@ -24,7 +30,7 @@ export interface BakedGeometry extends GeometryProps {
   subMeshes: spec.SubMesh[],
 }
 
-function copyAttribute (source: Geometry, view: VertexBuffer, vertices?: number[]): spec.TypedArray {
+function copyAttribute (source: Geometry, view: VertexBuffer, vertices?: Uint32Array): spec.TypedArray {
   const data = source.getAttributeData(view.kind)!;
   const bytes = getBytesPerElement(view.type);
   const width = view.size * bytes;
@@ -60,17 +66,37 @@ function readFloat3 (source: Geometry, kind: VertexElementType): Float32Array {
   return copyAttribute(source, view) as Float32Array;
 }
 
+/** Prime the same unwrap cache used by a later scene bake, before the model is instantiated. */
+export async function prepareLightmapUVs (data: spec.GeometryData, world: math.Matrix4): Promise<void> {
+  const props = getGeometryProps(data);
+  const position = props?.attributes[VertexElementType.Position];
+  const normal = props?.attributes[VertexElementType.Normal];
+
+  if (!position || !normal || !('data' in position) || !('data' in normal)
+    || !(position.data instanceof Float32Array) || !(normal.data instanceof Float32Array)) {
+    return;
+  }
+  const indices = props.indices?.data ?? sequentialIndices(position.data.length / 3);
+  const groups = materialGroups(indices, data.subMeshes, !!props.indices);
+
+  await unwrap({ positions: position.data, normals: normal.data, indices }, groups, world, defaultTexelSize);
+}
+
+function sequentialIndices (count: number): Uint32Array {
+  const indices = new Uint32Array(count);
+
+  for (let i = 0; i < count; i++) {
+    indices[i] = i;
+  }
+
+  return indices;
+}
+
 export function readMesh (source: Geometry): MeshData {
   const positions = readFloat3(source, VertexElementType.Position);
   const normals = readFloat3(source, VertexElementType.Normal);
-  let indices = source.getIndexData();
-
-  if (!indices.length) {
-    indices = new Uint32Array(positions.length / 3);
-    for (let i = 0; i < indices.length; i++) {
-      indices[i] = i;
-    }
-  }
+  const data = source.getIndexData();
+  const indices = data.length ? data : sequentialIndices(positions.length / 3);
 
   return { source, positions, normals, indices };
 }

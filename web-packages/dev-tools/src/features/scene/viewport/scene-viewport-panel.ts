@@ -10,7 +10,7 @@ import { EditorRuntimeSession } from '../../../platform/effects-runtime/editor-r
 import { append, column, expand, screenPosition } from '../../../ui/controls/layout';
 import { EditorMenu } from '../../../ui/controls/menu';
 import { EditorPointerInteraction } from '../../../ui/controls/pointer-interaction';
-import { editorColors, EDITOR_FONT, EDITOR_FONT_SIZE } from '../../../ui/theme/control-theme';
+import { editorColors, EDITOR_COMPACT_FONT_SIZE, EDITOR_FONT, EDITOR_FONT_SIZE, getEditorFont } from '../../../ui/theme/control-theme';
 import { TexturePresentation, imageTexturePreview } from '../../assets/preview/texture-preview';
 import { isModelFile } from '../../assets/importers/model-files';
 import { sceneWorkspace } from '../scene-workspace';
@@ -23,6 +23,21 @@ import { SceneToolbar } from './scene-toolbar';
 import { SceneViewportInput } from './scene-viewport-input';
 import { createBrushSettings, SceneBrushSettingsBar } from './scene-brush-settings';
 import { SceneToolSettingsBar } from './scene-tool-settings-bar';
+
+const lightingWarningColor = new math.Color(1, 0, 0, 1);
+
+function drawLightingWarning (control: Control, count: number): void {
+  const x = 40;
+  const size = EDITOR_COMPACT_FONT_SIZE;
+  const font = getEditorFont(control.engine, size);
+  const drawLine = (y: number, text: string, color: math.Color) => {
+    control.drawText(x + 1, y + 1, text, size, math.Color.BLACK, font);
+    control.drawText(x, y, text, size, color, font);
+  };
+
+  drawLine(45, `LIGHTING NEEDS TO BE REBUILT (${count} unbuilt ${count === 1 ? 'object' : 'objects'})`, lightingWarningColor);
+  drawLine(65, 'Choose Build > Build Lighting Only, then click Apply Now', math.Color.WHITE);
+}
 
 @editorPanel()
 export class SceneViewportPanel extends EditorWindow {
@@ -433,6 +448,11 @@ export class SceneViewportPanel extends EditorWindow {
     control.drawLine(cx, 0, cx, control.height, new math.Color(.31, .59, .39, .35));
   }
   drawOverlay (control: Control): void {
+    const unbuilt = sceneWorkspace.current?.unbuiltLightingCount;
+
+    if (unbuilt) {
+      drawLightingWarning(control, unbuilt);
+    }
     if (this.is2DMode && this.gizmo?.tool === 'brush') {
       control.drawText(12, control.height - 26, 'Drag to draw · Space to pan · Esc to cancel · V to select', EDITOR_FONT_SIZE, editorColors.muted, EDITOR_FONT);
     }

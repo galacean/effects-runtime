@@ -124,6 +124,7 @@ export function buildBVH (atlas: Atlas): BVH {
     }
     triangles[dest + 3] = triangle;
     triangles[dest + 7] = materialIndices[triangle];
+    triangles[dest + 11] = atlas.sliceIndices[triangle];
   }
 
   return { nodes: nodes.subarray(0, nodeCount * nodeStride), triangles };

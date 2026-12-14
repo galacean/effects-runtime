@@ -10,6 +10,7 @@ import { writeLighting } from '../serialization/scene-lighting';
 import { SceneSerializer } from '../serialization/scene-serializer';
 import { jsonData, sameData } from '../serialization/scene-values';
 import { getEditorRotation } from '../operations/editor-transform';
+import { LightingState } from './lighting-state';
 import type { SceneEditorData, SequenceEditorData } from './scene-types';
 
 interface Snapshot { scene: spec.JSONScene, editor: SceneEditorData }
@@ -62,7 +63,7 @@ export class SceneDocument {
   private version = 0;
   private nextVersion = 1;
   private savedVersion?: number;
-  private bakedLighting?: LightingBake;
+  private lightingState?: LightingState;
   private transaction?: Transaction;
   private readonly editorStates = new Map<EditorState, any>();
   private readonly scopes = new Set<object>();
@@ -107,6 +108,10 @@ export class SceneDocument {
     this.serializer.restoreEditor(this.editor);
     this.serializer.stabilizeRenderOrder(this.scene);
     this.refreshRenderSettings();
+    if (this.scene.miscs.some(entry => String(entry.dataType) === 'LightmapGIData')) {
+      this.lightingState = new LightingState(this.serializer, undefined, this.editor.unbuiltLighting);
+      delete this.editor.unbuiltLighting;
+    }
     if (this.scene.renderSettings?.postProcessingEnabled === undefined && this.postProcessVolumes.length) {
       // @ts-expect-error 沿用旧版场景设置中的 supportsHDR 默认值。
       this.scene.renderSettings = { supportsHDR: false, ...this.scene.renderSettings, postProcessingEnabled: true };
@@ -126,8 +131,12 @@ export class SceneDocument {
   get redoLabel (): string { return this.history.redoLabel; }
   get revision (): number { return this.version; }
   get editingContent (): boolean { return !!this.transaction?.before || !!this.transaction?.contentChanged; }
-  get hasBakedLighting (): boolean {
-    return !!this.bakedLighting || this.scene.miscs.some(entry => String(entry.dataType) === 'LightmapGIData');
+  get hasBakedLighting (): boolean { return !!this.lightingState; }
+  get unbuiltLightingCount (): number {
+    const state = this.lightingState;
+
+    // A different displayed bake belongs to the live preview.
+    return state && state.bake === this.serializer.lighting?.bake ? state.unbuiltObjects(this.version).length : 0;
   }
 
   registerEditorState<T> (state: EditorState<T>): () => void {
@@ -221,18 +230,25 @@ export class SceneDocument {
 
   private captureSnapshot (): Snapshot { return { scene: jsonData(this.scene), editor: jsonData(this.editor) }; }
 
-  snapshot (lighting = this.bakedLighting): Snapshot {
+  snapshot (lighting = this.lightingState?.bake): Snapshot {
     const snapshot = this.captureSnapshot();
 
     if (lighting) {
       writeLighting(snapshot.scene, this.serializer, lighting);
+    }
+    if (this.lightingState && lighting === this.lightingState.bake) {
+      const unbuilt = this.lightingState.unbuiltObjects(this.version);
+
+      if (unbuilt.length) {
+        snapshot.editor.unbuiltLighting = unbuilt;
+      }
     }
 
     return snapshot;
   }
 
   /** Only one set of generated meshes and textures is displayed at a time. */
-  displayLighting (lighting = this.bakedLighting): void {
+  displayLighting (lighting = this.lightingState?.bake): void {
     const current = this.serializer.lighting;
 
     if (current?.bake === lighting || (lighting && current?.update(lighting))) {
@@ -243,14 +259,15 @@ export class SceneDocument {
   }
 
   applyLighting (bake: LightingBake): void {
-    const previous = this.bakedLighting;
-    const apply = (next?: LightingBake) => {
-      this.bakedLighting = next;
+    const previous = this.lightingState;
+    const state = new LightingState(this.serializer, bake);
+    const apply = (next?: LightingState) => {
+      this.lightingState = next;
       this.displayLighting();
     };
 
     this.applyContentMutation('Build Lighting', {
-      redo: () => apply(bake),
+      redo: () => apply(state),
       undo: () => apply(previous),
       bytes: bake.byteLength,
     });

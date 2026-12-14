@@ -5,6 +5,9 @@ import { type Atlas, buildAtlas } from './atlas';
 import { computeLighting, createBakeGPU } from './compute';
 import type { BakeGPU } from './gpu';
 import { LightingBake } from './lighting';
+import { defaultTexelSize } from './unwrap';
+
+export { prepareLightmapUVs } from './geometry';
 
 export type { BakedMesh } from './atlas';
 export { LightingBake, type AppliedLighting } from './lighting';
@@ -19,6 +22,11 @@ export interface BakeStatus {
   phase: BakePhase,
   done: boolean,
   resolution: number,
+  width: number,
+  height: number,
+  pages: number,
+  preparedMeshes: number,
+  totalMeshes: number,
   bakedRays: number,
   samples: number,
   targetRays: number,
@@ -27,8 +35,10 @@ export interface BakeStatus {
 }
 
 export interface BakeOptions {
-  /** Square atlas size in pixels, default 1024. */
+  /** Maximum atlas side in pixels, default 2048. */
   resolution?: number,
+  /** World space units per lightmap texel, default 0.2. */
+  texelSize?: number,
   /** Gather rays per texel, default 512. */
   rays?: number,
   /** Diffuse cache iterations, default 16. */
@@ -76,38 +86,42 @@ export class LightmapBaker {
   }
 
   private async run (composition: Composition, options: BakeOptions): Promise<LightingBake> {
-    const { resolution = 1024, rays = 512, bounces = 16, cacheSize = 256, cacheSamples = 32, signal } = options;
+    const { resolution = 2048, texelSize = defaultTexelSize, rays = 512, bounces = 16, cacheSize = 256, cacheSamples = 32, signal } = options;
 
     checkRange('resolution', resolution, 16, 4096);
+    if (!Number.isFinite(texelSize) || texelSize <= 0) {
+      throw new Error('Texel Size must be a positive number.');
+    }
     checkRange('rays', rays, 1, 1024);
     checkRange('bounces', bounces, 0, 64);
     checkRange('cacheSize', cacheSize, 8, 2048);
     checkRange('cacheSamples', cacheSamples, 1, 256);
     const start = performance.now();
 
-    function status (phase: BakePhase, bakedRays: number, samples: number): BakeStatus {
+    signal?.throwIfAborted();
+    const scene = collectScene(composition);
+    const totalMeshes = scene.receivers.length;
+    let preparedMeshes = 0;
+    let width = 0;
+    let height = 0;
+    let pages = 0;
+
+    function status (phase: BakePhase, bakedRays: number, samples: number, progress = Math.min(bakedRays / rays, 1)): BakeStatus {
       return {
         phase, done: phase === BakePhase.Finished, resolution, bakedRays, targetRays: rays, samples,
-        progress: Math.min(bakedRays / rays, 1), elapsedMs: performance.now() - start,
+        width, height, pages, preparedMeshes, totalMeshes, progress, elapsedMs: performance.now() - start,
       };
     }
 
-    function report (phase: BakePhase, bakedRays: number, samples: number): BakeStatus {
-      const progress = status(phase, bakedRays, samples);
+    function report (phase: BakePhase, bakedRays: number, samples: number, fraction?: number): BakeStatus {
+      const progress = status(phase, bakedRays, samples, fraction);
 
       options.onProgress?.(progress);
 
       return progress;
     }
 
-    signal?.throwIfAborted();
     report(BakePhase.Preparing, 0, 0);
-    const scene = collectScene(composition);
-    const atlas = buildAtlas(scene, resolution, options.sourceGeometries, this.atlas);
-
-    this.atlas = atlas;
-
-    report(BakePhase.Baking, 0, 0);
     if (!this.gpu) {
       const gpu = await createBakeGPU();
 
@@ -121,11 +135,26 @@ export class LightmapBaker {
     }
 
     signal?.throwIfAborted();
+    const gpu = this.gpu;
+    const atlas = await buildAtlas(scene, {
+      resolution, texelSize, signal, sourceGeometries: options.sourceGeometries, layerLimit: gpu.device.limits.maxTextureArrayLayers,
+      onUnwrap (completed) {
+        preparedMeshes = completed;
+        report(BakePhase.Preparing, 0, 0);
+      },
+    }, this.atlas);
+
+    signal?.throwIfAborted();
+    this.atlas = atlas;
+    preparedMeshes = totalMeshes;
+    ({ width, height, pages } = atlas.layout);
+
+    report(BakePhase.Baking, 0, 0);
     const { onPreview } = options;
-    const result = await computeLighting(this.gpu, scene, atlas, {
-      resolution, rays, bounces, cacheSize, cacheSamples, signal,
+    const result = await computeLighting(gpu, scene, atlas, {
+      rays, bounces, cacheSize, cacheSamples, signal,
       denoise: options.denoise === true, stitchSeams: options.stitchSeams !== false, fillGutters: options.fillGutters !== false,
-      onBatch: (baked, samples) => report(BakePhase.Baking, baked, samples),
+      onBatch: (baked, samples, progress) => report(BakePhase.Baking, baked, samples, progress),
       preview: onPreview && {
         camera: composition.camera,
         display: (pixels, baked, samples) => onPreview(new LightingBake(scene.owner, atlas.meshes, pixels, status(BakePhase.Baking, baked, samples))),

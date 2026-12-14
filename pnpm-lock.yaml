@@ -258,6 +258,10 @@ importers:
         version: link:../../packages/effects
 
   plugin-packages/lightmap-baker:
+    dependencies:
+      xatlas-wasm:
+        specifier: 0.2.0
+        version: 0.2.0
     devDependencies:
       '@galacean/effects':
         specifier: workspace:*
@@ -4435,6 +4439,10 @@ packages:
       utf-8-validate:
         optional: true
 
+  xatlas-wasm@0.2.0:
+    resolution: {integrity: sha512-0hiBM8Onf+LrLX6JvOMfJfYw03HKx3D0ZRsfUeITZIvnLgpNN9iGbPQdM53nzmfev/H+T81R0ur/A1IxeNvO6Q==}
+    engines: {node: '>=16.0.0'}
+
   xml-name-validator@4.0.0:
     resolution: {integrity: sha512-ICP2e+jsHvAj2E2lIHxa5tjXRlKDJo4IdvPvCXbXQGdzSfmSpNVyIKMvoZHjDY9DP0zV17iI85o90vRFXNccRw==}
     engines: {node: '>=12'}
@@ -8503,6 +8511,8 @@ snapshots:
   wrappy@1.0.2: {}
 
   ws@8.22.1: {}
+
+  xatlas-wasm@0.2.0: {}
 
   xml-name-validator@4.0.0: {}
 

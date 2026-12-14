@@ -1,10 +1,11 @@
-import type { Atlas } from './atlas';
+import type { Atlas, AtlasPage } from './atlas';
 import type { Sampling } from './compute';
 import { type AtlasBuffers, type BakeGPU, bind, dispatch } from './gpu';
 import seams from './seams.wgsl?raw';
 import gutters from './gutter.wgsl?raw';
 
-function findSeams ({ vertices: v, vertexCount, indices, indexCount }: Atlas): number[] {
+function findSeams ({ vertices: v, indices }: Atlas, page: AtlasPage): number[] {
+  const { firstVertex, vertexCount, firstIndex, indexCount } = page;
   const welds = new Map<string, number>();
   const weld = new Uint32Array(vertexCount);
   const edges = new Map<number, number[]>();
@@ -14,7 +15,7 @@ function findSeams ({ vertices: v, vertexCount, indices, indexCount }: Atlas): n
     let min = Infinity;
     let max = -Infinity;
 
-    for (let i = axis; i < vertexCount * 8; i += 8) {
+    for (let i = firstVertex * 8 + axis; i < (firstVertex + vertexCount) * 8; i += 8) {
       min = Math.min(min, v[i]);
       max = Math.max(max, v[i]);
     }
@@ -23,14 +24,14 @@ function findSeams ({ vertices: v, vertexCount, indices, indexCount }: Atlas): n
   const tolerance = extent * 1e-6;
 
   for (let i = 0; i < vertexCount; i++) {
-    const j = i * 8;
+    const j = (firstVertex + i) * 8;
     const key = Math.round(v[j] / tolerance) + ',' + Math.round(v[j + 1] / tolerance) + ',' + Math.round(v[j + 2] / tolerance);
     const id = welds.get(key) ?? welds.size;
 
     welds.set(key, id);
     weld[i] = id;
   }
-  for (let i = 0; i < indexCount; i += 3) {
+  for (let i = firstIndex; i < firstIndex + indexCount; i += 3) {
     const p = indices[i] * 8;
     const q = indices[i + 1] * 8;
     const r = indices[i + 2] * 8;
@@ -42,8 +43,8 @@ function findSeams ({ vertices: v, vertexCount, indices, indexCount }: Atlas): n
     for (let k = 0; k < 3; k++) {
       const a = indices[i + k];
       const b = indices[i + (k + 1) % 3];
-      const x = weld[a];
-      const y = weld[b];
+      const x = weld[a - firstVertex];
+      const y = weld[b - firstVertex];
 
       if (x !== y) {
         const key = Math.min(x, y) * welds.size + Math.max(x, y);
@@ -64,7 +65,7 @@ function findSeams ({ vertices: v, vertexCount, indices, indexCount }: Atlas): n
     if (list.length !== 4) {
       continue;
     }
-    const same = weld[list[0]] === weld[list[2]];
+    const same = weld[list[0] - firstVertex] === weld[list[2] - firstVertex];
     const a = list[0] * 8;
     const b = list[1] * 8;
     const c = list[same ? 2 : 3] * 8;
@@ -83,12 +84,12 @@ function findSeams ({ vertices: v, vertexCount, indices, indexCount }: Atlas): n
 
 // A constraint links the eight bilinear corners on the two sides of the seam.
 // Store the inverse lookup as contiguous ranges for the per-texel solver.
-function createSystem (pairs: number[], size: number) {
+function createSystem (pairs: number[], width: number, height: number) {
   const samples: number[] = [];
 
   for (let i = 0; i < pairs.length; i += 8) {
     const [ax, ay, bx, by, cx, cy, dx, dy] = pairs.slice(i, i + 8);
-    const length = Math.max(Math.hypot((bx - ax) * size, (by - ay) * size), Math.hypot((dx - cx) * size, (dy - cy) * size));
+    const length = Math.max(Math.hypot((bx - ax) * width, (by - ay) * height), Math.hypot((dx - cx) * width, (dy - cy) * height));
     const count = Math.max(1, Math.ceil(length * 2));
 
     for (let j = 0; j < count; j++) {
@@ -109,15 +110,15 @@ function createSystem (pairs: number[], size: number) {
 
     floats[offset + 12] = samples[i * 5 + 4];
     for (let side = 0; side < 2; side++) {
-      const x = samples[i * 5 + side * 2] * size - 0.5;
-      const y = samples[i * 5 + side * 2 + 1] * size - 0.5;
+      const x = samples[i * 5 + side * 2] * width - 0.5;
+      const y = samples[i * 5 + side * 2 + 1] * height - 0.5;
       const col = Math.floor(x);
       const row = Math.floor(y);
 
       floats[offset + 8 + side * 2] = x - col;
       floats[offset + 9 + side * 2] = y - row;
       for (let corner = 0; corner < 4; corner++) {
-        const pixel = (row + (corner >> 1)) * size + col + (corner & 1);
+        const pixel = (row + (corner >> 1)) * width + col + (corner & 1);
         let index = unknowns.get(pixel);
 
         if (index === undefined) {
@@ -156,13 +157,13 @@ export interface SeamBuffers {
   unknowns: number,
 }
 
-function prepareSeams (gpu: BakeGPU, atlas: Atlas): SeamBuffers | null {
-  const pairs = findSeams(atlas);
+function prepareSeams (gpu: BakeGPU, atlas: Atlas, page: AtlasPage): SeamBuffers | null {
+  const pairs = findSeams(atlas, page);
 
   if (!pairs.length) {
     return null;
   }
-  const system = createSystem(pairs, atlas.resolution);
+  const system = createSystem(pairs, atlas.layout.width, atlas.layout.height);
 
   return {
     texels: { buffer: gpu.upload('seamTexels', system.texels) },
@@ -203,10 +204,10 @@ function stitch (gpu: BakeGPU, encoder: GPUCommandEncoder, system: SeamBuffers, 
   pass.end();
 }
 
-export function filterAtlas (gpu: BakeGPU, encoder: GPUCommandEncoder, geometry: AtlasBuffers, image: GPUTexture, options: Sampling): GPUTexture {
+export function filterAtlas (gpu: BakeGPU, encoder: GPUCommandEncoder, geometry: AtlasBuffers, page: AtlasPage, image: GPUTexture, options: Sampling): GPUTexture {
   if (options.stitchSeams) {
-    if (geometry.seams === undefined) {
-      geometry.seams = prepareSeams(gpu, geometry.atlas);
+    if (geometry.seams === undefined || geometry.atlas.pages.length > 1) {
+      geometry.seams = prepareSeams(gpu, geometry.atlas, page);
     }
     if (geometry.seams) {
       stitch(gpu, encoder, geometry.seams, image);
@@ -222,23 +223,27 @@ export function filterAtlas (gpu: BakeGPU, encoder: GPUCommandEncoder, geometry:
   const levels = [image];
   const pass = encoder.beginComputePass();
 
-  for (let size = image.width >> 1; size > 0; size >>= 1) {
-    const lower = gpu.texture('gutter' + levels.length, size);
+  let { width, height } = image;
+
+  while (width > 1 || height > 1) {
+    width = Math.max(1, width >> 1);
+    height = Math.max(1, height >> 1);
+    const lower = gpu.texture('gutter' + levels.length, { width, height });
     const group = bind(device, push, [levels[levels.length - 1].createView(), lower.createView()]);
 
-    dispatch(pass, push, group, Math.ceil(size / 8), Math.ceil(size / 8));
+    dispatch(pass, push, group, Math.ceil(width / 8), Math.ceil(height / 8));
     levels.push(lower);
   }
   for (let i = levels.length - 2; i >= 0; i--) {
-    const size = levels[i].width;
+    const { width, height } = levels[i];
     const above = levels[Math.max(0, i - 1)];
 
     if (i === 0) {
-      levels[i] = gpu.texture('gutter0', size);
+      levels[i] = gpu.texture('gutter0', image);
     }
     const group = bind(device, pull, [above.createView(), levels[i].createView(), levels[i + 1].createView(), sampler]);
 
-    dispatch(pass, pull, group, Math.ceil(size / 8), Math.ceil(size / 8));
+    dispatch(pass, pull, group, Math.ceil(width / 8), Math.ceil(height / 8));
   }
   pass.end();
 

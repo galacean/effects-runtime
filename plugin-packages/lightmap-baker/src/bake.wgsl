@@ -45,7 +45,7 @@ struct Surface {
 @group(0) @binding(4) var<storage, read> lights: array<Light>;
 @group(0) @binding(5) var<storage, read> emitters: array<Emitter>;
 @group(0) @binding(6) var<storage, read> sky: array<vec4f>;
-@group(0) @binding(7) var bounceCache: texture_2d<f32>;
+@group(0) @binding(7) var bounceCache: texture_2d_array<f32>;
 @group(0) @binding(8) var environment: texture_cube<f32>;
 @group(0) @binding(9) var linearSampler: sampler;
 @group(0) @binding(11) var visibility: texture_2d<f32>;
@@ -165,7 +165,9 @@ fn rectangleLight(s: Surface, light: Light, seed: u32) -> vec3f {
   let yBounds = dot(center, up) + vec2f(-0.5, 0.5) * light.height;
   let xSin = xBounds * inverseSqrt(xBounds * xBounds + z * z);
   let ySin = yBounds * inverseSqrt(yBounds * yBounds + z * z);
-  let arc = asin(xSin * ySin.y) - asin(xSin * ySin.x);
+  // Near the light plane, inverseSqrt can round the sine products just outside [-1, 1].
+  let arc = asin(clamp(xSin * ySin.y, vec2f(-1.0), vec2f(1.0)))
+          - asin(clamp(xSin * ySin.x, vec2f(-1.0), vec2f(1.0)));
   let solidAngle = arc.y - arc.x;
   if (solidAngle < 0.00001) {
     return vec3f(0.0);
@@ -230,7 +232,7 @@ fn gather(s: Surface, d: vec3f) -> vec3f {
       if (material.w == 2.0 || (material.w == 0.0) == (hit.side > 0.0)) {
         let i = hit.triangle.x * 3u;
         let uv = coord(i) * hit.bary.x + coord(i + 1u) * hit.bary.y + coord(i + 2u) * hit.bary.z;
-        return material.rgb * textureSampleLevel(bounceCache, linearSampler, uv, 0.0).rgb;
+        return material.rgb * textureSampleLevel(bounceCache, linearSampler, uv, i32(hit.triangle.z), 0.0).rgb;
       }
     }
     return vec3f(0.0);

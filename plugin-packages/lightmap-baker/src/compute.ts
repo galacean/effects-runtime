@@ -25,7 +25,6 @@ interface Preview {
 }
 
 export interface Sampling {
-  resolution: number,
   rays: number,
   bounces: number,
   cacheSize: number,
@@ -35,7 +34,7 @@ export interface Sampling {
   fillGutters: boolean,
   signal?: AbortSignal,
   preview?: Preview,
-  onBatch (rays: number, samples: number): void,
+  onBatch (rays: number, samples: number, progress: number): void,
 }
 
 interface SampleBatch {
@@ -62,24 +61,27 @@ function halton (index: number, base: number): number {
   return value;
 }
 
-function readPixels (gpu: BakeGPU, encoder: GPUCommandEncoder, image: GPUTexture): Promise<Uint16Array> {
-  const { device } = gpu;
-  const size = image.width;
-  const bytesPerRow = Math.ceil(size * 8 / 256) * 256;
-  const buffer = gpu.buffer('readback', size * bytesPerRow, GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST);
+function layerView (image: GPUTexture, slice: number): GPUTextureView {
+  return image.createView({ dimension: '2d', baseArrayLayer: slice, arrayLayerCount: 1 });
+}
 
-  encoder.copyTextureToBuffer({ texture: image }, { buffer, bytesPerRow }, [size, size]);
+function readPixels (gpu: BakeGPU, encoder: GPUCommandEncoder, image: GPUTexture, pixels: Uint16Array, slice: number): Promise<void> {
+  const { device } = gpu;
+  const { width, height } = image;
+  const bytesPerRow = Math.ceil(width * 8 / 256) * 256;
+  const buffer = gpu.buffer('readback', height * bytesPerRow, GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST);
+
+  encoder.copyTextureToBuffer({ texture: image }, { buffer, bytesPerRow }, [width, height]);
   device.queue.submit([encoder.finish()]);
 
   return buffer.mapAsync(GPUMapMode.READ).then(() => {
     const data = new Uint16Array(buffer.getMappedRange());
-    const pixels = new Uint16Array(size * size * 3);
-    let dest = 0;
+    let dest = slice * width * height * 3;
 
-    for (let y = 0; y < size; y++) {
+    for (let y = 0; y < height; y++) {
       let offset = y * bytesPerRow / 2;
 
-      for (let x = 0; x < size; x++) {
+      for (let x = 0; x < width; x++) {
         pixels[dest++] = data[offset++];
         pixels[dest++] = data[offset++];
         pixels[dest++] = data[offset++];
@@ -87,8 +89,6 @@ function readPixels (gpu: BakeGPU, encoder: GPUCommandEncoder, image: GPUTexture
       }
     }
     buffer.unmap();
-
-    return pixels;
   });
 }
 
@@ -124,8 +124,10 @@ export async function computeLighting (gpu: BakeGPU, scene: BakeScene, atlas: At
 }
 
 async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sampling) {
-  const { resolution, rays, bounces, cacheSize, cacheSamples, signal } = options;
+  const { rays, bounces, cacheSize, cacheSamples, signal } = options;
+  const { layout, pages } = atlas;
   const { device, sampler } = gpu;
+
   const floatSums = device.features.has(blendable);
   const images = readSky(scene);
   const { module } = gpu.shader(radiosityShader);
@@ -170,17 +172,18 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
   const finalRaster = moments ? createRaster(true) : raster;
   const geometry = gpu.prepareAtlas(atlas);
   const { vertices, indices } = geometry;
-  const cache = gpu.texture('bounceCache', bounces ? cacheSize : 1, 'rgba16float',
-    GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT);
+  const cacheWidth = Math.min(cacheSize, layout.width);
+  const cacheExtent = { width: cacheWidth, height: Math.round(cacheWidth * layout.height / layout.width) };
+  const cacheUsage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT;
+  let cache = gpu.texture('bounceCache', bounces ? cacheExtent : 1, 'rgba16float', cacheUsage, bounces ? pages.length : 1);
   const setup = device.createCommandEncoder();
   const sky = prepareSky(gpu, setup, images, !!scene.sky?.source.isRGBD);
-  // The shared layout requires a texture even when full-atlas sampling skips the mask.
-  const cacheView = cache.createView();
-  const visibility = preview ? gpu.target('visibility', resolution, 'r8unorm').createView() : cacheView;
+  const layers = preview ? pages.length : 1;
+  const visibility = gpu.target('visibility', preview ? layout : 1, 'r8unorm', layers);
   const resources = [
     { buffer: geometry.nodes }, { buffer: geometry.triangles }, { buffer: vertices },
     { buffer: geometry.materials }, { buffer: gpu.upload('lights', new Float32Array(scene.lights)) },
-    { buffer: geometry.emitters }, { buffer: sky.buffer }, cacheView, sky.view, sampler, { buffer: indices }, visibility,
+    { buffer: geometry.emitters }, { buffer: sky.buffer },
   ];
   const stride = device.limits.minUniformBufferOffsetAlignment;
   const uniforms = gpu.buffer('uniforms', stride * (bounces + cacheSamples + Math.ceil(rays / 2) + 1),
@@ -197,36 +200,55 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
   // The vec3 starts at the next 16-byte boundary.
   scene.ambientColor.fill(data, 12);
 
-  function lightMapper (image: GPUTexture, pipeline: GPURenderPipeline, solving: boolean) {
-    const size = image.width;
-    const accum = gpu.target(solving ? 'bounceSum' : 'finalSum', size, format);
-    const group = bind(device, pipeline, resources);
-    const moment = !solving && moments ? gpu.target('moments', size, 'rg32float') : undefined;
-    const variance = moment ? gpu.texture('variance', size, 'r32float') : undefined;
-    const normalize = resolveProgram.compute(moment ? 'estimateVariance' : 'normalizeColor');
-    const output = bind(device, normalize, [accum.createView(), image.createView(), moment?.createView(), variance?.createView()]);
-    const views = [accum.createView()];
+  const [cachePipeline, finalPipeline] = await Promise.all([raster, finalRaster]);
 
-    if (moment) {
-      views.push(moment.createView());
+  function samplesFor (
+    start: number, count: number, perSample: number, solving: boolean, region = SampleRegion.All,
+  ): GPUBindGroup[] {
+    const groups: GPUBindGroup[] = [];
+    const { width, height } = solving ? cacheExtent : layout;
+
+    for (let i = start; i < start + count; i++) {
+      data[0] = (halton(i + 1, 2) - 0.5) * (2 / width);
+      data[1] = (halton(i + 1, 3) - 0.5) * (2 / height);
+      data[2] = floatSums ? 1 : (1 + (2 * halton(i + 1, 5) - 1) * Math.min(i / 2048, 1)) / 64;
+      words[4] = firstRay;
+      words[5] = perSample;
+      words[9] = Number(solving);
+      words[10] = i === 0 ? SampleRegion.All : region;
+      device.queue.writeBuffer(uniforms, offset, data);
+      groups.push(bind(device, solving ? cachePipeline : finalPipeline, [{ buffer: uniforms, offset, size: data.byteLength }], 1));
+      firstRay += perSample;
+      offset += stride;
     }
 
-    function update (encoder: GPUCommandEncoder, start: number, count: number, perSample: number, region = SampleRegion.All): void {
-      for (let i = start; i < start + count; i++) {
-        data[0] = (halton(i + 1, 2) - 0.5) * (2 / size);
-        data[1] = (halton(i + 1, 3) - 0.5) * (2 / size);
-        data[2] = floatSums ? 1 : (1 + (2 * halton(i + 1, 5) - 1) * Math.min(i / 2048, 1)) / 64;
-        words[4] = firstRay;
-        words[5] = perSample;
-        words[9] = Number(solving);
-        // One sample covers the entire atlas before the two regions diverge.
-        words[10] = i === 0 ? SampleRegion.All : region;
-        device.queue.writeBuffer(uniforms, offset, data);
+    return groups;
+  }
 
+  function lightMapper (image: GPUTexture, slice: number, solving: boolean) {
+    const pipeline = solving ? cachePipeline : finalPipeline;
+    const layer = !solving && preview ? slice : 0;
+    const depth = solving ? 1 : layers;
+    const accum = gpu.target(solving ? 'bounceSum' : 'finalSum', image, format, depth);
+    const group = bind(device, pipeline, [
+      ...resources, cache.createView({ dimension: '2d-array' }), sky.view, sampler, { buffer: indices }, layerView(visibility, layer),
+    ]);
+    const moment = !solving && moments ? gpu.target('moments', image, 'rg32float', depth) : undefined;
+    const variance = moment ? gpu.texture('variance', image, 'r32float') : undefined;
+    const normalize = resolveProgram.compute(moment ? 'estimateVariance' : 'normalizeColor');
+    const views = [layerView(accum, layer)];
+
+    if (moment) {
+      views.push(layerView(moment, layer));
+    }
+    const output = bind(device, normalize, [views[0], layerView(image, solving ? slice : 0), views[1], variance?.createView()]);
+
+    function update (encoder: GPUCommandEncoder, groups: GPUBindGroup[], clear: boolean): void {
+      for (const sample of groups) {
         const colorAttachments: GPURenderPassColorAttachment[] = [];
 
         for (const view of views) {
-          colorAttachments.push({ view, loadOp: i === 0 ? 'clear' : 'load', storeOp: 'store', clearValue: [0, 0, 0, 0] });
+          colorAttachments.push({ view, loadOp: clear ? 'clear' : 'load', storeOp: 'store', clearValue: [0, 0, 0, 0] });
         }
         const pass = encoder.beginRenderPass({ colorAttachments });
 
@@ -234,162 +256,204 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
         pass.setVertexBuffer(0, vertices);
         pass.setIndexBuffer(indices, 'uint32');
         pass.setBindGroup(0, group);
-        pass.setBindGroup(1, bind(device, pipeline, [{ buffer: uniforms, offset, size: data.byteLength }], 1));
-        drawSurfaces(pass, atlas);
+        pass.setBindGroup(1, sample);
+        drawSurfaces(pass, pages[slice]);
         pass.end();
-        firstRay += perSample;
-        offset += stride;
-      }
-
-      if (solving) {
-        resolve(encoder);
+        clear = false;
       }
     }
 
     function resolve (encoder: GPUCommandEncoder): void {
       const pass = encoder.beginComputePass();
 
-      dispatch(pass, normalize, output, Math.ceil(size / 8), Math.ceil(size / 8));
+      dispatch(pass, normalize, output, Math.ceil(image.width / 8), Math.ceil(image.height / 8));
       pass.end();
     }
 
-    return { update, resolve, variance };
+    return { update, resolve, variance, slice };
   }
-
-  const [cachePipeline, finalPipeline] = await Promise.all([raster, finalRaster]);
 
   signal?.throwIfAborted();
   if (bounces) {
-    const bounce = lightMapper(cache, cachePipeline, true);
+    let next = gpu.texture('nextBounce', cacheExtent, 'rgba16float', cacheUsage, pages.length);
 
-    // The first solve must not gather light left by a previous bake.
-    setup.beginRenderPass({ colorAttachments: [
-      { view: cache.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] },
-    ] }).end();
-    for (let i = 0; i < bounces; i++) {
-      bounce.update(setup, 0, 1, 8);
+    for (let slice = 0; slice < pages.length; slice++) {
+      setup.beginRenderPass({ colorAttachments: [
+        { view: layerView(cache, slice), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 0] },
+      ] }).end();
     }
-    bounce.update(setup, 0, cacheSamples, 8);
+    // Every hit reads the previous complete iteration, including hits on other pages.
+    for (let i = 0; i <= bounces; i++) {
+      const groups = samplesFor(0, i === bounces ? cacheSamples : 1, 8, true);
+
+      for (let slice = 0; slice < pages.length; slice++) {
+        const bounce = lightMapper(next, slice, true);
+
+        bounce.update(setup, groups, true);
+        bounce.resolve(setup);
+      }
+      [cache, next] = [next, cache];
+    }
   }
   if (preview) {
-    markVisible(gpu, setup, geometry, preview.camera, visibility);
+    for (let i = 0; i < pages.length; i++) {
+      markVisible(gpu, setup, geometry, preview.camera, layerView(visibility, i), pages[i]);
+    }
   }
   device.queue.submit([setup.finish()]);
 
-  const image = gpu.texture('lightmap', resolution);
-  const mapper = lightMapper(image, finalPipeline, false);
+  const image = gpu.texture('lightmap', layout);
   const firstSample = offset;
   const rayStart = firstRay;
-  const frames: number[] = [];
-  const pending: PendingBatch[] = [];
-  const deferred: SampleBatch[] = [];
-  let nextPreview = 0;
-  let last = 0;
-  let average = 0;
-  let perFrame = 8;
-  let samples = 0;
-  let submittedRays = 0;
+  const pixels = new Uint16Array(layout.width * layout.height * pages.length * 3);
 
-  function submit (encoder: GPUCommandEncoder, progress?: SampleBatch): void {
-    device.queue.submit([encoder.finish()]);
-    pending.push({ done: device.queue.onSubmittedWorkDone(), progress });
-  }
+  // Progressive previews refine the visible region of all pages together.
+  // A final build reuses a single accumulation target and readback buffer.
+  async function renderPages (first: number) {
+    const mappers = [];
 
-  async function completeBatch (): Promise<void> {
-    const { done, progress } = pending.shift()!;
-
-    await done;
-    signal?.throwIfAborted();
-    if (progress) {
-      options.onBatch(progress.rays, progress.samples);
+    offset = firstSample;
+    firstRay = rayStart;
+    for (let layer = 0; layer < layers; layer++) {
+      mappers.push(lightMapper(image, first + layer, false));
     }
-  }
+    const frames: number[] = [];
+    const pending: PendingBatch[] = [];
+    const deferred: SampleBatch[] = [];
+    let nextPreview = 0;
+    let last = 0;
+    let average = 0;
+    let perFrame = 8;
+    let samples = 0;
+    let submittedRays = 0;
 
-  async function beginBatch (): Promise<GPUCommandEncoder> {
-    // Keep at most two batches in flight, including the deferred pass.
-    if (pending.length === 2) {
+    function submit (encoder: GPUCommandEncoder, progress?: SampleBatch): void {
+      device.queue.submit([encoder.finish()]);
+      pending.push({ done: device.queue.onSubmittedWorkDone(), progress });
+    }
+
+    async function completeBatch (): Promise<void> {
+      const { done, progress } = pending.shift()!;
+
+      await done;
+      signal?.throwIfAborted();
+      if (progress) {
+        const fraction = Math.min(progress.rays / rays, 1);
+
+        options.onBatch(progress.rays, progress.samples, (first + layers * fraction) / pages.length);
+      }
+    }
+
+    async function beginBatch (): Promise<GPUCommandEncoder> {
+      // Keep at most two batches in flight, including the deferred pass.
+      if (pending.length === 2) {
+        await completeBatch();
+      }
+      if (last) {
+        await new Promise(requestAnimationFrame);
+      }
+      signal?.throwIfAborted();
+
+      return device.createCommandEncoder();
+    }
+
+    while (submittedRays < rays) {
+      const encoder = await beginBatch();
+      const now = performance.now();
+
+      if (last) {
+        average += (now - last - average) * 0.2;
+        frames.push(now - last);
+        if (frames.length > 60) {
+          frames.shift();
+        }
+      }
+      last = now;
+      const sorted = [...frames].sort((a, b) => a - b);
+      const refresh = Math.max(sorted[Math.floor(sorted.length * 0.2)] ?? 16, 4);
+
+      perFrame = average > refresh * 1.25 ? Math.max(Math.floor(perFrame * 0.75), 1) : Math.min(perFrame + Math.ceil(perFrame / 4), 64);
+      const budget = Math.min(perFrame, rays - submittedRays);
+      const count = Math.ceil(budget / 8);
+      const perSample = Math.max(2, Math.ceil(budget / count));
+
+      const groups = samplesFor(samples, count, perSample, false, preview ? SampleRegion.Visible : SampleRegion.All);
+
+      for (const mapper of mappers) {
+        mapper.update(encoder, groups, samples === 0);
+      }
+      samples += count;
+      submittedRays += count * perSample;
+      const batch = { rays: submittedRays, samples, perSample };
+
+      if (preview) {
+        deferred.push(batch);
+        if (now >= nextPreview || submittedRays >= rays) {
+          const snapshot = new Uint16Array(pixels.length);
+
+          for (const mapper of mappers) {
+            const read = mapper.slice === 0 ? encoder : device.createCommandEncoder();
+
+            mapper.resolve(read);
+            await readPixels(gpu, read, image, snapshot, mapper.slice);
+            signal?.throwIfAborted();
+          }
+          preview.display(snapshot, submittedRays, samples);
+          nextPreview = performance.now() + 100;
+
+          continue;
+        }
+      }
+      submit(encoder, preview ? undefined : batch);
+    }
+
+    if (deferred.length) {
+      // The visible pass has been read back. Reuse its uniform slots and exact
+      // ray sequence, skipping the first sample that already covers both regions.
+      let start = 1;
+
+      offset = firstSample + stride;
+      firstRay = rayStart + deferred[0].perSample;
+      for (const batch of deferred) {
+        const encoder = await beginBatch();
+
+        const groups = samplesFor(start, batch.samples - start, batch.perSample, false, SampleRegion.Hidden);
+
+        for (const mapper of mappers) {
+          mapper.update(encoder, groups, false);
+        }
+        start = batch.samples;
+        submit(encoder, batch);
+      }
+    }
+    while (pending.length) {
       await completeBatch();
     }
-    if (last) {
-      await new Promise(requestAnimationFrame);
+
+    for (const mapper of mappers) {
+      signal?.throwIfAborted();
+      const finish = device.createCommandEncoder();
+      const page = pages[mapper.slice];
+      let output = image;
+
+      mapper.resolve(finish);
+      if (options.denoise) {
+        output = denoise(gpu, finish, geometry, page, uniforms, firstSample, samples, image, mapper.variance);
+      }
+      output = filterAtlas(gpu, finish, geometry, page, output, options);
+      await readPixels(gpu, finish, output, pixels, mapper.slice);
     }
+
+    return { samples, bakedRays: submittedRays };
+  }
+
+  let result = await renderPages(0);
+
+  for (let i = layers; i < pages.length; i += layers) {
     signal?.throwIfAborted();
-
-    return device.createCommandEncoder();
+    result = await renderPages(i);
   }
-
-  while (submittedRays < rays) {
-    const encoder = await beginBatch();
-    const now = performance.now();
-
-    if (last) {
-      average += (now - last - average) * 0.2;
-      frames.push(now - last);
-      if (frames.length > 60) {
-        frames.shift();
-      }
-    }
-    last = now;
-    const sorted = [...frames].sort((a, b) => a - b);
-    const refresh = Math.max(sorted[Math.floor(sorted.length * 0.2)] ?? 16, 4);
-
-    perFrame = average > refresh * 1.25 ? Math.max(Math.floor(perFrame * 0.75), 1) : Math.min(perFrame + Math.ceil(perFrame / 4), 64);
-    const budget = Math.min(perFrame, rays - submittedRays);
-    const count = Math.ceil(budget / 8);
-    const perSample = Math.max(2, Math.ceil(budget / count));
-
-    mapper.update(encoder, samples, count, perSample, preview ? SampleRegion.Visible : SampleRegion.All);
-    samples += count;
-    submittedRays += count * perSample;
-    const batch = { rays: submittedRays, samples, perSample };
-
-    if (preview) {
-      deferred.push(batch);
-      if (now >= nextPreview || submittedRays >= rays) {
-        mapper.resolve(encoder);
-        const pixels = await readPixels(gpu, encoder, image);
-
-        signal?.throwIfAborted();
-        preview.display(pixels, submittedRays, samples);
-        nextPreview = performance.now() + 100;
-
-        continue;
-      }
-    }
-    submit(encoder, preview ? undefined : batch);
-  }
-
-  if (deferred.length) {
-    // The visible pass has been read back. Reuse its uniform slots and exact
-    // ray sequence, skipping the first sample that already covers both regions.
-    let start = 1;
-
-    offset = firstSample + stride;
-    firstRay = rayStart + deferred[0].perSample;
-    for (const batch of deferred) {
-      const encoder = await beginBatch();
-
-      mapper.update(encoder, start, batch.samples - start, batch.perSample, SampleRegion.Hidden);
-      start = batch.samples;
-      submit(encoder, batch);
-    }
-  }
-  while (pending.length) {
-    await completeBatch();
-  }
-
-  signal?.throwIfAborted();
-  const finish = device.createCommandEncoder();
-  let output = image;
-
-  mapper.resolve(finish);
-  if (options.denoise) {
-    output = denoise(gpu, finish, geometry, uniforms, firstSample, samples, image, mapper.variance);
-  }
-  output = filterAtlas(gpu, finish, geometry, output, options);
-  const pixels = await readPixels(gpu, finish, output);
-
   signal?.throwIfAborted();
 
-  return { pixels, samples, bakedRays: submittedRays };
+  return { pixels, ...result };
 }

@@ -1,5 +1,5 @@
 import { loadBlob, type Engine, type spec } from '@galacean/effects';
-import type { LightingBake, LightmapBaker } from '@galacean/effects-plugin-lightmap-baker';
+import type { BakeStatus, LightingBake, LightmapBaker } from '@galacean/effects-plugin-lightmap-baker';
 import type { Label } from '@galacean/effects-plugin-gui';
 import { Button, Control, MouseFilter, PanelContainer, ProgressBar, VerticalAlignment } from '@galacean/effects-plugin-gui';
 import { editorCommands } from '../../../framework/commands/editor-commands';
@@ -30,6 +30,10 @@ interface LightingPreview {
   scheduledAt?: number,
   controller?: AbortController,
   error?: string,
+}
+
+function atlasLabel (status: BakeStatus): string {
+  return `${status.pages} ${status.pages === 1 ? 'page' : 'pages'} · ${status.width} × ${status.height}`;
 }
 
 function previewNeedsUpdate (preview: LightingPreview): boolean {
@@ -216,12 +220,17 @@ export class LightingBuild extends PanelContainer {
       const result = await bakeLighting(document.composition, {
         ...options, sourceGeometries: document.serializer.lighting?.originals, signal,
         onProgress: status => {
-          if (signal.aborted || status.phase !== BakePhase.Baking) {
+          if (signal.aborted) {
+            return;
+          }
+          if (status.phase === BakePhase.Preparing) {
+            this.detail.text = `Preparing UV2 · ${status.preparedMeshes} / ${status.totalMeshes} meshes`;
+
             return;
           }
           this.progress.ratio = status.progress;
           this.detail.text = status.progress === 1 ? 'Finishing lightmap…'
-            : `${Math.floor(status.progress * 100)}%  ·  ${status.bakedRays} / ${status.targetRays} rays  ·  ${status.resolution} × ${status.resolution}`;
+            : `${Math.floor(status.progress * 100)}%  ·  ${status.bakedRays} / ${status.targetRays} rays  ·  ${atlasLabel(status)}`;
         },
       });
 
@@ -230,7 +239,7 @@ export class LightingBuild extends PanelContainer {
       }
       job.result = result;
       this.heading.text = 'Lighting build completed';
-      this.detail.text = `${result.meshes.length} ${result.meshes.length === 1 ? 'mesh' : 'meshes'}  ·  ${options.resolution} × ${options.resolution}  ·  ${(result.status.elapsedMs / 1000).toFixed(1)} s`;
+      this.detail.text = `${result.meshes.length} ${result.meshes.length === 1 ? 'mesh' : 'meshes'}  ·  ${atlasLabel(result.status)}  ·  ${(result.status.elapsedMs / 1000).toFixed(1)} s`;
       this.progress.visible = false;
       this.notice.visible = this.apply.visible = this.download.visible = true;
       this.discard.text = 'Discard';
