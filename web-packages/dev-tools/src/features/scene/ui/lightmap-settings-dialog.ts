@@ -5,6 +5,7 @@ import { EditorDialog } from '../../../ui/controls/dialog';
 import { append } from '../../../ui/controls/layout';
 import type { MenuAction } from '../../../ui/controls/menu';
 import { PropertySheet, propertyBinding, type ValueBinding } from '../../../ui/property-editor/property-sheet';
+import { sceneWorkspace } from '../scene-workspace';
 
 enum LightingQuality {
   Production = 'Production',
@@ -55,7 +56,6 @@ function matchingQuality (settings: LightmapBakeSettings): LightingQuality | und
 export class LightmapSettingsDialog extends EditorDialog {
   static readonly previewOptions = presets.Preview;
   options = LightmapSettingsDialog.previewOptions;
-  directional = false;
 
   get quality (): string {
     return matchingQuality(this.options) ?? 'Custom';
@@ -71,7 +71,7 @@ export class LightmapSettingsDialog extends EditorDialog {
       } });
     }
     if (!selected) {
-      actions.push({ label: 'Custom…', checked: true, action: () => this.open(source) });
+      actions.push({ label: 'Custom…', checked: true, enabled: !!sceneWorkspace.current, action: () => this.open(source) });
     }
 
     return actions;
@@ -79,10 +79,10 @@ export class LightmapSettingsDialog extends EditorDialog {
 
   open (source: Control): void {
     const draft = { ...this.options };
-    const lighting = { directional: this.directional };
+    const lighting = { ...sceneWorkspace.current!.lightmapSettings };
     const apply = () => {
       this.options = draft;
-      this.directional = lighting.directional;
+      sceneWorkspace.current!.setLightmapSettings(lighting);
       this.close();
     };
     const integer = (key: 'resolution' | 'rays' | 'bounces' | 'cacheSize' | 'cacheSamples'): ValueBinding<number> => ({
@@ -92,6 +92,7 @@ export class LightmapSettingsDialog extends EditorDialog {
       },
     });
 
+    this.canceled = () => sceneWorkspace.current?.previewLightmapSpecular();
     this.show(source, 'Lightmap Settings', body => {
       const sheet = append(body, new PropertySheet(this.engine, { change: (title, owner, action) => action(), finish: () => {} }));
       const sampling = sheet.section('sampling', 'Lightmap');
@@ -108,6 +109,16 @@ export class LightmapSettingsDialog extends EditorDialog {
       }, preset => Object.assign(draft, preset)));
       sampling.boolean('Directional', propertyBinding(lighting, 'directional'),
         { tooltip: 'Bake light directions for normal maps. Uses four texture layers per atlas.' });
+      sampling.slider('Specular Intensity', {
+        read: () => lighting.specularIntensity,
+        write: value => {
+          lighting.specularIntensity = value;
+          sceneWorkspace.current!.previewLightmapSpecular(value);
+        },
+      }, { min: 0, max: 10, step: 0.01 }, {
+        enabled: () => lighting.directional,
+        tooltip: 'Adjust highlights from directional lightmaps without rebuilding. Set to zero to disable them.',
+      });
       sampling.number('Resolution', integer('resolution'), { min: 16, max: 4096, step: 1, precision: 0, suffix: ' px' },
         { tooltip: 'Side length of the square atlas shared by all baked meshes. Larger sizes use more GPU memory.' });
       sampling.number('Rays per Texel', integer('rays'), { min: 1, max: 1024, step: 1, precision: 0 },
@@ -131,7 +142,7 @@ export class LightmapSettingsDialog extends EditorDialog {
       sheet.columnRatio = 0.46;
       sheet.setCustomMinimumSize(0, sheet.contentHeight);
     }, [
-      { label: 'Cancel', action: () => this.close() },
+      { label: 'Cancel', action: () => this.hidePopup() },
       { label: 'Apply Settings', action: apply },
       { label: 'Build Lighting', primary: true, enabled: () => editorCommands.canExecute('scene.build-lighting'), action: () => {
         apply();

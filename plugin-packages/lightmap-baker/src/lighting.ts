@@ -8,6 +8,7 @@ import { lightmapPath } from './scene';
 
 export interface AppliedLighting {
   bake: LightingBake,
+  readonly lightmap: LightmapGI,
   originals: ReadonlyMap<MeshComponent, Geometry>,
   /** Update the texture in place when the new result uses the same atlas layout, layer count and owner. */
   update (bake: LightingBake): boolean,
@@ -109,6 +110,7 @@ export class LightingBake {
 
     return {
       bake: this,
+      lightmap,
       originals,
       refreshUsers,
       update (bake) {

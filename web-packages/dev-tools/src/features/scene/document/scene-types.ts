@@ -17,7 +17,12 @@ export interface SequenceEditorData {
 }
 export interface SceneFolder { id: string, name: string, parentId?: string }
 export interface SceneHierarchyData { folders: SceneFolder[], itemFolders: Record<string, string> }
+export interface LightmapSettings {
+  directional: boolean,
+  specularIntensity: number,
+}
 export interface SceneEditorData {
+  lightmap?: LightmapSettings,
   objects: Record<string, Record<string, any>>,
   sequences?: Record<string, SequenceEditorData>,
   hierarchy?: SceneHierarchyData,

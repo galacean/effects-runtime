@@ -25,7 +25,6 @@ interface LightingJob {
 
 interface LightingPreview {
   document: SceneDocument,
-  directional: boolean,
   revision: number,
   baker?: LightmapBaker,
   scheduledAt?: number,
@@ -33,10 +32,10 @@ interface LightingPreview {
   error?: string,
 }
 
-function previewNeedsUpdate (preview: LightingPreview, directional: boolean): boolean {
+function previewNeedsUpdate (preview: LightingPreview): boolean {
   const { document, revision } = preview;
 
-  return preview.directional !== directional || document.revision !== revision || document.editingContent
+  return document.bakeRevision !== revision || document.editingContent
     || !document.composition.getPaused() || sceneWorkspace.changingDocument;
 }
 
@@ -114,7 +113,7 @@ export class LightingBuild extends PanelContainer {
         { label: 'Baked', checked: !this.preview, action: () => this.stopPreview() },
         { label: 'Preview', checked: !!this.preview, enabled: editorCommands.canExecute('scene.build-lighting'), action: () => this.startPreview() },
       ] },
-      { label: 'Lightmap Settings…', icon: 'settings', action: () => this.settings.open(this) },
+      { label: 'Lightmap Settings…', icon: 'settings', enabled: !!sceneWorkspace.current, action: () => this.settings.open(this) },
       { label: '', separator: true },
       { ...commandMenuItem('scene.export-baked'), icon: 'export' },
     ];
@@ -126,7 +125,7 @@ export class LightingBuild extends PanelContainer {
     }
     const document = currentDocument();
 
-    this.preview = { document, revision: document.revision, directional: this.settings.directional, scheduledAt: 0 };
+    this.preview = { document, revision: document.bakeRevision, scheduledAt: 0 };
     this.previewStatus.visible = true;
   }
 
@@ -148,11 +147,10 @@ export class LightingBuild extends PanelContainer {
   private updatePreview (preview: LightingPreview): void {
     if (preview.document !== sceneWorkspace.current) {
       this.stopPreview();
-    } else if (previewNeedsUpdate(preview, this.settings.directional)) {
+    } else if (previewNeedsUpdate(preview)) {
       preview.controller?.abort();
       preview.controller = undefined;
-      preview.revision = preview.document.revision;
-      preview.directional = this.settings.directional;
+      preview.revision = preview.document.bakeRevision;
       preview.scheduledAt = performance.now() + 500;
     } else if (preview.scheduledAt !== undefined && performance.now() >= preview.scheduledAt) {
       preview.scheduledAt = undefined;
@@ -165,7 +163,7 @@ export class LightingBuild extends PanelContainer {
 
   private async bakePreview (preview: LightingPreview, signal: AbortSignal): Promise<void> {
     const { document } = preview;
-    const current = () => !signal.aborted && document === sceneWorkspace.current && !previewNeedsUpdate(preview, this.settings.directional);
+    const current = () => !signal.aborted && document === sceneWorkspace.current && !previewNeedsUpdate(preview);
     const display = (bake: LightingBake) => {
       if (current()) {
         document.displayLighting(bake);
@@ -181,7 +179,7 @@ export class LightingBuild extends PanelContainer {
       preview.baker ??= new LightmapBaker();
       const result = await preview.baker.bake(document.composition, {
         ...LightmapSettingsDialog.previewOptions, sourceGeometries: document.serializer.lighting?.originals, signal,
-        directional: preview.directional, onPreview: display,
+        directional: document.lightmapSettings.directional, onPreview: display,
       });
 
       display(result);
@@ -201,9 +199,9 @@ export class LightingBuild extends PanelContainer {
     const document = currentDocument();
 
     this.stopPreview();
-    const job: LightingJob = { document, revision: document.revision, controller: new AbortController() };
+    const job: LightingJob = { document, revision: document.bakeRevision, controller: new AbortController() };
     const { signal } = job.controller;
-    const options = { ...this.settings.options, directional: this.settings.directional };
+    const options = { ...this.settings.options, directional: document.lightmapSettings.directional };
 
     this.job = job;
     this.heading.text = 'Building lighting';
@@ -250,7 +248,7 @@ export class LightingBuild extends PanelContainer {
 
     sceneWorkspace.flushEdits();
     job.document.commit(true);
-    if (job.document.revision !== job.revision) {
+    if (job.document.bakeRevision !== job.revision) {
       return;
     }
     job.document.applyLighting(job.result!);
@@ -259,7 +257,7 @@ export class LightingBuild extends PanelContainer {
 
   get canExport (): boolean {
     if (this.job) {
-      return !!this.job.result && this.job.document.revision === this.job.revision;
+      return !!this.job.result && this.job.document.bakeRevision === this.job.revision;
     }
 
     return !!sceneWorkspace.current?.hasBakedLighting;
@@ -268,7 +266,7 @@ export class LightingBuild extends PanelContainer {
   async exportScene (): Promise<void> {
     const document = currentDocument();
 
-    if (this.job && this.job.revision !== document.revision) {
+    if (this.job && this.job.revision !== document.bakeRevision) {
       return;
     }
     document.validate();
@@ -302,9 +300,9 @@ export class LightingBuild extends PanelContainer {
     if (this.job?.result) {
       const { document, revision } = this.job;
 
-      this.apply.disabled = sceneWorkspace.busy || !document.composition.getPaused() || document.revision !== revision;
+      this.apply.disabled = sceneWorkspace.busy || !document.composition.getPaused() || document.bakeRevision !== revision;
       this.download.disabled = !this.canExport;
-      this.notice.text = document.revision === revision ? 'Apply the lighting, then save the scene to keep it.' : 'Scene changed. Discard this build and rebuild lighting.';
+      this.notice.text = document.bakeRevision === revision ? 'Apply the lighting, then save the scene to keep it.' : 'Scene changed. Discard this build and rebuild lighting.';
     }
     super.update(delta);
   }

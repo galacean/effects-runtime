@@ -1,4 +1,4 @@
-import type { SerializedHalfFloatTexture } from '@galacean/effects';
+import type { SerializedHalfFloatTexture, VFXItem } from '@galacean/effects';
 import { generateGUID, glContext, spec } from '@galacean/effects';
 import type { LightmapUserData } from '@galacean/effects-plugin-model';
 import { getGeometryDataFromPropsList } from '@galacean/effects-plugin-model';
@@ -9,6 +9,7 @@ import type { SceneSerializer } from './scene-serializer';
 // TODO: spec 补齐 LightmapGI 组件协议后改用 spec.LightmapGIComponentData。
 interface LightmapComponent extends spec.ComponentData {
   lightData?: spec.DataPath,
+  specularIntensity?: number,
 }
 
 // TODO: 将 LightmapGIData 的序列化结构移入 spec，供运行时和编辑器共用。
@@ -67,15 +68,16 @@ function writeMeshes (json: spec.JSONScene, serializer: SceneSerializer, bake: L
 }
 
 /** Materialize generated resources only in a save or export snapshot. */
-export function writeLighting (json: spec.JSONScene, serializer: SceneSerializer, bake: LightingBake): void {
-  const root = bake.owner === serializer.composition.sceneRoot
+export function writeLighting (
+  json: spec.JSONScene, serializer: SceneSerializer, owner: VFXItem, specularIntensity: number, bake?: LightingBake,
+): void {
+  const root = owner === serializer.composition.sceneRoot
     ? json.compositions.find(entry => entry.id === json.compositionId)
-    : json.items.find(entry => entry.id === serializer.id(bake.owner));
+    : json.items.find(entry => entry.id === serializer.id(owner));
 
   if (!root) {
     return;
   }
-  const users = writeMeshes(json, serializer, bake);
   let component = json.components.find(entry => String(entry.dataType) === 'LightmapGI'
     && entry.enabled !== false && root.components.some(ref => ref.id === entry.id)) as LightmapComponent | undefined;
 
@@ -85,6 +87,12 @@ export function writeLighting (json: spec.JSONScene, serializer: SceneSerializer
     json.components.push(component);
   }
 
+  component.specularIntensity = specularIntensity;
+  if (!bake) {
+    return;
+  }
+
+  const users = writeMeshes(json, serializer, bake);
   let data = json.miscs.find(entry => entry.id === component.lightData?.id) as LightmapData | undefined;
 
   if (!data) {

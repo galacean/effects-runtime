@@ -29,6 +29,8 @@ const lighting = bake.apply();
 
 在 `Build → Lightmap Settings…` 中勾选 `Directional` 可启用方向性烘焙。这个开关同时影响预览和正式构建，切换质量预设时保持不变。已应用的普通光照需要重新烘焙。
 
+已有方向性光照时，拖动 `Specular Intensity` 可实时预览随视角变化的高光，无需重新烘焙。强度范围为 0 到 10，步长为 0.01，默认值 0 表示关闭。点击 `Apply Settings` 确认，保存或导出场景时会将强度写入 `LightmapGI.specularIntensity`。
+
 在 `Build → Lighting Data` 中切换显示模式。
 
 - `Baked` 默认显示场景已保存或手动应用的烘焙结果。

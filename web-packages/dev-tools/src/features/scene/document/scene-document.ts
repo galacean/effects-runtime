@@ -10,10 +10,16 @@ import { writeLighting } from '../serialization/scene-lighting';
 import { SceneSerializer } from '../serialization/scene-serializer';
 import { jsonData, sameData } from '../serialization/scene-values';
 import { getEditorRotation } from '../operations/editor-transform';
-import type { SceneEditorData, SequenceEditorData } from './scene-types';
+import type { LightmapSettings, SceneEditorData, SequenceEditorData } from './scene-types';
 
 interface Snapshot { scene: spec.JSONScene, editor: SceneEditorData }
-interface Mutation { undo: () => void, redo: () => void, valid?: () => boolean, bytes?: number }
+interface Mutation {
+  undo: () => void,
+  redo: () => void,
+  valid?: () => boolean,
+  bytes?: number,
+  affectsBake?: boolean,
+}
 export interface EditorState<T = any> {
   read: () => T,
   restore: (state: T) => void,
@@ -63,6 +69,10 @@ export class SceneDocument {
   private nextVersion = 1;
   private savedVersion?: number;
   private bakedLighting?: LightingBake;
+  private bakeVersion = 0;
+  private sceneLightmap?: LightmapGI;
+  private readonly initialLightmapSettings: LightmapSettings;
+  private previewSpecularIntensity?: number;
   private transaction?: Transaction;
   private readonly editorStates = new Map<EditorState, any>();
   private readonly scopes = new Set<object>();
@@ -107,6 +117,10 @@ export class SceneDocument {
     this.serializer.restoreEditor(this.editor);
     this.serializer.stabilizeRenderOrder(this.scene);
     this.refreshRenderSettings();
+    this.initialLightmapSettings = {
+      directional: this.sceneLightmap?.lightData?.usesSphericalHarmonics ?? false,
+      specularIntensity: this.sceneLightmap?.specularIntensity ?? 0,
+    };
     if (this.scene.renderSettings?.postProcessingEnabled === undefined && this.postProcessVolumes.length) {
       // @ts-expect-error 沿用旧版场景设置中的 supportsHDR 默认值。
       this.scene.renderSettings = { supportsHDR: false, ...this.scene.renderSettings, postProcessingEnabled: true };
@@ -125,6 +139,14 @@ export class SceneDocument {
   get undoLabel (): string { return this.transaction?.label ?? this.history.undoLabel; }
   get redoLabel (): string { return this.history.redoLabel; }
   get revision (): number { return this.version; }
+  get bakeRevision (): number {
+    return this.bakeVersion;
+  }
+
+  get lightmapSettings (): LightmapSettings {
+    return this.editor.lightmap ?? this.initialLightmapSettings;
+  }
+
   get editingContent (): boolean { return !!this.transaction?.before || !!this.transaction?.contentChanged; }
   get hasBakedLighting (): boolean {
     return !!this.bakedLighting || this.scene.miscs.some(entry => String(entry.dataType) === 'LightmapGIData');
@@ -223,12 +245,47 @@ export class SceneDocument {
 
   snapshot (lighting = this.bakedLighting): Snapshot {
     const snapshot = this.captureSnapshot();
+    const owner = lighting?.owner ?? (this.editor.lightmap && this.sceneLightmap?.item);
 
-    if (lighting) {
-      writeLighting(snapshot.scene, this.serializer, lighting);
+    if (owner) {
+      writeLighting(snapshot.scene, this.serializer, owner, this.lightmapSettings.specularIntensity, lighting);
     }
 
     return snapshot;
+  }
+
+  previewLightmapSpecular (intensity?: number): void {
+    this.previewSpecularIntensity = intensity;
+    this.syncLightmapSpecular();
+  }
+
+  private syncLightmapSpecular (): void {
+    const lightmap = this.serializer.lighting?.lightmap ?? this.sceneLightmap;
+
+    if (lightmap) {
+      lightmap.specularIntensity = this.previewSpecularIntensity ?? this.lightmapSettings.specularIntensity;
+    }
+  }
+
+  setLightmapSettings (settings: LightmapSettings): void {
+    this.previewSpecularIntensity = undefined;
+    const previous = this.editor.lightmap;
+    const { directional, specularIntensity } = this.lightmapSettings;
+
+    if (directional === settings.directional && specularIntensity === settings.specularIntensity) {
+      return;
+    }
+    this.applyContentMutation('Lightmap Settings', {
+      redo: () => {
+        this.editor.lightmap = settings;
+      },
+      undo: () => {
+        this.editor.lightmap = previous;
+      },
+      affectsBake: directional !== settings.directional,
+    });
+    this.syncLightmapSpecular();
+    this.commit(true);
   }
 
   /** Only one set of generated meshes and textures is displayed at a time. */
@@ -240,6 +297,7 @@ export class SceneDocument {
     }
     current?.dispose();
     this.serializer.lighting = lighting?.apply();
+    this.syncLightmapSpecular();
   }
 
   applyLighting (bake: LightingBake): void {
@@ -272,12 +330,18 @@ export class SceneDocument {
       this.serializer.lighting?.refreshUsers();
     }
     this.postProcessVolumes = [];
+    this.sceneLightmap = undefined;
     for (const item of [this.composition.sceneRoot, ...this.composition.items]) {
       for (const component of item.components) {
         if (component instanceof PostProcessVolume) {
           this.postProcessVolumes.push(component);
-        } else if (refreshLightmaps && component instanceof LightmapGI) {
-          component.updateBindings();
+        } else if (component instanceof LightmapGI) {
+          if (component.enabled && !component.isVisualizationComponent) {
+            this.sceneLightmap = component;
+          }
+          if (refreshLightmaps) {
+            component.updateBindings();
+          }
         }
       }
     }
@@ -643,6 +707,13 @@ export class SceneDocument {
     }
     const version = this.version;
     const mutations = contentChanged ? Array.from(transaction.mutations.values()) : [];
+    // Changes to a runtime lighting parameter leave the traced samples valid.
+    const beforeBakeVersion = this.bakeVersion;
+
+    if (contentChanged && (transaction.before || mutations.some(mutation => mutation.affectsBake !== false))) {
+      this.bakeVersion = version;
+    }
+    const bakeVersion = this.bakeVersion;
     const beforeSnapshot = contentChanged ? transaction.before : undefined;
     const afterSnapshot = contentChanged ? after : undefined;
     const beforeStates = transaction.states;
@@ -664,8 +735,16 @@ export class SceneDocument {
     this.history.push({ label: contentChanged ? transaction.label : transaction.editorLabel ?? transaction.label,
       bytes: historyBytes([beforeSnapshot, afterSnapshot, Array.from(beforeStates.values()), Array.from(states.values())]) + mutations.reduce((total, mutation) => total + (mutation.bytes ?? 0), 0),
       valid: () => !this.disposed && !this.composition.isDestroyed && mutations.every(mutation => !mutation.valid || mutation.valid()),
-      undo: () => { this.restore(beforeSnapshot, mutations, false, beforeStates); this.version = beforeVersion; },
-      redo: () => { this.restore(afterSnapshot, mutations, true, states); this.version = version; },
+      undo: () => {
+        this.restore(beforeSnapshot, mutations, false, beforeStates);
+        this.version = beforeVersion;
+        this.bakeVersion = beforeBakeVersion;
+      },
+      redo: () => {
+        this.restore(afterSnapshot, mutations, true, states);
+        this.version = version;
+        this.bakeVersion = bakeVersion;
+      },
     });
     this.notifyChanged();
   }
@@ -806,6 +885,7 @@ export class SceneDocument {
         }
         this.serializer.restoreEditor(this.editor);
         this.refreshRenderSettings(!!snapshot);
+        this.syncLightmapSpecular();
         for (const [state, initial] of this.editorStates) {
           if (!state.valid || state.valid()) {
             state.restore(states.has(state) ? states.get(state) : initial);
@@ -839,6 +919,7 @@ export class SceneDocument {
           this.editor = current.editor;
         }
         this.refreshRenderSettings(!!snapshot);
+        this.syncLightmapSpecular();
         for (const [state, value] of previousStates) {
           if (!state.valid || state.valid()) {
             state.restore(value);
