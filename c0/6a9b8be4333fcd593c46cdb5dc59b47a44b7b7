@@ -1,7 +1,9 @@
 plugin-packages/model/src/runtime/mesh.ts
-  s_48f6fa578d3d87::t_f97ae70eb6957e 901-903,907,910,920-923
+  s_36c85054d2f9dd::t_aacbe29f080119 901-903,907,910,920-923
+plugin-packages/model/src/runtime/scene.ts
+  s_36c85054d2f9dd::t_e730a72eb81381 323-325,335-339,345,355-358
 plugin-packages/model/src/runtime/skybox.ts
-  s_1522690e9f2fde::t_34ef997aaf75e5 9,71-74,82,89-91,93,97-102,104-105,124-127,130,134,136-138,140-143,165-167,195,204-205,212,214-215
+  s_1522690e9f2fde::t_72eb562e809780 9,71-74,82,89-91,93,97-102,104-105,124-127,130,134,136-138,140-143,165-167,195,204-205,212,214-215
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -17,11 +19,11 @@ plugin-packages/model/src/runtime/skybox.ts
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     },
-    "s_48f6fa578d3d87": {
+    "s_36c85054d2f9dd": {
       "agent_id": {
-        "tool": "antcc",
-        "id": "85ac69db-e73e-41c8-9cd8-b64e1fdc63d6",
-        "model": "antchat/DeepSeek-V4.1-Flash-1017"
+        "tool": "codex",
+        "id": "01a27415-2e04-7b61-947e-409a14072c16",
+        "model": "gpt-6.3-astra"
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     }
