@@ -19,7 +19,7 @@ web-packages/test/unit/src/plugin-gui/gui-deserialization.spec.ts
 ---
 {
   "schema_version": "authorship/3.0.0",
-  "git_ai_version": "1.7.8",
+  "git_ai_version": "1.7.9",
   "base_commit_sha": "b96ba3add94fcfb478e5e9918e0f158232372c7e",
   "prompts": {},
   "humans": {
