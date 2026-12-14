@@ -1,17 +1,23 @@
-plugin-packages/multimedia/test/src/video-component.spec.ts
-  s_8d754ae2836942::t_28c1d16c422c9f 2,111,180,213,246,279,312,606,669,672,715
 web-packages/dev-tools/src/features/scene/serialization/shape-component-data.ts
   s_8d754ae2836942::t_d0c4921d571b22 35,51
+plugin-packages/multimedia/test/src/video-component.spec.ts
+  s_8d754ae2836942::t_28c1d16c422c9f 2,111,180,213,246,279,312,606,669,672,715
 packages/effects-core/src/effects-object-server.ts
-  s_81d9008a549f95::t_e8645387e84642 2,4,9,11,13-19,26-27,114,125-138,140,142-185,188
+  s_12200c52b738f0::t_519fa0cd55be95 2,4,9,11,13-19,26-27,114,125-138,140,142-185,188
+packages/effects-core/src/effects-object.ts
+  s_12200c52b738f0::t_fc215244945021 3,19,43-50,79-81,92,94
 packages/effects-core/src/texture/texture.ts
-  s_82bbea610da12c::t_b0815ffd539ccd 5,19
+  s_82bbea610da12c::t_d11fb33e956ee7 5,19
 plugin-packages/editor-gizmo/src/2d/items/default-vfx-items.ts
-  s_8be3224948412b::t_5acfb30e365cc8 99
+  s_8be3224948412b::t_cf32883eafe933 99
+web-packages/dev-tools/src/features/scene/operations/scene-item-operations.ts
+  s_12200c52b738f0::t_5914b2fbe3d291 1,118
+web-packages/dev-tools/src/features/scene/serialization/scene-serializer.ts
+  s_12200c52b738f0::t_3385fea729ae94 124,151,158-166,172,175,233,479,482
 web-packages/dev-tools/src/features/sequencer/sequencer-document.ts
-  s_48f6fa578d3d87::t_9cd31252d8e655 1105-1106,1109,1111-1114,1120
+  s_48f6fa578d3d87::t_c33e8eaae01110 1105-1106,1109,1111-1114,1120
 web-packages/test/unit/src/effects-core/composition/index.ts
-  s_ca27485c737bfd::t_5fbbe39a9b8a3d 11
+  s_ca27485c737bfd::t_84aa2827853e06 11
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -19,19 +25,19 @@ web-packages/test/unit/src/effects-core/composition/index.ts
   "base_commit_sha": "9bef47403f8790f6102870d1b883c361c1bfb14b",
   "prompts": {},
   "sessions": {
+    "s_12200c52b738f0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26479-1810-7683-8cf0-12949b1c445e",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
     "s_48f6fa578d3d87": {
       "agent_id": {
         "tool": "antcc",
         "id": "85ac69db-e73e-41c8-9cd8-b64e1fdc63d6",
         "model": "antchat/DeepSeek-V4.1-Flash-1017"
-      },
-      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
-    },
-    "s_81d9008a549f95": {
-      "agent_id": {
-        "tool": "codex",
-        "id": "01a1f2b1-5bd0-7a62-aa4f-fdb3e19c5d9a",
-        "model": "gpt-6.1-sol"
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     },
