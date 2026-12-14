@@ -1,0 +1,67 @@
+plugin-packages/model/src/runtime/lighting.ts
+  s_55f357f7e8e119::t_207ae54144621c 17-73,114-117
+  s_55f357f7e8e119::t_f37eee7cc8be3f 78,84,92,94-97,99,102-108
+  s_55f357f7e8e119::t_0797db6735a808 3-4,101
+  s_55f357f7e8e119::t_a159c41d6cd845 1-2
+  s_55f357f7e8e119::t_6d40fea39820d7 5-7,14-16
+  s_55f357f7e8e119::t_758bcc75d78ef5 74-77
+  s_55f357f7e8e119::t_ec57ead469e448 79-83
+  s_55f357f7e8e119::t_5ac17984e92ba9 85-87,89-91
+  s_55f357f7e8e119::t_25ffa4d5f155ee 93
+  s_55f357f7e8e119::t_a26f2bb8efd5bb 98
+  s_55f357f7e8e119::t_304fab1eff6104 100
+  s_55f357f7e8e119::t_dac1e892218a64 109-113
+  s_55f357f7e8e119::t_df0afda3775a4b 118-119
+plugin-packages/lightmap-baker/src/scene.ts
+  s_55f357f7e8e119::t_0797db6735a808 3,26,29-30,32
+plugin-packages/model/src/runtime/shader-libs/standard/lightmap.frag.glsl
+  s_55f357f7e8e119::t_c7a69b64f77c75 86-88,90-91,97-98
+plugin-packages/model/src/runtime/mesh.ts
+  s_55f357f7e8e119::t_207ae54144621c 389-397
+  s_55f357f7e8e119::t_91d512d053bd59 398-400
+plugin-packages/lightmap-baker/src/bake.wgsl
+  s_55f357f7e8e119::t_0797db6735a808 17,143,154-158,161-162
+web-packages/dev-tools/src/features/inspector/customizations/light-details-customization.ts
+  s_55f357f7e8e119::t_352a67c4569f12 32,39-41,59
+  s_55f357f7e8e119::t_1072579f65f13f 56-58
+  s_55f357f7e8e119::t_6442d399ea1320 60
+plugin-packages/model/src/runtime/shader-libs/standard/metallic-roughness.frag.glsl
+  s_55f357f7e8e119::t_c7a69b64f77c75 40,99,107,109,166,168-169,171-180,183-186,188,190-192,194-200,202,204-208,210,235-236,245,416,438,440
+  s_55f357f7e8e119::t_b68f2f849714ac 38-39
+  s_55f357f7e8e119::t_6859a7e7db942d 96-98
+  s_55f357f7e8e119::t_958a8c8d5d1bd4 104-106
+  s_55f357f7e8e119::t_87866d9c8be195 108
+  s_55f357f7e8e119::t_38d1f1ae69c834 242-244
+  s_55f357f7e8e119::t_f9e97c7bc0c664 246
+  s_55f357f7e8e119::t_d8610824a34360 414-415
+  s_55f357f7e8e119::t_502e4374a2cb33 417
+  s_55f357f7e8e119::t_fab2e425806ab4 439
+plugin-packages/model/src/plugin/light-component.ts
+  s_55f357f7e8e119::t_352a67c4569f12 33-35,51,55-64
+  s_55f357f7e8e119::t_0797db6735a808 65,67-85
+  s_55f357f7e8e119::t_e70ef475effabd 66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "ae1a64db60f9d313dc446727ab7565e958b632b5",
+  "prompts": {},
+  "sessions": {
+    "s_55f357f7e8e119": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a273a6-4ca4-7b21-902b-7cef5b7ee7ca",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0797db6735a808": 1,
+    "t_207ae54144621c": 1,
+    "t_352a67c4569f12": 1,
+    "t_c7a69b64f77c75": 1,
+    "t_e7dde01d4009d2": 1,
+    "t_f37eee7cc8be3f": 1
+  }
+}
