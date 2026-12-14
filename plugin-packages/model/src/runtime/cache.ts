@@ -1,76 +1,19 @@
-import type { Mesh, Geometry, TextureSourceOptions, RenderPass, spec, Engine } from '@galacean/effects';
-import { Texture, glContext, TextureSourceType, loadImage } from '@galacean/effects';
+import type { Mesh, TextureSourceOptions, RenderPass, Engine } from '@galacean/effects';
+import { Texture } from '@galacean/effects';
 import type { PMaterialBase } from './material';
-import { WebGLHelper, MeshHelper, PluginHelper } from '../utility/plugin-helper';
-import { brdfLutDataURL } from './brdf-lut';
+import { PMaterialSkyboxFilter } from './skybox';
+import { WebGLHelper, MeshHelper } from '../utility/plugin-helper';
 
 /**
  * 合成缓存类，负责管理插件 WebGL 相关资源加载和创建
  */
 export class CompositionCache {
-  // 模型环境光照使用的 BRDF 查询纹理
-  private brdfLutTexture?: Texture;
-  //
   private meshCache: Map<string, Mesh>;
   private textureCache: Map<string, Texture>;
-  private geometryCache: Map<string, Geometry>;
-  private renderPassCache: Map<string, RenderPass>;
-  //
-  private static brdfLutTexOptions?: TextureSourceOptions;
-
-  /**
-   * 加载静态的纹理数据
-   * @returns
-   */
-  static async loadStaticResources () {
-    if (this.brdfLutTexOptions !== undefined) {
-      // 避免重复创建
-      return;
-    }
-
-    const brdfLutImage = await loadImage(brdfLutDataURL);
-
-    this.brdfLutTexOptions = {
-      name: 'brdfLut',
-      wrapS: glContext.CLAMP_TO_EDGE,
-      wrapT: glContext.CLAMP_TO_EDGE,
-      magFilter: glContext.LINEAR,
-      minFilter: glContext.LINEAR,
-      anisotropic: 1,
-      sourceType: TextureSourceType.image,
-      image: brdfLutImage,
-      isRGBD: true,
-      generateMipmap: false,
-      flipY: false,
-      premultiplyAlpha: false,
-    };
-  }
 
   constructor (private engine: Engine) {
     this.meshCache = new Map();
     this.textureCache = new Map();
-    this.geometryCache = new Map();
-    this.renderPassCache = new Map();
-  }
-
-  /**
-   * 缓存模型光照需要的 BRDF 查询纹理
-   */
-  setup () {
-    if (this.brdfLutTexture === undefined || this.brdfLutTexture.isDestroyed) {
-      if (CompositionCache.brdfLutTexOptions === undefined) {
-        // A Composition can be created and played directly without going through
-        // the player's asynchronous asset-loading lifecycle. In that case the
-        // optional BRDF LUT is not ready yet, but non-PBR content can still run.
-        return;
-      }
-      //
-      const brdfLutTextureName = 'brdfLutTexture';
-
-      this.brdfLutTexture = Texture.create(this.engine, CompositionCache.brdfLutTexOptions);
-      this.deleteTexture(brdfLutTextureName);
-      this.setTexture(brdfLutTextureName, this.brdfLutTexture);
-    }
   }
 
   /**
@@ -125,25 +68,17 @@ export class CompositionCache {
     return this.textureCache.delete(name);
   }
 
-  /**
-   * 获取或者创建几何体
-   * @param name - 名称
-   * @param geomJson - 几何体参数
-   * @param bins - 几何体数据
-   * @returns 几何体
-   */
-  getOrCreateGeometry (name: string, geomJson: spec.GeometryOptionsJSON, bins: ArrayBuffer[]): Geometry {
-    const cachedGeom = this.geometryCache.get(name);
+  getSkyboxMesh (): Mesh {
+    const name = 'SkyboxFilterPlane';
+    const mesh = this.meshCache.get(name);
 
-    if (cachedGeom !== undefined) {
-      return cachedGeom;
-    }
+    if (mesh) { return mesh; }
 
-    const geom = PluginHelper.createGeometry(this.engine, geomJson, bins);
+    const material = new PMaterialSkyboxFilter();
 
-    this.geometryCache.set(name, geom);
+    material.build();
 
-    return geom;
+    return this.getFilterMesh(name, material);
   }
 
   /**
@@ -172,7 +107,6 @@ export class CompositionCache {
   dispose () {
     // @ts-expect-error
     this.engine = null;
-    this.brdfLutTexture = undefined;
     this.meshCache.forEach(mesh => {
       WebGLHelper.deleteMesh(mesh);
     });
@@ -182,38 +116,10 @@ export class CompositionCache {
       WebGLHelper.deleteTexture(texture);
     });
     this.textureCache.clear();
-    //
-    this.geometryCache.forEach(geometry => {
-      WebGLHelper.deleteGeometry(geometry);
-    });
-    this.geometryCache.clear();
-    //
-    this.renderPassCache.forEach(pass => {
-      WebGLHelper.deleteRenderPass(pass);
-    });
-    this.renderPassCache.clear();
   }
 
-  /**
-   * 获取所有的渲染 Pass
-   * @returns
-   */
+  /** 保留兼容接口，渲染 Pass 由 RendererFeature 管理。 */
   getRenderPasses (): RenderPass[] {
-    const resList: RenderPass[] = [];
-
-    this.renderPassCache.forEach(pass => {
-      resList.push(pass);
-    });
-
-    return resList;
+    return [];
   }
-
-  /**
-   * 获取纹理对象，用户 IBL 渲染
-   * @returns
-   */
-  getBrdfLutTexture (): Texture | undefined {
-    return this.brdfLutTexture;
-  }
-
 }

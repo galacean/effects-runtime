@@ -445,14 +445,6 @@ export class JSONConverter {
           floatCurves: [],
         };
 
-        let totalAnimationTime = 0;
-
-        anim.tracks.forEach(track => {
-          const inputArray = typedArrayFromBinary(bins, track.input) as Float32Array;
-
-          totalAnimationTime = Math.max(totalAnimationTime, inputArray[inputArray.length - 1]);
-        });
-
         anim.tracks.forEach(track => {
           const inputArray = typedArrayFromBinary(bins, track.input);
           const outputArray = typedArrayFromBinary(bins, track.output) as Float32Array;
@@ -542,7 +534,7 @@ export class JSONConverter {
 
               clipData.floatCurves?.push({
                 path,
-                className: 'ModelMeshComponent',
+                className: spec.DataType.MeshComponent,
                 property: `morphWeights.${c}`,
                 keyFrames,
               });

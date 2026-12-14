@@ -52,7 +52,7 @@ let seed = 1;
 export class Material extends Asset implements Disposable {
   shaderVariant: ShaderVariant;
   stringTags: Record<string, string> = {};
-  readonly enabledMacros: Record<string, number | boolean> = {};
+  enabledMacros: Record<string, number | boolean> = {};
   readonly name: string;
   readonly props: MaterialProps;
 
@@ -705,6 +705,12 @@ export class Material extends Asset implements Disposable {
   override fromData (data: spec.MaterialData): void {
     super.fromData(data);
 
+    this.enabledMacros = {};
+    for (const name of data.macros ?? []) {
+      this.enabledMacros[name] = true;
+    }
+    this.macrosDirty = true;
+
     this.uniforms = [];
     this.samplers = [];
     this.textures = {};
@@ -712,6 +718,7 @@ export class Material extends Asset implements Disposable {
     this.ints = {};
     this.floatArrays = {};
     this.vector4s = {};
+    this.colors = {};
 
     const propertiesData = {
       ...data,

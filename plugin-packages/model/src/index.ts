@@ -42,10 +42,10 @@ export type ModelAnimationOptions = spec.ModelAnimationOptions<'studio'>;
 export type ModelMeshSkinData = spec.SkinData;
 export type ModelMeshMorphData = spec.MorphData;
 export type ModelMeshPrimitiveData = spec.PrimitiveData;
-export type ModelMeshComponentData = spec.ModelMeshComponentData;
+export type MeshComponentData = spec.ModelMeshComponentData;
 export type ModelLightType = spec.LightType;
-export type ModelLightComponentData = spec.ModelLightComponentData;
-export interface ModelSkyboxComponentData extends spec.ComponentData {
+export type LightComponentData = spec.ModelLightComponentData;
+export interface SkyboxComponentData extends spec.ComponentData {
   renderable: boolean,
   intensity: number,
   reflectionsIntensity: number,

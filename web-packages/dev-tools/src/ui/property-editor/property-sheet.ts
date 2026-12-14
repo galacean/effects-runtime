@@ -22,6 +22,7 @@ export interface PropertyEditContext {
 export interface NumberOptions { step?: number, min?: number, max?: number, precision?: number, suffix?: string }
 export interface PropertyOptions {
   height?: number, tooltip?: string,
+  visible?: () => boolean,
   enabled?: () => boolean, reset?: () => void, resetVisible?: () => boolean,
   captionAction?: { icon(): EditorIcon, hint: string, pressed(): void },
 }

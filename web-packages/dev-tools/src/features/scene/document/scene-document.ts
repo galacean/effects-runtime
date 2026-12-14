@@ -98,7 +98,7 @@ export class SceneDocument {
     this.scene = jsonData(source); this.editor = jsonData(editor); this.name = composition.name;
     for (const key of ['items', 'components', 'miscs', 'materials', 'geometries', 'shaders', 'textures', 'animations'] as const) { this.scene[key] ??= []; }
     this.serializer = new SceneSerializer(composition);
-    this.serializer.bootstrap(this.scene);
+    this.serializer.bootstrap(this.scene, this.editor);
     this.serializer.stabilizeRenderOrder(this.scene);
     this.serializer.restoreEditor(this.editor);
     this.serializer.stabilizeRenderOrder(this.scene);

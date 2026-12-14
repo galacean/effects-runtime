@@ -1,4 +1,4 @@
-import { Geometry, math, type Engine, type GeometryDrawMode, type spec } from '@galacean/effects';
+import { Geometry, math, type Engine, type GeometryDrawMode, type GeometryProps, type spec } from '@galacean/effects';
 const { Vector3 } = math;
 
 export enum PrimitiveType { Box, Sphere, Cylinder, Cone, Torus, Plane }
@@ -18,6 +18,10 @@ interface GeometryData { points: number[], normals: number[], uvs: number[], ind
  * @returns
  */
 export function createPrimitiveGeometry (engine: Engine, type: PrimitiveType, size: PrimitiveGeometryOptions, renderMode?: GeometryDrawMode): Geometry {
+  return Geometry.create(engine, createPrimitiveGeometryProps(type, size, renderMode));
+}
+
+export function createPrimitiveGeometryProps (type: PrimitiveType, size: PrimitiveGeometryOptions, renderMode?: GeometryDrawMode): GeometryProps {
   let geometryData: GeometryData;
 
   switch (type) {
@@ -30,7 +34,7 @@ export function createPrimitiveGeometry (engine: Engine, type: PrimitiveType, si
 
       break;
     case PrimitiveType.Cone:
-      geometryData = createCylinderData(0, size.radius, size.height);
+      geometryData = createCylinderData(0, size.radius, size.height, size.radialSegments, size.heightSegments);
 
       break;
     case PrimitiveType.Torus:
@@ -46,31 +50,17 @@ export function createPrimitiveGeometry (engine: Engine, type: PrimitiveType, si
 
       break;
   }
-  const result = Geometry.create(
-    engine,
-    {
-      attributes: {
-        a_Position: {
-          size: 3,
-          data: new Float32Array(geometryData.points),
-        },
-        a_Normal: {
-          size: 3,
-          data: new Float32Array(geometryData.normals),
-        },
-        a_UV1: {
-          size: 2,
-          data: new Float32Array(geometryData.uvs),
-        },
-      },
-      indices: {
-        data: new Uint16Array(geometryData.indices),
-      },
-      mode: renderMode,
-      drawCount: geometryData.indices.length,
-    });
 
-  return result;
+  return {
+    attributes: {
+      a_Position: { size: 3, data: new Float32Array(geometryData.points) },
+      a_Normal: { size: 3, data: new Float32Array(geometryData.normals) },
+      a_UV1: { size: 2, data: new Float32Array(geometryData.uvs) },
+    },
+    indices: { data: new Uint16Array(geometryData.indices) },
+    mode: renderMode,
+    drawCount: geometryData.indices.length,
+  };
 }
 
 function createBoxData (width = 1, height = 1, depth = 1): GeometryData {
@@ -258,8 +248,8 @@ function createCylinderData (radiusTop = 1, radiusBottom = 1, height = 1, radial
         const c = indexArray[y + 1][x + 1];
         const d = indexArray[y][x + 1];
 
-        indices.push(a, b, d);
-        indices.push(b, c, d);
+        if (radiusTop > 0 || y > 0) { indices.push(a, b, d); }
+        if (radiusBottom > 0 || y < heightSegments - 1) { indices.push(b, c, d); }
       }
     }
   }

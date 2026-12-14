@@ -10,8 +10,10 @@ The source HDR is converted to a 512 × 512 cubemap and exported as an `.env` ar
 
 Each PNG stores RGBD: RGB has gamma 2.2 encoding, alpha is the shared divisor. Decode with `pow(rgb, 2.2) / alpha`. The encoding represents radiance up to 255; it is not an opacity channel. No exposure or tone curve is baked into the resource. The lower hemisphere is retained.
 
-The background uses ordinary cubemap sampling with automatic mip selection. Reflections use `log2(size * (roughness² + 0.0005)) * lodGenerationScale + lodGenerationOffset`. On compatible WebGL 2 devices, RGBD is expanded once on the GPU into an RGBA16F cubemap (RGBA32F when needed), allowing filtering in linear light. Otherwise shaders decode RGBD samples.
+The background uses ordinary cubemap sampling with automatic mip selection. For reflections, the material shader selects mip `6 * r * (1.7 - 0.7 * r)`, where `r` is perceptual roughness. Devices without explicit mip selection blend three cubemaps prepared using the environment's LOD scale and offset. The shader computes the environment BRDF directly.
 
-Background intensity is 1; preview materials use unit environment intensities. Without post-processing, scene shaders output display-encoded color without tone mapping. With post-processing, scene shaders output linear HDR, and the final pass applies optional ACES and display encoding. The BRDF lookup is needed only for model lighting, not background rendering.
+On compatible WebGL 2 devices, RGBD is expanded once on the GPU into an RGBA16F cubemap (RGBA32F when needed), allowing filtering in linear light. Otherwise shaders decode RGBD samples.
+
+Background intensity is 1 and preview materials use unit environment intensities. Without post-processing, scene shaders output display-encoded color without tone mapping. With post-processing, scene shaders output linear HDR, and the final pass applies optional ACES and display encoding.
 
 To regenerate, export the environment with the settings above, then run `node plugin-packages/model/scripts/pack-environment.mjs input.env output-directory kloofendal-environment` in the runtime repository. Copy the generated JSON and bin to both demo asset directories.

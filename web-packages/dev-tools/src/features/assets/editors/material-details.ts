@@ -1,20 +1,16 @@
 import type { Material, Scene } from '@galacean/effects';
-import { SerializationHelper, Texture, spec, math } from '@galacean/effects';
+import { Texture, spec } from '@galacean/effects';
 import { propertyLabel } from '../../../ui/property-editor/default-object-details';
 import type { PropertyGroup } from '../../../ui/property-editor/property-sheet';
 import { assetLibrary } from '../asset-library';
+import { updatePBRMaterialMacros } from '../model/pbr-material';
 import { isPersistentResource } from '../model/resource-identity';
+import { applyMaterialData } from '../runtime/apply-material-data';
 import { openContentAsset } from './asset-editor-registry';
+import { buildMaterialInputs, buildPBRMaterialPanel, buildRenderOptions, pbrSections } from './material-parameters';
+import type { MaterialFields, MaterialProperty } from './material-parameters';
 
-export interface MaterialProperty {
-  name: string,
-  label: string,
-  type: string,
-  fallback?: string,
-  toggle?: boolean,
-  hdr?: boolean,
-  range?: [number, number],
-}
+export type { MaterialProperty } from './material-parameters';
 
 export function materialProperties (source: string | undefined, data: { floats?: object, ints?: object, colors?: object, vector4s?: object, textures?: object }): MaterialProperty[] {
   if (source) {
@@ -43,48 +39,47 @@ export function materialProperties (source: string | undefined, data: { floats?:
 export function materialSearchTerms (material: Material, skipColor = false, scene?: Scene): string[] {
   if (!isPersistentResource(material, material.engine, 'material', scene)) { return ['Default']; }
 
-  return ['Surface Type', 'Render Face', material.name ?? '', ...materialProperties(material.shader?.shaderData.properties, material.toData())
-    .filter(property => !skipColor || property.name !== '_Color').map(property => property.label)];
+  const parameters = material.shader?.shaderData.id === spec.BuiltinObjectGUID.PBRShader
+    ? pbrSections.flatMap(section => [section.title, ...section.properties.map(property => property.label)])
+    : materialProperties(material.shader?.shaderData.properties, material.toData())
+      .filter(property => !skipColor || property.name !== '_Color').map(property => property.label);
+
+  return ['Surface Type', 'Render Face', material.name ?? '', ...parameters];
 }
 
 export function buildMaterialProperties (group: PropertyGroup, material: Material, skipColor = false, scene?: Scene): void {
   if (!isPersistentResource(material, material.engine, 'material', scene)) { return; }
   const contentAsset = assetLibrary.entry(material.definition.id || material.getInstanceId());
   const options = { enabled: () => contentAsset?.kind !== 'material' };
-  const mutate = (action: (data: spec.MaterialData) => void): void => {
+  const isPBR = material.shader?.shaderData.id === spec.BuiltinObjectGUID.PBRShader;
+  const edit: MaterialFields['edit'] = update => {
     const data = material.toData();
 
-    action(data); SerializationHelper.deserialize(data, material);
+    update(data);
+    if (isPBR) { updatePBRMaterialMacros(data); }
+    applyMaterialData(material, data);
+  };
+  const fields: MaterialFields = {
+    values: material, edit,
+    texture: (section, label, name) => section.reference(label, {
+      read: () => material.getTexture(name),
+      write: texture => edit(data => {
+        if (texture instanceof Texture) {
+          data.textures[name] = { ...data.textures[name], texture: texture as unknown as spec.DataPath };
+        } else if (!texture) {
+          delete data.textures[name];
+        }
+      }),
+    }, 'Texture', !options.enabled()),
   };
 
   if (contentAsset?.kind === 'material') { group.button('Source Asset', 'Edit Material', () => { openContentAsset(contentAsset.id); }, 'materialAsset'); }
-  const renderTypes = [spec.RenderType.Opaque, spec.RenderType.Transparent];
-  const renderFaces = [spec.RenderFace.Front, spec.RenderFace.Back, spec.RenderFace.Both];
+  if (isPBR) {
+    buildPBRMaterialPanel(group, fields, options);
+  } else {
+    const properties = materialProperties(material.shader?.shaderData.properties, material.toData());
 
-  group.choice('Surface Type', { read: () => Math.max(0, renderTypes.indexOf((material.stringTags.RenderType ?? spec.RenderType.Transparent) as spec.RenderType)),
-    write: index => mutate(data => { data.stringTags ??= {}; data.stringTags.RenderType = renderTypes[index]; }) }, ['Opaque', 'Transparent'], options);
-  group.choice('Render Face', { read: () => Math.max(0, renderFaces.indexOf((material.stringTags.RenderFace ?? spec.RenderFace.Both) as spec.RenderFace)),
-    write: index => mutate(data => { data.stringTags ??= {}; data.stringTags.RenderFace = renderFaces[index]; }) }, ['Front', 'Back', 'Both'], options);
-  for (const property of materialProperties(material.shader?.shaderData.properties, material.toData())) {
-    const { name, label, type } = property;
-
-    if (skipColor && name === '_Color') { continue; }
-    if (type === 'Float') {
-      const read = () => material.getFloat(name) ?? (Number(property.fallback) || 0);
-
-      if (property.toggle) { group.boolean(label, { read: () => read() !== 0, write: value => mutate(data => { data.floats[name] = value ? 1 : 0; }) }, options); } else { group.number(label, { read, write: value => mutate(data => { data.floats[name] = value; }) }, { min: property.range?.[0], max: property.range?.[1] }, options); }
-    } else if (type === 'Int') {
-      group.number(label, { read: () => material.getInt(name) ?? (Number(property.fallback) || 0), write: value => mutate(data => { data.ints[name] = Math.round(value); }) }, { precision: 0, step: 1 }, options);
-    } else if (type === 'Color') {
-      group.color(label, { read: () => material.getColor(name)?.clone() ?? new math.Color(1, 1, 1, 1),
-        write: color => mutate(data => { data.colors[name] = { r: color.r, g: color.g, b: color.b, a: color.a }; }) }, options);
-    } else if (type === 'Vector') {
-      group.vector(label, { read: () => material.getVector4(name)?.toArray() ?? [1, 1, 0, 0],
-        write: values => mutate(data => { data.vector4s[name] = { x: values[0], y: values[1], z: values[2], w: values[3] }; }) }, 4, options);
-    } else if (type === '2D') {
-      group.reference(label, { read: () => material.getTexture(name), write: texture => {
-        if (texture instanceof Texture) { mutate(data => { data.textures[name] = { ...data.textures[name], texture: texture as unknown as spec.DataPath }; }); } else if (!texture) { mutate(data => { delete data.textures[name]; }); }
-      } }, 'Texture', !options.enabled());
-    }
+    buildRenderOptions(group, fields, options, spec.RenderType.Transparent, spec.RenderFace.Both);
+    buildMaterialInputs(group, properties.filter(property => !skipColor || property.name !== '_Color'), fields, options);
   }
 }

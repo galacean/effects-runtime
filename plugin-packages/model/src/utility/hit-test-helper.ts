@@ -2,7 +2,7 @@ import type { Composition, Region, spec } from '@galacean/effects';
 import type { Ray, Matrix4 } from '../runtime/math';
 import { Vector3 } from '../runtime/math';
 import type { ModelItemBounding, ModelItemBoundingBox } from '../index';
-import { ModelMeshComponent } from '../plugin/model-item';
+import { MeshComponent } from '../plugin/mesh-component';
 
 // 射线与带旋转的包围盒求交
 // function transformDirection (m: Matrix4, direction: Vector3) {
@@ -235,15 +235,10 @@ function CompositionHitTest (composition: Composition, x: number, y: number): Re
  */
 function ToggleItemBounding (composition: Composition, itemId: string) {
   composition.items?.forEach(item => {
-    // content 在组件 onStart 时创建，未开始前跳过
-    const mesh = item.getComponent(ModelMeshComponent)?.content;
+    const mesh = item.getComponent(MeshComponent);
 
     if (mesh) {
-      if (item.id === itemId) {
-        mesh.visBoundingBox = true;
-      } else {
-        mesh.visBoundingBox = false;
-      }
+      mesh.visBoundingBox = item.id === itemId;
     }
   });
 }

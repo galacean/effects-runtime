@@ -1,16 +1,3 @@
-//
-// This fragment shader defines a reference implementation for Physically Based Shading of
-// a microfacet surface material defined by a glTF model.
-//
-// References:
-// [1] Real Shading in Unreal Engine 4
-//     http://blog.selfshadow.com/publications/s2013-shading-course/karis/s2013_pbs_epic_notes_v2.pdf
-// [2] Physically Based Shading at Disney
-//     http://blog.selfshadow.com/publications/s2012-shading-course/burley/s2012_pbs_disney_brdf_notes_v3.pdf
-// [3] README.md - Environment Maps
-//     https://github.com/KhronosGroup/glTF-WebGL-PBR/#environment-maps
-// [4] "An Inexpensive BRDF Model for Physically based Rendering" by Christophe Schlick
-//     https://www.cs.virginia.edu/~jdl/bib/appearance/analytic%20models/schlick94b.pdf
 #define FEATURES
 
 #extension GL_OES_standard_derivatives : enable
@@ -34,33 +21,23 @@
 #include <shadow-common.vert.glsl>
 #include <shadow.frag.glsl>
 
-// KHR_lights_punctual extension.
-// see https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Khronos/KHR_lights_punctual
+#ifdef USE_PUNCTUAL
+uniform vec3 _MainLightDirection;
+uniform vec3 _MainLightColor;
+uniform vec3 _AmbientColor;
 
-struct Light
+#if LIGHT_COUNT > 0
+struct AdditionalLight
 {
-    vec3 direction;
-    float range;
-
-    vec3 color;
-    float intensity;
-
     vec3 position;
-    float innerConeCos;
-
-    float outerConeCos;
-    int type;
-
-    vec2 padding;
+    vec3 color;
+    vec3 spotDirection;
+    vec4 attenuation;
 };
 
-const int LightType_Directional = 0;
-const int LightType_Point = 1;
-const int LightType_Spot = 2;
-const int LightType_Ambient = 3;
-
-#ifdef USE_PUNCTUAL
-uniform Light _Lights[LIGHT_COUNT];
+uniform int _AdditionalLightsCount;
+uniform AdditionalLight _Lights[LIGHT_COUNT];
+#endif
 #endif
 
 #if defined(MATERIAL_SPECULARGLOSSINESS) || defined(MATERIAL_METALLICROUGHNESS)
@@ -98,19 +75,38 @@ uniform vec4 uPreviewColor;
 
 uniform vec3 _Camera;
 
-uniform int _MipCount;
+const float HALF_MIN = 6.103515625e-5;
+const float HALF_MIN_SQRT = 0.0078125;
 
 struct MaterialInfo
 {
-    float perceptualRoughness;    // roughness value, as authored by the model creator (input to shader)
-    vec3 reflectance0;            // full reflectance color (normal incidence angle)
-
-    float alphaRoughness;         // roughness mapped to a more linear change in the roughness (proposed by [2])
-    vec3 diffuseColor;            // color contribution from diffuse lighting
-
-    vec3 reflectance90;           // reflectance color at grazing angle
-    vec3 specularColor;           // color contribution from specular lighting
+    vec3 diffuseColor;
+    vec3 specularColor;
+    float perceptualRoughness;
+    float roughness2;
+    float roughness2MinusOne;
+    float normalizationTerm;
+    float grazingTerm;
 };
+
+MaterialInfo getMaterialInfo(vec3 diffuse, vec3 specular, float reflectivity, float perceptualRoughness)
+{
+    float roughness = max(perceptualRoughness * perceptualRoughness, HALF_MIN_SQRT);
+    float roughness2 = max(roughness * roughness, HALF_MIN);
+    float grazingTerm = clamp(1.0 - perceptualRoughness + reflectivity, 0.0, 1.0);
+    return MaterialInfo(diffuse, specular, perceptualRoughness, roughness2,
+        roughness2 - 1.0, roughness * 4.0 + 2.0, grazingTerm);
+}
+
+vec3 safeNormalize(vec3 direction)
+{
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+    const float minLengthSqr = 1.175494351e-38;
+#else
+    const float minLengthSqr = HALF_MIN;
+#endif
+    return direction * inversesqrt(max(dot(direction, direction), minLengthSqr));
+}
 
 #ifdef ADD_FOG
     vec3 getMixFogColor(vec3 baseColor) {
@@ -132,9 +128,6 @@ struct MaterialInfo
     }
 #endif
 
-// Calculation of the lighting contribution from an optional Image Based Light source.
-// Precomputed Environment Maps are required uniform inputs and are computed as outlined in [1].
-// See our README.md on Environment Maps [3] for additional discussion.
 #ifdef USE_IBL
 vec3 getEnvironmentIrradiance(vec3 normal)
 {
@@ -149,10 +142,11 @@ vec3 getEnvironmentIrradiance(vec3 normal)
         + _SphericalPolynomial.xy * normal.x * normal.y;
 }
 
-vec4 sampleEnvironment(vec3 direction, float lod)
+vec4 sampleEnvironment(vec3 direction, float perceptualRoughness)
 {
+    float lod = perceptualRoughness * (1.7 - 0.7 * perceptualRoughness);
 #ifdef ENVIRONMENT_LOD_FALLBACK
-    float lodBlend = clamp(lod / log2(_EnvironmentLod.x), 0.0, 1.0) * 2.0;
+    float lodBlend = lod * 2.0;
     vec4 middleSample = textureCube(_SpecularEnvSampler, direction);
 
     if (lodBlend < 1.0)
@@ -166,175 +160,102 @@ vec4 sampleEnvironment(vec3 direction, float lod)
 
     return mix(middleSample, lowSample, lodBlend - 1.0);
 #else
-    float mipLevel = clamp(lod * _EnvironmentLod.y + _EnvironmentLod.z, 0.0, float(_MipCount));
-
-    return _textureCubeLodEXT(_SpecularEnvSampler, direction, mipLevel);
+    return _textureCubeLodEXT(_SpecularEnvSampler, direction, lod * 6.0);
 #endif
 }
-
-vec3 getIBLContribution(MaterialInfo materialInfo, vec3 n, vec3 v)
-{
-    float NdotV = clamp(dot(n, v), 0.0, 1.0);
-    float alphaG = materialInfo.perceptualRoughness * materialInfo.perceptualRoughness + 0.0005;
-    float lod = log2(_EnvironmentLod.x * alphaG);
-    vec3 reflection = normalize(reflect(-v, n));
-
-    vec2 brdfSamplePoint = clamp(vec2(NdotV, materialInfo.perceptualRoughness), vec2(0.0, 0.0), vec2(1.0, 1.0));
-    vec4 brdfSample = texture2D(_brdfLUT, brdfSamplePoint);
-    vec2 brdf = brdfSample.rg;
-
-#ifdef BRDF_RGBD
-    brdf = pow(brdf, vec2(2.2)) / brdfSample.a;
 #endif
 
-    vec3 diffuseLight = getEnvironmentIrradiance(n);
-    vec4 specularSample = sampleEnvironment(reflection, lod);
-
+vec3 getIndirectLighting(MaterialInfo material, vec3 normal, vec3 view)
+{
+    vec3 irradiance = vec3(0.0);
+    vec3 specular = vec3(0.0);
+#ifdef USE_PUNCTUAL
+    irradiance += _AmbientColor;
+#endif
+#ifdef USE_IBL
+    irradiance += max(getEnvironmentIrradiance(normal), vec3(0.0)) * _IblIntensity.x;
+    vec4 reflection = sampleEnvironment(reflect(-view, normal), material.perceptualRoughness);
 #ifdef REFLECTION_RGBD
-    vec3 specularLight = pow(specularSample.rgb, vec3(2.2)) / specularSample.a;
-#else
-    vec3 specularLight = specularSample.rgb;
+    reflection.rgb = pow(reflection.rgb, vec3(2.2)) / reflection.a;
+#endif
+    float fresnel = 1.0 - clamp(dot(normal, view), 0.0, 1.0);
+    fresnel *= fresnel;
+    fresnel *= fresnel;
+    vec3 reflectance = mix(material.specularColor, vec3(material.grazingTerm), fresnel);
+    specular = reflection.rgb * _IblIntensity.y * (reflectance / (1.0 + material.roughness2));
+#endif
+    return irradiance * material.diffuseColor + specular;
+}
+
+#ifdef USE_PUNCTUAL
+float directBRDFSpecular(MaterialInfo material, vec3 normal, vec3 lightDir, vec3 view)
+{
+    vec3 halfDir = safeNormalize(lightDir + view);
+    float NoH = clamp(dot(normal, halfDir), 0.0, 1.0);
+    float LoH = clamp(dot(lightDir, halfDir), 0.0, 1.0);
+    float d = NoH * NoH * material.roughness2MinusOne + 1.00001;
+    float specular = material.roughness2 / ((d * d) * max(0.1, LoH * LoH) * material.normalizationTerm);
+#ifndef GL_FRAGMENT_PRECISION_HIGH
+    specular = clamp(specular - HALF_MIN, 0.0, 1000.0);
+#endif
+    return specular;
+}
+
+vec3 getDirectLighting(MaterialInfo material, vec3 normal, vec3 view, vec3 lightDir, vec3 lightColor, float attenuation)
+{
+    float NdotL = clamp(dot(normal, lightDir), 0.0, 1.0);
+    vec3 radiance = lightColor * (attenuation * NdotL);
+    vec3 brdf = material.diffuseColor + material.specularColor * directBRDFSpecular(material, normal, lightDir, view);
+    return brdf * radiance;
+}
+
+#if LIGHT_COUNT > 0
+float distanceAttenuation(float distanceSqr, float inverseRangeSqr)
+{
+    float factor = distanceSqr * inverseRangeSqr;
+    float fade = clamp(1.0 - factor * factor, 0.0, 1.0);
+    return (1.0 / distanceSqr) * (fade * fade);
+}
+
+float angleAttenuation(vec3 spotDirection, vec3 lightDir, vec2 scaleBias)
+{
+    float angle = clamp(dot(spotDirection, lightDir) * scaleBias.x + scaleBias.y, 0.0, 1.0);
+    return angle * angle;
+}
+#endif
 #endif
 
-    vec3 diffuse = diffuseLight * materialInfo.diffuseColor;
-    // The lookup stores the Fresnel-weighted integral and total visibility.
-    vec3 reflectance = (materialInfo.reflectance90 - materialInfo.specularColor) * brdf.x
-        + materialInfo.specularColor * brdf.y;
-    vec3 specular = specularLight * reflectance;
-
-    return diffuse * _IblIntensity[0] + specular * _IblIntensity[1];
-}
+vec3 getLighting(MaterialInfo material, vec3 normal, vec3 view, float occlusion)
+{
+    vec3 color = getIndirectLighting(material, normal, view) * occlusion;
+#ifdef USE_PUNCTUAL
+    float shadow = 1.0;
+#ifdef USE_SHADOW_MAPPING
+    shadow = getShadowContribution();
 #endif
+    color += getDirectLighting(material, normal, view, _MainLightDirection, _MainLightColor, shadow);
 
-// Lambert lighting
-// see https://seblagarde.wordpress.com/2012/01/08/pi-or-not-to-pi-in-game-lighting-equation/
-vec3 diffuse(MaterialInfo materialInfo)
-{
-    return materialInfo.diffuseColor / M_PI;
-}
-
-// The following equation models the Fresnel reflectance term of the spec equation (aka F())
-// Implementation of fresnel from [4], Equation 15
-vec3 specularReflection(MaterialInfo materialInfo, AngularInfo angularInfo)
-{
-    return materialInfo.reflectance0 + (materialInfo.reflectance90 - materialInfo.reflectance0) * pow(clamp(1.0 - angularInfo.VdotH, 0.0, 1.0), 5.0);
-}
-
-// Smith Joint GGX
-// Note: Vis = G / (4 * NdotL * NdotV)
-// see Eric Heitz. 2014. Understanding the Masking-Shadowing Function in Microfacet-Based BRDFs. Journal of Computer Graphics Techniques, 3
-// see Real-Time Rendering. Page 331 to 336.
-// see https://google.github.io/filament/Filament.md.html#materialsystem/specularbrdf/geometricshadowing(specularg)
-float visibilityOcclusion(MaterialInfo materialInfo, AngularInfo angularInfo)
-{
-    float NdotL = angularInfo.NdotL;
-    float NdotV = angularInfo.NdotV;
-    float alphaRoughnessSq = materialInfo.alphaRoughness * materialInfo.alphaRoughness;
-
-    float GGXV = NdotL * sqrt(NdotV * NdotV * (1.0 - alphaRoughnessSq) + alphaRoughnessSq);
-    float GGXL = NdotV * sqrt(NdotL * NdotL * (1.0 - alphaRoughnessSq) + alphaRoughnessSq);
-
-    float GGX = GGXV + GGXL;
-    if (GGX > 0.0)
+#if LIGHT_COUNT > 0
+    vec3 additional = vec3(0.0);
+    for (int i = 0; i < LIGHT_COUNT; ++i)
     {
-        return 0.5 / GGX;
-    }
-    return 0.0;
-}
-
-// The following equation(s) model the distribution of microfacet normals across the area being drawn (aka D())
-// Implementation from "Average Irregularity Representation of a Roughened Surface for Ray Reflection" by T. S. Trowbridge, and K. P. Reitz
-// Follows the distribution function recommended in the SIGGRAPH 2013 course notes from EPIC Games [1], Equation 3.
-float microfacetDistribution(MaterialInfo materialInfo, AngularInfo angularInfo)
-{
-    float alphaRoughnessSq = materialInfo.alphaRoughness * materialInfo.alphaRoughness;
-    float f = (angularInfo.NdotH * alphaRoughnessSq - angularInfo.NdotH) * angularInfo.NdotH + 1.0;
-    return alphaRoughnessSq / (M_PI * f * f);
-}
-
-vec3 getPointShade(vec3 pointToLight, MaterialInfo materialInfo, vec3 normal, vec3 view)
-{
-    AngularInfo angularInfo = getAngularInfo(pointToLight, normal, view);
-
-    if (angularInfo.NdotL > 0.0 || angularInfo.NdotV > 0.0)
-    {
-        // Calculate the shading terms for the microfacet specular shading model
-        vec3 F = specularReflection(materialInfo, angularInfo);
-        float Vis = visibilityOcclusion(materialInfo, angularInfo);
-        float D = microfacetDistribution(materialInfo, angularInfo);
-
-        // Calculation of analytical lighting contribution
-        vec3 diffuseContrib = (1.0 - F) * diffuse(materialInfo);
-        vec3 specContrib = F * Vis * D;
-
-        // Obtain final intensity as reflectance (BRDF) scaled by the energy of the light (cosine law)
-        return angularInfo.NdotL * (diffuseContrib + specContrib);
-    }
-
-    return vec3(0.0, 0.0, 0.0);
-}
-
-// https://github.com/KhronosGroup/glTF/blob/master/extensions/2.0/Khronos/KHR_lights_punctual/README.md#range-property
-// https://geom.io/bakery/wiki/index.php?title=Point_Light_Attenuation
-float getRangeAttenuation(float range, float distance)
-{
-    if (range <= 0.0)
-    {
-        // negative range means unlimited
-        return 1.0;
-    }
-
-    return 1.0 / (pow( 5.0 * distance / range, 2.0) + 1.0);
-}
-
-// https://github.com/KhronosGroup/glTF/blob/master/extensions/2.0/Khronos/KHR_lights_punctual/README.md#inner-and-outer-cone-angles
-float getSpotAttenuation(vec3 pointToLight, vec3 spotDirection, float outerConeCos, float innerConeCos)
-{
-    float actualCos = dot(normalize(spotDirection), normalize(-pointToLight));
-    if (actualCos > outerConeCos)
-    {
-        if (actualCos < innerConeCos)
+        if (i >= _AdditionalLightsCount)
         {
-            return smoothstep(outerConeCos, innerConeCos, actualCos);
+            break;
         }
-        return 1.0;
+        AdditionalLight light = _Lights[i];
+        // Directional lights store a unit vector and have a zero positional flag.
+        vec3 lightVector = light.position - v_Position * light.attenuation.y;
+        float distanceSqr = max(dot(lightVector, lightVector), HALF_MIN);
+        vec3 lightDir = lightVector * inversesqrt(distanceSqr);
+        float attenuation = distanceAttenuation(distanceSqr, light.attenuation.x)
+            * angleAttenuation(light.spotDirection, lightDir, light.attenuation.zw);
+        additional += getDirectLighting(material, normal, view, lightDir, light.color, attenuation);
     }
-    return 0.0;
-}
-
-vec3 applyDirectionalLight(Light light, MaterialInfo materialInfo, vec3 normal, vec3 view, float shadow)
-{
-    vec3 pointToLight = -light.direction;
-    vec3 shade = getPointShade(pointToLight, materialInfo, normal, view) * shadow;
-    return light.intensity * light.color * shade;
-}
-
-vec3 applyPointLight(Light light, MaterialInfo materialInfo, vec3 normal, vec3 view)
-{
-    vec3 pointToLight = light.position - v_Position;
-    float distance = length(pointToLight);
-    float attenuation = getRangeAttenuation(light.range, distance);
-    vec3 shade = getPointShade(pointToLight, materialInfo, normal, view);
-    return light.color * shade * attenuation * light.intensity;
-}
-
-vec3 applySpotLight(Light light, MaterialInfo materialInfo, vec3 normal, vec3 view, float shadow)
-{
-    vec3 pointToLight = light.position - v_Position;
-    float distance = length(pointToLight);
-    float rangeAttenuation = getRangeAttenuation(light.range, distance);
-    float spotAttenuation = getSpotAttenuation(pointToLight, light.direction, light.outerConeCos, light.innerConeCos);
-    vec3 shade = getPointShade(pointToLight, materialInfo, normal, view) * shadow;
-    return rangeAttenuation * spotAttenuation * light.intensity * light.color * shade;
-}
-
-vec3 applyAmbientLight(Light light, MaterialInfo materialInfo)
-{
-    return light.intensity * light.color * diffuse(materialInfo);
-}
-
-float weight(float z, float a) {
-    return clamp(pow(min(1.0, a * 10.0) + 0.01, 3.0) * 1e8 * pow(1.0 - z * 0.9, 3.0), 1e-2, 3e3);
+    color += additional;
+#endif
+#endif
+    return color;
 }
 
 void main()
@@ -346,7 +267,8 @@ void main()
     float metallic = 0.0;
     vec4 baseColor = vec4(0.0, 0.0, 0.0, 1.0);
     vec3 diffuseColor = vec3(0.0);
-    vec3 specularColor= vec3(0.0);
+    vec3 specularColor = vec3(0.0);
+    float reflectivity = 0.0;
     vec3 f0 = vec3(0.04);
 
 #ifdef PREVIEW_BORDER
@@ -368,14 +290,15 @@ void main()
 #ifdef HAS_DIFFUSE_MAP
     baseColor = sRGBToLinear(texture2D(_DiffuseSampler, getDiffuseUV())) * _DiffuseFactor;
 #else
-    baseColor = sRGBToLinear(_DiffuseFactor);
+    baseColor = _DiffuseFactor;
 #endif // !HAS_DIFFUSE_MAP
 
     baseColor *= getVertexColor();
 
     // f0 = specular
     specularColor = f0;
-    float oneMinusSpecularStrength = 1.0 - max(max(f0.r, f0.g), f0.b);
+    reflectivity = max(max(f0.r, f0.g), f0.b);
+    float oneMinusSpecularStrength = 1.0 - reflectivity;
     diffuseColor = baseColor.rgb * oneMinusSpecularStrength;
 
 #ifdef DEBUG_METALLIC
@@ -392,8 +315,6 @@ void main()
     // This layout intentionally reserves the 'r' channel for (optional) occlusion map data
     vec4 mrSample = texture2D(_MetallicRoughnessSampler, getMetallicRoughnessUV());
     perceptualRoughness = mrSample.g * _RoughnessFactor;
-    /*注： 适配unity的效果，unity中对metallic使用orm贴图时，roughness仍为数值
-    perceptualRoughness = _RoughnessFactor;*/
     metallic = mrSample.b * _MetallicFactor;
 #else
     metallic = _MetallicFactor;
@@ -403,14 +324,18 @@ void main()
     // The albedo may be defined from a base texture or a flat color
 #ifdef HAS_BASE_COLOR_MAP
     baseColor = sRGBToLinear(texture2D(_BaseColorSampler, getBaseColorUV())) * _BaseColorFactor;
-#else
+#elif defined(MATERIAL_UNLIT)
     baseColor = sRGBToLinear(_BaseColorFactor);
+#else
+    baseColor = _BaseColorFactor;
 #endif
 
     baseColor *= getVertexColor();
 
-    diffuseColor = baseColor.rgb * (vec3(1.0) - f0) * (1.0 - metallic);
-
+    metallic = clamp(metallic, 0.0, 1.0);
+    float oneMinusReflectivity = 0.96 - metallic * 0.96;
+    reflectivity = 1.0 - oneMinusReflectivity;
+    diffuseColor = baseColor.rgb * oneMinusReflectivity;
     specularColor = mix(f0, baseColor.rgb, metallic);
 
 #endif // ! MATERIAL_METALLICROUGHNESS
@@ -475,87 +400,20 @@ void main()
     return;
 #endif
 
-    metallic = clamp(metallic, 0.0, 1.0);
-
-    // Roughness is authored as perceptual roughness; as is convention,
-    // convert to material roughness by squaring the perceptual roughness [2].
-    float alphaRoughness = perceptualRoughness * perceptualRoughness;
-
     vec3 normal = getNormal();
-
-    #ifdef USE_SPECULAR_AA
-        // 法线变化非常剧烈时，AARoughnessFactor 值很大，法线变化平缓时，AARoughnessFactor 趋于 0
-        float AARoughnessFactor = getAARoughnessFactor(normal);
-        perceptualRoughness += AARoughnessFactor;
-        alphaRoughness += AARoughnessFactor;
-    #endif
-
-    // 确保粗糙度不为 0，避免发生高光消失的情况
-    perceptualRoughness = clamp(perceptualRoughness, 0.04, 1.0);
-    alphaRoughness = clamp(alphaRoughness, 0.04, 1.0);
-
-    // Compute reflectance.
-    float reflectance = max(max(specularColor.r, specularColor.g), specularColor.b);
-
-    vec3 specularEnvironmentR0 = specularColor.rgb;
-    // Anything less than 2% is physically impossible and is instead considered to be shadowing. Compare to "Real-Time-Rendering" 4th editon on page 325.
-    vec3 specularEnvironmentR90 = vec3(clamp(reflectance * 50.0, 0.0, 1.0));
-
-    MaterialInfo materialInfo = MaterialInfo(
-        perceptualRoughness,
-        specularEnvironmentR0,
-        alphaRoughness,
-        diffuseColor,
-        specularEnvironmentR90,
-        specularColor
-    );
-
-    // LIGHTING
-
-    vec3 color = vec3(0.0, 0.0, 0.0);
-    vec3 view = normalize(_Camera - v_Position);
-
-    float shadow = 1.0;
-    #ifdef USE_SHADOW_MAPPING
-        shadow = getShadowContribution();
-    #endif
-
-#ifdef USE_PUNCTUAL
-    for (int i = 0; i < LIGHT_COUNT; ++i)
-    {
-        Light light = _Lights[i];
-        if (light.type == LightType_Directional)
-        {
-            color += applyDirectionalLight(light, materialInfo, normal, view, shadow);
-        }
-        else if (light.type == LightType_Point)
-        {
-            color += applyPointLight(light, materialInfo, normal, view);
-        }
-        else if (light.type == LightType_Spot)
-        {
-            color += applySpotLight(light, materialInfo, normal, view, shadow);
-        }
-        else if (light.type == LightType_Ambient)
-        {
- 			color += applyAmbientLight(light, materialInfo);
- 		}
-    }
+#ifdef USE_SPECULAR_AA
+    perceptualRoughness += getAARoughnessFactor(normal);
 #endif
-
-    // Calculate lighting contribution from image based lighting source (IBL)
-#ifdef USE_IBL
-    color += getIBLContribution(materialInfo, normal, view);
-#endif
+    perceptualRoughness = clamp(perceptualRoughness, 0.0, 1.0);
 
     float ao = 1.0;
-    // Apply optional PBR terms for additional (optional) shading
 #ifdef HAS_OCCLUSION_MAP
-    /* unity exporter orm 适配的写法
-    ao = texture2D(_OcclusionSampler,  getOcclusionUV()).g;*/
-    ao = texture2D(_OcclusionSampler,  getOcclusionUV()).r;
-    color = mix(color, color * ao, _OcclusionStrength);
+    ao = min(1.0, mix(1.0, texture2D(_OcclusionSampler, getOcclusionUV()).r, _OcclusionStrength));
 #endif
+
+    MaterialInfo materialInfo = getMaterialInfo(diffuseColor, specularColor, reflectivity, perceptualRoughness);
+    vec3 view = safeNormalize(_Camera - v_Position);
+    vec3 color = getLighting(materialInfo, normal, view, ao);
 
     vec3 emissive = vec3(0.0);
 #ifdef HAS_EMISSIVE
@@ -567,6 +425,9 @@ void main()
 
 #ifndef DEBUG_OUTPUT
     color += emissive;
+#ifndef GL_FRAGMENT_PRECISION_HIGH
+    color = min(color, vec3(65504.0));
+#endif
 #ifdef ADD_FOG
     color = getMixFogColor(color);
 #endif
@@ -594,11 +455,7 @@ void main()
     #endif
 
     #ifdef DEBUG_OCCLUSION
-        #ifdef HAS_OCCLUSION_MAP
-            gl_FragColor.rgb = vec3(mix(1.0, ao, _OcclusionStrength));
-        #else
-            gl_FragColor.rgb = vec3(1.0);
-        #endif
+        gl_FragColor.rgb = vec3(ao);
     #endif
 
     #ifdef DEBUG_EMISSIVE
@@ -623,41 +480,8 @@ void main()
     #endif
 
     #ifdef DEBUG_DIFFUSE
-        vec3 debugDiffuse = vec3(0.0);
-        #ifdef USE_PUNCTUAL
-            MaterialInfo diffuseMaterialInfo = MaterialInfo(
-                1.0,
-                f0,
-                1.0,
-                vec3(0.35),
-                f0,
-                f0
-            );
-            for (int i = 0; i < LIGHT_COUNT; ++i)
-            {
-                Light light = _Lights[i];
-                if (light.type == LightType_Directional)
-                {
-                    debugDiffuse += applyDirectionalLight(light, diffuseMaterialInfo, normal, view, shadow);
-                }
-                else if (light.type == LightType_Point)
-                {
-                    debugDiffuse += applyPointLight(light, diffuseMaterialInfo, normal, view);
-                }
-                else if (light.type == LightType_Spot)
-                {
-                    debugDiffuse += applySpotLight(light, diffuseMaterialInfo, normal, view, shadow);
-                }
-                else if (light.type == LightType_Ambient)
-                {
-                    debugDiffuse += applyAmbientLight(light, diffuseMaterialInfo);
-                }
-            }
-            #ifdef USE_IBL
-                debugDiffuse += getIBLContribution(diffuseMaterialInfo, normal, view);
-            #endif
-        #endif
-        gl_FragColor.rgb = linearToSRGB(debugDiffuse);
+        MaterialInfo diffuseMaterial = getMaterialInfo(vec3(0.35), vec3(0.0), 0.0, 1.0);
+        gl_FragColor.rgb = linearToSRGB(getLighting(diffuseMaterial, normal, view, ao));
     #endif
 
     gl_FragColor.rgb = sRGBToOutput(gl_FragColor.rgb);

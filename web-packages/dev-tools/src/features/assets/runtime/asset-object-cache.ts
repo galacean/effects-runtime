@@ -1,10 +1,11 @@
 import type { EffectsObject, Engine, Texture } from '@galacean/effects';
-import { Material, SerializationHelper, Shader, Sprite, SpriteComponent, spec } from '@galacean/effects';
+import { Asset, Material, SerializationHelper, Shader, Sprite, SpriteComponent, spec } from '@galacean/effects';
 import type { EditorAssetDatabase } from '../../../platform/effects-runtime/asset-database';
 import { deserializeAssets } from '../../../platform/effects-runtime/deserialize-assets';
 import type { AssetEntry, AssetPayload } from '../model/asset-types';
 import { isObjectAsset } from '../model/asset-types';
 import { objectReferences, validateObjectAsset, validateObjectAssetReferences } from '../model/object-asset-data';
+import { applyMaterialData } from './apply-material-data';
 import { notifyRuntimeAssetChanged } from './runtime-asset-changes';
 
 interface ObjectSource {
@@ -118,10 +119,13 @@ export class AssetObjectCache {
             for (const candidate of Object.values(effectsObjectServer.objectsCache)) {
               if (candidate instanceof Material && candidate.shader === previous) { candidate.shader = shader; }
             }
-          } else if (object?.isRegistered) {
+          } else if (object instanceof Asset && object.isRegistered) {
             idsMapping.set(definition.id, object.getInstanceId());
-            SerializationHelper.deserialize(definition, object);
-            notifyRuntimeAssetChanged(object);
+            if (object instanceof Material) {
+              applyMaterialData(object, definition as spec.MaterialData);
+            } else {
+              object.setData(definition);
+            }
           } else {
             object = effectsObjectServer.findObject<EffectsObject>({ id: definition.id });
           }

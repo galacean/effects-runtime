@@ -257,16 +257,14 @@ export class Slider extends Range {
     const insideGrabber = point.x >= grabber.x && point.x <= grabber.x + grabber.width
       && point.y >= grabber.y && point.y <= grabber.y + grabber.height;
 
-    const initialValue = this.value;
-
+    this.dragPosition = position;
+    this.dragInitialValue = this.value;
+    this.sliderEventEmitter.emit('dragStarted');
+    this.dragging = true;
     if (!insideGrabber) {
       this.setAsRatio(this.getRatioAt(position));
     }
-    this.dragging = true;
-    this.dragPosition = position;
     this.dragRatio = this.getAsRatio();
-    this.dragInitialValue = initialValue;
-    this.sliderEventEmitter.emit('dragStarted');
   }
 
   private updateDrag (position: number): void {

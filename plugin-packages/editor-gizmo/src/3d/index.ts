@@ -11,6 +11,6 @@ export { GridGizmo } from './gizmo/grid-gizmo';
 export { BoxSelection3D } from './gizmo/box-selection-3d';
 export { createEditorPrimitivesMaterial } from './gizmo/editor-primitives-material';
 export { createGizmoMesh, createGizmoIcon, type GizmoGeometryOptions, type GizmoMesh } from './gizmo/gizmo-drawing';
-export { PrimitiveType, createPrimitiveGeometry, type PrimitiveGeometryOptions } from './geometry/primitives';
+export { PrimitiveType, createPrimitiveGeometry, createPrimitiveGeometryProps, type PrimitiveGeometryOptions } from './geometry/primitives';
 export { createGridGeometry } from './gizmo/grid-gizmo';
 export { createLineShapeGeometry, createWireFrustumGeometry, createWireDirectionalLightGeometry, createWirePointLightGeometry, createWireSpotLightGeometry } from './gizmo/debug-draw';
