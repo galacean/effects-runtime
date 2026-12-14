@@ -1,0 +1,48 @@
+plugin-packages/lightmap-baker/src/bake.wgsl
+  s_0bef79c8eba788::t_3090e28c435653 11,52,234,236-241,270
+plugin-packages/lightmap-baker/README.md
+  s_0bef79c8eba788::t_3090e28c435653 29-31
+plugin-packages/lightmap-baker/src/compute.ts
+  s_0bef79c8eba788::t_3090e28c435653 112,156,165-166
+web-packages/dev-tools/src/features/inspector/customizations/light-details-customization.ts
+  s_0bef79c8eba788::t_3090e28c435653 82
+plugin-packages/lightmap-baker/src/scene.ts
+  s_0bef79c8eba788::t_3090e28c435653 15,21-30,69-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "bbcc06e60a86a3f7463f31c51f34325d17675406",
+  "prompts": {},
+  "sessions": {
+    "s_0bef79c8eba788": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2730b-60c4-7a51-91b4-5d9a0b59c0df",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_081b63e09c55d8": 28,
+    "t_09d59e8b93e727": 28,
+    "t_3090e28c435653": 31,
+    "t_4bfde615b4b4bc": 28,
+    "t_551256f1e79668": 28,
+    "t_55a08c273c9c11": 28,
+    "t_7339288c958ba1": 28,
+    "t_7beb73285b08e5": 28,
+    "t_7c8e905fa6639d": 28,
+    "t_83ae44668d2b49": 28,
+    "t_9ead50402d10fc": 28,
+    "t_a34c9ff359aefc": 28,
+    "t_d5d68da78f8cca": 28,
+    "t_eb6238f42b0cca": 31,
+    "t_ee1c4944dd1c98": 28,
+    "t_efc606782651c9": 28,
+    "t_f3f48827c39722": 28,
+    "t_f97d7d6cc6070c": 28,
+    "t_fb343c0750cae8": 28
+  }
+}
