@@ -1,0 +1,25 @@
+plugin-packages/lightmap-baker/src/directional-filter.wgsl
+  s_e9b98ae96fdbae::t_955f31c51c901a 4-6,14,18-28,40,50-52,58,63-64,68-75,80,83-89,91-94
+plugin-packages/lightmap-baker/src/directional-denoise.wgsl
+  s_e9b98ae96fdbae::t_ca3e6c816bdf7b 46,61,74,78,90,93-94,97,99,102,105
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "1cffeb193287c264dc300e7bfad0704179e8cd20",
+  "prompts": {},
+  "sessions": {
+    "s_e9b98ae96fdbae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27482-b9ca-7c10-9ac4-6129cd3141ab",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_955f31c51c901a": 11,
+    "t_ca3e6c816bdf7b": 11
+  }
+}
