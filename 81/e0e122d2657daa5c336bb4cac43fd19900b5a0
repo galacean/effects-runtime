@@ -1,13 +1,15 @@
-packages/effects-core/src/effects-object.ts
-  s_12200c52b738f0::t_e4689739215bca 70
-packages/effects-core/src/scene.ts
-  s_12200c52b738f0::t_a3dcffe448c318 18-21
+packages/effects-core/src/material/material.ts
+  s_a9ab6d6b76876f::t_1d697cdd9957da 150,152,320,322,345,347,463,465,595,597,702,704,840,842
+packages/effects-core/src/plugin-system.ts
+  s_12200c52b738f0::t_6e54004d8f8024 13-14
+packages/effects-core/src/render/geometry.ts
+  s_f258fe2bf4b20a::t_2d60bdd6aca463 80,82,99,110,129,134,141,163,284,347,407
 packages/effects-core/src/texture/texture.ts
-  s_82bbea610da12c::t_66c67404a1ab08 97
+  s_82bbea610da12c::t_ed49b2f217f92c 97
 plugin-packages/model/src/runtime/skybox.ts
-  s_1522690e9f2fde::t_bd39f096658b5b 102
+  s_1522690e9f2fde::t_c38bd5f6700964 102
 plugin-packages/model/src/utility/plugin-helper.ts
-  s_82bbea610da12c::t_e33364846d43ba 368,600-602,744-745
+  s_36c85054d2f9dd::t_89a71ba8f92af7 368,600-602,744-745
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -19,7 +21,7 @@ plugin-packages/model/src/utility/plugin-helper.ts
       "agent_id": {
         "tool": "codex",
         "id": "01a26479-1810-7683-8cf0-12949b1c445e",
-        "model": "gpt-6.2-astra"
+        "model": "gpt-6.3-astra"
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     },
@@ -31,11 +33,35 @@ plugin-packages/model/src/utility/plugin-helper.ts
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     },
+    "s_36c85054d2f9dd": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27415-2e04-7b61-947e-409a14072c16",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
     "s_82bbea610da12c": {
       "agent_id": {
         "tool": "codex",
         "id": "01a2632a-4ff2-72e3-a7ea-5121f5e7e6ac",
         "model": "gpt-6.2-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_a9ab6d6b76876f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a263c9-5737-7083-90b9-1f6fa43f6429",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_f258fe2bf4b20a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a273e4-286e-75a1-8038-d4e51dfe0a5c",
+        "model": "gpt-6.3-astra"
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     }
