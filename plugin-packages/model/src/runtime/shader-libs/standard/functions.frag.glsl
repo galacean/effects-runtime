@@ -1,15 +1,13 @@
 // textures.glsl needs to be included
 
-const float M_PI = 3.141592653589793;
 const float c_MinReflectance = 0.04;
 
 varying vec3 v_Position;
 
 #ifdef HAS_NORMALS
-#ifdef HAS_TANGENTS
-varying mat3 v_TBN;
-#else
 varying vec3 v_Normal;
+#if defined(HAS_TANGENTS) && defined(HAS_NORMAL_MAP)
+varying vec4 v_Tangent;
 #endif
 #endif
 
@@ -19,18 +17,6 @@ varying vec3 v_Color;
 #ifdef HAS_VERTEX_COLOR_VEC4
 varying vec4 v_Color;
 #endif
-
-struct AngularInfo
-{
-    float NdotL;                  // cos angle between normal and light direction
-    float NdotV;                  // cos angle between normal and view direction
-    float NdotH;                  // cos angle between normal and half vector
-    float LdotH;                  // cos angle between light direction and half vector
-
-    float VdotH;                  // cos angle between view direction and half vector
-
-    vec3 padding;
-};
 
 vec4 getVertexColor()
 {
@@ -50,35 +36,31 @@ vec4 getVertexColor()
 // or from the interpolated mesh normal and tangent attributes.
 vec3 getNormal()
 {
-    vec2 UV = getNormalUV();
+#ifdef HAS_NORMALS
+    vec3 n = v_Normal;
+#else
+    vec3 n = normalize(cross(_dFdx(v_Position), _dFdy(v_Position)));
+#endif
 
-    // Retrieve the tangent space matrix
-#ifndef HAS_TANGENTS
+#ifdef HAS_NORMAL_MAP
+    vec2 UV = getNormalUV();
+#if defined(HAS_TANGENTS) && defined(HAS_NORMALS)
+    vec3 t = v_Tangent.xyz;
+    vec3 b = v_Tangent.w * cross(n, t);
+#else
     vec3 pos_dx = _dFdx(v_Position);
     vec3 pos_dy = _dFdy(v_Position);
     vec3 tex_dx = _dFdx(vec3(UV, 0.0));
     vec3 tex_dy = _dFdy(vec3(UV, 0.0));
     vec3 t = (tex_dy.t * pos_dx - tex_dx.t * pos_dy) / (tex_dx.s * tex_dy.t - tex_dy.s * tex_dx.t);
 
-#ifdef HAS_NORMALS
-    vec3 ng = normalize(v_Normal);
-#else
-    vec3 ng = cross(pos_dx, pos_dy);
+    n = normalize(n);
+    t = normalize(t - n * dot(n, t));
+    vec3 b = cross(n, t);
 #endif
-
-    t = normalize(t - ng * dot(ng, t));
-    vec3 b = normalize(cross(ng, t));
-    mat3 tbn = mat3(t, b, ng);
-#else // HAS_TANGENTS
-    mat3 tbn = v_TBN;
-#endif
-
-#ifdef HAS_NORMAL_MAP
-    vec3 n = texture2D(_NormalSampler, UV).rgb;
-    n = normalize(tbn * ((2.0 * n - 1.0) * vec3(_NormalScale, _NormalScale, 1.0)));
-#else
-    // The tbn matrix is linearly interpolated, so we need to re-normalize
-    vec3 n = normalize(tbn[2].xyz);
+    vec3 normalTS = texture2D(_NormalSampler, UV).rgb * 2.0 - 1.0;
+    normalTS.xy *= _NormalScale;
+    n = mat3(t, b, n) * normalTS;
 #endif
 
 #ifdef DOUBLE_SIDED
@@ -86,7 +68,7 @@ vec3 getNormal()
     n = n * faceDirection;
 #endif
 
-    return n;
+    return normalize(n);
 }
 
 float getPerceivedBrightness(vec3 vector)
@@ -110,30 +92,6 @@ float solveMetallic(vec3 diffuse, vec3 specular, float oneMinusSpecularStrength)
     float D = b * b - 4.0 * a * c;
 
     return clamp((-b + sqrt(D)) / (2.0 * a), 0.0, 1.0);
-}
-
-AngularInfo getAngularInfo(vec3 pointToLight, vec3 normal, vec3 view)
-{
-    // Standard one-letter names
-    vec3 n = normalize(normal);           // Outward direction of surface point
-    vec3 v = normalize(view);             // Direction from surface point to view
-    vec3 l = normalize(pointToLight);     // Direction from surface point to light
-    vec3 h = normalize(l + v);            // Direction of the vector between l and v
-
-    float NdotL = clamp(dot(n, l), 0.0, 1.0);
-    float NdotV = clamp(dot(n, v), 0.0, 1.0);
-    float NdotH = clamp(dot(n, h), 0.0, 1.0);
-    float LdotH = clamp(dot(l, h), 0.0, 1.0);
-    float VdotH = clamp(dot(v, h), 0.0, 1.0);
-
-    return AngularInfo(
-        NdotL,
-        NdotV,
-        NdotH,
-        LdotH,
-        VdotH,
-        vec3(0, 0, 0)
-    );
 }
 
 float getAARoughnessFactor(vec3 normal) 

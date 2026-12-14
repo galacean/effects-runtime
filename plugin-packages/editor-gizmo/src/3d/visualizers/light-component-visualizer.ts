@@ -24,10 +24,12 @@ export class LightComponentVisualizer implements ComponentVisualizer<LightCompon
   }
 
   drawVisualization (component: LightComponent, renderer: Renderer): void {
-    const { range, lightType } = component;
+    const { lightType } = component;
 
-    // A non-positive range has no finite attenuation boundary.
-    if (range <= 0) { return; }
+    if (component.range < 0) {
+      return;
+    }
+    const range = Math.max(0.01, component.range);
     const { translation, rotation } = component.transform.getWorldMatrix().getTransform();
 
     this.matrix.compose(translation, rotation, math.Vector3.ONE);
@@ -37,8 +39,8 @@ export class LightComponentVisualizer implements ComponentVisualizer<LightCompon
 
       this.draw(renderer, getWirePointLightData(range, segments), component.enabled ? radiusColor : disabledColor);
     } else if (lightType === spec.LightType.spot) {
-      const outerAngle = component.outerConeAngle;
-      const innerAngle = component.innerConeAngle;
+      const outerAngle = component.outerHalfAngle;
+      const innerAngle = component.innerHalfAngle;
 
       this.draw(renderer, getWireSpotLightData(range, outerAngle * 360 / Math.PI), component.enabled ? radiusColor : disabledColor);
       if (innerAngle > 0) {

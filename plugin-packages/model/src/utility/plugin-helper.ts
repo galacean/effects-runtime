@@ -501,7 +501,7 @@ export class PluginHelper {
         intensity: light.intensity ?? 1.0,
         //
         lightType: 'point',
-        range: light.range ?? 0,
+        range: light.range ?? -1,
       };
     } else if (light.type === 'spot') {
       return {
@@ -509,7 +509,7 @@ export class PluginHelper {
         intensity: light.intensity ?? 1.0,
         //
         lightType: 'spot',
-        range: light.range ?? 0,
+        range: light.range ?? -1,
         innerConeAngle: light.innerConeAngle ?? 0,
         outerConeAngle: light.outerConeAngle ?? Math.PI / 4.0,
       };

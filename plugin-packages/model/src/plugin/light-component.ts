@@ -4,8 +4,9 @@ import type { LightComponentData } from '../index';
 import { getSceneManager } from './model-plugin';
 
 const forward = new math.Vector3(0, 0, -1);
+const minOuterHalfAngle = math.degToRad(2.6 / 2);
 
-/** A scene light. Color is linear and cone angles are in radians. */
+/** A scene light. Color is linear and cone angles are half angles in radians. */
 @effectsClass(spec.DataType.LightComponent)
 export class LightComponent extends Component {
   lightType = spec.LightType.ambient;
@@ -35,8 +36,16 @@ export class LightComponent extends Component {
 
     this.range = spot || this.lightType === spec.LightType.point ? data.range ?? -1 : 0;
     this.innerConeAngle = spot ? data.innerConeAngle ?? 0 : 0;
-    this.outerConeAngle = spot ? data.outerConeAngle ?? Math.PI : 0;
+    this.outerConeAngle = spot ? data.outerConeAngle ?? Math.PI / 4 : 0;
     this.updateVisualization();
+  }
+
+  get outerHalfAngle (): number {
+    return Math.max(this.outerConeAngle, minOuterHalfAngle);
+  }
+
+  get innerHalfAngle (): number {
+    return this.outerConeAngle < minOuterHalfAngle ? Math.min(this.innerConeAngle, minOuterHalfAngle) : this.innerConeAngle;
   }
 
   override onAwake (): void {

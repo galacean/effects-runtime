@@ -7,6 +7,16 @@ import type { PropertyGroup } from '../../../ui/property-editor/property-sheet';
 const lightTypes = [spec.LightType.directional, spec.LightType.point, spec.LightType.spot, spec.LightType.ambient];
 const typeNames = ['Directional', 'Point', 'Spot', 'Ambient'];
 
+interface LightProperties {
+  lightType?: spec.LightType,
+  color?: spec.ColorData,
+  intensity?: number,
+  range?: number,
+  innerConeAngle?: number,
+  outerConeAngle?: number,
+  followCamera?: boolean,
+}
+
 @detailsCustomization(LightComponent)
 export class LightDetailsCustomization implements DetailsCustomization {
   target: LightComponent;
@@ -18,7 +28,7 @@ export class LightDetailsCustomization implements DetailsCustomization {
   build (group: PropertyGroup): void {
     const component = this.target;
 
-    const edit = (properties: Partial<spec.ModelLightComponentData>): void => {
+    const edit = (properties: LightProperties): void => {
       const { lightType, color, intensity, followCamera } = component;
       const data: spec.ModelLightComponentData = {
         ...component.definition, lightType, color: { ...color }, intensity, followCamera,
@@ -39,26 +49,31 @@ export class LightDetailsCustomization implements DetailsCustomization {
     group.choice('Type', { read: () => lightTypes.indexOf(component.lightType), write: index => {
       const lightType = lightTypes[index];
 
-      edit(lightType === spec.LightType.spot && component.definition.outerConeAngle === undefined ? { lightType, outerConeAngle: Math.PI / 4 } : { lightType });
+      const properties: LightProperties = { lightType };
+
+      if (!hasRange() && (lightType === spec.LightType.point || lightType === spec.LightType.spot)) {
+        properties.range = component.definition.range ?? 10;
+      }
+      edit(properties);
       group.sheet.invalidateRows();
     } }, typeNames);
     group.color('Color', { read: () => component.color.clone(), write: ({ r, g, b, a }) => edit({ color: { r, g, b, a } }) });
     group.slider('Intensity', { read: () => component.intensity, write: intensity => edit({ intensity }) }, { min: 0, max: 10, allowGreater: true });
-    group.number('Range', { read: () => Math.max(0, component.range), write: range => edit({ range }) },
-      { min: 0 }, { visible: hasRange, tooltip: 'Zero gives the light unlimited range.' });
+    group.number('Range', { read: () => component.range, write: range => edit({ range }) },
+      { min: -1 }, { visible: hasRange, tooltip: 'Negative values disable the range cutoff. The minimum finite range is 0.01.' });
 
-    const degrees = { min: 0, max: Math.max(90, math.radToDeg(component.definition.outerConeAngle ?? component.outerConeAngle)), step: .1, precision: 1, suffix: '°' };
+    const degrees = { min: 0, max: 179, step: .1, precision: 1, suffix: '°' };
 
-    group.slider('Inner Cone Angle', { read: () => math.radToDeg(component.innerConeAngle), write: value => {
-      const innerConeAngle = math.degToRad(value);
+    group.slider('Inner Cone Angle', { read: () => math.radToDeg(component.innerHalfAngle) * 2, write: value => {
+      const innerConeAngle = math.degToRad(value / 2);
 
-      edit(innerConeAngle > component.outerConeAngle ? { innerConeAngle, outerConeAngle: innerConeAngle } : { innerConeAngle });
+      edit(innerConeAngle > component.outerHalfAngle ? { innerConeAngle, outerConeAngle: innerConeAngle } : { innerConeAngle });
     } }, degrees, { visible: spot });
-    group.slider('Outer Cone Angle', { read: () => math.radToDeg(component.outerConeAngle), write: value => {
-      const outerConeAngle = math.degToRad(value);
+    group.slider('Outer Cone Angle', { read: () => math.radToDeg(component.outerHalfAngle) * 2, write: value => {
+      const outerConeAngle = math.degToRad(value / 2);
 
-      edit(outerConeAngle < component.innerConeAngle ? { outerConeAngle, innerConeAngle: outerConeAngle } : { outerConeAngle });
-    } }, degrees, { visible: spot });
+      edit(outerConeAngle < component.innerHalfAngle ? { outerConeAngle, innerConeAngle: outerConeAngle } : { outerConeAngle });
+    } }, { ...degrees, min: 2.6 }, { visible: spot });
     group.boolean('Follow Camera', { read: () => component.followCamera, write: followCamera => edit({ followCamera }) },
       { visible: () => component.lightType !== spec.LightType.ambient });
   }

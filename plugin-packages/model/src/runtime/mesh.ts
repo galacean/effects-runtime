@@ -1,6 +1,7 @@
 import type { Engine, math, Geometry, SphericalPolynomial } from '@galacean/effects';
 import { spec, Material, GLSLVersion, VertexElementType } from '@galacean/effects';
-import { PLightType, PMaterialType, PGlobalState } from './common';
+import { PMaterialType, PGlobalState } from './common';
+import { selectAdditionalLights } from './lighting';
 import type { PMaterial } from './material';
 import { PMaterialPBR, PMaterialUnlit, createPluginMaterial } from './material';
 import { Matrix4, Vector3, Box3, Vector2 } from './math';
@@ -188,7 +189,7 @@ export class PSubMesh {
     }
 
     if (this.material.materialType !== PMaterialType.unlit) {
-      if (lightCount > 0 && this.geometry.hasNormals()) {
+      if (this.geometry.hasNormals()) {
         macroList.push({ name: 'USE_PUNCTUAL' });
         macroList.push({ name: 'LIGHT_COUNT', value: lightCount });
       }
@@ -374,41 +375,24 @@ export class PSubMesh {
     material.setVector3('_Camera', sceneStates.cameraPosition);
     //
     if (!this.isUnlitMaterial()) {
-      const { maxLightCount, lightList, inverseViewMatrix } = sceneStates;
+      const { maxLightCount, lighting } = sceneStates;
+      const { mainDirection, mainColor, ambientColor, additionalLights } = lighting;
+      const lights = maxLightCount > 0 && additionalLights.length > maxLightCount
+        ? selectAdditionalLights(additionalLights, this.getWorldBoundingBox(), maxLightCount)
+        : additionalLights;
+      const count = Math.min(lights.length, maxLightCount);
 
-      for (let i = 0; i < maxLightCount; i++) {
-        if (i < lightList.length) {
-          const light = lightList[i];
-          const intensity = light.getVisible() ? light.intensity : 0;
+      material.setVector3('_MainLightDirection', mainDirection);
+      material.setVector3('_MainLightColor', mainColor);
+      material.setVector3('_AmbientColor', ambientColor);
+      material.setInt('_AdditionalLightsCount', count);
+      for (let i = 0; i < count; i++) {
+        const light = lights[i];
 
-          if (light.followCamera) {
-            const newDirection = inverseViewMatrix.transformNormal(light.getWorldDirection(), new Vector3());
-            const newPosition = inverseViewMatrix.transformPoint(light.getWorldPosition(), new Vector3());
-
-            material.setVector3(`_Lights[${i}].direction`, newDirection);
-            material.setVector3(`_Lights[${i}].position`, newPosition);
-          } else {
-            material.setVector3(`_Lights[${i}].direction`, light.getWorldDirection());
-            material.setVector3(`_Lights[${i}].position`, light.getWorldPosition());
-          }
-          material.setFloat(`_Lights[${i}].range`, light.range);
-          material.setVector3(`_Lights[${i}].color`, new Vector3(light.color.r, light.color.g, light.color.b));
-          material.setFloat(`_Lights[${i}].intensity`, intensity);
-          material.setFloat(`_Lights[${i}].innerConeCos`, Math.cos(light.innerConeAngle));
-          material.setFloat(`_Lights[${i}].outerConeCos`, Math.cos(light.outerConeAngle));
-          material.setInt(`_Lights[${i}].type`, PLightType[light.lightType]);
-          material.setVector2(`_Lights[${i}].padding`, Vector2.ZERO);
-        } else {
-          material.setVector3(`_Lights[${i}].direction`, Vector3.ZERO);
-          material.setFloat(`_Lights[${i}].range`, 0);
-          material.setVector3(`_Lights[${i}].color`, Vector3.ZERO);
-          material.setFloat(`_Lights[${i}].intensity`, 0);
-          material.setVector3(`_Lights[${i}].position`, Vector3.ZERO);
-          material.setFloat(`_Lights[${i}].innerConeCos`, 0);
-          material.setFloat(`_Lights[${i}].outerConeCos`, 0);
-          material.setInt(`_Lights[${i}].type`, 99999);
-          material.setVector2(`_Lights[${i}].padding`, Vector2.ZERO);
-        }
+        material.setVector3(`_Lights[${i}].position`, light.position);
+        material.setVector3(`_Lights[${i}].color`, light.color);
+        material.setVector4(`_Lights[${i}].attenuation`, light.attenuation);
+        material.setVector3(`_Lights[${i}].spotDirection`, light.spotDirection);
       }
 
       const skybox = sceneStates.skybox;
@@ -417,20 +401,15 @@ export class PSubMesh {
         const environment = skybox.environmentTexture!;
         const metadata = environment.environment!;
         const polynomial = metadata.sphericalPolynomial;
-        const brdfLUT = sceneStates.brdfLUT!;
 
         material.enableMacro('USE_IBL', true);
         material.enableMacro('USE_TEX_LOD', !environment.lodTextureMid);
         material.enableMacro('ENVIRONMENT_LOD_FALLBACK', !!environment.lodTextureMid);
         material.enableMacro('REFLECTION_RGBD', environment.isRGBD);
-        material.enableMacro('BRDF_RGBD', brdfLUT.isRGBD);
-        material.setVector3('_EnvironmentLod', new Vector3(environment.width, metadata.lodGenerationScale, metadata.lodGenerationOffset));
         material.setVector2('_IblIntensity', new Vector2(skybox.intensity, skybox.reflectionsIntensity));
-        material.setTexture('_brdfLUT', brdfLUT);
         for (const key of Object.keys(polynomial) as (keyof SphericalPolynomial)[]) {
           material.setVector3(`_SphericalPolynomial.${key}`, Vector3.fromArray(polynomial[key]));
         }
-        material.setInt('_MipCount', Math.floor(Math.log2(environment.width)));
         if (environment.lodTextureMid) {
           material.setTexture('_SpecularEnvSampler', environment.lodTextureMid);
           material.setTexture('_SpecularEnvHigh', environment.lodTextureHigh!);
@@ -532,7 +511,7 @@ export class PSubMesh {
     } else {
       const matrix = this.parent.transform.getWorldMatrix();
 
-      if (this.boundingBox.isEmpty()) {
+      if (this.skin || this.boundingBox.isEmpty()) {
         this.computeBoundingBox(matrix.clone().invert());
       }
 
