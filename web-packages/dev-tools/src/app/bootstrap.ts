@@ -22,7 +22,10 @@ async function initialize (): Promise<void> {
   registerPropertyEditors(); editorApp.initialize(editorSurface.engine, editorSurface.root);
   EditorRuntimeSession.player.engine.on('contextlost', () => { texturePreviewCache.clear(); clearControlIcons(); });
   EditorRuntimeSession.player.engine.on('contextrestored', () => { void loadControlIcons(editorSurface.engine).catch(console.error); });
-  window.addEventListener('pagehide', () => editorApp.shutdown(), { once: true });
+  window.addEventListener('pagehide', () => {
+    editorApp.shutdown();
+    EditorRuntimeSession.disposePreviewEngine();
+  }, { once: true });
   window.requestAnimationFrame(frame);
 }
 function frame (time: number): void {

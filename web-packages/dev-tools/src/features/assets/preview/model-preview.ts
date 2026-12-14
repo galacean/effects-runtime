@@ -1,12 +1,13 @@
-import type { Engine, Scene, VFXItem } from '@galacean/effects';
-import { AssetManager, Camera, SceneLoader, math, spec } from '@galacean/effects';
-import { AnimationComponent, MeshComponent, PSceneManager } from '@galacean/effects-plugin-model';
+import type { Composition, GPUFramebuffer, Scene, VFXItem } from '@galacean/effects';
+import { AssetManager, Material, math, spec } from '@galacean/effects';
+import { AnimationComponent, LightComponent } from '@galacean/effects-plugin-model';
 import { EditorRuntimeSession } from '../../../platform/effects-runtime/editor-runtime-session';
 import { assetLibrary } from '../asset-library';
 import type { AssetEntry, AssetModel } from '../model/asset-types';
 import { AssetPreviewRenderer } from './asset-preview-renderer';
 import type { MaterialPreviewRequest } from './material-preview';
 import { defaultMaterialPreview, frameMaterialPreview, type MaterialPreviewSettings } from './material-preview-settings';
+import { PreviewScene } from './preview-scene';
 import { texturePreviewCache } from './texture-preview-cache';
 
 export interface ModelPlayback {
@@ -14,157 +15,173 @@ export interface ModelPlayback {
   time: number,
 }
 
-export class ModelPreviewRenderer extends AssetPreviewRenderer {
-  model?: AssetModel;
-  statistics = '';
-  private scene?: Scene;
+/** One live hierarchy per editor or thumbnail collection. Cached images keep their own targets. */
+export class ModelPreviews {
+  private preview?: PreviewScene;
   private root?: VFXItem;
-  private meshes: MeshComponent[] = [];
   private player?: AnimationComponent;
-  private readonly manager: PSceneManager;
-  private loadedError?: string;
+  private clip = 0;
+  private lit = true;
+  private readonly materials: Material[] = [];
 
-  constructor (engine: Engine, width: number, height: number, entry: AssetEntry, protected readonly view: MaterialPreviewSettings,
-    private readonly playback?: ModelPlayback) {
-    super(engine, width, height);
-    this.manager = new PSceneManager(engine);
-    this.manager.maxLightCount = 0;
-    void this.load(entry);
+  get (entry: AssetEntry, request: MaterialPreviewRequest, playback?: ModelPlayback): ModelPreviewRenderer {
+    const width = request.width ?? 128;
+    const height = request.height ?? 128;
+    const key = entry.id + ':' + entry.updatedAt;
+    const version = JSON.stringify([request.view, width, height, playback?.clip, request.realtime ? undefined : playback?.time]);
+    const preview = texturePreviewCache.render(this, key, version, () => {
+      const view = request.view ?? defaultMaterialPreview();
+
+      frameMaterialPreview(view);
+
+      return new ModelPreviewRenderer(this, width, height, entry, view, playback);
+    }, request) as ModelPreviewRenderer;
+
+    preview.resize(width, height);
+
+    return preview;
   }
 
-  private async load (entry: AssetEntry): Promise<void> {
-    try {
-      const model = await assetLibrary.model(entry);
-      const scene = await AssetManager.loadScene(model.scene, { env: 'editor' });
+  private mount (composition: Composition, scene: Scene, bounds: AssetModel['bounds']): void {
+    this.unmount();
+    const root = scene.instantiate(composition);
+    const box = new math.Box3(math.Vector3.fromArray(bounds.min), math.Vector3.fromArray(bounds.max));
+    const { center, radius } = box.getBoundingSphere(new math.Sphere());
+    const scale = 1 / radius;
 
-      if (this.disposed) {
-        return;
-      }
-      this.model = model;
-      this.scene = scene;
-    } catch (error) {
-      this.loadedError = error instanceof Error ? error.message : String(error);
-    }
-    texturePreviewCache.invalidate(this);
-  }
-
-  private build (model: AssetModel, scene: Scene): void {
-    const root = this.root = SceneLoader.instantiateItem(scene.jsonScene.items[0], this.engine, undefined, scene);
-    const box = new math.Box3(math.Vector3.fromArray(model.bounds.min), math.Vector3.fromArray(model.bounds.max));
-    const center = box.getCenter(new math.Vector3());
-    const scale = 1 / box.getBoundingSphere(new math.Sphere()).radius;
-
+    this.root = root;
     root.transform.setPosition(-center.x * scale, -center.y * scale, -center.z * scale);
-    root.transform.setScale(...root.transform.scale.clone().multiply(scale).toArray());
-    // Keep preview objects out of the document serializer and runtime asset picker.
-    for (const asset of root.sceneAssets ?? []) {
-      asset.unregisterObject();
-    }
-    for (const item of [root, ...root.getDescendants()]) {
-      item.unregisterObject();
+    root.transform.setScale(scale, scale, scale);
+    for (const item of root.getDescendants()) {
       for (const component of item.components) {
-        if (component instanceof MeshComponent) {
-          component.initialize();
-          component.bindScene(this.manager);
-          this.meshes.push(component);
+        if (component instanceof LightComponent) {
+          // Asset previews use the same studio lights regardless of the imported light rig.
+          component.enabled = false;
         } else if (component instanceof AnimationComponent) {
           this.player = component;
-          for (const clip of component.clips) {
-            clip.unregisterObject();
-          }
+          // Sample the requested pose before child renderers cache their world matrices.
+          component.animation = -1;
+          this.clip = 0;
         }
-        component.unregisterObject();
       }
     }
-    let vertices = 0, triangles = 0;
-
-    for (const geometry of model.scene.geometries) {
-      vertices += geometry.vertexData.vertexCount;
-      for (const part of geometry.subMeshes) {
-        triangles += Math.floor((part.indexCount ?? part.vertexCount) / 3);
+    this.lit = true;
+    for (const asset of root.sceneAssets ?? []) {
+      if (asset instanceof Material && asset.shader.shaderData.id === spec.BuiltinObjectGUID.PBRShader && !asset.isMacroEnabled('MATERIAL_UNLIT')) {
+        this.materials.push(asset);
       }
     }
-    this.statistics = triangles.toLocaleString() + (triangles === 1 ? ' triangle' : ' triangles') + '  |  ' + vertices.toLocaleString() + ' vertices';
-    this.manager.tick(0, new Camera('Model Preview'));
-    const { lighting } = this.manager.sceneStates;
-
-    // Without a main light, mainColor references the shared Vector3.ZERO.
-    lighting.mainColor = new math.Vector3(1.5, 1.5, 1.5);
-    lighting.ambientColor.set(.25, .25, .25);
+    root.setParent(composition.sceneRoot);
   }
 
-  get duration (): number {
-    return this.player?.clips[this.playback?.clip ?? 0]?.duration ?? 0;
-  }
-
-  private sample (player: AnimationComponent, time: number): void {
-    const clip = this.playback?.clip ?? 0;
-
-    if (player.animation !== clip) {
-      // A new clip may not animate every node the previous clip touched.
-      for (const item of player.item.getDescendants()) {
-        item.transform.fromData(item.definition.transform);
+  draw (scene: Scene, bounds: AssetModel['bounds'], target: GPUFramebuffer, view: MaterialPreviewSettings, clip: number, time: number): void {
+    this.preview ??= new PreviewScene(EditorRuntimeSession.previewEngine);
+    this.preview.render(target, view, composition => {
+      if (this.root?.sourceScene !== scene) {
+        this.mount(composition, scene, bounds);
       }
-      player.animation = clip;
-    }
-    player.elapsedTime = this.playback?.time ?? time;
-    player.onUpdate(0);
-  }
+      const player = this.player;
 
-  protected override draw (time: number, position: math.Vector3, light: math.Vector3): void {
-    if (!this.scene || !this.model) {
-      this.error = this.loadedError;
-
-      return;
-    }
-    if (!this.root) {
-      this.build(this.model, this.scene);
-    }
-    const states = this.manager.sceneStates;
-
-    states.cameraPosition = position;
-    states.lighting.mainDirection = light;
-    if (this.player) {
-      this.sample(this.player, time);
-    }
-    for (const mesh of this.meshes) {
-      mesh.onUpdate();
-      mesh.onLateUpdate();
-      for (const material of mesh.materials) {
-        if (material.shader.shaderData.id === spec.BuiltinObjectGUID.PBRShader) {
-          if (this.view.lit) {
+      if (player?.isActiveAndEnabled) {
+        if (this.clip !== clip) {
+          // A new clip may not animate every node the previous clip touched.
+          for (const item of player.item.getDescendants()) {
+            item.transform.fromData(item.definition.transform);
+          }
+          this.clip = clip;
+        }
+        player.clips[clip].sampleAnimation(player.item, time);
+      }
+      if (this.lit !== view.lit) {
+        this.lit = view.lit;
+        for (const material of this.materials) {
+          if (this.lit) {
             material.disableMacro('MATERIAL_UNLIT');
           } else {
             material.enableMacro('MATERIAL_UNLIT');
           }
         }
       }
-      mesh.render(this.renderer);
-    }
+    });
   }
 
-  protected override release (): void {
+  unmount (scene?: Scene): void {
+    if (scene && this.root?.sourceScene !== scene) {
+      return;
+    }
     this.root?.dispose();
-    this.manager.dispose();
-    this.scene?.dispose();
+    this.root = undefined;
+    this.player = undefined;
+    this.materials.length = 0;
+  }
+
+  clear (): void {
+    texturePreviewCache.clear(this);
+    this.preview?.dispose();
+    this.preview = undefined;
   }
 }
 
-export function modelPreview (owner: object, entry: AssetEntry, request: MaterialPreviewRequest, playback?: ModelPlayback): ModelPreviewRenderer {
-  const engine = EditorRuntimeSession.player.engine;
-  const width = request.width ?? 128;
-  const height = request.height ?? 128;
-  const key = entry.id + ':' + entry.updatedAt;
-  const version = JSON.stringify([request.view, width, height, playback?.clip, request.realtime ? undefined : playback?.time]);
-  const preview = texturePreviewCache.render(owner, key, version, () => {
-    const view = request.view ?? defaultMaterialPreview();
+export class ModelPreviewRenderer extends AssetPreviewRenderer {
+  model?: AssetModel;
+  statistics = '';
+  private scene?: Scene;
+  private loadedError?: string;
 
-    frameMaterialPreview(view);
+  constructor (private readonly previews: ModelPreviews, width: number, height: number, entry: AssetEntry,
+    private readonly view: MaterialPreviewSettings, private readonly playback?: ModelPlayback) {
+    super(EditorRuntimeSession.previewEngine, width, height);
+    void this.load(entry);
+  }
 
-    return new ModelPreviewRenderer(engine, width, height, entry, view, playback);
-  }, request) as ModelPreviewRenderer;
+  private async load (entry: AssetEntry): Promise<void> {
+    try {
+      const model = await assetLibrary.model(entry);
 
-  preview.resize(width, height);
+      if (this.disposed) {
+        return;
+      }
+      const scene = await AssetManager.loadScene(model.scene, { env: 'editor', autoplay: false });
 
-  return preview;
+      if (this.disposed) {
+        scene.dispose();
+
+        return;
+      }
+      this.model = model;
+      this.scene = scene;
+      let vertices = 0, triangles = 0;
+
+      for (const geometry of model.scene.geometries) {
+        vertices += geometry.vertexData.vertexCount;
+        for (const part of geometry.subMeshes) {
+          triangles += Math.floor((part.indexCount ?? part.vertexCount) / 3);
+        }
+      }
+      this.statistics = triangles.toLocaleString() + (triangles === 1 ? ' triangle' : ' triangles') + '  |  ' + vertices.toLocaleString() + ' vertices';
+    } catch (error) {
+      this.loadedError = error instanceof Error ? error.message : String(error);
+    }
+    texturePreviewCache.invalidate(this);
+  }
+
+  get duration (): number {
+    return this.model?.scene.animations[this.playback?.clip ?? 0]?.duration ?? 0;
+  }
+
+  protected override draw (time: number): void {
+    if (!this.scene || !this.model) {
+      this.error = this.loadedError;
+
+      return;
+    }
+    this.previews.draw(this.scene, this.model.bounds, this.target, this.view, this.playback?.clip ?? 0, this.playback?.time ?? time);
+  }
+
+  protected override release (): void {
+    if (this.scene) {
+      this.previews.unmount(this.scene);
+      this.scene.dispose();
+    }
+  }
 }

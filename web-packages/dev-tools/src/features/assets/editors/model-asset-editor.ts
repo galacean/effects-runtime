@@ -9,8 +9,7 @@ import { SceneViewportPanel } from '../../scene/viewport/scene-viewport-panel';
 import { assetLibrary } from '../asset-library';
 import type { AssetEntry, AssetModel } from '../model/asset-types';
 import { MaterialPreviewViewport } from '../preview/material-preview-widget';
-import { modelPreview, type ModelPlayback, type ModelPreviewRenderer } from '../preview/model-preview';
-import { texturePreviewCache } from '../preview/texture-preview-cache';
+import { ModelPreviews, type ModelPlayback, type ModelPreviewRenderer } from '../preview/model-preview';
 import { reimportContentAsset, revealContentAsset } from './asset-editor-registry';
 import { AssetEditorLayout } from './asset-editor-layout';
 
@@ -20,6 +19,7 @@ export class ModelAssetEditor extends EditorWindow {
   private viewport!: MaterialPreviewViewport;
   private addButton!: EditorIconButton;
   private preview?: ModelPreviewRenderer;
+  private readonly previews = new ModelPreviews();
   private displayed?: AssetModel;
   private readonly playback: ModelPlayback = { clip: 0, time: 0 };
 
@@ -57,7 +57,7 @@ export class ModelAssetEditor extends EditorWindow {
 
       if (entry && !entry.deletedAt) {
         request.realtime = request.realtime && !!this.preview?.duration;
-        this.preview = modelPreview(this, entry, request, this.playback);
+        this.preview = this.previews.get(entry, request, this.playback);
 
         return this.preview;
       }
@@ -142,7 +142,7 @@ export class ModelAssetEditor extends EditorWindow {
   }
 
   override dispose (): void {
-    texturePreviewCache.clear(this);
+    this.previews.clear();
     super.dispose();
   }
 }
