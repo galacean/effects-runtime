@@ -1,21 +1,21 @@
 packages/effects-core/src/effects-object-server.ts
-  s_12200c52b738f0::t_3b819d27ddf4ec 24,100-101,103,108,113,126-130,141
+  s_12200c52b738f0::t_fa0f4eed95aa6a 24,100-101,103,108,113,126-130,141
 packages/effects-core/src/texture/texture.ts
-  s_82bbea610da12c::t_5bde36f3d31e6a 7,31,35,181,186,225
+  s_82bbea610da12c::t_a2a71bfc7df5bf 7,31,35,181,186,225
 packages/effects-webgl/src/gpu-texture-webgl.ts
-  s_6d98e41e5061ff::t_e0b85ee50f3961 401-402
+  s_6d98e41e5061ff::t_44d85be3e39a3f 401-402
 plugin-packages/model/test/src/plugin-unit.spec.ts
-  s_36c85054d2f9dd::t_1fbbfe1ae934eb 2,774-776,1122-1124
+  s_36c85054d2f9dd::t_0b2683f557b7cb 2,774-776,1122-1124
 web-packages/dev-tools/src/features/assets/editors/runtime-asset-editor.ts
-  s_51c439f7af958a::t_1822d24498a4a6 109
+  s_51c439f7af958a::t_7b6152a5c209fc 109
 web-packages/dev-tools/src/features/assets/model/resource-identity.ts
-  s_af6225be994016::t_b171fa1ec979a2 46
+  s_af6225be994016::t_4032d735ad10cc 46
 web-packages/dev-tools/src/features/scene/serialization/scene-serializer.ts
-  s_36c85054d2f9dd::t_da0904af8a971e 124,173,441
+  s_36c85054d2f9dd::t_48b52b46d3f108 124,173,441
 ---
 {
   "schema_version": "authorship/3.0.0",
-  "git_ai_version": "1.7.8",
+  "git_ai_version": "1.7.9",
   "base_commit_sha": "e4767cc7e12c6255817610b0f7638766abd8d25a",
   "prompts": {},
   "sessions": {
