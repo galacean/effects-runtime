@@ -12,16 +12,25 @@ export interface BakeScene {
   receivers: Receiver[],
   lights: number[],
   occluders: Receiver[],
+  ambientColor: math.Vector3,
   sky?: Texture,
   skyIntensity: number,
 }
 
 function addLight (scene: BakeScene, light: LightComponent): void {
-  if (light.lightBakeMode === BakeMode.Disabled || light.followCamera || light.lightType === spec.LightType.ambient) {
+  const { r, g, b } = light.color;
+
+  if (light.lightType === spec.LightType.ambient) {
+    if (light.intensity > 0) {
+      scene.ambientColor.addScaledVector(new math.Vector3(r, g, b), light.intensity);
+    }
+
+    return;
+  }
+  if (light.lightBakeMode === BakeMode.Disabled || light.followCamera) {
     return;
   }
   const position = light.getWorldPosition();
-  const { r, g, b } = light.color;
 
   if (light.isAreaLight) {
     const { x: width, y: height } = light.areaSize;
@@ -32,11 +41,13 @@ function addLight (scene: BakeScene, light: LightComponent): void {
     const { rotation } = light.transform.getWorldMatrix().getTransform();
     const direction = new math.Vector3(0, 0, -1).applyQuaternion(rotation);
     const right = new math.Vector3(1, 0, 0).applyQuaternion(rotation);
+    // Include the Lambertian factor once before integrating the rectangle's solid angle.
+    const intensity = light.intensity / Math.PI;
 
     scene.lights.push(
       position.x, position.y, position.z, width,
       direction.x, direction.y, direction.z, height,
-      light.intensity * r, light.intensity * g, light.intensity * b, light.lightBakeMode,
+      intensity * r, intensity * g, intensity * b, light.lightBakeMode,
       right.x, right.y, right.z, light.range,
     );
 
@@ -55,7 +66,9 @@ function addLight (scene: BakeScene, light: LightComponent): void {
 
 export function collectScene (composition: Composition): BakeScene {
   const root = composition.sceneRoot;
-  const scene: BakeScene = { owner: root, receivers: [], lights: [], occluders: [], skyIntensity: 0 };
+  const scene: BakeScene = {
+    owner: root, receivers: [], lights: [], occluders: [], ambientColor: new math.Vector3(), skyIntensity: 0,
+  };
   let lightmap: LightmapGI | undefined;
 
   function visit (item: VFXItem, nested: boolean): void {

@@ -35,7 +35,7 @@ export interface BakeOptions {
   cacheSize?: number,
   /** Samples for the final cache solve, default 32. */
   cacheSamples?: number,
-  /** Filter the final irradiance using surface guides and variance, default false. */
+  /** Filter the final diffuse lighting using surface guides and variance, default false. */
   denoise?: boolean,
   stitchSeams?: boolean,
   fillGutters?: boolean,

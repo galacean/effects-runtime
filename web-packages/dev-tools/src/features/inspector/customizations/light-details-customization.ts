@@ -79,7 +79,7 @@ export class LightDetailsCustomization implements DetailsCustomization {
       },
     }, ['Dynamic', 'Static', 'Disabled'], {
       visible: () => component.lightType !== spec.LightType.ambient && !component.followCamera && !area(),
-      tooltip: 'Dynamic bakes indirect light. Static also bakes direct light and shadows. Disabled keeps all lighting real-time.',
+      tooltip: 'Dynamic bakes indirect light. Static also bakes direct light and shadows. Disabled keeps this light real-time. Rebuild lighting after changing the mode.',
     });
     group.readOnly('Bake Mode', () => 'Baked').options.visible = area;
     group.readOnly('Shape', () => 'Rectangle').options.visible = area;

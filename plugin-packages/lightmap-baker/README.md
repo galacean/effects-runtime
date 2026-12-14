@@ -26,7 +26,9 @@ const lighting = bake.apply();
 - 按世界空间面积分配图集。展开时按相邻面的法线和材质分组，投影并检查拉伸与重叠，按统一密度打包。每个 UV 岛留 3 像素间距，写入 Float32 前后都会校验。跨岛顶点连同原属性一起拆分，生成 `TEXCOORD1`。
 - 每个接收网格独立展开 UV2。共用同一份原始几何体的多个实例各自取得图集区域，原始顶点缓冲区保持不变。
 - 方向光、点光和聚光灯遵循 `lightBakeMode`。未指定时与运行时一样采用 `Dynamic`，直射留到播放时计算，烘焙只记录间接光。选择 `Static` 会连同带阴影的直射一起烘焙。`Disabled` 和跟随相机的灯光不参与。
-- 自发光三角形按面积、亮度和发光面数采样。天空盒使用内存中可读取的立方体贴图首级，支持 RGBD 与 sRGB。环境光常量不参与烘焙。材质使用基础色、金属度和自发光系数，不读取材质纹理。
+- 切换 Bake Mode 后，实时直射光按新模式计算，已有 Lightmap 保持绑定。需要重新烘焙才能更新贴图中的直射和间接光。
+- Ambient 按线性颜色和强度累加，作为均匀环境光参与遮挡和反弹。使用 Lightmap 的网格从图集中读取这部分光照，其他网格仍实时计算 Ambient。修改 Ambient 后需要重新烘焙。
+- 自发光三角形按面积、亮度和发光面数采样。天空盒使用内存中可读取的立方体贴图首级，支持 RGBD 与 sRGB。材质使用基础色、金属度和自发光系数，不读取材质纹理。
 
 ## 采样与后处理
 
@@ -47,7 +49,9 @@ const lighting = bake.apply();
 
 ## 输出
 
-`bake.pixels` 保存线性 RGB16F 辐照度，`bake.meshes` 保存对应网格和展开后的几何数据。DevTools 将应用记为一次可撤销的编辑。保存或导出时才把 UV2、`LightmapGIData`、`Texture2DArray` 和半浮点纹理写入场景，图集以 data URL 存入 `bins`。
+`bake.pixels` 以线性 RGB16F 保存漫反射光照（辐照度除以 π），与反弹缓存使用相同的约定。运行时采样后直接乘以接收表面的漫反射颜色。此前按辐照度存储的普通 Lightmap 需要重新烘焙。
+
+`bake.meshes` 保存对应网格和展开后的几何数据。DevTools 将应用记为一次可撤销的编辑。保存或导出时才把 UV2、`LightmapGIData`、`Texture2DArray` 和半浮点纹理写入场景，图集以 data URL 存入 `bins`。
 
 实现依据为 three.js 的 `examples/webgpu_lightmap_baking.html` 和该示例使用的 three-mesh-bvh 0.9.18。移植来源及许可见 [NOTICE](./NOTICE)。构建和烘焙均无需安装这两个包。
 

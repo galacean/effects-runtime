@@ -94,8 +94,7 @@ vec3 lightmapLight(MaterialInfo material, vec3 normal, vec3 view) {
     }
     return result;
 #else
-    const float invPi = 0.31830988618;
-    return l0 * material.diffuseColor * invPi;
+    return l0 * material.diffuseColor;
 #endif
 }
 #endif
