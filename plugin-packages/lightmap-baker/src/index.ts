@@ -19,6 +19,7 @@ export interface BakeStatus {
   phase: BakePhase,
   done: boolean,
   resolution: number,
+  directional: boolean,
   bakedRays: number,
   samples: number,
   targetRays: number,
@@ -29,6 +30,8 @@ export interface BakeStatus {
 export interface BakeOptions {
   /** Square atlas size in pixels, default 1024. */
   resolution?: number,
+  /** Bake first-order spherical harmonics in four RGB16F layers, default false. */
+  directional?: boolean,
   /** Gather rays per texel, default 512. */
   rays?: number,
   /** Diffuse cache iterations, default 16. */
@@ -37,7 +40,7 @@ export interface BakeOptions {
   cacheSize?: number,
   /** Samples for the final cache solve, default 32. */
   cacheSamples?: number,
-  /** Filter the final diffuse lighting using surface guides and variance, default false. */
+  /** Denoise the final lighting using surface guides, default false. */
   denoise?: boolean,
   stitchSeams?: boolean,
   fillGutters?: boolean,
@@ -76,7 +79,7 @@ export class LightmapBaker {
   }
 
   private async run (composition: Composition, options: BakeOptions): Promise<LightingBake> {
-    const { resolution = 1024, rays = 512, bounces = 16, cacheSize = 256, cacheSamples = 32, signal } = options;
+    const { resolution = 1024, directional = false, rays = 512, bounces = 16, cacheSize = 256, cacheSamples = 32, signal } = options;
 
     checkRange('resolution', resolution, 16, 4096);
     checkRange('rays', rays, 1, 1024);
@@ -87,7 +90,7 @@ export class LightmapBaker {
 
     function status (phase: BakePhase, bakedRays: number, samples: number): BakeStatus {
       return {
-        phase, done: phase === BakePhase.Finished, resolution, bakedRays, targetRays: rays, samples,
+        phase, done: phase === BakePhase.Finished, resolution, directional, bakedRays, targetRays: rays, samples,
         progress: Math.min(bakedRays / rays, 1), elapsedMs: performance.now() - start,
       };
     }
@@ -123,7 +126,7 @@ export class LightmapBaker {
     signal?.throwIfAborted();
     const { onPreview } = options;
     const result = await computeLighting(this.gpu, scene, atlas, {
-      resolution, rays, bounces, cacheSize, cacheSamples, signal,
+      resolution, directional, rays, bounces, cacheSize, cacheSamples, signal,
       denoise: options.denoise === true, stitchSeams: options.stitchSeams !== false, fillGutters: options.fillGutters !== false,
       onBatch: (baked, samples) => report(BakePhase.Baking, baked, samples),
       preview: onPreview && {

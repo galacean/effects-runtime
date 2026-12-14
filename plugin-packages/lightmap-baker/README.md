@@ -23,9 +23,11 @@ const lighting = bake.apply();
 
 连续预览时创建一个 `LightmapBaker`，重复调用 `baker.bake(composition, options)`，退出预览时调用 `baker.dispose()`。同一个实例按顺序执行任务，复用 WebGPU 设备、管线和尺寸匹配的缓冲区与纹理。单次调用 `bakeLighting` 会在烘焙结束后释放资源。
 
-传入 `onPreview(bake)` 可接收过滤前的中间结果。回调中的 `status.done` 为 `false`，采样数和射线数表示优先区域的进度。图集布局和挂载节点相同时，`lighting.update(bake)` 会原地更新纹理并返回 `true`。等待 `baker.bake()` 返回即可取得完整结果。一次采样就能完成的任务会直接返回完整结果。
+传入 `onPreview(bake)` 可接收过滤前的中间结果。回调中的 `status.done` 为 `false`，采样数和射线数表示优先区域的进度。图集布局、挂载节点和方向性设置相同时，`lighting.update(bake)` 会原地更新纹理并返回 `true`。等待 `baker.bake()` 返回即可取得完整结果。一次采样就能完成的任务会直接返回完整结果。
 
 ## DevTools 光照预览
+
+在 `Build → Lightmap Settings…` 中勾选 `Directional` 可启用方向性烘焙。这个开关同时影响预览和正式构建，切换质量预设时保持不变。已应用的普通光照需要重新烘焙。
 
 在 `Build → Lighting Data` 中切换显示模式。
 
@@ -56,24 +58,33 @@ const lighting = bake.apply();
 | 选项 | 默认值 | 说明 |
 | --- | --- | --- |
 | `resolution` | 1024 | 正方形图集边长，16 至 4096。尺寸不足以放下 UV 岛时需要提高分辨率 |
+| `directional` | false | 烘焙一阶球谐系数，使表面法线贴图参与光照重建 |
 | `rays` | 512 | 每个纹素的目标射线数，1 至 1024 |
 | `bounces` | 16 | 漫反射缓存迭代次数，0 至 64。设为 0 关闭缓存 |
 | `cacheSize` | 256 | 反弹缓存边长，8 至 2048 |
 | `cacheSamples` | 32 | 迭代结束后的缓存累积样本数，1 至 256 |
-| `denoise` | false | 使用世界位置、法线、UV 岛和亮度方差进行四轮降噪 |
-| `stitchSeams` | true | 对法线连续的接缝执行 64 轮阻尼 Jacobi 迭代 |
-| `fillGutters` | true | 用覆盖率金字塔逐级填充 UV 岛外的空白 |
+| `denoise` | false | 普通模式使用四轮平面拟合，方向性模式使用联合非局部均值降噪 |
+| `stitchSeams` | true | 普通模式对接缝执行 64 轮阻尼 Jacobi 迭代，方向性模式按接缝两侧的 UV 混合四层光照 |
+| `fillGutters` | true | 普通模式使用覆盖率金字塔，方向性模式沿八个方向扩展最多 4 像素 |
 
-烘焙使用原生 WebGPU。按三角形中心分布最长轴的中点划分 BVH，最近交点用于反弹，阴影射线找到遮挡后立即返回。每次缓存迭代使用上轮完整结果，最终图集在固定缓存上继续低差异采样。每帧会根据最近的帧耗时调整工作量，每个样本投射 2 到 8 条射线。`status.samples` 与 `status.bakedRays` 分别报告实际样本和射线数。为完成整个样本，实际射线数可能略高于目标。
+烘焙使用原生 WebGPU。按三角形中心分布最长轴的中点划分 BVH，最近交点用于反弹，阴影射线找到遮挡后立即返回。每次缓存迭代使用上轮完整结果，最终图集在固定缓存上继续低差异采样。每帧会根据最近的帧耗时调整工作量，每个样本最多投射 8 条射线。`status.samples` 与 `status.bakedRays` 分别报告实际样本和射线数。普通模式为完成整个样本，实际射线数可能略高于目标。
 
-启用降噪会增加显存开销。设备支持 `float32-blendable` 时，以 32 位浮点精度累积，并在降噪时估计亮度方差。其他设备使用带权半浮点累积，降噪时按亮度估计噪声。
+启用降噪会增加显存开销。普通模式下，设备支持 `float32-blendable` 时，以 32 位浮点精度累积，并在降噪时估计亮度方差。其他设备使用带权半浮点累积，降噪时按亮度估计噪声。
+
+## 方向性烘焙
+
+传入 `directional: true` 后，反弹缓存仍存储漫反射光照。最终采样在挂载节点的局部空间中记录方向，并同时写入四个半浮点渲染目标。静态直射光按表面法线与光源方向的夹角分配能量，矩形光的方向取自表面到矩形最近点的向量。间接光按每条射线的入射方向累积。
+
+烘焙器先按颜色通道将 L1 编码为 `clamp(L1 / (8 × L0 + 0.000001) + 0.5, 0, 1)`，再处理降噪、边缘扩展和接缝。开启降噪时，四层共享由 `4 × L0`、漫反射颜色、法线和遮挡计算的权重。滤波以 256 × 256 像素为一块，每个像素在 21 × 21 搜索窗口内比较 7 × 7 邻域。
 
 ## 输出
 
-`bake.pixels` 以线性 RGB16F 保存漫反射光照（辐照度除以 π），与反弹缓存使用相同的约定。运行时采样后直接乘以接收表面的漫反射颜色。此前按辐照度存储的普通 Lightmap 需要重新烘焙。
+`bake.pixels` 按层连续存储 RGB16F 数据，`bake.layerCount` 返回层数，`bake.getLayer(i)` 返回该层的视图。方向性模式依次存储 L0、L1.y、L1.z、L1.x，复用 `LightmapGIData.usesSphericalHarmonics` 和现有着色器。相同分辨率下，贴图的原始数据量是普通模式的 4 倍。以 2048 × 2048 为例，四层共 96 MiB，单层为 24 MiB。
+
+普通模式的 `bake.pixels` 以线性 RGB16F 保存漫反射光照（辐照度除以 π），与反弹缓存使用相同的约定。运行时采样后直接乘以接收表面的漫反射颜色。此前按辐照度存储的普通 Lightmap 需要重新烘焙。
 
 `bake.meshes` 保存对应网格和展开后的几何数据。DevTools 将应用记为一次可撤销的编辑。保存或导出时才把 UV2、`LightmapGIData`、`Texture2DArray` 和半浮点纹理写入场景，图集以 data URL 存入 `bins`。
 
-实现依据为 three.js 的 `examples/webgpu_lightmap_baking.html` 和该示例使用的 three-mesh-bvh 0.9.18。移植来源及许可见 [NOTICE](./NOTICE)。构建和烘焙均无需安装这两个包。
+UV 展开、反弹缓存和光线追踪参考 three.js 的 `examples/webgpu_lightmap_baking.html` 和 three-mesh-bvh 0.9.18。方向性系数、编码和过滤参考 Godot `1c4f1d9768` 的 `modules/lightmapper_rd`。移植来源及许可见 [NOTICE](./NOTICE)。
 
 在仓库根目录执行 `pnpm --filter @galacean/effects-plugin-lightmap-baker... build` 可构建插件及工作区依赖。

@@ -55,6 +55,7 @@ function matchingQuality (settings: LightmapBakeSettings): LightingQuality | und
 export class LightmapSettingsDialog extends EditorDialog {
   static readonly previewOptions = presets.Preview;
   options = LightmapSettingsDialog.previewOptions;
+  directional = false;
 
   get quality (): string {
     return matchingQuality(this.options) ?? 'Custom';
@@ -78,8 +79,10 @@ export class LightmapSettingsDialog extends EditorDialog {
 
   open (source: Control): void {
     const draft = { ...this.options };
+    const lighting = { directional: this.directional };
     const apply = () => {
       this.options = draft;
+      this.directional = lighting.directional;
       this.close();
     };
     const integer = (key: 'resolution' | 'rays' | 'bounces' | 'cacheSize' | 'cacheSamples'): ValueBinding<number> => ({
@@ -103,6 +106,8 @@ export class LightmapSettingsDialog extends EditorDialog {
 
         return quality ? presets[quality] : draft;
       }, preset => Object.assign(draft, preset)));
+      sampling.boolean('Directional', propertyBinding(lighting, 'directional'),
+        { tooltip: 'Bake light directions for normal maps. Uses four texture layers per atlas.' });
       sampling.number('Resolution', integer('resolution'), { min: 16, max: 4096, step: 1, precision: 0, suffix: ' px' },
         { tooltip: 'Side length of the square atlas shared by all baked meshes. Larger sizes use more GPU memory.' });
       sampling.number('Rays per Texel', integer('rays'), { min: 1, max: 1024, step: 1, precision: 0 },

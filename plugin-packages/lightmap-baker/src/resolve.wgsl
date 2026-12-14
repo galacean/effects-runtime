@@ -38,3 +38,23 @@ fn estimateVariance(@builtin(global_invocation_id) id: vec3u) {
     textureStore(variance, id.xy, vec4f(select(-1.0, v, count > 0.0)));
   }
 }
+
+@group(0) @binding(0) var coefficients: texture_2d_array<f32>;
+@group(0) @binding(1) var packed: texture_storage_2d_array<rgba16float, write>;
+
+@compute @workgroup_size(8, 8)
+fn packDirectional(@builtin(global_invocation_id) id: vec3u) {
+  if (any(id.xy >= textureDimensions(coefficients))) {
+    return;
+  }
+  let base = textureLoad(coefficients, id.xy, 0, 0);
+  let weight = max(base.a, 1e-4);
+  let coverage = select(0.0, 1.0, base.a > 0.0);
+  let l0 = base.rgb / weight;
+  textureStore(packed, id.xy, 0, vec4f(l0, coverage));
+  for (var i = 1; i < 4; i++) {
+    let l1 = textureLoad(coefficients, id.xy, i, 0).rgb / weight;
+    let encoded = saturate(l1 / (8.0 * l0 + vec3f(1e-6)) + vec3f(0.5));
+    textureStore(packed, id.xy, i, vec4f(encoded, coverage));
+  }
+}

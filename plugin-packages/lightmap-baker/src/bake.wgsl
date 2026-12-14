@@ -10,6 +10,8 @@ struct Settings {
   solving: u32,
   region: u32,
   ambientColor: vec3f,
+  worldToLightmap: mat4x4f,
+  lightmapToWorld: mat4x4f,
 }
 
 struct Light {
@@ -56,6 +58,7 @@ override useSky: bool;
 override useEmitters: bool;
 override useCache: bool;
 override useLights: bool;
+override directional: bool;
 
 const pi = 3.141592653589793;
 
@@ -103,7 +106,45 @@ fn searchSky(start: u32, count: u32, value: f32) -> u32 {
   return lo;
 }
 
-fn sampleSky(s: Surface, v: vec3f) -> vec3f {
+fn lightmapDirection(d: vec3f) -> vec3f {
+  return normalize((_settings.worldToLightmap * vec4f(d, 0.0)).xyz);
+}
+
+// Columns are L0, L1.y, L1.z, L1.x in the lightmap owner's frame.
+fn project(color: vec3f, d: vec3f, l0: f32, l1: f32) -> mat4x3f {
+  let direction = d * l1;
+  return mat4x3f(color * l0, color * direction.y, color * direction.z, color * direction.x);
+}
+
+fn diffuse(color: vec3f) -> mat4x3f {
+  var result: mat4x3f;
+  result[0] = color;
+  return result;
+}
+
+fn projectDirect(color: vec3f, normal: vec3f, d: vec3f) -> mat4x3f {
+  if (!directional) {
+    return diffuse(color);
+  }
+  // Direct lighting already includes the cosine. Only L0 retains that factor.
+  let localNormal = normalize((vec4f(normal, 0.0) * _settings.lightmapToWorld).xyz);
+  let direction = lightmapDirection(d);
+  let attenuation = dot(localNormal, direction);
+  if (attenuation <= 0.0001) {
+    return mat4x3f();
+  }
+  let l0 = 1.0 / (1.0 + 4.0 * attenuation);
+  return project(color, direction, l0, (1.0 - l0) / attenuation);
+}
+
+fn indirectLight(color: vec3f, d: vec3f) -> mat4x3f {
+  if (!directional) {
+    return diffuse(color);
+  }
+  return project(color, lightmapDirection(d), 0.25, 1.0);
+}
+
+fn sampleSky(s: Surface, v: vec3f) -> mat4x3f {
   let value = v.x * sky[8255].y;
   let row = searchSky(8192u, 64u, value);
   let rowItem = sky[8192u + row];
@@ -117,12 +158,13 @@ fn sampleSky(s: Surface, v: vec3f) -> vec3f {
   let d = normalize(vec3f(radius * cos(phi), y, radius * sin(phi)));
   let cosine = dot(s.normal, d);
   if (cosine <= 0.0 || density <= 0.0 || dot(d, s.face) <= 0.0) {
-    return vec3f(0.0);
+    return mat4x3f();
   }
-  return skyRadiance(d) * (cosine * mis(density, cosine / pi) * visible(s.origin, d, far) / (density * pi));
+  let radiance = skyRadiance(d) * (cosine * mis(density, cosine / pi) * visible(s.origin, d, far) / (density * pi));
+  return indirectLight(radiance, d);
 }
 
-fn sampleEmitter(s: Surface, v: vec3f) -> vec3f {
+fn sampleEmitter(s: Surface, v: vec3f) -> mat4x3f {
   var lo = 0u;
   var hi = _settings.emitterCount - 1u;
   while (lo < hi) {
@@ -144,21 +186,21 @@ fn sampleEmitter(s: Surface, v: vec3f) -> vec3f {
   let front = -dot(normalize(cross(e.edge1.xyz, e.edge2.xyz)), d);
   let light = select(select(front, -front, e.edge2.w == 1.0), abs(front), e.edge2.w == 2.0);
   if (cosine <= 0.0 || light <= 0.0 || dot(d, s.face) <= 0.0) {
-    return vec3f(0.0);
+    return mat4x3f();
   }
   let scale = cosine * light * e.edge1.w / squared / e.emission.w;
-  return e.emission.rgb * scale * visible(s.origin, d, distance * 0.999);
+  return indirectLight(e.emission.rgb * scale * visible(s.origin, d, distance * 0.999), d);
 }
 
 // Sample a spherical rectangle uniformly in solid angle. The projected edge
 // angles give the cumulative solid angle along the horizontal axis.
-fn rectangleLight(s: Surface, light: Light, seed: u32) -> vec3f {
+fn rectangleLight(s: Surface, light: Light, seed: u32) -> mat4x3f {
   let right = light.parameters.xyz;
   let range = light.parameters.w;
   let center = light.position - s.origin;
   let z = -dot(center, light.direction);
   if (z <= 0.0 || z > range) {
-    return vec3f(0.0);
+    return mat4x3f();
   }
   let up = cross(right, light.direction);
   let xBounds = dot(center, right) + vec2f(-0.5, 0.5) * light.width;
@@ -168,7 +210,7 @@ fn rectangleLight(s: Surface, light: Light, seed: u32) -> vec3f {
   let arc = asin(xSin * ySin.y) - asin(xSin * ySin.x);
   let solidAngle = arc.y - arc.x;
   if (solidAngle < 0.00001) {
-    return vec3f(0.0);
+    return mat4x3f();
   }
 
   let shift = vec2f(hash(seed), hash(seed + 1u));
@@ -193,17 +235,20 @@ fn rectangleLight(s: Surface, light: Light, seed: u32) -> vec3f {
     }
   }
   // The solid angle already accounts for distance and the emitter's projected area.
-  return light.color.rgb * (solidAngle * sum / f32(_settings.rays));
+  let color = light.color.rgb * (solidAngle * sum / f32(_settings.rays));
+  // The integral determines energy, the closest point determines direction.
+  let closest = right * clamp(0.0, xBounds.x, xBounds.y) + up * clamp(0.0, yBounds.x, yBounds.y) - z * light.direction;
+  return projectDirect(color, s.normal, normalize(closest));
 }
 
-fn directLight(s: Surface, light: Light) -> vec3f {
+fn directLight(s: Surface, light: Light) -> mat4x3f {
   let local = light.parameters.y > 0.0;
   let delta = light.position - s.origin;
   let distance = length(delta);
   let d = select(-light.direction, delta / max(distance, 1e-8), local);
   let cosine = dot(s.normal, d);
   if (cosine <= 0.0 || dot(d, s.face) <= 0.0) {
-    return vec3f(0.0);
+    return mat4x3f();
   }
   var attenuation = 1.0;
   var reach = far;
@@ -217,9 +262,9 @@ fn directLight(s: Surface, light: Light) -> vec3f {
   }
   let color = light.color.xyz * (cosine * attenuation);
   if (dot(color, vec3f(1.0)) > 0.0) {
-    return color * visible(s.origin, d, reach);
+    return projectDirect(color * visible(s.origin, d, reach), s.normal, d);
   }
-  return vec3f(0.0);
+  return mat4x3f();
 }
 
 fn gather(s: Surface, d: vec3f) -> vec3f {
@@ -243,14 +288,21 @@ fn gather(s: Surface, d: vec3f) -> vec3f {
   return radiance;
 }
 
-// Both the bounce cache and the final atlas store irradiance / pi before applying the receiver's diffuse color.
-fn diffuseLighting(input: Fragment) -> vec4f {
+struct Coefficients {
+  @location(0) l0: vec4f,
+  @location(1) l1y: vec4f,
+  @location(2) l1z: vec4f,
+  @location(3) l1x: vec4f,
+}
+
+// The bounce cache stays diffuse even when the final atlas is directional.
+fn diffuseLighting(input: Fragment) -> Coefficients {
   let n = select(vec3f(0, 1, 0), normalize(input.normal), length(input.normal) > 1e-8);
   let crossNormal = cross(dpdx(input.position), dpdy(input.position));
   // Finish all screen-space derivatives before skipping neighboring fragments.
   let pixel = vec2u(input.pixel.xy);
   if (_settings.region != 0u && (textureLoad(visibility, pixel, 0).r > 0.0) != (_settings.region == 1u)) {
-    return vec4f(0.0);
+    return Coefficients();
   }
   let flatNormal = select(n, normalize(crossNormal), length(crossNormal) > 1e-12);
   let face = select(flatNormal, -flatNormal, dot(flatNormal, n) < 0.0);
@@ -264,7 +316,7 @@ fn diffuseLighting(input: Fragment) -> vec4f {
   let shift = vec2f(hash(seed), hash(seed + 1u));
   let emitterShift = vec3f(hash(seed + 2u), hash(seed + 3u), hash(seed + 4u));
   let skyShift = vec3f(hash(seed + 5u), hash(seed + 6u), hash(seed + 7u));
-  var sum = vec3f(0.0);
+  var sum = mat4x3f();
   for (var i = 0u; i < _settings.rays; i++) {
     let index = _settings.firstRay + i;
     let r2 = sequence2(index);
@@ -274,7 +326,7 @@ fn diffuseLighting(input: Fragment) -> vec4f {
     let phi = u.y * (2.0 * pi);
     let d = tangent * (radius * cos(phi)) + bitangent * (radius * sin(phi)) + n * sqrt(max(0.0, 1.0 - u.x));
     if ((useCache || useSky || useAmbient) && dot(face, d) > 0.0) {
-      sum += gather(s, d);
+      sum += indirectLight(gather(s, d), d);
     }
     if (useEmitters) {
       sum += sampleEmitter(s, fract(emitterShift + r3));
@@ -283,7 +335,7 @@ fn diffuseLighting(input: Fragment) -> vec4f {
       sum += sampleSky(s, fract(skyShift + r3));
     }
   }
-  var result = sum / f32(_settings.rays);
+  var result = sum * (1.0 / f32(_settings.rays));
   for (var i = 0u; useLights && i < _settings.lightCount; i++) {
     let light = lights[i];
     if (light.width > 0.0) {
@@ -292,12 +344,20 @@ fn diffuseLighting(input: Fragment) -> vec4f {
       result += directLight(s, light);
     }
   }
-  return vec4f(result, 1.0) * _settings.weight;
+  return Coefficients(
+    vec4f(result[0], 1.0) * _settings.weight, vec4f(result[1], 1.0) * _settings.weight,
+    vec4f(result[2], 1.0) * _settings.weight, vec4f(result[3], 1.0) * _settings.weight,
+  );
+}
+
+@fragment
+fn bakeDirectional(input: Fragment) -> Coefficients {
+  return diffuseLighting(input);
 }
 
 @fragment
 fn bake(input: Fragment) -> @location(0) vec4f {
-  return diffuseLighting(input);
+  return diffuseLighting(input).l0;
 }
 
 struct Moments {
@@ -307,7 +367,7 @@ struct Moments {
 
 @fragment
 fn bakeMoments(input: Fragment) -> Moments {
-  let sampleColor = diffuseLighting(input);
+  let sampleColor = diffuseLighting(input).l0;
   let luma = dot(sampleColor.rgb, vec3f(0.2126, 0.7152, 0.0722));
   return Moments(sampleColor, vec2f(luma, luma * luma));
 }

@@ -9,7 +9,7 @@ import { lightmapPath } from './scene';
 export interface AppliedLighting {
   bake: LightingBake,
   originals: ReadonlyMap<MeshComponent, Geometry>,
-  /** Update the texture in place when the new result uses the same atlas layout and owner. */
+  /** Update the texture in place when the new result uses the same atlas layout, layer count and owner. */
   update (bake: LightingBake): boolean,
   refreshUsers (): void,
   dispose (): void,
@@ -22,6 +22,17 @@ export class LightingBake {
     readonly pixels: Uint16Array,
     readonly status: BakeStatus,
   ) {}
+
+  get layerCount (): number {
+    return this.status.directional ? 4 : 1;
+  }
+
+  /** A view of one RGB16F layer. Directional layers are ordered L0, L1.y, L1.z, L1.x. */
+  getLayer (index: number): Uint16Array {
+    const length = this.status.resolution ** 2 * 3;
+
+    return this.pixels.subarray(index * length, (index + 1) * length);
+  }
 
   get byteLength (): number {
     let bytes = this.pixels.byteLength;
@@ -42,20 +53,26 @@ export class LightingBake {
 
   /** Apply only to the scene that was sampled. Dispose to restore its original assets. */
   apply (): AppliedLighting {
-    const { owner, status, pixels, meshes } = this;
+    const { owner, status, meshes } = this;
     const { engine } = owner;
-    const image = new Texture(engine, {
-      sourceType: TextureSourceType.data,
-      data: { data: pixels, width: status.resolution, height: status.resolution },
-      type: glContext.HALF_FLOAT, format: glContext.RGB, target: glContext.TEXTURE_2D,
-      minFilter: glContext.LINEAR, magFilter: glContext.LINEAR,
-      wrapS: glContext.CLAMP_TO_EDGE, wrapT: glContext.CLAMP_TO_EDGE,
-      flipY: false, generateMipmap: false,
-    });
+    const { resolution, directional } = status;
+    const images: Texture[] = [];
+
+    for (let i = 0; i < this.layerCount; i++) {
+      images.push(new Texture(engine, {
+        sourceType: TextureSourceType.data,
+        data: { data: this.getLayer(i), width: resolution, height: resolution },
+        type: glContext.HALF_FLOAT, format: glContext.RGB, target: glContext.TEXTURE_2D,
+        minFilter: glContext.LINEAR, magFilter: glContext.LINEAR,
+        wrapS: glContext.CLAMP_TO_EDGE, wrapT: glContext.CLAMP_TO_EDGE,
+        flipY: false, generateMipmap: false,
+      }));
+    }
     const texture = new Texture2DArray(engine);
     const data = new LightmapGIData(engine);
 
-    texture.images = [image];
+    texture.images = images;
+    data.usesSphericalHarmonics = directional;
     data.lightmapTextures = [texture];
     const originals = new Map<MeshComponent, Geometry>();
     const geometries: Geometry[] = [];
@@ -95,12 +112,14 @@ export class LightingBake {
       originals,
       refreshUsers,
       update (bake) {
-        if (bake.meshes !== meshes || bake.owner !== owner) {
+        if (bake.meshes !== meshes || bake.owner !== owner || bake.status.directional !== directional) {
           return false;
         }
         this.bake = bake;
-        image.updateSource({ data: { data: bake.pixels, width: status.resolution, height: status.resolution } });
-        texture.updateLayer(image, 0);
+        for (let i = 0; i < images.length; i++) {
+          images[i].updateSource({ data: { data: bake.getLayer(i), width: resolution, height: resolution } });
+        }
+        texture.images = images;
 
         return true;
       },
@@ -118,8 +137,12 @@ export class LightingBake {
               if (material.getTexture('_LightmapTextures') === texture) {
                 material.removeTexture('_LightmapTextures');
               }
-              if (material.getTexture('_LightmapLayers[0]') === image) {
-                material.removeTexture('_LightmapLayers[0]');
+              for (let i = 0; i < images.length; i++) {
+                const name = `_LightmapLayers[${i}]`;
+
+                if (material.getTexture(name) === images[i]) {
+                  material.removeTexture(name);
+                }
               }
             }
             component.geometry = original;
@@ -130,7 +153,9 @@ export class LightingBake {
         }
         data.dispose();
         texture.dispose();
-        image.dispose();
+        for (const image of images) {
+          image.dispose();
+        }
       },
     };
   }

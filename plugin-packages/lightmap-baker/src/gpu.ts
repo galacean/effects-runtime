@@ -19,13 +19,15 @@ export interface AtlasBuffers {
   emitters: GPUBuffer,
   chartIds?: GPUBuffer,
   seams?: SeamBuffers | null,
+  directionalSeams?: GPUBuffer | null,
 }
 
 // Derivatives on small triangles can change when adjacent meshes are merged
 // into one draw. Keep the same mesh and material boundaries for both passes.
 export function drawSurfaces (pass: GPURenderPassEncoder, atlas: Atlas): void {
   for (const { first, count } of atlas.ranges) {
-    pass.drawIndexed(count, 1, first);
+    // The directional denoiser reads the material of each draw through the instance index.
+    pass.drawIndexed(count, 1, first, 0, atlas.materialIndices[first / 3]);
   }
 }
 
@@ -54,6 +56,9 @@ export class BakeGPU {
   readonly sampler: GPUSampler;
   readonly rasterPipelines = new Map<string, Promise<GPURenderPipeline>>();
   guidePipeline?: GPURenderPipeline;
+  directionalGuidePipeline?: GPURenderPipeline;
+  seamLinesPipeline?: GPURenderPipeline;
+  seamMaskPipeline?: GPURenderPipeline;
   visibilityPipeline?: GPURenderPipeline;
   private readonly shaders = new Map<string, BakeShader>();
   private readonly buffers = new Map<string, GPUBuffer>();
@@ -132,6 +137,13 @@ export class BakeGPU {
     }
 
     return texture;
+  }
+
+  directionalTexture (label: string, size: number): GPUTexture {
+    const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT
+      | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST;
+
+    return this.texture(label, size, 'rgba16float', usage, 4);
   }
 
   target (label: string, size: number, format: GPUTextureFormat): GPUTexture {
