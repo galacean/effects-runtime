@@ -1,22 +1,17 @@
 packages/effects-core/src/scene-objects-factory.ts
-  s_81d9008a549f95::t_adc820d1dede94 29,78
+  s_12200c52b738f0::t_ac280cfb9b866e 29,78
 ---
 {
   "schema_version": "authorship/3.0.0",
   "git_ai_version": "1.7.8",
   "base_commit_sha": "090781ee17df089283c2f63ab2552a681f2ce290",
   "prompts": {},
-  "humans": {
-    "h_f2571758b99ad7": {
-      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
-    }
-  },
   "sessions": {
-    "s_81d9008a549f95": {
+    "s_12200c52b738f0": {
       "agent_id": {
         "tool": "codex",
-        "id": "01a1f2b1-5bd0-7a62-aa4f-fdb3e19c5d9a",
-        "model": "gpt-6.1-sol"
+        "id": "01a26479-1810-7683-8cf0-12949b1c445e",
+        "model": "gpt-6.2-astra"
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     }
