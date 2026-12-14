@@ -1,0 +1,144 @@
+web-packages/dev-tools/src/features/inspector/customizations/model-details-customization.ts
+  s_aead9ffe18d6fa::t_145ec015d18b1a 12-14
+  s_aead9ffe18d6fa::t_41de067763e68a 26
+  s_aead9ffe18d6fa::t_6b35c7f99ffc09 23-25
+plugin-packages/lightmap-baker/src/atlas.ts
+  s_aead9ffe18d6fa::t_3bcca102ed8978 281-282
+  s_aead9ffe18d6fa::t_d94cf7cf186282 11,50-51,241,249,255,285,309,351,360,363-372,396
+  s_f258fe2bf4b20a::t_d9f86959204213 5,36
+  s_f258fe2bf4b20a::t_3ba54315edfad1 6,323-331,339,361-362,388,428,440
+  s_f258fe2bf4b20a::t_95dda73e63d498 18-21,29,410,417
+  s_aead9ffe18d6fa::t_3872e6e01326a1 292-294
+web-packages/dev-tools/src/features/scene/document/scene-types.ts
+  s_aead9ffe18d6fa::t_5ec7d552b1d4ae 30
+web-packages/dev-tools/src/features/scene/operations/place-models.ts
+  s_aead9ffe18d6fa::t_41de067763e68a 3,116,118
+  s_aead9ffe18d6fa::t_6b35c7f99ffc09 117
+plugin-packages/lightmap-baker/README.md
+  s_aead9ffe18d6fa::t_3bcca102ed8978 41-42
+  s_f258fe2bf4b20a::t_22603188056aad 21,84-85,87-88
+  s_f258fe2bf4b20a::t_cc4ed50efb3582 86
+  s_aead9ffe18d6fa::t_ee71cdacad1415 11,29-40,48,75
+web-packages/dev-tools/src/features/scene/document/lighting-state.ts
+  s_aead9ffe18d6fa::t_6b35c7f99ffc09 47
+  s_aead9ffe18d6fa::t_5ec7d552b1d4ae 5,39-40,46,48,61-62,81,103-104,117
+plugin-packages/lightmap-baker/src/bvh-worker.ts
+  s_f258fe2bf4b20a::t_d9f86959204213 1-11
+plugin-packages/lightmap-baker/src/bvh.ts
+  s_f258fe2bf4b20a::t_d9f86959204213 5-11,18,131
+web-packages/dev-tools/src/features/content-browser/model-import-dialog.ts
+  s_aead9ffe18d6fa::t_f1368e1df424bd 52
+  s_aead9ffe18d6fa::t_41de067763e68a 53,71
+plugin-packages/lightmap-baker/src/index.ts
+  s_aead9ffe18d6fa::t_d94cf7cf186282 42-43,89
+  s_aead9ffe18d6fa::t_3bcca102ed8978 4,137
+  s_f258fe2bf4b20a::t_71d37bdcaf5c01 5,152
+  s_f258fe2bf4b20a::t_533d723f31d5bb 17-18,142,148-151,153,158-159,162-163
+plugin-packages/lightmap-baker/src/geometry.ts
+  s_aead9ffe18d6fa::t_3bcca102ed8978 3,5,71
+  s_aead9ffe18d6fa::t_d94cf7cf186282 83
+plugin-packages/lightmap-baker/src/compute.ts
+  s_f258fe2bf4b20a::t_ee970604f5feec 106,113,115,125
+  s_f258fe2bf4b20a::t_1fb2292fca78ec 38,172-174,246,249-257,275,288-294,296-299,315-316
+  s_f258fe2bf4b20a::t_65363b0da4f230 317
+  s_f258fe2bf4b20a::t_f1c8f4b54920f2 5,144,227,245,248,258-272,285,295,300-314,336,339-341,343,347,350,371-373,380-381,388,395
+  s_f258fe2bf4b20a::t_a5a269bd5dc828 318,320,334-335,337-338,342,344-346,348-349,351-357,383,387,392-394,396,401-402,406,419,427,429
+web-packages/dev-tools/src/features/scene/ui/lightmap-settings-dialog.ts
+  s_aead9ffe18d6fa::t_5ec7d552b1d4ae 8,29-32,81-82,86,112-113
+web-packages/dev-tools/src/features/assets/model/asset-types.ts
+  s_aead9ffe18d6fa::t_41de067763e68a 32
+plugin-packages/lightmap-baker/src/packing.ts
+  s_aead9ffe18d6fa::t_3872e6e01326a1 86,116
+plugin-packages/model/src/plugin/mesh-component.ts
+  s_aead9ffe18d6fa::t_6b35c7f99ffc09 21-26
+web-packages/dev-tools/src/features/scene/serialization/scene-values.ts
+  s_f258fe2bf4b20a::t_b6be4893201257 40-45,48-51,59-64,66-75,77-96
+  s_f258fe2bf4b20a::t_446b1e4d456ca7 46,52-58,65
+  s_f258fe2bf4b20a::t_5d61080d5ea516 47,76
+web-packages/dev-tools/src/features/scene/document/scene-document.ts
+  s_aead9ffe18d6fa::t_5ec7d552b1d4ae 112,266-282,285
+  s_f258fe2bf4b20a::t_fe16962fef7854 11,689,691-692,811,819-821
+  s_f258fe2bf4b20a::t_6f966cfb87a2b4 671,673
+  s_aead9ffe18d6fa::t_145ec015d18b1a 135-139
+plugin-packages/lightmap-baker/src/gpu.ts
+  s_f258fe2bf4b20a::t_d9f86959204213 4-5,27-36,40,45,47,49,51-55,57-65,109-114,116
+  s_f258fe2bf4b20a::t_533d723f31d5bb 2,68
+  s_f258fe2bf4b20a::t_09fa6a4677d638 37-39,41-44,46,48,50,56
+web-packages/dev-tools/src/features/scene/ui/lighting-build.ts
+  s_aead9ffe18d6fa::t_5ec7d552b1d4ae 2,35-41,191,228
+  s_f258fe2bf4b20a::t_1c529f82a90ed8 238-244,247
+plugin-packages/lightmap-baker/src/batches.ts
+  s_f258fe2bf4b20a::t_90775ae3421689 12
+  s_f258fe2bf4b20a::t_d96e1b5b05033e 18-36,98,126
+  s_f258fe2bf4b20a::t_a20516cdf8d334 1-10,14,37-65,67,76,95-96,99-102,106,109-111,114-116,127-129
+  s_f258fe2bf4b20a::t_cf891656e17033 13,71,97,112,125
+  s_f258fe2bf4b20a::t_44e00102fa812a 11,15-17,66,68-70,72-75,77-94,103-105,107-108,113,117-124
+web-packages/dev-tools/src/features/assets/importers/model-importer.ts
+  s_aead9ffe18d6fa::t_6b35c7f99ffc09 2,9-15
+  s_aead9ffe18d6fa::t_41de067763e68a 68,82,90,120,219
+web-packages/dev-tools/src/features/assets/asset-library.ts
+  s_aead9ffe18d6fa::t_41de067763e68a 4,229
+web-packages/dev-tools/src/features/assets/editors/model-asset-editor.ts
+  s_aead9ffe18d6fa::t_41de067763e68a 136
+plugin-packages/lightmap-baker/src/unwrap.ts
+  s_aead9ffe18d6fa::t_3872e6e01326a1 83-85
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "79e856d7ca821c2f6742a4f1364a90e1bd38550b",
+  "prompts": {},
+  "sessions": {
+    "s_aead9ffe18d6fa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a274b7-0efa-74a1-a6f5-6dfe570bfd7f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_f258fe2bf4b20a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a273e4-286e-75a1-8038-d4e51dfe0a5c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_09fa6a4677d638": 36,
+    "t_145ec015d18b1a": 13,
+    "t_1c529f82a90ed8": 36,
+    "t_1fb2292fca78ec": 36,
+    "t_22603188056aad": 36,
+    "t_3872e6e01326a1": 13,
+    "t_3ba54315edfad1": 36,
+    "t_3bcca102ed8978": 17,
+    "t_41de067763e68a": 13,
+    "t_446b1e4d456ca7": 33,
+    "t_44e00102fa812a": 41,
+    "t_533d723f31d5bb": 36,
+    "t_5d61080d5ea516": 33,
+    "t_5ec7d552b1d4ae": 13,
+    "t_65363b0da4f230": 36,
+    "t_6b35c7f99ffc09": 17,
+    "t_6f966cfb87a2b4": 33,
+    "t_71d37bdcaf5c01": 36,
+    "t_90775ae3421689": 36,
+    "t_95dda73e63d498": 36,
+    "t_a20516cdf8d334": 36,
+    "t_a5a269bd5dc828": 36,
+    "t_b6be4893201257": 32,
+    "t_cc4ed50efb3582": 41,
+    "t_cf891656e17033": 36,
+    "t_d94cf7cf186282": 13,
+    "t_d96e1b5b05033e": 36,
+    "t_d9f86959204213": 36,
+    "t_ee71cdacad1415": 13,
+    "t_ee970604f5feec": 41,
+    "t_f1368e1df424bd": 15,
+    "t_f1c8f4b54920f2": 36,
+    "t_fe16962fef7854": 32
+  }
+}
