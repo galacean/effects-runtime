@@ -1,0 +1,112 @@
+web-packages/dev-tools/src/app/editor-application.ts
+  s_0bef79c8eba788::t_bbd0bf6e0b0bae 50-53
+plugin-packages/lightmap-baker/src/bake.wgsl
+  s_0bef79c8eba788::t_a44e773e68754c 11,51,250-254
+plugin-packages/lightmap-baker/src/sky.ts
+  s_0bef79c8eba788::t_6454237cba3d58 3,23,25,27-29,47,52-53,61-62,69-71
+plugin-packages/lightmap-baker/README.md
+  s_0bef79c8eba788::t_00dc79a9552801 24-25,38
+  s_0bef79c8eba788::t_4aea15c7812b2c 39-41
+  s_0bef79c8eba788::t_ee4c794b56bbe7 26-27,34-35
+  s_0bef79c8eba788::t_595a56fa74834d 22-23,28-33,36-37,42
+plugin-packages/lightmap-baker/src/compute.ts
+  s_0bef79c8eba788::t_f6d1e3a37a482e 13-15,65-66,69,95,104-105,107-110,112-115,117,119-123,126,128-129,131-132,147-151,158,163-166,171-174,176,181-182,187,202,204-206,265-268,279,387,389-390
+  s_0bef79c8eba788::t_6e267b33771404 16-21,146,197,274,276
+  s_0bef79c8eba788::t_0e768b1bd19bb6 177-179,183,275,298-299,301-306,308,310-311,318-319,321-322,360-378
+  s_0bef79c8eba788::t_2dde6a83c70f83 186,214,222-223,244-250,252-253,282,293-294,317,341,346,349,385
+  s_0bef79c8eba788::t_d7bb090466814b 295-297,320,345,348,350-358
+  s_0bef79c8eba788::t_9863f264de847b 1,4-5,22-26,37,41,45-49,142-144,160,256,286
+  s_0bef79c8eba788::t_8360ba92b51c51 44,285,309,344,347,359
+plugin-packages/lightmap-baker/src/visibility.ts
+  s_0bef79c8eba788::t_91acb4270b4be0 1-7,9-10,12-17,19-29,31-39
+  s_0bef79c8eba788::t_a44e773e68754c 8,11,18,30
+plugin-packages/lightmap-baker/src/denoise.ts
+  s_0bef79c8eba788::t_780a78f06386b9 54,58-62,86,97-100,103,107
+  s_0bef79c8eba788::t_7719262cea6811 51,55,82-83
+  s_0bef79c8eba788::t_4015b93d77ef2c 2,67
+plugin-packages/lightmap-baker/src/visibility.wgsl
+  s_0bef79c8eba788::t_2a40ae5cff2c16 1-20,22-23,25-30,32
+  s_0bef79c8eba788::t_a44e773e68754c 21,24,31
+plugin-packages/lightmap-baker/src/index.ts
+  s_0bef79c8eba788::t_1e4ede4d7c7db5 1-2,44-45
+  s_0bef79c8eba788::t_722d00c29e482e 48-49,88-89,93-96,98,100,124,129-132
+  s_0bef79c8eba788::t_00dc79a9552801 111-112,114-122,125
+  s_0bef79c8eba788::t_7d6e98034a16f5 4-6
+  s_0bef79c8eba788::t_4382658b24f8a3 52-61,63,65,68-86,90-92,97,101,103-110,113,123,126-128,133-147
+  s_0bef79c8eba788::t_61391b9f4407c2 87
+plugin-packages/lightmap-baker/src/filter.ts
+  s_0bef79c8eba788::t_0e456e2d5880ac 3,151-159,163-180,184,206,208-213,218-221,226,237
+web-packages/dev-tools/src/features/scene/ui/lighting-build.ts
+  s_0bef79c8eba788::t_bbd0bf6e0b0bae 4,32,51,67-71,128,140,156,160,165,186-189,191-193
+  s_0bef79c8eba788::t_466b23195cf6c2 26-28,30-31,33-40,54,101,111-114,121-127,129-137,139,141-155,157-159,161-164,171-172,180,182-183,185,190,194-196,199-200,217,262,293-295,304,310
+  s_0bef79c8eba788::t_7d6e98034a16f5 2,29,138,173-179
+  s_0bef79c8eba788::t_722d00c29e482e 166-170,181,184
+plugin-packages/lightmap-baker/src/atlas.ts
+  s_0bef79c8eba788::t_51a88533419551 2,38,172-184,203-206,210,212,237-239,256-257,266-275,277
+  s_0bef79c8eba788::t_4aea15c7812b2c 255,276
+  s_0bef79c8eba788::t_c5f007948d809e 6,23-24,36-37,40-44,96,103,106,115-116,123-124,128,132,145,156,169
+  s_0bef79c8eba788::t_c704ea3da0ff4c 185-202,207-209,211,213-224,227-230,232-233,236,240-251,254,258-265,278-295,299-300,304-316,319,321,329,331-332,336,338-340
+web-packages/dev-tools/src/features/scene/document/scene-document.ts
+  s_0bef79c8eba788::t_722d00c29e482e 236-237,239-241
+  s_0bef79c8eba788::t_ee4c794b56bbe7 238
+  s_0bef79c8eba788::t_1e4ede4d7c7db5 65,128-131,224,234-235,242-244,246,248-249
+plugin-packages/lightmap-baker/src/gpu.ts
+  s_0bef79c8eba788::t_7719262cea6811 2-4,12-22,61,65-82
+  s_0bef79c8eba788::t_4015b93d77ef2c 5-11,57
+  s_0bef79c8eba788::t_19ea25c60f4209 32-37,40-41,43-46,48-49,52-56,58-60,62-64,83-139
+web-packages/dev-tools/src/features/scene/ui/lightmap-settings-dialog.ts
+  s_0bef79c8eba788::t_1e4ede4d7c7db5 56-57
+plugin-packages/lightmap-baker/src/lighting.ts
+  s_0bef79c8eba788::t_ee4c794b56bbe7 12-13,63,98-100,104-105
+  s_0bef79c8eba788::t_722d00c29e482e 45,81,86,97,101-103,106
+  s_0bef79c8eba788::t_bbd0bf6e0b0bae 75-78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b391d3760e95e795b800b476005d981f065e6e58",
+  "prompts": {},
+  "sessions": {
+    "s_0bef79c8eba788": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2730b-60c4-7a51-91b4-5d9a0b59c0df",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_00dc79a9552801": 37,
+    "t_0e456e2d5880ac": 37,
+    "t_0e768b1bd19bb6": 38,
+    "t_160f04f7f35c25": 37,
+    "t_19ea25c60f4209": 37,
+    "t_1e4ede4d7c7db5": 35,
+    "t_2a40ae5cff2c16": 38,
+    "t_2dde6a83c70f83": 38,
+    "t_4015b93d77ef2c": 38,
+    "t_4382658b24f8a3": 37,
+    "t_466b23195cf6c2": 35,
+    "t_4aea15c7812b2c": 41,
+    "t_51a88533419551": 37,
+    "t_595a56fa74834d": 35,
+    "t_62c0f1a32c5e37": 37,
+    "t_6454237cba3d58": 37,
+    "t_6e267b33771404": 38,
+    "t_722d00c29e482e": 38,
+    "t_7719262cea6811": 37,
+    "t_780a78f06386b9": 37,
+    "t_7d6e98034a16f5": 37,
+    "t_8360ba92b51c51": 38,
+    "t_91acb4270b4be0": 38,
+    "t_9863f264de847b": 38,
+    "t_a44e773e68754c": 38,
+    "t_bbd0bf6e0b0bae": 35,
+    "t_c5f007948d809e": 37,
+    "t_c704ea3da0ff4c": 37,
+    "t_d7bb090466814b": 38,
+    "t_ee4c794b56bbe7": 38,
+    "t_f6d1e3a37a482e": 37
+  }
+}
