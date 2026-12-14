@@ -76,7 +76,7 @@ fn mis(p: f32, q: f32) -> f32 {
 }
 
 fn skyRadiance(d: vec3f) -> vec3f {
-  return textureSampleLevel(environment, linearSampler, vec3f(-d.x, d.yz), 0.0).rgb * (_settings.skyIntensity * pi);
+  return textureSampleLevel(environment, linearSampler, vec3f(-d.x, d.yz), 0.0).rgb * _settings.skyIntensity;
 }
 
 fn skyDensity(d: vec3f) -> f32 {
@@ -211,8 +211,7 @@ fn directLight(s: Surface, light: Light) -> vec3f {
     attenuation = cutoff * cutoff * cone * cone / distanceSqr;
     reach = max(distance * 0.999, 1e-6);
   }
-  // The atlas stores irradiance. Sampling it applies the Lambertian 1/pi factor.
-  let color = light.color.xyz * (cosine * attenuation * pi);
+  let color = light.color.xyz * (cosine * attenuation);
   if (dot(color, vec3f(1.0)) > 0.0) {
     return color * visible(s.origin, d, reach);
   }
@@ -236,7 +235,8 @@ fn gather(s: Surface, d: vec3f) -> vec3f {
   return vec3f(0.0);
 }
 
-fn irradiance(input: Fragment) -> vec4f {
+// Both the bounce cache and the final atlas store irradiance / pi before applying the receiver's diffuse color.
+fn diffuseLighting(input: Fragment) -> vec4f {
   let n = select(vec3f(0, 1, 0), normalize(input.normal), length(input.normal) > 1e-8);
   let crossNormal = cross(dpdx(input.position), dpdy(input.position));
   let flatNormal = select(n, normalize(crossNormal), length(crossNormal) > 1e-12);
@@ -285,7 +285,7 @@ fn irradiance(input: Fragment) -> vec4f {
 
 @fragment
 fn bake(input: Fragment) -> @location(0) vec4f {
-  return irradiance(input);
+  return diffuseLighting(input);
 }
 
 struct Moments {
@@ -295,7 +295,7 @@ struct Moments {
 
 @fragment
 fn bakeMoments(input: Fragment) -> Moments {
-  let sampleColor = irradiance(input);
+  let sampleColor = diffuseLighting(input);
   let luma = dot(sampleColor.rgb, vec3f(0.2126, 0.7152, 0.0722));
   return Moments(sampleColor, vec2f(luma, luma * luma));
 }

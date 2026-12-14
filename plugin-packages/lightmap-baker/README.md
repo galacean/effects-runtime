@@ -47,7 +47,9 @@ const lighting = bake.apply();
 
 ## 输出
 
-`bake.pixels` 保存线性 RGB16F 辐照度，`bake.meshes` 保存对应网格和展开后的几何数据。DevTools 将应用记为一次可撤销的编辑。保存或导出时才把 UV2、`LightmapGIData`、`Texture2DArray` 和半浮点纹理写入场景，图集以 data URL 存入 `bins`。
+`bake.pixels` 以线性 RGB16F 保存漫反射光照（辐照度除以 π），与反弹缓存使用相同的约定。运行时采样后直接乘以接收表面的漫反射颜色。此前按辐照度存储的普通 Lightmap 需要重新烘焙。
+
+`bake.meshes` 保存对应网格和展开后的几何数据。DevTools 将应用记为一次可撤销的编辑。保存或导出时才把 UV2、`LightmapGIData`、`Texture2DArray` 和半浮点纹理写入场景，图集以 data URL 存入 `bins`。
 
 实现依据为 three.js 的 `examples/webgpu_lightmap_baking.html` 和该示例使用的 three-mesh-bvh 0.9.18。移植来源及许可见 [NOTICE](./NOTICE)。构建和烘焙均无需安装这两个包。
 

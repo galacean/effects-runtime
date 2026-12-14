@@ -75,7 +75,11 @@ function addEmitter (emitters: number[], a: math.Vector3, b: math.Vector3, c: ma
     const blue = materials[offset + 6];
     const power = area * (0.2126 * r + 0.7152 * g + 0.0722 * blue) * (side === Side.Both ? 2 : 1);
 
-    emitters.push(a.x, a.y, a.z, 0, e1.x, e1.y, e1.z, area, e2.x, e2.y, e2.z, side, r, g, blue, power);
+    // Fold the Lambertian factor into the sampled color, keeping the sampling weights unchanged.
+    emitters.push(
+      a.x, a.y, a.z, 0, e1.x, e1.y, e1.z, area, e2.x, e2.y, e2.z, side,
+      r / Math.PI, g / Math.PI, blue / Math.PI, power,
+    );
   }
 }
 

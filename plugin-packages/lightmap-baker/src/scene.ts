@@ -32,11 +32,13 @@ function addLight (scene: BakeScene, light: LightComponent): void {
     const { rotation } = light.transform.getWorldMatrix().getTransform();
     const direction = new math.Vector3(0, 0, -1).applyQuaternion(rotation);
     const right = new math.Vector3(1, 0, 0).applyQuaternion(rotation);
+    // Include the Lambertian factor once before integrating the rectangle's solid angle.
+    const intensity = light.intensity / Math.PI;
 
     scene.lights.push(
       position.x, position.y, position.z, width,
       direction.x, direction.y, direction.z, height,
-      light.intensity * r, light.intensity * g, light.intensity * b, light.lightBakeMode,
+      intensity * r, intensity * g, intensity * b, light.lightBakeMode,
       right.x, right.y, right.z, light.range,
     );
 
