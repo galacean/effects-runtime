@@ -1,7 +1,7 @@
 import type { Engine, GPUFramebuffer, Geometry, Renderer } from '@galacean/effects';
 import { Material, RenderPassAttachmentStorageType, RenderingData, SerializationHelper, Shader, ShaderCompileResultStatus,
   Texture, TextureLoadAction, TextureSourceType, TextureStoreAction, glContext, math, spec } from '@galacean/effects';
-import { PLightType, PMaterialPBR } from '@galacean/effects-plugin-model';
+import { PMaterialPBR } from '@galacean/effects-plugin-model';
 import { GLShaderLibrary } from '@galacean/effects-webgl';
 import type { GPUProgramWebGL } from '@galacean/effects-webgl';
 import { createPrimitiveGeometry, PrimitiveType } from '@galacean/effects-plugin-editor-gizmo';
@@ -89,18 +89,14 @@ function configurePBRPreview (material: Material, lit: boolean, source?: Materia
     return;
   }
   if (source?.enabledMacros.USE_IBL) {
-    for (const name of ['USE_IBL', 'USE_TEX_LOD', 'ENVIRONMENT_LOD_FALLBACK', 'REFLECTION_RGBD', 'BRDF_RGBD']) {
+    for (const name of ['USE_IBL', 'USE_TEX_LOD', 'ENVIRONMENT_LOD_FALLBACK', 'REFLECTION_RGBD']) {
       if (source.enabledMacros[name]) { material.enableMacro(name); }
     }
   }
   material.enableMacro('USE_PUNCTUAL');
-  material.enableMacro('LIGHT_COUNT', 2);
-  material.setInt('_Lights[0].type', PLightType.directional);
-  material.setVector3('_Lights[0].color', math.Vector3.ONE);
-  material.setFloat('_Lights[0].intensity', 2);
-  material.setInt('_Lights[1].type', PLightType.ambient);
-  material.setVector3('_Lights[1].color', math.Vector3.ONE);
-  material.setFloat('_Lights[1].intensity', .25);
+  material.enableMacro('LIGHT_COUNT', 0);
+  material.setVector3('_MainLightColor', new math.Vector3(2, 2, 2));
+  material.setVector3('_AmbientColor', new math.Vector3(.25, .25, .25));
 }
 
 /** Renders an isolated material preview using the editor's existing graphics device. */
@@ -182,7 +178,7 @@ export class MaterialPreviewRenderer implements RenderedPreview {
     if (input.shader.id === spec.BuiltinObjectGUID.PBRShader) {
       material.setMatrix('_NormalMatrix', model);
       material.setVector3('_Camera', position);
-      material.setVector3('_Lights[0].direction', light.multiply(-1));
+      material.setVector3('_MainLightDirection', light);
     } else {
       material.setMatrix('_AssetPreviewWorld', model);
       material.setVector3('_AssetPreviewView', new math.Vector3(world[8], world[9], world[10]));

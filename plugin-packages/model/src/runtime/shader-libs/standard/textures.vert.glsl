@@ -67,9 +67,7 @@ uniform samplerCube _SpecularEnvHigh;
 uniform samplerCube _SpecularEnvLow;
 #endif
 
-uniform sampler2D _brdfLUT;
 uniform vec2 _IblIntensity;
-uniform vec3 _EnvironmentLod;
 
 struct SphericalPolynomial
 {

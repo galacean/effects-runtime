@@ -4,6 +4,7 @@ import type { LightComponentData } from '../index';
 import { getSceneManager } from './model-plugin';
 
 const forward = new math.Vector3(0, 0, -1);
+const minOuterHalfAngle = math.degToRad(2.6 / 2);
 
 export enum BakeMode {
   Disabled = 0,
@@ -11,7 +12,7 @@ export enum BakeMode {
   Dynamic = 2,
 }
 
-/** A scene light. Color is linear and cone angles are in radians. */
+/** A scene light. Color is linear and cone angles are half angles in radians. */
 @effectsClass(spec.DataType.LightComponent)
 export class LightComponent extends Component {
   lightBakeMode: BakeMode = BakeMode.Dynamic;
@@ -29,7 +30,9 @@ export class LightComponent extends Component {
 
   constructor (engine: Engine, data?: LightComponentData) {
     super(engine);
-    if (data) { this.fromData(data); }
+    if (data) {
+      this.fromData(data);
+    }
   }
 
   override fromData (data: LightComponentData): void {
@@ -45,8 +48,39 @@ export class LightComponent extends Component {
 
     this.range = spot || this.lightType === spec.LightType.point ? data.range ?? -1 : 0;
     this.innerConeAngle = spot ? data.innerConeAngle ?? 0 : 0;
-    this.outerConeAngle = spot ? data.outerConeAngle ?? Math.PI : 0;
+    this.outerConeAngle = spot ? data.outerConeAngle ?? Math.PI / 4 : 0;
     this.updateVisualization();
+  }
+
+  get outerHalfAngle (): number {
+    return Math.max(this.outerConeAngle, minOuterHalfAngle);
+  }
+
+  get innerHalfAngle (): number {
+    return this.outerConeAngle < minOuterHalfAngle ? Math.min(this.innerConeAngle, minOuterHalfAngle) : this.innerConeAngle;
+  }
+
+  get isDirectLightBaked (): boolean {
+    return this.lightBakeMode === BakeMode.Static && !this.followCamera;
+  }
+
+  /** Inverse squared range, positional flag and spot cosine scale/bias for rendering and baking. */
+  getAttenuation (): math.Vector4 {
+    if (this.lightType === spec.LightType.directional) {
+      return new math.Vector4(0, 0, 0, 1);
+    }
+    const inverseRangeSqr = this.range < 0 ? 0 : 1 / Math.max(0.0001, this.range * this.range);
+    const attenuation = new math.Vector4(inverseRangeSqr, 1, 0, 1);
+
+    if (this.lightType === spec.LightType.spot) {
+      const cosOuter = Math.cos(this.outerHalfAngle);
+      const cosInner = Math.cos(this.innerHalfAngle);
+
+      attenuation.z = 1 / Math.max(0.001, cosInner - cosOuter);
+      attenuation.w = -cosOuter * attenuation.z;
+    }
+
+    return attenuation;
   }
 
   override onAwake (): void {

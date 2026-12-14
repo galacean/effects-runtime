@@ -1,6 +1,6 @@
 import type { Composition, math, Texture, VFXItem } from '@galacean/effects';
 import { spec, StaticFlags } from '@galacean/effects';
-import { BakeMode, LightComponent, LightmapGI, MeshComponent, PLightType, SkyboxComponent } from '@galacean/effects-plugin-model';
+import { BakeMode, LightComponent, LightmapGI, MeshComponent, SkyboxComponent } from '@galacean/effects-plugin-model';
 
 export interface Receiver {
   component: MeshComponent,
@@ -23,14 +23,13 @@ function addLight (scene: BakeScene, light: LightComponent): void {
   const position = light.getWorldPosition();
   const direction = light.getWorldDirection().normalize();
   const { r, g, b } = light.color;
-  const outer = Math.max(1e-3, Math.min(Math.PI / 2, light.outerConeAngle));
-  const inner = Math.max(0, Math.min(outer, light.innerConeAngle));
+  const attenuation = light.getAttenuation();
 
   scene.lights.push(
-    position.x, position.y, position.z, light.range,
-    direction.x, direction.y, direction.z, PLightType[light.lightType],
+    position.x, position.y, position.z, 0,
+    direction.x, direction.y, direction.z, 0,
     light.intensity * r, light.intensity * g, light.intensity * b, light.lightBakeMode,
-    Math.cos(outer), Math.cos(inner), 0, 0,
+    attenuation.x, attenuation.y, attenuation.z, attenuation.w,
   );
 }
 

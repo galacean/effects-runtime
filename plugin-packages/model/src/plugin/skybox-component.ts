@@ -89,7 +89,7 @@ export class SkyboxComponent extends RendererComponent {
   }
 
   get available (): boolean {
-    return this.visible && !!this.environmentTexture?.environment?.sphericalPolynomial && !!this.sceneManager?.brdfLUT
+    return this.visible && !!this.environmentTexture?.environment?.sphericalPolynomial
       && (this.intensity > 0 || this.reflectionsIntensity > 0);
   }
 }

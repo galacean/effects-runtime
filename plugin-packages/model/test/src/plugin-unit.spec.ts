@@ -4,7 +4,7 @@ import { AssetManager, Camera, Composition, Player, Texture, spec, math, Engine,
 import {
   PMaterialType, PTransform, LightComponent,
   SkyboxComponent, PSceneManager, PMaterialPBR, PMaterialUnlit, RayBoxTesting,
-  RayTriangleTesting, JSONConverter, AnimationComponent, MeshComponent, CompositionCache, getSceneManager,
+  RayTriangleTesting, JSONConverter, AnimationComponent, MeshComponent, getSceneManager,
 } from '@galacean/effects-plugin-model';
 import { LoaderImplEx } from '../../src/helper';
 import { generateComposition } from './utilities';
@@ -543,7 +543,7 @@ describe('渲染插件单测', function () {
     engine.dispose();
   });
 
-  it('Skybox 测试', async () => {
+  it('Skybox 测试', () => {
     const canvas = document.createElement('canvas');
     const engine = new Engine(canvas);
     const sphericalPolynomial: SphericalPolynomial = {
@@ -572,7 +572,6 @@ describe('渲染插件单测', function () {
     };
     const skybox = item.addComponent(SkyboxComponent);
     skybox.fromData(options);
-    await CompositionCache.loadStaticResources();
     const composition = new Composition(engine);
     composition.addItem(item);
     composition.play();

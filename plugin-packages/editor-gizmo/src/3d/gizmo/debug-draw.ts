@@ -350,7 +350,7 @@ export function createWireSpotLightGeometry (engine: Engine, range = 10, spotAng
 
 export function getWireSpotLightData (range = 10, spotAngle = 30, segments = 32, thetaStart = 0, thetaLength = Math.PI * 2): GeometryData {
   const data: GeometryData = { points: [], normals: [], uvs: [], indices: [] };
-  const angle = Math.min(89 * DEG2RAD + 0.001, Math.max(0.001, spotAngle * DEG2RAD / 2));
+  const angle = spotAngle * DEG2RAD / 2;
   const radius = range * Math.sin(angle);
   const capSegments = 10;
 

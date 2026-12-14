@@ -14,7 +14,7 @@ struct Light {
   position: vec4f,
   direction: vec4f,
   color: vec4f,
-  cone: vec4f,
+  attenuation: vec4f,
 }
 
 struct Emitter {
@@ -140,7 +140,7 @@ fn sampleEmitter(s: Surface, v: vec3f) -> vec3f {
 }
 
 fn directLight(s: Surface, light: Light) -> vec3f {
-  let local = light.direction.w > 0.5;
+  let local = light.attenuation.y > 0.0;
   let delta = light.position.xyz - s.origin;
   let distance = length(delta);
   let d = select(-light.direction.xyz, delta / max(distance, 1e-8), local);
@@ -151,12 +151,15 @@ fn directLight(s: Surface, light: Light) -> vec3f {
   var attenuation = 1.0;
   var reach = far;
   if (local) {
-    let cutoff = select(1.0, saturate(1.0 - pow(distance / max(light.position.w, 1e-8), 4.0)), light.position.w > 0.0);
-    let cone = select(1.0, smoothstep(light.cone.x, light.cone.y, dot(d, -light.direction.xyz)), light.direction.w > 1.5);
-    attenuation = cutoff * cutoff * cone / max(distance * distance, 0.01);
+    let distanceSqr = max(dot(delta, delta), 6.103515625e-5);
+    let factor = distanceSqr * light.attenuation.x;
+    let cutoff = saturate(1.0 - factor * factor);
+    let cone = saturate(dot(d, -light.direction.xyz) * light.attenuation.z + light.attenuation.w);
+    attenuation = cutoff * cutoff * cone * cone / distanceSqr;
     reach = max(distance * 0.999, 1e-6);
   }
-  let color = light.color.xyz * (cosine * attenuation);
+  // The atlas stores irradiance. Sampling it applies the Lambertian 1/pi factor.
+  let color = light.color.xyz * (cosine * attenuation * pi);
   if (dot(color, vec3f(1.0)) > 0.0) {
     return color * visible(s.origin, d, reach);
   }

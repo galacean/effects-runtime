@@ -7,7 +7,6 @@ import {
   CompositionCache, PSceneManager,
   UnlitShaderGUID, DEG2RAD, Vector3,
 } from '../runtime';
-import { LightComponent } from './light-component';
 import { MeshComponent } from './mesh-component';
 import { getPBRShaderData, fetchUnlitShaderCode, PluginHelper } from '../utility';
 import { SkyboxRendererFeature } from '../runtime/skybox-renderer-feature';
@@ -23,10 +22,6 @@ export class ModelPlugin extends Plugin {
 
   override onEngineCreated (engine: Engine): void {
     engine.renderer.addRendererFeature(new SkyboxRendererFeature());
-  }
-
-  override async onAssetsLoadStart (scene: Scene, options?: SceneLoadOptions | undefined): Promise<void> {
-    await CompositionCache.loadStaticResources();
   }
 
   /**
@@ -129,7 +124,6 @@ export class ModelPluginComponent extends Component {
 
   override onAwake (): void {
     this.cache = new CompositionCache(this.engine);
-    this.cache.setup();
     this.scene = new PSceneManager(this.engine);
     this.initial(this.sceneParams);
   }
@@ -194,14 +188,9 @@ export class ModelPluginComponent extends Component {
     this.renderMode3DUVGridSize = sceneParams['renderMode3DUVGridSize'] ?? this.renderMode3DUVGridSize;
 
     const composition = this.item.composition as Composition;
-    let lightItemCount = 0;
     let maxJointCount = 0;
 
     for (const item of composition.items) {
-      if (item.getComponent(LightComponent)) {
-        lightItemCount++;
-      }
-
       const geometry = item.getComponent(MeshComponent)?.geometry;
 
       if (geometry instanceof Geometry) {
@@ -224,7 +213,7 @@ export class ModelPluginComponent extends Component {
       renderMode3D: this.renderMode3D,
       renderMode3DUVGridSize: this.renderMode3DUVGridSize,
       renderSkybox: this.renderSkybox,
-      lightItemCount,
+      maxAdditionalLightsCount: sceneParams['maxAdditionalLightsCount'],
       maxJointCount,
     });
   }

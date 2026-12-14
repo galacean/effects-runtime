@@ -83,18 +83,19 @@ vec3 lightmapLight(MaterialInfo material, vec3 normal, vec3 view) {
         float energy = dot(l0, luminance);
         if (len > 0.00001 && energy > 0.00001) {
             vec3 direction = normalize((l1 / len) * _LightmapNormalXform);
-            AngularInfo angles = getAngularInfo(direction, normal, view);
-            if (angles.NdotL > 0.0001) {
-                vec3 light = max(irradiance, vec3(0.0)) / max(angles.NdotL, 0.1);
+            float NdotL = clamp(dot(normal, direction), 0.0, 1.0);
+            if (NdotL > 0.0001) {
+                vec3 light = max(irradiance, vec3(0.0)) / max(NdotL, 0.1);
                 float intensity = clamp(len / energy, 0.0, 1.0) * 2.0 * _LightmapSpecularIntensity;
-                result += angles.NdotL * light * intensity * specularReflection(material, angles)
-                    * visibilityOcclusion(material, angles) * microfacetDistribution(material, angles);
+                result += NdotL * light * intensity * material.specularColor
+                    * directBRDFSpecular(material, normal, direction, view);
             }
         }
     }
     return result;
 #else
-    return l0 * diffuse(material);
+    const float invPi = 0.31830988618;
+    return l0 * material.diffuseColor * invPi;
 #endif
 }
 #endif

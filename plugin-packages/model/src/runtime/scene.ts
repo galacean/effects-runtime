@@ -1,4 +1,4 @@
-import type { Camera, Engine, Renderer, Texture, math } from '@galacean/effects';
+import type { Camera, Engine, Renderer, math } from '@galacean/effects';
 import { spec, addItem, removeItem, PLAYER_OPTIONS_ENV_EDITOR } from '@galacean/effects';
 import type { LightComponent } from '../plugin/light-component';
 import type { MeshComponent } from '../plugin/mesh-component';
@@ -7,6 +7,8 @@ import { Box3, Vector2 } from './math';
 import type { Matrix4, Vector3 } from './math';
 import { PGlobalState } from './common';
 import type { CompositionCache } from './cache';
+import type { SceneLighting } from './lighting';
+import { collectLights } from './lighting';
 import { WebGLHelper } from '../utility/plugin-helper';
 
 type Box3 = math.Box3;
@@ -60,9 +62,9 @@ export interface PSceneOptions {
    */
   renderSkybox: boolean,
   /**
-   * 灯光元素数目
+   * 每个物体参与着色的附加灯数目上限
    */
-  lightItemCount: number,
+  maxAdditionalLightsCount?: number,
   /**
    * 最大骨骼数目
    */
@@ -118,8 +120,9 @@ export interface PSceneStates {
    * 灯光对象列表
    */
   lightList: LightComponent[],
+  lighting: SceneLighting,
   /**
-   * 最大灯光数目
+   * 每个物体参与着色的附加灯数目上限
    */
   maxLightCount: number,
   /**
@@ -130,7 +133,6 @@ export interface PSceneStates {
    * 天空盒对象
    */
   skybox?: SkyboxComponent,
-  brdfLUT?: Texture,
 }
 
 /**
@@ -143,12 +145,11 @@ export class PSceneManager {
   private readonly skyboxes: SkyboxComponent[] = [];
   enableDynamicSort = false;
   renderSkybox = false;
-  brdfLUT?: Texture;
   tickCount = 0;
   lastTickSecond = -1;
   sceneAABBCache = new Box3();
-  /** 同时参与模型光照的最大灯光数目。 */
-  readonly maxLightCount = 8;
+  /** 主方向光和环境光不占附加灯名额。 */
+  maxLightCount = 4;
   maxJointCount = 0;
   sceneStates: PSceneStates;
   private renderer: Renderer;
@@ -176,12 +177,8 @@ export class PSceneManager {
     this.enableDynamicSort = opts.enableDynamicSort === true;
     this.renderSkybox = opts.renderSkybox;
     this.maxJointCount = opts.maxJointCount;
-    this.brdfLUT = this.sceneCache.getBrdfLutTexture();
+    this.maxLightCount = Math.max(0, Math.min(8, Math.floor(opts.maxAdditionalLightsCount ?? 4)));
     this.initGlobalState(opts);
-
-    if (opts.lightItemCount > this.maxLightCount) {
-      console.warn(`Scene has ${opts.lightItemCount} light items. Up to ${this.maxLightCount} can affect model lighting at once.`);
-    }
   }
 
   private initGlobalState (opts: PSceneOptions) {
@@ -201,11 +198,9 @@ export class PSceneManager {
     this.meshList.length = 0;
     this.lightList.length = 0;
     this.skyboxes.length = 0;
-    this.brdfLUT = undefined;
     this.sceneCache = undefined;
     if (this.sceneStates) {
       this.sceneStates.skybox = undefined;
-      this.sceneStates.brdfLUT = undefined;
     }
   }
 
@@ -237,21 +232,23 @@ export class PSceneManager {
 
   /** Collect the composition camera and lighting used by model draws this frame. */
   tick (deltaTime: number, camera: Camera): void {
+    const inverseViewMatrix = camera.getInverseViewMatrix();
+
     this.sceneStates = {
       deltaSeconds: deltaTime,
       camera,
       cameraPosition: camera.worldPosition,
       viewMatrix: camera.getViewMatrix(),
-      inverseViewMatrix: camera.getInverseViewMatrix(),
+      inverseViewMatrix,
       projectionMatrix: camera.getProjectionMatrix(),
       viewProjectionMatrix: camera.getViewProjectionMatrix(),
       winSize: new Vector2(this.renderer.getWidth(), this.renderer.getHeight()),
       sceneRadius: 1,
       lightList: this.lightList,
+      lighting: collectLights(this.lightList, inverseViewMatrix),
       maxLightCount: this.maxLightCount,
       maxJointCount: this.maxJointCount,
       skybox: this.skybox,
-      brdfLUT: this.brdfLUT,
     };
 
     if (this.enableDynamicSort) {
@@ -374,6 +371,16 @@ export class PSceneManager {
    * 获取参与着色的灯光数目
    */
   get shaderLightCount (): number {
-    return Math.min(this.maxLightCount, this.lightCount);
+    let direct = 0;
+    let hasMain = false;
+
+    for (const light of this.lightList) {
+      if (light.getVisible() && light.intensity > 0 && light.lightType !== spec.LightType.ambient) {
+        direct++;
+        hasMain ||= light.lightType === spec.LightType.directional;
+      }
+    }
+
+    return Math.min(this.maxLightCount + Number(hasMain), direct);
   }
 }

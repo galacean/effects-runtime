@@ -271,30 +271,12 @@ export class LoaderImpl implements Loader {
   }
 
   processLightComponentData (light: LightComponentData): void {
-    if (!light.color) {
-      light.color = { r: 1, g: 1, b: 1, a: 1 };
-    }
+    light.color ??= { r: 1, g: 1, b: 1, a: 1 };
+    light.intensity ??= 1;
 
-    if (!light.intensity) {
-      light.intensity = 1;
-    }
-
-    if (light.lightType === spec.LightType.point) {
-      if (!light.range) {
-        light.range = 0;
-      }
-    } else if (light.lightType === spec.LightType.spot) {
-      if (!light.range) {
-        light.range = 0;
-      }
-
-      if (!light.innerConeAngle) {
-        light.innerConeAngle = 0;
-      }
-
-      if (!light.outerConeAngle) {
-        light.outerConeAngle = Math.PI / 4;
-      }
+    if (light.lightType === spec.LightType.spot) {
+      light.innerConeAngle ??= 0;
+      light.outerConeAngle ??= Math.PI / 4;
     }
   }
 
