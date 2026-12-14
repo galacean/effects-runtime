@@ -1,0 +1,48 @@
+web-packages/dev-tools/src/features/scene/ui/lighting-build.ts
+  s_e9b98ae96fdbae::t_5945f2810f145d 35,38,116,128,150,153,166,182,202,204,251,260,269,303,305
+plugin-packages/lightmap-baker/src/lighting.ts
+  s_e9b98ae96fdbae::t_a057ed8f7fab17 11,113
+web-packages/dev-tools/src/features/scene/serialization/scene-lighting.ts
+  s_e9b98ae96fdbae::t_a057ed8f7fab17 12,71,73-74,76,90
+  s_e9b98ae96fdbae::t_15c4ca45e455ed 1,72,91-95
+web-packages/dev-tools/src/features/scene/document/scene-types.ts
+  s_e9b98ae96fdbae::t_a057ed8f7fab17 20-23,25
+web-packages/dev-tools/src/features/scene/ui/lightmap-settings-dialog.ts
+  s_e9b98ae96fdbae::t_5945f2810f145d 8,74,112-115,117-121,145
+  s_e9b98ae96fdbae::t_5248eca5925f69 82,85,95,116
+plugin-packages/lightmap-baker/README.md
+  s_e9b98ae96fdbae::t_5248eca5925f69 32-33
+web-packages/dev-tools/src/features/scene/document/scene-document.ts
+  s_e9b98ae96fdbae::t_5248eca5925f69 248
+  s_e9b98ae96fdbae::t_a057ed8f7fab17 13,16-22,72-73,75,120-123,142-149,257-271,274-278,285-286,288-290,300,333,338-344,710-716,738-747,888,922
+  s_aead9ffe18d6fa::t_cfba0d56e19ecc 74,250-251,272-273,279-284,287
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "bba3248d73343809490ee0479c23a0c40cc9dc78",
+  "prompts": {},
+  "sessions": {
+    "s_aead9ffe18d6fa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a274b7-0efa-74a1-a6f5-6dfe570bfd7f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_e9b98ae96fdbae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27482-b9ca-7c10-9ac4-6129cd3141ab",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_5248eca5925f69": 7,
+    "t_5945f2810f145d": 7,
+    "t_a057ed8f7fab17": 7
+  }
+}
