@@ -1,0 +1,81 @@
+web-packages/dev-tools/src/features/scene/ui/scene-item-palette.ts
+  s_0bef79c8eba788::t_1eabdf6c171012 3,40
+plugin-packages/lightmap-baker/src/bake.wgsl
+  s_0bef79c8eba788::t_edb8cc24f312e7 14-15,17,70-73,149-151,154-155,157-158,161-182,184-186,188-193,197,199,258,277-279
+  s_0bef79c8eba788::t_490261eac1eefa 16,19-20,152-153,156,159-160,183,187,196,208,210
+  s_0bef79c8eba788::t_5c1832b47e2ce9 194
+plugin-packages/model/src/plugin/light-component.ts
+  s_0bef79c8eba788::t_6533b707ee4780 15-20,22-33,35-36,40,44,49,69,72-77,81-92
+  s_0bef79c8eba788::t_a18cca49b1aaac 14,21,34
+plugin-packages/model/src/index.ts
+  s_0bef79c8eba788::t_fba7f5bc3c0223 46
+plugin-packages/model/src/runtime/lightmap-gi-data.ts
+  s_0bef79c8eba788::t_fba7f5bc3c0223 5
+  s_0bef79c8eba788::t_a18cca49b1aaac 15
+web-packages/dev-tools/src/features/inspector/customizations/light-details-customization.ts
+  s_0bef79c8eba788::t_1eabdf6c171012 2,7-8,12-13,27,32-34,43,46,51-59,67-69,81,84-89,93-94,109
+web-packages/dev-tools/src/features/scene/factories/scene-item-factory.ts
+  s_0bef79c8eba788::t_1eabdf6c171012 3,8,63,67,71-73
+  s_a9ab6d6b76876f::t_4c9a2da9b83de7 74
+plugin-packages/model/src/plugin/lightmap-gi.ts
+  s_0bef79c8eba788::t_a18cca49b1aaac 7
+plugin-packages/model/src/runtime/lighting.ts
+  s_0bef79c8eba788::t_6533b707ee4780 82
+plugin-packages/editor-gizmo/src/3d/visualizers/light-component-visualizer.ts
+  s_0bef79c8eba788::t_3e2e96cb3d1e00 37-42,44-45
+  s_0bef79c8eba788::t_b8b94caea802d6 43
+plugin-packages/model/src/runtime/scene.ts
+  s_0bef79c8eba788::t_6533b707ee4780 378
+web-packages/dev-tools/src/features/scene/serialization/scene-serializer.ts
+  s_0bef79c8eba788::t_1eabdf6c171012 488-491
+web-packages/dev-tools/src/features/scene/serialization/scene-lighting.ts
+  s_0bef79c8eba788::t_a18cca49b1aaac 8,20
+  s_0bef79c8eba788::t_fba7f5bc3c0223 13
+packages/effects-core/src/texture/types.ts
+  s_0bef79c8eba788::t_a18cca49b1aaac 6,19,26
+  s_0bef79c8eba788::t_fba7f5bc3c0223 32
+packages/effects-core/src/texture/texture-2d-array.ts
+  s_0bef79c8eba788::t_a18cca49b1aaac 8
+plugin-packages/editor-gizmo/src/3d/assets/gizmo-icons.ts
+  s_0bef79c8eba788::t_3e2e96cb3d1e00 30-33
+plugin-packages/lightmap-baker/src/scene.ts
+  s_0bef79c8eba788::t_42859574908fcc 1-2,26-36,41-45
+  s_0bef79c8eba788::t_490261eac1eefa 37-40
+  s_0bef79c8eba788::t_8d22c6f8b3ea33 25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "aa4375e38ee8b2b75aebe3ecc18432eb4eb03c19",
+  "prompts": {},
+  "sessions": {
+    "s_0bef79c8eba788": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2730b-60c4-7a51-91b4-5d9a0b59c0df",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_a9ab6d6b76876f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a263c9-5737-7083-90b9-1f6fa43f6429",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1eabdf6c171012": 17,
+    "t_3e2e96cb3d1e00": 17,
+    "t_42859574908fcc": 17,
+    "t_490261eac1eefa": 17,
+    "t_6533b707ee4780": 17,
+    "t_8d22c6f8b3ea33": 17,
+    "t_a18cca49b1aaac": 18,
+    "t_b8b94caea802d6": 17,
+    "t_edb8cc24f312e7": 17,
+    "t_fba7f5bc3c0223": 18
+  }
+}
