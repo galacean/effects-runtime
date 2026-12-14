@@ -404,6 +404,10 @@ export class Texture extends Asset {
         delete source.mipmaps;
 
         break;
+      case TextureSourceType.layers:
+        delete source.layers;
+
+        break;
     }
   }
 

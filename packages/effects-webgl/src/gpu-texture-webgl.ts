@@ -144,7 +144,52 @@ export class GPUTextureWebGL extends GPUTexture {
     };
 
     // 根据不同的 TextureSourceType 传输对应贴图数据到 GPU
-    if (sourceType === TextureSourceType.framebuffer) {
+    if (source.sourceType === TextureSourceType.layers && isWebGL2(gl)) {
+      const images = source.layers;
+      const alignment = gl.getParameter(gl.UNPACK_ALIGNMENT) as number;
+
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      width = images[0][0].width;
+      height = images[0][0].height;
+      for (let level = 0; level < images.length; level++) {
+        const layers = images[level];
+        const size = layers[0];
+
+        if (source.compressed) {
+          const compressedLayers = layers as TextureDataType[];
+          let byteLength = 0;
+
+          for (const image of compressedLayers) {
+            byteLength += image.data.byteLength;
+          }
+          const bytes = new Uint8Array(byteLength);
+          let offset = 0;
+
+          for (const image of compressedLayers) {
+            const data = image.data;
+
+            bytes.set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), offset);
+            offset += data.byteLength;
+          }
+          gl.compressedTexImage3D(target, level, internalFormat, size.width, size.height, layers.length, 0, bytes);
+        } else {
+          gl.texImage3D(target, level, internalFormat, size.width, size.height, layers.length, 0, format, type, null);
+          for (let layer = 0; layer < layers.length; layer++) {
+            const image = layers[layer];
+
+            if ('data' in image) {
+              gl.texSubImage3D(target, level, 0, 0, layer, size.width, size.height, 1, format, type, image.data);
+            } else {
+              gl.texSubImage3D(target, level, 0, 0, layer, size.width, size.height, 1, format, type, image);
+            }
+          }
+        }
+      }
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, alignment);
+      if (source.generateMipmap && images.length === 1) {
+        createMipmap(width, height);
+      }
+    } else if (sourceType === TextureSourceType.framebuffer) {
       if (optionsData) {
         width = optionsData.width ?? 0;
         height = optionsData.height ?? 0;

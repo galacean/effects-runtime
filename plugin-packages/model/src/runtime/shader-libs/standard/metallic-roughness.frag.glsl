@@ -50,6 +50,9 @@ struct Light
 
     float outerConeCos;
     int type;
+#ifdef USE_LIGHTMAP
+    int bakeMode;
+#endif
 
     vec2 padding;
 };
@@ -187,7 +190,11 @@ vec3 getIBLContribution(MaterialInfo materialInfo, vec3 n, vec3 v)
     brdf = pow(brdf, vec2(2.2)) / brdfSample.a;
 #endif
 
+#ifdef USE_LIGHTMAP
+    vec3 diffuseLight = vec3(0.0);
+#else
     vec3 diffuseLight = getEnvironmentIrradiance(n);
+#endif
     vec4 specularSample = sampleEnvironment(reflection, lod);
 
 #ifdef REFLECTION_RGBD
@@ -331,6 +338,46 @@ vec3 applySpotLight(Light light, MaterialInfo materialInfo, vec3 normal, vec3 vi
 vec3 applyAmbientLight(Light light, MaterialInfo materialInfo)
 {
     return light.intensity * light.color * diffuse(materialInfo);
+}
+
+#include <lightmap.frag.glsl>
+
+vec3 getLightingContribution(MaterialInfo material, vec3 normal, vec3 view, float shadow) {
+    vec3 color = vec3(0.0);
+
+#ifdef USE_PUNCTUAL
+    for (int i = 0; i < LIGHT_COUNT; ++i) {
+        Light light = _Lights[i];
+#ifdef USE_LIGHTMAP
+        if (light.bakeMode == 1) {
+            continue;
+        }
+#endif
+        if (light.type == LightType_Directional) {
+            color += applyDirectionalLight(light, material, normal, view, shadow);
+        } else if (light.type == LightType_Point) {
+            color += applyPointLight(light, material, normal, view);
+        } else if (light.type == LightType_Spot) {
+            color += applySpotLight(light, material, normal, view, shadow);
+        }
+#ifndef USE_LIGHTMAP
+        else if (light.type == LightType_Ambient) {
+            color += applyAmbientLight(light, material);
+        }
+#endif
+    }
+#endif
+
+#ifdef USE_LIGHTMAP
+    color += lightmapLight(material, normal, view);
+#endif
+
+    // Calculate lighting contribution from image based lighting source (IBL)
+#ifdef USE_IBL
+    color += getIBLContribution(material, normal, view);
+#endif
+
+    return color;
 }
 
 float weight(float z, float a) {
@@ -512,7 +559,6 @@ void main()
 
     // LIGHTING
 
-    vec3 color = vec3(0.0, 0.0, 0.0);
     vec3 view = normalize(_Camera - v_Position);
 
     float shadow = 1.0;
@@ -520,33 +566,7 @@ void main()
         shadow = getShadowContribution();
     #endif
 
-#ifdef USE_PUNCTUAL
-    for (int i = 0; i < LIGHT_COUNT; ++i)
-    {
-        Light light = _Lights[i];
-        if (light.type == LightType_Directional)
-        {
-            color += applyDirectionalLight(light, materialInfo, normal, view, shadow);
-        }
-        else if (light.type == LightType_Point)
-        {
-            color += applyPointLight(light, materialInfo, normal, view);
-        }
-        else if (light.type == LightType_Spot)
-        {
-            color += applySpotLight(light, materialInfo, normal, view, shadow);
-        }
-        else if (light.type == LightType_Ambient)
-        {
- 			color += applyAmbientLight(light, materialInfo);
- 		}
-    }
-#endif
-
-    // Calculate lighting contribution from image based lighting source (IBL)
-#ifdef USE_IBL
-    color += getIBLContribution(materialInfo, normal, view);
-#endif
+    vec3 color = getLightingContribution(materialInfo, normal, view, shadow);
 
     float ao = 1.0;
     // Apply optional PBR terms for additional (optional) shading
@@ -624,38 +644,11 @@ void main()
 
     #ifdef DEBUG_DIFFUSE
         vec3 debugDiffuse = vec3(0.0);
-        #ifdef USE_PUNCTUAL
+        #if defined(USE_PUNCTUAL) || defined(USE_LIGHTMAP)
             MaterialInfo diffuseMaterialInfo = MaterialInfo(
-                1.0,
-                f0,
-                1.0,
-                vec3(0.35),
-                f0,
-                f0
+                1.0, f0, 1.0, vec3(0.35), f0, f0
             );
-            for (int i = 0; i < LIGHT_COUNT; ++i)
-            {
-                Light light = _Lights[i];
-                if (light.type == LightType_Directional)
-                {
-                    debugDiffuse += applyDirectionalLight(light, diffuseMaterialInfo, normal, view, shadow);
-                }
-                else if (light.type == LightType_Point)
-                {
-                    debugDiffuse += applyPointLight(light, diffuseMaterialInfo, normal, view);
-                }
-                else if (light.type == LightType_Spot)
-                {
-                    debugDiffuse += applySpotLight(light, diffuseMaterialInfo, normal, view, shadow);
-                }
-                else if (light.type == LightType_Ambient)
-                {
-                    debugDiffuse += applyAmbientLight(light, diffuseMaterialInfo);
-                }
-            }
-            #ifdef USE_IBL
-                debugDiffuse += getIBLContribution(diffuseMaterialInfo, normal, view);
-            #endif
+            debugDiffuse = getLightingContribution(diffuseMaterialInfo, normal, view, shadow);
         #endif
         gl_FragColor.rgb = linearToSRGB(debugDiffuse);
     #endif

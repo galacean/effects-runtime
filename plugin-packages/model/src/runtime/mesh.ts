@@ -7,6 +7,7 @@ import { Matrix4, Vector3, Box3, Vector2 } from './math';
 import type { PSkin, PMorph } from './animation';
 import { PAnimTexture, TextureDataMode } from './animation';
 import type { PSceneStates } from './scene';
+import { bindLightmap } from './lightmap-bindings';
 import { GeometryBoxProxy, HitTestingProxy } from '../utility/plugin-helper';
 import { RayBoxTesting } from '../utility/hit-test-helper';
 import type { MeshComponent } from '../plugin/mesh-component';
@@ -277,8 +278,11 @@ export class PSubMesh {
    * @returns
    */
   computeBoundingBox (inverseWorldMatrix: Matrix4): Box3 {
-    if (this.skin === undefined && !this.boundingBox.isEmpty()) {
-      // 包围盒缓存了，直接返回计算的结果
+    if (this.skin === undefined) {
+      if (this.boundingBox.isEmpty()) {
+        this.geometry.geometry.getBoundingBox(this.boundingBox);
+      }
+
       return this.boundingBox;
     }
 
@@ -375,6 +379,9 @@ export class PSubMesh {
     //
     if (!this.isUnlitMaterial()) {
       const { maxLightCount, lightList, inverseViewMatrix } = sceneStates;
+      const useLightmap = this.parent && bindLightmap(
+        material, this.parent.getLightmapBinding(), this.getEffectsGeometry(), this.parent.item.composition,
+      );
 
       for (let i = 0; i < maxLightCount; i++) {
         if (i < lightList.length) {
@@ -397,6 +404,9 @@ export class PSubMesh {
           material.setFloat(`_Lights[${i}].innerConeCos`, Math.cos(light.innerConeAngle));
           material.setFloat(`_Lights[${i}].outerConeCos`, Math.cos(light.outerConeAngle));
           material.setInt(`_Lights[${i}].type`, PLightType[light.lightType]);
+          if (useLightmap) {
+            material.setInt(`_Lights[${i}].bakeMode`, light.lightBakeMode);
+          }
           material.setVector2(`_Lights[${i}].padding`, Vector2.ZERO);
         } else {
           material.setVector3(`_Lights[${i}].direction`, Vector3.ZERO);

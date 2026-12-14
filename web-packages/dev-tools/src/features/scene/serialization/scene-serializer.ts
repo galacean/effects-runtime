@@ -52,7 +52,9 @@ function isRuntimeField (object: EffectsObject, key: string): boolean {
     object instanceof ParticleSystemRenderer || object instanceof ShapeComponent || object instanceof InteractComponent ||
     object instanceof VFXItem && key === 'props' ||
     object instanceof CameraController && ['near', 'far', 'fov', 'clipMode'].includes(key) ||
-    object instanceof MeshComponent && ['data', 'skin', 'morph', 'subMeshes', 'bounding', 'isBuilt', 'visBoundingBox'].includes(key) ||
+    object instanceof MeshComponent && [
+      'rootBone', 'hide', 'defaultMorphWeights', 'skin', 'morph', 'subMeshes', 'bounding', 'isBuilt', 'visBoundingBox',
+    ].includes(key) ||
     object instanceof AnimationComponent && ['data', 'clips', 'elapsedTime'].includes(key) ||
     (object instanceof LightComponent || object instanceof SkyboxComponent) && key === 'data';
 }
@@ -477,10 +479,13 @@ export class SceneSerializer {
     }
     if (object instanceof AnimationComponent) { data.animation = object.animation; }
     if (object instanceof SkyboxComponent) { data.backgroundIntensity = object.backgroundIntensity; }
-    if (object instanceof MeshComponent && object.data) {
-      if (object.data.hide !== undefined) { data.hide = object.data.hide; }
-      if (object.data.interaction) { data.interaction = jsonData(object.data.interaction); }
-      if (object.data.morph) { data.morph = jsonData(object.data.morph); }
+    if (object instanceof MeshComponent) {
+      data.name = object.name;
+      data.geometry = object.geometry && this.reference(object.geometry);
+      data.rootBone = object.rootBone && this.reference(object.rootBone);
+      data.hide = object.hide;
+      data.interaction = object.interaction;
+      data.morph = object.defaultMorphWeights && { weights: object.defaultMorphWeights };
     }
     if (object instanceof RendererComponent) {
       extras.priority = object.priority;

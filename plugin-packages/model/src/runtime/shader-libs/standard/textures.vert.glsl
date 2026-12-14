@@ -1,6 +1,6 @@
 varying vec2 v_UVCoord1;
 
-#ifdef HAS_UV_SET2
+#if defined(HAS_UV_SET2) || defined(USE_LIGHTMAP)
 varying vec2 v_UVCoord2;
 #endif
 

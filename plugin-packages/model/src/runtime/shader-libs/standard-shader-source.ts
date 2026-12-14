@@ -5,6 +5,7 @@ import { default as texturesVertGLSL } from './standard/textures.vert.glsl';
 import { default as functionsFragGLSL } from './standard/functions.frag.glsl';
 import { default as shadowFragGLSL } from './standard/shadow.frag.glsl';
 import { default as shadowCommonVert } from './standard/shadow-common.vert.glsl';
+import { default as lightmapFragGLSL } from './standard/lightmap.frag.glsl';
 
 /**
  * GLSL 着色器代码编译预处理
@@ -31,4 +32,5 @@ ShaderFactory.registerInclude('textures.vert.glsl', texturesVertGLSL);
 ShaderFactory.registerInclude('functions.frag.glsl', functionsFragGLSL);
 ShaderFactory.registerInclude('shadow.frag.glsl', shadowFragGLSL);
 ShaderFactory.registerInclude('shadow-common.vert.glsl', shadowCommonVert);
+ShaderFactory.registerInclude('lightmap.frag.glsl', lightmapFragGLSL);
 

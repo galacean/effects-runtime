@@ -13,42 +13,40 @@ export class MeshDetailsCustomization implements DetailsCustomization {
 
   build (group: PropertyGroup): void {
     const component = this.target;
-    const data = component.data;
 
-    if (data) {
-      group.reference('Geometry', propertyBinding(data, 'geometry'), 'Geometry', true);
-      if (data.rootBone) { group.reference('Root Bone', propertyBinding(data, 'rootBone'), 'VFXItem', true); }
-      group.boolean('Hide Geometry', { read: () => data.hide === true, write: hidden => { data.hide = hidden; } });
+    if (component.geometry) {
+      group.reference('Geometry', propertyBinding(component, 'geometry'), 'Geometry', true);
+      if (component.rootBone) { group.reference('Root Bone', propertyBinding(component, 'rootBone'), 'VFXItem', true); }
+      group.boolean('Hide Geometry', { read: () => component.hide === true, write: hidden => { component.hide = hidden; } });
 
       const behavior = spec.InteractBehavior;
       const behaviors: (number | undefined)[] = [undefined, behavior.NONE, behavior.NOTIFY, behavior.RESUME_PLAYER, behavior.REMOVE, behavior.PAUSE];
       const labels = ['Disabled', 'Hit Test Only', 'Notify', 'Resume Player', 'Remove Item', 'Pause Player'];
-      const current = data.interaction?.behavior;
+      const current = component.interaction?.behavior;
 
       if (!behaviors.includes(current)) { behaviors.push(current); labels.push(String(current)); }
       group.choice('Hit Behavior', {
-        read: () => behaviors.indexOf(data.interaction?.behavior),
+        read: () => behaviors.indexOf(component.interaction?.behavior),
         write: index => {
           const next = behaviors[index];
 
-          if (next === data.interaction?.behavior) { return; }
-          const bounding = data.interaction ?? { type: spec.ModelBoundingType.box };
+          if (next === component.interaction?.behavior) { return; }
+          const bounding = component.interaction ?? { type: spec.ModelBoundingType.box };
 
-          data.interaction = { ...bounding, behavior: next };
-          component.bounding = data.interaction;
+          component.interaction = { ...bounding, behavior: next };
         },
       }, labels);
 
-      const count = component.morph?.morphWeightsLength ?? data.morph?.weights.length ?? 0;
+      const count = component.morph?.morphWeightsLength ?? component.defaultMorphWeights?.length ?? 0;
 
       for (let index = 0; index < count; index++) {
         group.number('Morph Weight ' + (index + 1), {
-          read: () => data.morph?.weights[index] ?? 0,
+          read: () => component.defaultMorphWeights?.[index] ?? 0,
           write: value => {
-            const weights = Array.from({ length: count }, (entry, targetIndex) => data.morph?.weights[targetIndex] ?? 0);
+            const weights = Array.from({ length: count }, (entry, targetIndex) => component.defaultMorphWeights?.[targetIndex] ?? 0);
 
             weights[index] = value;
-            data.morph = { weights };
+            component.defaultMorphWeights = weights;
             component.morph?.initWeights(weights);
           },
         }, { step: .01 }, { tooltip: 'Default weight before animation is applied.' });

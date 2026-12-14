@@ -5,9 +5,16 @@ import { getSceneManager } from './model-plugin';
 
 const forward = new math.Vector3(0, 0, -1);
 
+export enum BakeMode {
+  Disabled = 0,
+  Static = 1,
+  Dynamic = 2,
+}
+
 /** A scene light. Color is linear and cone angles are in radians. */
 @effectsClass(spec.DataType.LightComponent)
 export class LightComponent extends Component {
+  lightBakeMode: BakeMode = BakeMode.Dynamic;
   lightType = spec.LightType.ambient;
   color = new math.Color(1, 1, 1, 1);
   intensity = 0;
@@ -27,6 +34,9 @@ export class LightComponent extends Component {
 
   override fromData (data: LightComponentData): void {
     super.fromData(data);
+    if (data.lightBakeMode !== undefined) {
+      this.lightBakeMode = data.lightBakeMode;
+    }
     this.lightType = data.lightType;
     this.color.set(data.color.r, data.color.g, data.color.b, data.color.a ?? 1);
     this.intensity = data.intensity;

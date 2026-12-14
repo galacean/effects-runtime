@@ -202,7 +202,7 @@ export class ModelPluginComponent extends Component {
         lightItemCount++;
       }
 
-      const geometry = item.getComponent(MeshComponent)?.data?.geometry;
+      const geometry = item.getComponent(MeshComponent)?.geometry;
 
       if (geometry instanceof Geometry) {
         const { boneNames } = geometry.getSkinProps();

@@ -854,9 +854,8 @@ describe('渲染插件单测', function () {
     expect(itemList[22].type).to.eql('mesh');
     const itemMesh = SceneLoader.instantiateItem(itemList[22], engine, undefined, preparedScene);
     const meshComp = itemMesh.getComponent(MeshComponent);
-    const meshData = meshComp.data!;
-    expect(meshData.name).to.eql('Cesium_Man');
-    const geometry = meshData.geometry;
+    expect(meshComp.name).to.eql('Cesium_Man');
+    const geometry = meshComp.geometry!;
     expect(geometry.subMeshes.length).to.eql(1);
     expect(geometry.subMeshes[0].indexCount).to.eql(14016);
     expect(geometry.subMeshes[0].offset).to.eql(0);
@@ -983,9 +982,8 @@ describe('渲染插件单测', function () {
       expect(itemList[1].type).to.eql('mesh');
       const itemMesh = SceneLoader.instantiateItem(itemList[1], engine, undefined, preparedScene);
       const meshComp = itemMesh.getComponent(MeshComponent);
-      const meshData = meshComp.data!;
-      expect(meshData.name).to.eql('WaterBottle');
-      const geometry2 = meshData.geometry;
+      expect(meshComp.name).to.eql('WaterBottle');
+      const geometry2 = meshComp.geometry!;
       expect(geometry2.subMeshes.length).to.eql(1);
       expect(geometry2.subMeshes[0].indexCount).to.eql(13530);
       expect(geometry2.subMeshes[0].offset).to.eql(0);

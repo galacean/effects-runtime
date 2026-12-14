@@ -6,6 +6,11 @@ import { glContext } from '../gl';
 
 /** Read source dimensions independently of GPU allocation and upload limits. */
 export function getTextureSourceSize (source: TextureSourceOptions): spec.vec2 {
+  if (source.sourceType === TextureSourceType.layers) {
+    const image = source.layers[0][0];
+
+    return [image.width, image.height];
+  }
   if (source.sourceType === TextureSourceType.video) {
     return [source.video.videoWidth, source.video.videoHeight];
   }

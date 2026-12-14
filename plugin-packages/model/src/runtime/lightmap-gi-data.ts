@@ -1,0 +1,161 @@
+import type { Texture, spec } from '@galacean/effects';
+import { Asset, effectsClass, math, Texture2DArray } from '@galacean/effects';
+import type { Lightmap } from './lightmap';
+
+interface LightmapGIDataDefinition {
+  id: string,
+  name?: string,
+  dataType: spec.DataType | 'LightmapGIData',
+  lightmapTextures?: (spec.DataPath | null)[],
+  usesSphericalHarmonics?: boolean,
+  userData?: LightmapUserData[],
+}
+
+export interface LightmapUserData {
+  /** 相对于 LightmapGI 所在元素的路径。 */
+  path: string,
+  uvScale: math.Vector4Like,
+  sliceIndex: number,
+}
+
+interface LightmapUser {
+  path: string,
+  uvScale: math.Vector4,
+  sliceIndex: number,
+}
+
+@effectsClass('LightmapGIData')
+export class LightmapGIData extends Asset {
+  readonly lightmap: Lightmap = {
+    lightTexture: null,
+    usesSphericalHarmonics: false,
+  };
+  private readonly users: LightmapUser[] = [];
+  private storageLightTextures: (Texture2DArray | null)[] = [];
+  private ownsCombinedLightTexture = false;
+
+  get lightmapTextures () {
+    return this.getLightmapTextures();
+  }
+
+  set lightmapTextures (textures: (Texture2DArray | null)[]) {
+    this.setLightmapTextures(textures);
+  }
+
+  get usesSphericalHarmonics () {
+    return this.isUsingSphericalHarmonics();
+  }
+
+  set usesSphericalHarmonics (enable: boolean) {
+    this.setUsesSphericalHarmonics(enable);
+  }
+
+  get userData () {
+    return this.getUserData();
+  }
+
+  set userData (data: LightmapUserData[]) {
+    this.setUserData(data);
+  }
+
+  addUser (path: string, uvScale: math.Vector4Like, sliceIndex: number): void {
+    this.users.push({ path, uvScale: new math.Vector4().copyFrom(uvScale), sliceIndex });
+  }
+
+  getUserCount (): number {
+    return this.users.length;
+  }
+
+  getUserPath (userIdx: number): string {
+    return this.users[userIdx]?.path ?? '';
+  }
+
+  /** xy 为光照贴图的 UV 偏移，zw 为缩放。 */
+  getUserLightmapUvScale (user: number, out = new math.Vector4()): math.Vector4 {
+    return out.copyFrom(this.users[user]?.uvScale ?? math.Vector4.ZERO);
+  }
+
+  getUserLightmapSliceIndex (user: number): number {
+    return this.users[user]?.sliceIndex ?? -1;
+  }
+
+  clearUsers (): void {
+    this.users.length = 0;
+  }
+
+  setUserData (data: LightmapUserData[]): void {
+    this.clearUsers();
+    for (const user of data) {
+      this.addUser(user.path, user.uvScale, user.sliceIndex);
+    }
+  }
+
+  getUserData (): LightmapUserData[] {
+    const data: LightmapUserData[] = [];
+
+    for (const { path, uvScale, sliceIndex } of this.users) {
+      data.push({ path, uvScale: uvScale.clone(), sliceIndex });
+    }
+
+    return data;
+  }
+
+  setLightmapTextures (textures: (Texture2DArray | null)[]): void {
+    this.storageLightTextures = textures.slice();
+    let texture = textures[0] ?? null;
+
+    if (textures.length > 1) {
+      const images: Texture[] = [];
+
+      for (const atlas of textures) {
+        if (!atlas) {
+          return;
+        }
+        for (let layer = 0; layer < atlas.getLayers(); layer++) {
+          images.push(atlas.getLayerData(layer)!);
+        }
+      }
+      const combined = new Texture2DArray(this.engine);
+
+      combined.createFromImages(images);
+      texture = combined;
+    }
+    const previousOwnedTexture = this.ownsCombinedLightTexture ? this.lightmap.lightTexture : null;
+
+    this.lightmap.lightTexture = texture;
+    this.ownsCombinedLightTexture = textures.length > 1;
+    if (previousOwnedTexture && previousOwnedTexture !== texture) {
+      previousOwnedTexture.dispose();
+    }
+  }
+
+  getLightmapTextures (): (Texture2DArray | null)[] {
+    return this.storageLightTextures.slice();
+  }
+
+  setUsesSphericalHarmonics (enable: boolean): void {
+    this.lightmap.usesSphericalHarmonics = enable;
+  }
+
+  isUsingSphericalHarmonics (): boolean {
+    return this.lightmap.usesSphericalHarmonics;
+  }
+
+  override fromData (data: LightmapGIDataDefinition): void {
+    const textures: (Texture2DArray | null)[] = [];
+
+    for (const path of data.lightmapTextures ?? []) {
+      const texture = path && this.findObject(path, Texture2DArray);
+
+      textures.push(texture ?? null);
+    }
+    this.setLightmapTextures(textures);
+    this.setUsesSphericalHarmonics(data.usesSphericalHarmonics ?? false);
+    this.setUserData(data.userData ?? []);
+  }
+
+  override dispose (): void {
+    this.setLightmapTextures([]);
+    super.dispose();
+  }
+}

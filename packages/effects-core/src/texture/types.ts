@@ -42,7 +42,8 @@ export enum TextureSourceType {
   video = 4,
   canvas = 5,
   framebuffer = 6,
-  mipmaps = 7
+  mipmaps = 7,
+  layers = 8,
 }
 
 export type TextureSourceCubeData = [
@@ -216,4 +217,12 @@ export type Texture2DSourceOptions =
   | Texture2DSourceOptionsNone;
 
 // TODO texture的options太复杂，需要精简，构造函数很多参数传进去后没有给对象赋值，导致获取不到真实值（比如width和height）
-export type TextureSourceOptions = Texture2DSourceOptions | TextureCubeSourceOptions;
+export interface Texture2DArraySourceOptions extends TextureOptionsBase {
+  target: WebGL2RenderingContext['TEXTURE_2D_ARRAY'],
+  sourceType: TextureSourceType.layers,
+  /** Images in mip level, then array layer order. */
+  layers: (ImageSource | TextureDataType)[][],
+  compressed: boolean,
+}
+
+export type TextureSourceOptions = Texture2DSourceOptions | TextureCubeSourceOptions | Texture2DArraySourceOptions;

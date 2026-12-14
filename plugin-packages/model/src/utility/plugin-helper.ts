@@ -1140,9 +1140,12 @@ class GeometryVertexData {
 
 /** 包围盒和三角形拾取使用同一份顶点布局。 */
 function initGeometryVertexData (data: GeometryVertexData, geometry: Geometry, bindMatrices: Matrix4[]) {
-  data.drawStart = 0;
+  const indices = geometry.getIndexData();
+  const offset = geometry.getDrawStart();
+
+  data.drawStart = indices.length ? offset / indices.BYTES_PER_ELEMENT : offset;
   data.drawCount = Math.abs(geometry.getDrawCount());
-  data.index = geometry.getIndexData();
+  data.index = indices.length ? indices : undefined;
   const positionLayout = getAttributeLayout(geometry, VertexElementType.Position)!;
 
   data.position = new AttributeArray();
