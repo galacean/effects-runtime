@@ -8,6 +8,7 @@ struct Settings {
   emitterCount: u32,
   receivers: u32,
   solving: u32,
+  ambientColor: vec3f,
 }
 
 struct Light {
@@ -48,6 +49,7 @@ struct Surface {
 @group(0) @binding(9) var linearSampler: sampler;
 @group(1) @binding(0) var<uniform> _settings: Settings;
 
+override useAmbient: bool;
 override useSky: bool;
 override useEmitters: bool;
 override useCache: bool;
@@ -229,10 +231,14 @@ fn gather(s: Surface, d: vec3f) -> vec3f {
         return material.rgb * textureSampleLevel(bounceCache, linearSampler, uv, 0.0).rgb;
       }
     }
-  } else if (useSky) {
-    return skyRadiance(d) * mis(dot(s.normal, d) / pi, skyDensity(d));
+    return vec3f(0.0);
   }
-  return vec3f(0.0);
+  // Only the sky texture is also sampled by importance. Ambient uses cosine-weighted rays alone.
+  var radiance = _settings.ambientColor;
+  if (useSky) {
+    radiance += skyRadiance(d) * mis(dot(s.normal, d) / pi, skyDensity(d));
+  }
+  return radiance;
 }
 
 // Both the bounce cache and the final atlas store irradiance / pi before applying the receiver's diffuse color.
@@ -261,7 +267,7 @@ fn diffuseLighting(input: Fragment) -> vec4f {
     let radius = sqrt(u.x);
     let phi = u.y * (2.0 * pi);
     let d = tangent * (radius * cos(phi)) + bitangent * (radius * sin(phi)) + n * sqrt(max(0.0, 1.0 - u.x));
-    if ((useCache || useSky) && dot(face, d) > 0.0) {
+    if ((useCache || useSky || useAmbient) && dot(face, d) > 0.0) {
       sum += gather(s, d);
     }
     if (useEmitters) {

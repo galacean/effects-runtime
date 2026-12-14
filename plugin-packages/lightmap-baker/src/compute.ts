@@ -109,6 +109,7 @@ async function render (
   const blend: GPUBlendComponent = { srcFactor: 'one', dstFactor: 'one', operation: 'add' };
   const moments = options.denoise && floatSums;
   const constants = {
+    useAmbient: Number(!scene.ambientColor.isZero()),
     useSky: Number(images.length > 0), useEmitters: Number(atlas.emitters.length > 0),
     useCache: Number(bounces > 0), useLights: Number(scene.lights.length > 0),
   };
@@ -152,7 +153,7 @@ async function render (
   const uniforms = device.createBuffer({
     size: stride * (bounces + cacheSamples + Math.ceil(rays / 2) + 1), usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
   });
-  const data = new Float32Array(12);
+  const data = new Float32Array(16);
   const words = new Uint32Array(data.buffer);
   let firstRay = 8;
   let offset = 0;
@@ -161,6 +162,8 @@ async function render (
   words[6] = scene.lights.length / 16;
   words[7] = atlas.emitters.length / 16;
   words[8] = atlas.indexCount / 3;
+  // The vec3 starts at the next 16-byte boundary after the solving flag.
+  scene.ambientColor.fill(data, 12);
 
   function lightMapper (image: GPUTexture, pipeline: GPURenderPipeline, solving: boolean) {
     const size = image.width;

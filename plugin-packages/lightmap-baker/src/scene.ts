@@ -12,16 +12,25 @@ export interface BakeScene {
   receivers: Receiver[],
   lights: number[],
   occluders: Receiver[],
+  ambientColor: math.Vector3,
   sky?: Texture,
   skyIntensity: number,
 }
 
 function addLight (scene: BakeScene, light: LightComponent): void {
-  if (light.lightBakeMode === BakeMode.Disabled || light.followCamera || light.lightType === spec.LightType.ambient) {
+  const { r, g, b } = light.color;
+
+  if (light.lightType === spec.LightType.ambient) {
+    if (light.intensity > 0) {
+      scene.ambientColor.addScaledVector(new math.Vector3(r, g, b), light.intensity);
+    }
+
+    return;
+  }
+  if (light.lightBakeMode === BakeMode.Disabled || light.followCamera) {
     return;
   }
   const position = light.getWorldPosition();
-  const { r, g, b } = light.color;
 
   if (light.isAreaLight) {
     const { x: width, y: height } = light.areaSize;
@@ -57,7 +66,9 @@ function addLight (scene: BakeScene, light: LightComponent): void {
 
 export function collectScene (composition: Composition): BakeScene {
   const root = composition.sceneRoot;
-  const scene: BakeScene = { owner: root, receivers: [], lights: [], occluders: [], skyIntensity: 0 };
+  const scene: BakeScene = {
+    owner: root, receivers: [], lights: [], occluders: [], ambientColor: new math.Vector3(), skyIntensity: 0,
+  };
   let lightmap: LightmapGI | undefined;
 
   function visit (item: VFXItem, nested: boolean): void {
