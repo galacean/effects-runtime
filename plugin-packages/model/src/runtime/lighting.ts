@@ -79,7 +79,7 @@ export function collectLights (lights: LightComponent[], inverseViewMatrix: Matr
   }
 
   for (const light of lights) {
-    if (light === main || !light.getVisible() || light.intensity <= 0) {
+    if (light === main || light.isAreaLight || !light.getVisible() || light.intensity <= 0) {
       continue;
     }
 

@@ -375,7 +375,7 @@ export class PSceneManager {
     let hasMain = false;
 
     for (const light of this.lightList) {
-      if (light.getVisible() && light.intensity > 0 && light.lightType !== spec.LightType.ambient) {
+      if (light.getVisible() && light.intensity > 0 && !light.isAreaLight && light.lightType !== spec.LightType.ambient) {
         direct++;
         hasMain ||= light.lightType === spec.LightType.directional;
       }

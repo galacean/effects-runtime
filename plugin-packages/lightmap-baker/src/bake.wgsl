@@ -11,10 +11,13 @@ struct Settings {
 }
 
 struct Light {
-  position: vec4f,
-  direction: vec4f,
+  position: vec3f,
+  width: f32,
+  direction: vec3f,
+  height: f32,
   color: vec4f,
-  attenuation: vec4f,
+  // Rectangle right axis and range, or attenuation coefficients for punctual lights.
+  parameters: vec4f,
 }
 
 struct Emitter {
@@ -62,6 +65,10 @@ fn hash(seed: u32) -> f32 {
   let state = seed * 747796405u + 2891336453u;
   let word = ((state >> ((state >> 28u) + 4u)) ^ state) * 277803737u;
   return f32((word >> 22u) ^ word) * 2.3283064365386963e-10;
+}
+
+fn sequence2(index: u32) -> vec2f {
+  return vec2f((vec2u(3242174889u, 2447445414u) * index) >> vec2u(8)) / 16777216.0;
 }
 
 fn mis(p: f32, q: f32) -> f32 {
@@ -139,11 +146,57 @@ fn sampleEmitter(s: Surface, v: vec3f) -> vec3f {
   return e.emission.rgb * scale * visible(s.origin, d, distance * 0.999);
 }
 
+// Sample a spherical rectangle uniformly in solid angle. The projected edge
+// angles give the cumulative solid angle along the horizontal axis.
+fn rectangleLight(s: Surface, light: Light, seed: u32) -> vec3f {
+  let right = light.parameters.xyz;
+  let range = light.parameters.w;
+  let center = light.position - s.origin;
+  let z = -dot(center, light.direction);
+  if (z <= 0.0 || z > range) {
+    return vec3f(0.0);
+  }
+  let up = cross(right, light.direction);
+  let xBounds = dot(center, right) + vec2f(-0.5, 0.5) * light.width;
+  let yBounds = dot(center, up) + vec2f(-0.5, 0.5) * light.height;
+  let xSin = xBounds * inverseSqrt(xBounds * xBounds + z * z);
+  let ySin = yBounds * inverseSqrt(yBounds * yBounds + z * z);
+  let arc = asin(xSin * ySin.y) - asin(xSin * ySin.x);
+  let solidAngle = arc.y - arc.x;
+  if (solidAngle < 0.00001) {
+    return vec3f(0.0);
+  }
+
+  let shift = vec2f(hash(seed), hash(seed + 1u));
+  var sum = 0.0;
+  for (var i = 0u; i < _settings.rays; i++) {
+    let uv = fract(shift + sequence2(_settings.firstRay + i));
+    let angle = arc.x + uv.x * solidAngle;
+    let sine = sin(angle);
+    let edge = vec2f(ySin.y - ySin.x * cos(angle), ySin.x * sine);
+    let sx = sine * inverseSqrt(dot(edge, edge));
+    let x = clamp(z * sx * inverseSqrt(max(1.0 - sx * sx, 1e-12)), xBounds.x, xBounds.y);
+    let d2 = x * x + z * z;
+    let edges = yBounds * inverseSqrt(yBounds * yBounds + d2);
+    let sy = mix(edges.x, edges.y, uv.y);
+    let y = select(yBounds.y, sy * sqrt(d2 / (1.0 - sy * sy)), sy * sy < 0.9999);
+    let delta = x * right + y * up - z * light.direction;
+    let distance = length(delta);
+    let d = delta / distance;
+    let cosine = dot(s.normal, d);
+    if (distance <= range && z >= 0.0001 * distance && cosine > 0.0 && dot(s.face, d) > 0.0) {
+      sum += cosine * visible(s.origin, d, distance * 0.999);
+    }
+  }
+  // The solid angle already accounts for distance and the emitter's projected area.
+  return light.color.rgb * (solidAngle * sum / f32(_settings.rays));
+}
+
 fn directLight(s: Surface, light: Light) -> vec3f {
-  let local = light.attenuation.y > 0.0;
-  let delta = light.position.xyz - s.origin;
+  let local = light.parameters.y > 0.0;
+  let delta = light.position - s.origin;
   let distance = length(delta);
-  let d = select(-light.direction.xyz, delta / max(distance, 1e-8), local);
+  let d = select(-light.direction, delta / max(distance, 1e-8), local);
   let cosine = dot(s.normal, d);
   if (cosine <= 0.0 || dot(d, s.face) <= 0.0) {
     return vec3f(0.0);
@@ -152,9 +205,9 @@ fn directLight(s: Surface, light: Light) -> vec3f {
   var reach = far;
   if (local) {
     let distanceSqr = max(dot(delta, delta), 6.103515625e-5);
-    let factor = distanceSqr * light.attenuation.x;
+    let factor = distanceSqr * light.parameters.x;
     let cutoff = saturate(1.0 - factor * factor);
-    let cone = saturate(dot(d, -light.direction.xyz) * light.attenuation.z + light.attenuation.w);
+    let cone = saturate(dot(d, -light.direction) * light.parameters.z + light.parameters.w);
     attenuation = cutoff * cutoff * cone * cone / distanceSqr;
     reach = max(distance * 0.999, 1e-6);
   }
@@ -202,7 +255,7 @@ fn irradiance(input: Fragment) -> vec4f {
   var sum = vec3f(0.0);
   for (var i = 0u; i < _settings.rays; i++) {
     let index = _settings.firstRay + i;
-    let r2 = vec2f((vec2u(3242174889u, 2447445414u) * index) >> vec2u(8)) / 16777216.0;
+    let r2 = sequence2(index);
     let r3 = vec3f((vec3u(3518319155u, 2882110345u, 2360945575u) * index) >> vec3u(8)) / 16777216.0;
     let u = fract(shift + r2);
     let radius = sqrt(u.x);
@@ -221,7 +274,9 @@ fn irradiance(input: Fragment) -> vec4f {
   var result = sum / f32(_settings.rays);
   for (var i = 0u; useLights && i < _settings.lightCount; i++) {
     let light = lights[i];
-    if (_settings.solving != 0u || light.color.w == 1.0) {
+    if (light.width > 0.0) {
+      result += rectangleLight(s, light, seed + 72u + i * 2u);
+    } else if (_settings.solving != 0u || light.color.w == 1.0) {
       result += directLight(s, light);
     }
   }

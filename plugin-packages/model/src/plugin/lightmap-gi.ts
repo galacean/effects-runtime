@@ -4,6 +4,7 @@ import { LightmapGIData } from '../runtime/lightmap-gi-data';
 import type { LightmapBinding } from './mesh-component';
 import { MeshComponent } from './mesh-component';
 
+// TODO: spec 补齐 LightmapGI 组件协议后改用 spec.LightmapGIComponentData。
 interface LightmapGIComponentData {
   id: string,
   name?: string,

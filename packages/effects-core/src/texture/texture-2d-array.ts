@@ -5,6 +5,7 @@ import { Texture } from './texture';
 import { TextureSourceType } from './types';
 import type { Texture2DSourceOptions, TextureDataType } from './types';
 
+// TODO: spec 补齐 Texture2DArray 资源协议后改用 spec.Texture2DArrayData。
 interface Texture2DArrayData {
   id: string,
   name?: string,

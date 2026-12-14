@@ -485,6 +485,10 @@ export class SceneSerializer {
     if (object instanceof AnimationComponent) { data.animation = object.animation; }
     if (object instanceof LightComponent) {
       data.lightBakeMode = object.lightBakeMode;
+      if (object.isAreaLight) {
+        data.areaSize = { x: object.areaSize.x, y: object.areaSize.y };
+        data.range = object.range;
+      }
     }
     if (object instanceof SkyboxComponent) { data.backgroundIntensity = object.backgroundIntensity; }
     if (object instanceof MeshComponent) {

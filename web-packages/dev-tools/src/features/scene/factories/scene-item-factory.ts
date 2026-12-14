@@ -1,11 +1,11 @@
 import { generateGUID, spec } from '@galacean/effects';
 import { PrimitiveType, createPrimitiveGeometryProps, type PrimitiveGeometryOptions } from '@galacean/effects-plugin-editor-gizmo';
-import { getGeometryDataFromPropsList } from '@galacean/effects-plugin-model';
+import { AreaLightType, BakeMode, getGeometryDataFromPropsList, type LightComponentOptions, type ModelLightType } from '@galacean/effects-plugin-model';
 import { defaultSkyboxOptions } from './default-skybox';
 
 export type SceneItemOptions = { label: string } & (
   | { type: spec.ItemType.mesh, primitive: PrimitiveType }
-  | { type: spec.ItemType.light, lightType: spec.LightType }
+  | { type: spec.ItemType.light, lightType: ModelLightType }
   | { type: Exclude<spec.ItemType, spec.ItemType.mesh | spec.ItemType.light> }
 );
 
@@ -60,13 +60,17 @@ export function createSceneItemData (entry: SceneItemOptions, duration: number):
     components.push(component(spec.DataType.CameraController, { enabled: false, options: { fov: 60, near: 0.1, far: 100, clipMode: spec.CameraClipMode.portrait } }));
   } else if (entry.type === spec.ItemType.light) {
     const { lightType } = entry;
-    const light: Omit<spec.ModelLightComponentData, 'id' | 'dataType' | 'item'> = {
+    const light: LightComponentOptions = {
       lightType, color: { r: 1, g: 1, b: 1, a: 1 }, intensity: 1,
     };
 
-    if (lightType === spec.LightType.point || lightType === spec.LightType.spot) {
+    if (lightType === spec.LightType.point || lightType === spec.LightType.spot || lightType === AreaLightType.Rectangle) {
       light.range = 10;
       position.z = 2;
+    }
+    if (lightType === AreaLightType.Rectangle) {
+      light.lightBakeMode = BakeMode.Static;
+      light.areaSize = { x: 1, y: 1 };
     }
     if (lightType === spec.LightType.spot) {
       light.innerConeAngle = Math.PI / 12;

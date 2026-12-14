@@ -3,6 +3,7 @@ import type * as spec from '@galacean/effects-specification';
 type DataRange = [start: number, length: number];
 type ImageSource = HTMLImageElement | HTMLCanvasElement;
 
+// TODO: 将环境贴图的球多项式系数 SphericalPolynomial 移入 spec。
 export interface SphericalPolynomial {
   x: spec.vec3,
   y: spec.vec3,
@@ -15,17 +16,20 @@ export interface SphericalPolynomial {
   xy: spec.vec3,
 }
 
+// TODO: 将环境贴图数据 EnvironmentTextureData 移入 spec。
 export interface EnvironmentTextureData {
   sphericalPolynomial: SphericalPolynomial,
   lodGenerationScale: number,
   lodGenerationOffset: number,
 }
 
+// TODO: spec.SerializedTextureCube 补齐 isRGBD 和 environment 后移除此接口。
 export interface TextureCubeJSONOptions extends spec.SerializedTextureCube {
   isRGBD?: boolean,
   environment?: EnvironmentTextureData,
 }
 
+// TODO: 将半浮点纹理的 width、height 和二进制资源引用纳入 spec。
 /** Raw half-float pixels stored in a BinaryAsset. */
 export interface SerializedHalfFloatTexture extends spec.SerializedTexture2DImageSource {
   id: string,

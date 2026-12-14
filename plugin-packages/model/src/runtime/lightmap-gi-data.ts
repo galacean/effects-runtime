@@ -2,6 +2,7 @@ import type { Texture, spec } from '@galacean/effects';
 import { Asset, effectsClass, math, Texture2DArray } from '@galacean/effects';
 import type { Lightmap } from './lightmap';
 
+// TODO: 将 LightmapGIData 的序列化结构移入 spec，供运行时和编辑器共用。
 interface LightmapGIDataDefinition {
   id: string,
   name?: string,
@@ -11,6 +12,7 @@ interface LightmapGIDataDefinition {
   userData?: LightmapUserData[],
 }
 
+// TODO: 将光照贴图的网格绑定数据 LightmapUserData 移入 spec。
 export interface LightmapUserData {
   /** 相对于 LightmapGI 所在元素的路径。 */
   path: string,

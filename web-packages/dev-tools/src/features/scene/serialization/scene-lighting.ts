@@ -5,16 +5,19 @@ import { getGeometryDataFromPropsList } from '@galacean/effects-plugin-model';
 import type { BakedMesh, LightingBake } from '@galacean/effects-plugin-lightmap-baker';
 import type { SceneSerializer } from './scene-serializer';
 
+// TODO: spec 补齐 LightmapGI 组件协议后改用 spec.LightmapGIComponentData。
 interface LightmapComponent extends spec.ComponentData {
   lightData?: spec.DataPath,
 }
 
+// TODO: 将 LightmapGIData 的序列化结构移入 spec，供运行时和编辑器共用。
 interface LightmapData extends spec.EffectsObjectData {
   lightmapTextures?: (spec.DataPath | null)[],
   usesSphericalHarmonics: boolean,
   userData: LightmapUserData[],
 }
 
+// TODO: spec 补齐 Texture2DArray 资源协议后改用 spec.Texture2DArrayData。
 interface TextureArrayData extends spec.EffectsObjectData {
   images?: spec.DataPath[],
 }

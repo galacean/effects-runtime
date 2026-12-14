@@ -1,6 +1,5 @@
 import type { Engine } from '@galacean/effects';
 import { ArrowComponent, Component, BillboardComponent, effectsClass, math, PLAYER_OPTIONS_ENV_EDITOR, spec } from '@galacean/effects';
-import type { LightComponentData } from '../index';
 import { getSceneManager } from './model-plugin';
 
 const forward = new math.Vector3(0, 0, -1);
@@ -12,18 +11,42 @@ export enum BakeMode {
   Dynamic = 2,
 }
 
+// TODO: spec.LightType 增加 rectangle 后移除 AreaLightType 和 ModelLightType。
+export enum AreaLightType {
+  Rectangle = 'rectangle',
+}
+
+export type ModelLightType = spec.LightType | AreaLightType;
+
+// TODO: 将包含 lightBakeMode 和 areaSize 的灯光选项移入 spec。
+export interface LightComponentOptions {
+  lightType: ModelLightType,
+  lightBakeMode?: BakeMode,
+  color: spec.ColorData,
+  intensity: number,
+  range?: number,
+  areaSize?: math.Vector2Like,
+  innerConeAngle?: number,
+  outerConeAngle?: number,
+  followCamera?: boolean,
+}
+
+// TODO: spec 支持矩形光源和烘焙模式后改用 spec.ModelLightComponentData。
+export interface LightComponentData extends spec.ComponentData, LightComponentOptions {}
+
 /** A scene light. Color is linear and cone angles are half angles in radians. */
 @effectsClass(spec.DataType.LightComponent)
 export class LightComponent extends Component {
-  lightBakeMode: BakeMode = BakeMode.Dynamic;
-  lightType = spec.LightType.ambient;
+  lightType: ModelLightType = spec.LightType.ambient;
   color = new math.Color(1, 1, 1, 1);
   intensity = 0;
   range = 0;
+  readonly areaSize = new math.Vector2(1, 1);
   innerConeAngle = 0;
   outerConeAngle = 0;
   followCamera = false;
 
+  private _lightBakeMode = BakeMode.Dynamic;
   private visible = false;
   private billboard?: BillboardComponent;
   private arrow?: ArrowComponent;
@@ -43,13 +66,30 @@ export class LightComponent extends Component {
     this.lightType = data.lightType;
     this.color.set(data.color.r, data.color.g, data.color.b, data.color.a ?? 1);
     this.intensity = data.intensity;
-    this.followCamera = data.followCamera ?? false;
+    this.followCamera = !this.isAreaLight && (data.followCamera ?? false);
     const spot = this.lightType === spec.LightType.spot;
 
-    this.range = spot || this.lightType === spec.LightType.point ? data.range ?? -1 : 0;
+    if (this.isAreaLight) {
+      this.areaSize.set(data.areaSize?.x ?? 1, data.areaSize?.y ?? 1);
+      this.range = data.range ?? 10;
+    } else {
+      this.range = spot || this.lightType === spec.LightType.point ? data.range ?? -1 : 0;
+    }
     this.innerConeAngle = spot ? data.innerConeAngle ?? 0 : 0;
     this.outerConeAngle = spot ? data.outerConeAngle ?? Math.PI / 4 : 0;
     this.updateVisualization();
+  }
+
+  get isAreaLight (): boolean {
+    return this.lightType === AreaLightType.Rectangle;
+  }
+
+  get lightBakeMode (): BakeMode {
+    return this.isAreaLight ? BakeMode.Static : this._lightBakeMode;
+  }
+
+  set lightBakeMode (value: BakeMode) {
+    this._lightBakeMode = value;
   }
 
   get outerHalfAngle (): number {
