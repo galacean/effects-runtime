@@ -43,7 +43,7 @@ fn albedoAndOcclusion(@builtin(global_invocation_id) id: vec3u) {
 const halo = searchRadius + patchRadius;
 const tileWidth = 8 + 2 * halo;
 const tileHeight = 4 + 2 * halo;
-var<workgroup> tile: array<vec3f, tileWidth * tileHeight>;
+var<workgroup> tile: array<vec4f, tileWidth * tileHeight>;
 
 const sigmaSpatial = 5.0;
 const sigmaLight = 0.1;
@@ -58,7 +58,7 @@ fn patchDistance(center: i32, offset: i32) -> f32 {
   for (var y = -patchRadius; y <= patchRadius; y++) {
     for (var x = -patchRadius; x <= patchRadius; x++) {
       let index = center + y * tileWidth + x;
-      let delta = tile[index] - tile[index + offset];
+      let delta = tile[index].rgb - tile[index + offset].rgb;
       distance += dot(delta, delta) - lightVariance;
     }
   }
@@ -71,11 +71,11 @@ fn denoiseDirectional(@builtin(global_invocation_id) id: vec3u, @builtin(local_i
   let size = vec2i(textureDimensions(inputMap));
   let p = vec2i(id.xy + _region);
   let base = p - vec2i(local.xy) - vec2i(halo);
-  // All four layers share the patch weights computed from 4 * L0.
+  // The guide includes an extra center sample. Only the bake records actual coverage.
   for (var i = i32(index); i < tileWidth * tileHeight; i += 32) {
     let q = base + vec2i(i % tileWidth, i / tileWidth);
     if (all(q >= vec2i(0)) && all(q < size)) {
-      tile[i] = textureLoad(inputMap, q, 0, 0).rgb * 4.0;
+      tile[i] = textureLoad(inputMap, q, 0, 0) * vec4f(4, 4, 4, 1);
     }
   }
   workgroupBarrier();
@@ -87,21 +87,22 @@ fn denoiseDirectional(@builtin(global_invocation_id) id: vec3u, @builtin(local_i
   let color = textureLoad(albedo, p, 0).rgb;
   var sum = mat4x3f();
   var total = 0.0;
-  if (normal.w > 0.0) {
+  if (tile[center].a > 0.0) {
     for (var y = -searchRadius; y <= searchRadius; y++) {
       for (var x = -searchRadius; x <= searchRadius; x++) {
+        let offset = y * tileWidth + x;
+        if (tile[center + offset].a == 0.0) {
+          continue;
+        }
         let q = p + vec2i(x, y);
-        if (any(q < vec2i(0)) || any(q >= size)) {
+        let a = textureLoad(albedo, q, 0);
+        if (a.a > 0.0) {
           continue;
         }
         let n = textureLoad(normals, q, 0);
-        let a = textureLoad(albedo, q, 0);
-        if (n.w == 0.0 || a.a > 0.0) {
-          continue;
-        }
         let dn = normal.xyz - n.xyz;
         let da = color - a.rgb;
-        let distance = patchDistance(center, y * tileWidth + x);
+        let distance = patchDistance(center, offset);
         let weight = exp(-f32(x * x + y * y) / (2.0 * sigmaSpatial * sigmaSpatial)
           - distance / (filterValue * filterValue * lightVariance)
           - dot(da, da) / (2.0 * sigmaAlbedo * sigmaAlbedo)
