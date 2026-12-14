@@ -145,7 +145,7 @@ export class EditorApplication {
     if (closed.length) { this.windows = this.windows.filter(window => !closed.includes(window)); }
     this.dock.enabled = !sceneWorkspace.changingDocument;
     this.projectName.text = projectWorkspace.current?.name ?? '';
-    this.menus.update(); sceneWorkspace.current?.commit(); texturePreviewCache.prune();
+    this.menus.update(); sceneWorkspace.current?.commit();
 
     return dt;
   }

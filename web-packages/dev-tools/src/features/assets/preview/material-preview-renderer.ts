@@ -1,5 +1,5 @@
 import type { Engine, Geometry } from '@galacean/effects';
-import { Material, SerializationHelper, Shader, ShaderCompileResultStatus,
+import { Material, RenderingData, SerializationHelper, Shader, ShaderCompileResultStatus,
   Texture, glContext, math, spec } from '@galacean/effects';
 import { PMaterialPBR } from '@galacean/effects-plugin-model';
 import { GLShaderLibrary } from '@galacean/effects-webgl';
@@ -7,7 +7,7 @@ import type { GPUProgramWebGL } from '@galacean/effects-webgl';
 import { createPrimitiveGeometry, PrimitiveType } from '@galacean/effects-plugin-editor-gizmo';
 import type { EditorRenderingDevice } from '../../../platform/effects-runtime/editor-rendering-device';
 import { AssetPreviewRenderer } from './asset-preview-renderer';
-import { thumbnailMaterialView, type MaterialPreviewSettings, type PreviewPrimitive } from './material-preview-settings';
+import { materialPreviewCamera, thumbnailMaterialView, type MaterialPreviewSettings, type PreviewPrimitive } from './material-preview-settings';
 
 export interface MaterialPreviewInput {
   data: spec.MaterialData,
@@ -100,6 +100,7 @@ function configurePBRPreview (material: Material, lit: boolean, source?: Materia
 }
 
 export class MaterialPreviewRenderer extends AssetPreviewRenderer {
+  private readonly renderingData = new RenderingData();
   private geometry?: Geometry;
   private primitive?: PreviewPrimitive;
   private material?: Material;
@@ -113,22 +114,37 @@ export class MaterialPreviewRenderer extends AssetPreviewRenderer {
     super(engine, width, height);
   }
 
-  protected override get view (): MaterialPreviewSettings {
-    return this.source().view ?? thumbnailMaterialView;
-  }
-
   override get statistics (): string {
     const vertices = this.geometry?.getAttributeData('a_Position')?.length ?? 0;
 
     return Math.floor((this.geometry?.getDrawCount() ?? 0) / 3) + ' triangles  |  ' + Math.floor(vertices / 3) + ' vertices';
   }
 
-  protected override draw (time: number, position: math.Vector3, light: math.Vector3, cameraWorld: math.Matrix4): void {
-    const input = this.source(), view = this.view;
+  protected override draw (time: number): void {
+    const previousData = this.renderer.renderingData;
+
+    this.renderer.renderingData = this.renderingData;
+    try {
+      this.drawMaterial(time);
+    } finally {
+      this.renderer.renderingData = previousData;
+    }
+  }
+
+  private drawMaterial (time: number): void {
+    const input = this.source(), view = input.view ?? thumbnailMaterialView;
+    const camera = materialPreviewCamera(view);
+    const world = camera.world.elements;
+    const position = new math.Vector3(world[12], world[13], world[14]);
+    const light = new math.Vector3(Math.sin(view.lightYaw) * Math.cos(view.lightPitch), Math.sin(view.lightPitch), Math.cos(view.lightYaw) * Math.cos(view.lightPitch));
     const material = this.sync(input, view);
     const model = math.Matrix4.IDENTITY;
-    const world = cameraWorld.elements;
 
+    this.renderer.setGlobalMatrix('effects_MatrixVP', camera.viewProjection);
+    this.renderer.setGlobalMatrix('effects_MatrixV', camera.view);
+    this.renderer.setGlobalMatrix('effects_MatrixInvV', camera.world);
+    this.renderer.setGlobalMatrix('_MatrixP', camera.projection);
+    this.renderer.setGlobalVector3('effects_WorldSpaceCameraPos', position);
     this.prepareGeometry(view.primitive);
     if (input.shader.id === spec.BuiltinObjectGUID.PBRShader) {
       material.setMatrix('_NormalMatrix', model);

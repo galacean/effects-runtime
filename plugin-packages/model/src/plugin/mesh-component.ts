@@ -96,12 +96,9 @@ export class MeshComponent extends RendererComponent {
 
   override onEnable (): void {
     super.onEnable();
-    this.bindScene(getSceneManager(this));
-  }
-
-  /** Bind mesh resources to a composition or an isolated preview scene. */
-  bindScene (scene: PSceneManager | undefined): void {
     this.renderWorldMatrix.copyFrom(this.transform.getWorldMatrix());
+    const scene = getSceneManager(this);
+
     if (this.sceneManager !== scene) {
       this.sceneManager = scene;
       this.rebuildMesh();
