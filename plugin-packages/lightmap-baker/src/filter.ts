@@ -1,82 +1,71 @@
 import type { Atlas, AtlasPage } from './atlas';
 import type { Sampling } from './compute';
 import { type AtlasBuffers, type BakeGPU, bind, dispatch } from './gpu';
+import { layersPerPage } from './lighting';
 import seams from './seams.wgsl?raw';
 import gutters from './gutter.wgsl?raw';
 
-function findSeams ({ vertices: v, indices }: Atlas, page: AtlasPage): number[] {
-  const { firstVertex, vertexCount, firstIndex, indexCount } = page;
-  const welds = new Map<string, number>();
-  const weld = new Uint32Array(vertexCount);
-  const edges = new Map<number, number[]>();
-  let extent = 1e-6;
+// Only weld coincident edges with identical endpoint normals within the same mesh.
+function findSeams ({ meshes, vertices, indices, pages }: Atlas, page: AtlasPage): number[] {
+  const { firstVertex, vertexCount, firstIndex } = page;
+  const ids = new Uint32Array(vertexCount);
+  const pairs: number[] = [];
+  let first = firstIndex;
 
-  for (let axis = 0; axis < 3; axis++) {
-    let min = Infinity;
-    let max = -Infinity;
-
-    for (let i = firstVertex * 8 + axis; i < (firstVertex + vertexCount) * 8; i += 8) {
-      min = Math.min(min, v[i]);
-      max = Math.max(max, v[i]);
-    }
-    extent = Math.max(extent, max - min);
-  }
-  const tolerance = extent * 1e-6;
-
-  for (let i = 0; i < vertexCount; i++) {
-    const j = (firstVertex + i) * 8;
-    const key = Math.round(v[j] / tolerance) + ',' + Math.round(v[j + 1] / tolerance) + ',' + Math.round(v[j + 2] / tolerance);
-    const id = welds.get(key) ?? welds.size;
-
-    welds.set(key, id);
-    weld[i] = id;
-  }
-  for (let i = firstIndex; i < firstIndex + indexCount; i += 3) {
-    const p = indices[i] * 8;
-    const q = indices[i + 1] * 8;
-    const r = indices[i + 2] * 8;
-    const det = (v[q + 3] - v[p + 3]) * (v[r + 7] - v[p + 7]) - (v[q + 7] - v[p + 7]) * (v[r + 3] - v[p + 3]);
-
-    if (Math.abs(det) < 1e-12) {
+  for (const { geometry, user } of meshes) {
+    if (pages[user.sliceIndex] !== page) {
       continue;
     }
-    for (let k = 0; k < 3; k++) {
-      const a = indices[i + k];
-      const b = indices[i + (k + 1) % 3];
-      const x = weld[a - firstVertex];
-      const y = weld[b - firstVertex];
+    const end = first + geometry.indices.data.length;
+    const welds = new Map<string, number>();
+    const edges = new Map<number, number>();
 
-      if (x !== y) {
-        const key = Math.min(x, y) * welds.size + Math.max(x, y);
-        const list = edges.get(key) ?? [];
+    for (let i = first; i < end; i++) {
+      const vertex = indices[i];
 
-        list.push(a, b);
-        edges.set(key, list);
+      if (ids[vertex - firstVertex]) {
+        continue;
+      }
+      const v = vertex * 8;
+      const key = `${vertices[v]},${vertices[v + 1]},${vertices[v + 2]},${vertices[v + 4]},${vertices[v + 5]},${vertices[v + 6]}`;
+      let id = welds.get(key);
+
+      if (id === undefined) {
+        id = welds.size + 1;
+        welds.set(key, id);
+      }
+      ids[vertex - firstVertex] = id;
+    }
+    for (let i = first; i < end; i++) {
+      const next = (i - first) % 3 === 2 ? i - 2 : i + 1;
+      const a = ids[indices[i] - firstVertex];
+      const b = ids[indices[next] - firstVertex];
+
+      if (a === b) {
+        continue;
+      }
+      const key = Math.min(a, b) * welds.size + Math.max(a, b);
+      const other = edges.get(key);
+
+      if (other === undefined) {
+        edges.set(key, i);
+      } else if (other >= 0) {
+        const adjacent = (other - first) % 3 === 2 ? other - 2 : other + 1;
+        const same = a === ids[indices[other] - firstVertex];
+        const p = indices[i] * 8;
+        const q = indices[next] * 8;
+        const r = indices[same ? other : adjacent] * 8;
+        const s = indices[same ? adjacent : other] * 8;
+
+        if (vertices[p + 3] !== vertices[r + 3] || vertices[p + 7] !== vertices[r + 7]
+          || vertices[q + 3] !== vertices[s + 3] || vertices[q + 7] !== vertices[s + 7]) {
+          pairs.push(vertices[p + 3], vertices[p + 7], vertices[q + 3], vertices[q + 7],
+            vertices[r + 3], vertices[r + 7], vertices[s + 3], vertices[s + 7]);
+          edges.set(key, -1);
+        }
       }
     }
-  }
-  const pairs: number[] = [];
-
-  function dot (a: number, b: number): number {
-    return v[a + 4] * v[b + 4] + v[a + 5] * v[b + 5] + v[a + 6] * v[b + 6];
-  }
-
-  for (const list of edges.values()) {
-    if (list.length !== 4) {
-      continue;
-    }
-    const same = weld[list[0] - firstVertex] === weld[list[2] - firstVertex];
-    const a = list[0] * 8;
-    const b = list[1] * 8;
-    const c = list[same ? 2 : 3] * 8;
-    const d = list[same ? 3 : 2] * 8;
-
-    if (v[a + 3] === v[c + 3] && v[a + 7] === v[c + 7] && v[b + 3] === v[d + 3] && v[b + 7] === v[d + 7]) {
-      continue;
-    }
-    if (dot(a, c) >= 0.9 && dot(b, d) >= 0.9) {
-      pairs.push(v[a + 3], v[a + 7], v[b + 3], v[b + 7], v[c + 3], v[c + 7], v[d + 3], v[d + 7]);
-    }
+    first = end;
   }
 
   return pairs;
@@ -173,11 +162,12 @@ function prepareSeams (gpu: BakeGPU, atlas: Atlas, page: AtlasPage): SeamBuffers
   };
 }
 
-function stitch (gpu: BakeGPU, encoder: GPUCommandEncoder, system: SeamBuffers, image: GPUTexture): void {
+function stitch (gpu: BakeGPU, encoder: GPUCommandEncoder, system: SeamBuffers, image: GPUTexture, layers: number): void {
   const { device } = gpu;
   const { texels, constraints, entries } = system;
   const program = gpu.shader(seams);
-  const values = { buffer: gpu.buffer('seamValues', system.unknowns * 64, GPUBufferUsage.STORAGE) };
+  const colors = { buffer: gpu.buffer('seamColors', system.unknowns * 16, GPUBufferUsage.STORAGE) };
+  const values = { buffer: gpu.buffer('seamValues', system.unknowns * 48, GPUBufferUsage.STORAGE) };
   const residuals = { buffer: gpu.buffer('seamResiduals', system.count * 16, GPUBufferUsage.STORAGE) };
   const pass = encoder.beginComputePass();
 
@@ -188,64 +178,50 @@ function stitch (gpu: BakeGPU, encoder: GPUCommandEncoder, system: SeamBuffers, 
     return () => dispatch(pass, pipeline, group, Math.ceil(count / 64));
   }
 
-  const initialize = step('initialize', [texels, undefined, undefined, values, undefined, image.createView()]);
-  const limit = step('limits', [texels, constraints, entries, values]);
-  const residual = step('residual', [undefined, constraints, undefined, values, residuals], system.count);
-  const solve = step('solve', [texels, constraints, entries, values, residuals]);
-  const scatter = step('scatter', [texels, undefined, undefined, values, undefined, undefined, image.createView()]);
+  const residual = step('residual', [undefined, constraints, undefined, colors, residuals], system.count);
+  const solve = step('solve', [texels, constraints, entries, colors, residuals, values]);
 
-  initialize();
-  limit();
-  for (let i = 0; i < 64; i++) {
-    residual();
-    solve();
+  // All layers share the constraint system and reuse the same working buffers.
+  for (let layer = 0; layer < layers; layer++) {
+    const view = image.createView({ dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 });
+    const initialize = step('initialize', [texels, constraints, entries, colors, undefined, values, view]);
+    const scatter = step('scatter', [texels, undefined, undefined, colors, undefined, undefined, undefined, view]);
+
+    initialize();
+    for (let i = 0; i < 64; i++) {
+      residual();
+      solve();
+    }
+    scatter();
   }
-  scatter();
   pass.end();
 }
 
-export function filterAtlas (gpu: BakeGPU, encoder: GPUCommandEncoder, geometry: AtlasBuffers, page: AtlasPage, image: GPUTexture, options: Sampling): GPUTexture {
+export function filterAtlas (
+  gpu: BakeGPU, encoder: GPUCommandEncoder, geometry: AtlasBuffers, page: AtlasPage,
+  image: GPUTexture, scratch: GPUTexture, options: Sampling,
+): GPUTexture {
+  const layers = layersPerPage(options.directional);
+
   if (options.stitchSeams) {
     if (geometry.seams === undefined || geometry.atlas.pages.length > 1) {
       geometry.seams = prepareSeams(gpu, geometry.atlas, page);
     }
     if (geometry.seams) {
-      stitch(gpu, encoder, geometry.seams, image);
+      stitch(gpu, encoder, geometry.seams, image, layers);
     }
   }
   if (!options.fillGutters) {
     return image;
   }
-  const { device, sampler } = gpu;
-  const program = gpu.shader(gutters);
-  const push = program.compute('push');
-  const pull = program.compute('pull');
-  const levels = [image];
+  const { device } = gpu;
+  const pipeline = gpu.shader(gutters).compute('dilate');
   const pass = encoder.beginComputePass();
+  const view: GPUTextureViewDescriptor = { dimension: '2d-array', arrayLayerCount: layers };
+  const group = bind(device, pipeline, [image.createView(view), scratch.createView(view)]);
 
-  let { width, height } = image;
-
-  while (width > 1 || height > 1) {
-    width = Math.max(1, width >> 1);
-    height = Math.max(1, height >> 1);
-    const lower = gpu.texture('gutter' + levels.length, { width, height });
-    const group = bind(device, push, [levels[levels.length - 1].createView(), lower.createView()]);
-
-    dispatch(pass, push, group, Math.ceil(width / 8), Math.ceil(height / 8));
-    levels.push(lower);
-  }
-  for (let i = levels.length - 2; i >= 0; i--) {
-    const { width, height } = levels[i];
-    const above = levels[Math.max(0, i - 1)];
-
-    if (i === 0) {
-      levels[i] = gpu.texture('gutter0', image);
-    }
-    const group = bind(device, pull, [above.createView(), levels[i].createView(), levels[i + 1].createView(), sampler]);
-
-    dispatch(pass, pull, group, Math.ceil(width / 8), Math.ceil(height / 8));
-  }
+  dispatch(pass, pipeline, group, Math.ceil(image.width / 8), Math.ceil(image.height / 8));
   pass.end();
 
-  return levels[0];
+  return scratch;
 }

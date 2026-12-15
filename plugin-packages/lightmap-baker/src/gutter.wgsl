@@ -1,53 +1,32 @@
-@group(0) @binding(0) var above: texture_2d<f32>;
-@group(0) @binding(1) var result: texture_storage_2d<rgba16float, write>;
-@group(0) @binding(2) var below: texture_2d<f32>;
-@group(0) @binding(3) var bilinear: sampler;
+@group(0) @binding(0) var source: texture_2d_array<f32>;
+@group(0) @binding(1) var outputMap: texture_storage_2d_array<rgba16float, write>;
 
-fn average(p: vec2u) -> vec4f {
-  let size = textureDimensions(result);
-  let sourceSize = textureDimensions(above);
-  let start = p * sourceSize / size;
-  let end = (p + 1u) * sourceSize / size;
-  var sum = vec4f(0.0);
-  for (var y = start.y; y < end.y; y++) {
-    for (var x = start.x; x < end.x; x++) {
-      let value = textureLoad(above, vec2u(x, y), 0);
-      if (value.a > 0.0) {
-        sum += vec4f(value.rgb, 1.0);
+fn gutterSource(p: vec2i, size: vec2i) -> vec2i {
+  if (textureLoad(source, p, 0, 0).a > 0.5) {
+    return p;
+  }
+  let directions = array(vec2i(-1, 0), vec2i(0, 1), vec2i(1, 0), vec2i(0, -1),
+                         vec2i(-1, -1), vec2i(-1, 1), vec2i(1, -1), vec2i(1, 1));
+  for (var radius = 1; radius <= 4; radius++) {
+    for (var i = 0; i < 8; i++) {
+      let q = p + directions[i] * radius;
+      if (all(q >= vec2i(0)) && all(q < size) && textureLoad(source, q, 0, 0).a > 0.5) {
+        return q;
       }
     }
   }
-  return sum / max(1.0, sum.a);
+  return p;
 }
 
 @compute @workgroup_size(8, 8)
-fn push(@builtin(global_invocation_id) id: vec3u) {
-  if (all(id.xy < textureDimensions(result))) {
-    textureStore(result, id.xy, average(id.xy));
+fn dilate(@builtin(global_invocation_id) id: vec3u) {
+  let size = vec2i(textureDimensions(source));
+  let p = vec2i(id.xy);
+  if (any(p >= size)) {
+    return;
   }
-}
-
-@compute @workgroup_size(8, 8)
-fn pull(@builtin(global_invocation_id) id: vec3u) {
-  let size = textureDimensions(result);
-  if (all(id.xy < size)) {
-    var value = average(id.xy);
-    if (value.a == 0.0) {
-      let center = vec2f(id.xy) + 0.5;
-      if (all(size == textureDimensions(above))) {
-        value = vec4f(textureSampleLevel(below, bilinear, center / vec2f(size), 0.0).rgb, 0.0);
-      } else {
-        let extent = vec2i(textureDimensions(below));
-        let pos = center * (vec2f(extent) / vec2f(size)) - 0.5;
-        let base = vec2i(floor(pos));
-        let f = fract(pos);
-        let lo = clamp(base, vec2i(0), extent - 1);
-        let hi = clamp(base + 1, vec2i(0), extent - 1);
-        let a = mix(textureLoad(below, lo, 0), textureLoad(below, vec2i(hi.x, lo.y), 0), f.x);
-        let b = mix(textureLoad(below, vec2i(lo.x, hi.y), 0), textureLoad(below, hi, 0), f.x);
-        value = vec4f(mix(a.rgb, b.rgb, f.y), 0.0);
-      }
-    }
-    textureStore(result, id.xy, value);
+  let sourcePixel = gutterSource(p, size);
+  for (var layer = 0u; layer < textureNumLayers(source); layer++) {
+    textureStore(outputMap, p, layer, textureLoad(source, sourcePixel, layer, 0));
   }
 }

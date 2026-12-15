@@ -22,7 +22,6 @@ export interface AtlasBuffers {
   emitters: GPUBuffer,
   chartIds?: GPUBuffer,
   seams?: SeamBuffers | null,
-  directionalSeams?: GPUBuffer | null,
 }
 
 interface BVHResult {
@@ -99,8 +98,6 @@ export class BakeGPU {
   readonly rasterPipelines = new Map<string, Promise<GPURenderPipeline>>();
   guidePipeline?: GPURenderPipeline;
   directionalGuidePipeline?: GPURenderPipeline;
-  seamLinesPipeline?: GPURenderPipeline;
-  seamMaskPipeline?: GPURenderPipeline;
   visibilityPipeline?: GPURenderPipeline;
   private readonly shaders = new Map<string, BakeShader>();
   private readonly buffers = new Map<string, GPUBuffer>();
@@ -189,7 +186,7 @@ export class BakeGPU {
 
   directionalTexture (label: string, size: Size, layers: number): GPUTexture {
     const usage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT
-      | GPUTextureUsage.COPY_SRC | GPUTextureUsage.COPY_DST;
+      | GPUTextureUsage.COPY_SRC;
 
     return this.texture(label, size, 'rgba16float', usage, layers);
   }

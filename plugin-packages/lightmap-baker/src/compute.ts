@@ -7,7 +7,6 @@ import { layersPerPage } from './lighting';
 import { markVisible } from './visibility';
 import { prepareSky, readSky } from './sky';
 import { filterAtlas } from './filter';
-import { filterDirectional } from './directional-filter';
 import { denoise } from './denoise';
 import traceShader from './trace.wgsl?raw';
 import bakeShader from './bake.wgsl?raw';
@@ -253,33 +252,30 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
     const useSH = directional && !solving;
     const layer = !solving && preview ? slice : 0;
     const depth = solving ? 1 : activePages;
+    const layerCount = layersPerPage(useSH);
+    const baseArrayLayer = layer * layerCount;
     const accum = useSH
-      ? gpu.directionalTexture('finalSum', image, depth * pageLayers)
+      ? gpu.directionalTexture('finalSum', image, depth * layerCount)
       : gpu.target(solving ? 'bounceSum' : 'finalSum', image, format, depth);
     const group = bind(device, pipeline, [
       ...resources, cache.createView({ dimension: '2d-array' }), sky.view, sampler, { buffer: indices }, layerView(visibility, layer),
     ]);
     const moment = !solving && moments ? gpu.target('moments', image, 'rg32float', depth) : undefined;
     const variance = moment ? gpu.texture('variance', image, 'r32float') : undefined;
-    const normalize = resolveProgram.compute(useSH ? 'packDirectional' : moment ? 'estimateVariance' : 'normalizeColor');
     const views: GPUTextureView[] = [];
-    let output: GPUBindGroup;
 
-    if (useSH) {
-      const baseArrayLayer = layer * pageLayers;
-      const coefficients = accum.createView({ dimension: '2d-array', baseArrayLayer, arrayLayerCount: pageLayers });
-
-      for (let i = 0; i < pageLayers; i++) {
-        views.push(layerView(accum, baseArrayLayer + i));
-      }
-      output = bind(device, normalize, [coefficients, image.createView()]);
-    } else {
-      views.push(layerView(accum, layer));
-      if (moment) {
-        views.push(layerView(moment, layer));
-      }
-      output = bind(device, normalize, [views[0], layerView(image, solving ? slice : 0), views[1], variance?.createView()]);
+    for (let i = 0; i < layerCount; i++) {
+      views.push(layerView(accum, baseArrayLayer + i));
     }
+    if (moment) {
+      views.push(layerView(moment, layer));
+    }
+    const source = useSH ? accum.createView({ dimension: '2d-array', baseArrayLayer, arrayLayerCount: layerCount }) : views[0];
+    const target = solving ? layerView(image, slice) : image.createView();
+    const resolve = variance
+      ? createResolver('estimateVariance', views[1], variance.createView())
+      : createResolver(useSH ? 'packDirectional' : solving ? 'normalizePadded' : 'normalizeColor');
+    const resolvePreview = preview && !solving && !useSH ? createResolver('normalizePadded') : resolve;
 
     function draw (encoder: GPUCommandEncoder, groups: GPUBindGroup[], start: number, end: number, clear: boolean): void {
       const colorAttachments: GPURenderPassColorAttachment[] = [];
@@ -314,14 +310,19 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
       pass.end();
     }
 
-    function resolve (encoder: GPUCommandEncoder): void {
-      const pass = encoder.beginComputePass();
+    function createResolver (entryPoint: string, ...extra: GPUTextureView[]) {
+      const normalize = resolveProgram.compute(entryPoint);
+      const output = bind(device, normalize, [source, target, ...extra]);
 
-      dispatch(pass, normalize, output, Math.ceil(image.width / 8), Math.ceil(image.height / 8));
-      pass.end();
+      return (encoder: GPUCommandEncoder) => {
+        const pass = encoder.beginComputePass();
+
+        dispatch(pass, normalize, output, Math.ceil(image.width / 8), Math.ceil(image.height / 8));
+        pass.end();
+      };
     }
 
-    return { draw, resolve, accum, variance, slice, solving, regionCount: regions.length };
+    return { draw, resolve, resolvePreview, accum, variance, slice, solving, regionCount: regions.length };
   }
 
   async function accumulate (
@@ -445,7 +446,7 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
           for (const mapper of mappers) {
             const read = device.createCommandEncoder();
 
-            mapper.resolve(read);
+            mapper.resolvePreview(read);
             await readPixels(gpu, read, image, snapshot, mapper.slice, options);
           }
           preview.display(snapshot, submittedRays, samples);
@@ -475,16 +476,16 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
       const page = pages[mapper.slice];
       let output = image;
 
-      // Resolve in page order so the first page's sums can serve as scratch for every page.
+      // Only directional sums support storage writes. Reuse the first page after resolving it.
+      const scratch = !directional && (options.denoise || options.fillGutters) ? gpu.texture('filter', layout) : mapper.accum;
+
       mapper.resolve(finish);
       if (options.denoise) {
         output = await denoise(gpu, finish, geometry, page, { uniforms, offset: firstSample, stride, samples },
-          image, mapper.accum, mapper.variance, signal);
+          image, scratch, mapper.variance, signal);
         finish = device.createCommandEncoder();
       }
-      output = directional
-        ? filterDirectional(gpu, finish, geometry, page, output, output === image ? mapper.accum : image, options)
-        : filterAtlas(gpu, finish, geometry, page, output, options);
+      output = filterAtlas(gpu, finish, geometry, page, output, output === image ? scratch : image, options);
       await readPixels(gpu, finish, output, pixels, mapper.slice, options);
     }
 

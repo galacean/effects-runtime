@@ -3,11 +3,11 @@
 @group(0) @binding(2) var moments: texture_2d<f32>;
 @group(0) @binding(3) var variance: texture_storage_2d<r32float, write>;
 
-fn resolve(p: vec2i) -> f32 {
+fn resolve(p: vec2i, pad: bool) -> f32 {
   let size = vec2i(textureDimensions(accumulation));
   var value = textureLoad(accumulation, p, 0);
   let count = value.a;
-  if (count == 0.0) {
+  if (pad && count == 0.0) {
     for (var x = -2; x <= 2; x++) {
       for (var y = -2; y <= 2; y++) {
         let q = clamp(p + vec2i(x, y), vec2i(0), size - 1);
@@ -22,17 +22,25 @@ fn resolve(p: vec2i) -> f32 {
   return count;
 }
 
+// Bounce caches and intermediate previews are sampled before atlas filtering.
+@compute @workgroup_size(8, 8)
+fn normalizePadded(@builtin(global_invocation_id) id: vec3u) {
+  if (all(id.xy < textureDimensions(accumulation))) {
+    resolve(vec2i(id.xy), true);
+  }
+}
+
 @compute @workgroup_size(8, 8)
 fn normalizeColor(@builtin(global_invocation_id) id: vec3u) {
   if (all(id.xy < textureDimensions(accumulation))) {
-    resolve(vec2i(id.xy));
+    resolve(vec2i(id.xy), false);
   }
 }
 
 @compute @workgroup_size(8, 8)
 fn estimateVariance(@builtin(global_invocation_id) id: vec3u) {
   if (all(id.xy < textureDimensions(accumulation))) {
-    let count = resolve(vec2i(id.xy));
+    let count = resolve(vec2i(id.xy), false);
     let m = textureLoad(moments, id.xy, 0).rg / max(count, 1.0);
     let v = max(m.y - m.x * m.x, 0.0) / max(1.0, count - 1.0);
     textureStore(variance, id.xy, vec4f(select(-1.0, v, count > 0.0)));

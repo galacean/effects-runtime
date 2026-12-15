@@ -163,18 +163,5 @@ fn resolve(@builtin(global_invocation_id) id: vec3u) {
     return;
   }
   let center = textureLoad(inputMap, p, 0);
-  if (center.a >= 0.0) {
-    textureStore(outputMap, p, vec4f(center.rgb, 1.0));
-    return;
-  }
-  var sum = vec4f(0.0);
-  for (var y = -2; y <= 2; y++) {
-    for (var x = -2; x <= 2; x++) {
-      let value = textureLoad(inputMap, clamp(p + vec2i(x, y), vec2i(0), size - 1), 0);
-      if (value.a >= 0.0) {
-        sum += vec4f(value.rgb, 1.0);
-      }
-    }
-  }
-  textureStore(outputMap, p, vec4f(select(center.rgb, sum.rgb / sum.a, sum.a > 0.0), 0.0));
+  textureStore(outputMap, p, vec4f(center.rgb, select(0.0, 1.0, center.a >= 0.0)));
 }

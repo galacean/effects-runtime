@@ -15,7 +15,7 @@ interface SamplePositions {
 
 export async function denoise (
   gpu: BakeGPU, encoder: GPUCommandEncoder, geometry: AtlasBuffers, page: AtlasPage, sampling: SamplePositions,
-  image: GPUTexture, accum: GPUTexture, variance?: GPUTexture, signal?: AbortSignal,
+  image: GPUTexture, scratch: GPUTexture, variance?: GPUTexture, signal?: AbortSignal,
 ): Promise<GPUTexture> {
   const { device } = gpu;
   const { atlas, vertices, indices } = geometry;
@@ -87,7 +87,7 @@ export async function denoise (
     // Reuse the raw sums for output. Limit long-running patch comparisons to one region per submission.
     const regionSize = 256;
     const region = gpu.buffer('denoiseRegion', 8, GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST);
-    const output = accum.createView({ arrayLayerCount: image.depthOrArrayLayers });
+    const output = scratch.createView({ arrayLayerCount: image.depthOrArrayLayers });
     const group = bind(device, smooth, [image.createView(), normals, albedo, output, { buffer: region }]);
 
     for (let y = 0; y < height; y += regionSize) {
@@ -104,13 +104,13 @@ export async function denoise (
       }
     }
 
-    return accum;
+    return scratch;
   }
 
   const prepare = program.compute('prepare');
   const smooth = program.compute('fitPlane');
   const resolve = program.compute('resolve');
-  const a = gpu.texture('denoise', image).createView();
+  const a = scratch.createView();
   const b = image.createView();
   const noise = (variance ?? gpu.texture('noVariance', 1, 'r32float')).createView();
 
