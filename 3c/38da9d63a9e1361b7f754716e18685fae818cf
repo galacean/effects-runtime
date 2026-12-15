@@ -1,0 +1,31 @@
+web-packages/dev-tools/src/features/scene/ui/lighting-build.ts
+  s_f258fe2bf4b20a::t_8c343cf958ddd0 17,29,48,51,141,163,167,180,195
+web-packages/dev-tools/src/features/scene/ui/lightmap-settings-dialog.ts
+  s_f258fe2bf4b20a::t_199c256d8b53af 116,123,128-143,145-154,161,172-175
+  s_f258fe2bf4b20a::t_8c343cf958ddd0 17,19-23,31-35,40,44,50-53,55-64,76,93-102,117,127
+plugin-packages/lightmap-baker/README.md
+  s_f258fe2bf4b20a::t_89596f04a66b6c 43-44,46-53,55,65,87
+  s_f258fe2bf4b20a::t_23a96aa6786fc3 45,54,58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "3c38da9d63a9e1361b7f754716e18685fae818cf",
+  "prompts": {},
+  "sessions": {
+    "s_f258fe2bf4b20a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a273e4-286e-75a1-8038-d4e51dfe0a5c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_199c256d8b53af": 61,
+    "t_23a96aa6786fc3": 61,
+    "t_89596f04a66b6c": 55,
+    "t_8c343cf958ddd0": 55
+  }
+}
