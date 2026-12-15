@@ -81,10 +81,7 @@ fn initialize(@builtin(global_invocation_id) id: vec3u) {
   }
   let t = texels[id.x];
   let texel = loadTexel(id.x);
-  // The wider footprint also reaches lit texels inside the chart. Keep them
-  // closer to their measured values and let the gutter absorb more correction.
-  let coveredWeight = select(0.02, 0.2, filterWidth == 4u);
-  let weight = select(0.002, coveredWeight, texel.a > 0.0);
+  let weight = select(0.002, 0.02, texel.a > 0.0);
   var diagonal = weight;
   var low = vec3f(1e30);
   var high = vec3f(0.0);
