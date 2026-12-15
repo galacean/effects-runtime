@@ -34,6 +34,7 @@ export interface Sampling {
   directional: boolean,
   denoise: boolean,
   stitchSeams: boolean,
+  bicubicFilter: boolean,
   fillGutters: boolean,
   signal?: AbortSignal,
   preview?: Preview,

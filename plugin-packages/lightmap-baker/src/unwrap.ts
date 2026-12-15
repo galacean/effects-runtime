@@ -87,7 +87,7 @@ export async function unwrap (mesh: MeshInput, groups: Uint32Array, world: math.
   const m = world.elements;
 
   for (let i = 0; i < 12; i += 4) {
-    scale.push(Number(Math.hypot(m[i], m[i + 1], m[i + 2]).toPrecision(6)));
+    scale.push(Math.fround(Math.hypot(m[i], m[i + 1], m[i + 2])));
   }
   if (scale.includes(0)) {
     throw new Error('Cannot unwrap a mesh with zero scale.');

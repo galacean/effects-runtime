@@ -420,7 +420,7 @@ export async function buildAtlas (scene: BakeScene, options: AtlasOptions, previ
         const ids = outputs[i].chartIds;
 
         for (let j = 0; j < ids.length; j++) {
-          chartIds[baseVertex + j] = baseVertex + ids[j];
+          chartIds[baseVertex + j] = ids[j] === 0 ? 0 : baseVertex + ids[j];
         }
       }
       baseVertex += meshes[i].geometry.attributes[VertexElementType.TexCoord1].data.length / 2;

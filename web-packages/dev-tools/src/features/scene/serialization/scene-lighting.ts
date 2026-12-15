@@ -16,6 +16,7 @@ interface LightmapComponent extends spec.ComponentData {
 interface LightmapData extends spec.EffectsObjectData {
   lightmapTextures?: (spec.DataPath | null)[],
   usesSphericalHarmonics: boolean,
+  bicubicFilter: boolean,
   userData: LightmapUserData[],
 }
 
@@ -98,7 +99,7 @@ export function writeLighting (
   if (!data) {
     data = {
       id: generateGUID(), dataType: 'LightmapGIData' as spec.DataType,
-      lightmapTextures: [], usesSphericalHarmonics: bake.status.directional, userData: [],
+      lightmapTextures: [], usesSphericalHarmonics: bake.status.directional, bicubicFilter: bake.status.bicubicFilter, userData: [],
     };
     component.lightData = { id: data.id };
     json.miscs.push(data);
@@ -113,6 +114,7 @@ export function writeLighting (
   writeLayers(json, array, bake);
   data.lightmapTextures = [{ id: array.id }];
   data.usesSphericalHarmonics = bake.status.directional;
+  data.bicubicFilter = bake.status.bicubicFilter;
   data.userData = users;
 }
 

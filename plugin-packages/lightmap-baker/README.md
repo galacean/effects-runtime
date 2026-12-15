@@ -40,6 +40,8 @@ const lighting = bake.apply();
 
 直接调用烘焙器时，从 `MeshComponent.lightmapTexelSize` 读取导入尺寸，从 `MeshComponent.lightmapTexelScale` 读取实例倍率。全局倍率由 `BakeOptions.texelScale` 指定。
 
+展开 UV2 前，烘焙器按网格的世界缩放检查三角形。若最短边的长度平方小于 2⁻²³，或面积小到无法生成 UV 岛，烘焙器会在同一材质分组内寻找共享顶点位置的有效邻面。找到邻面时，该三角形沿用邻面的 UV2，不参与分岛和接缝求解。渲染和光线追踪仍保留原始三角形。没有可用邻面的独立部件照常参与展开。
+
 ## DevTools 烘焙质量
 
 可以在 `Build → Lighting Quality` 或 `Build → Lightmap Settings… → Global Illumination` 中选择质量预设。预设只修改 `Global Illumination` 下的 `Rays per Texel` 和 `Irradiance Caching` 下的 `Cache Samples`。手动调整后的组合与所有档位都不匹配时显示 `Custom`。
@@ -54,6 +56,10 @@ const lighting = bake.apply();
 切换档位会保留其他设置。`Global Illumination` 下的 `Bounces` 默认 4，设为 0 时禁用 `Irradiance Caching` 下的两项设置。`Cache Resolution` 默认 256，`Lightmap` 下的 `Max Atlas Size` 默认 2048。`Post-processing` 下的 `Denoise`、`Stitch Seams` 和 `Fill Gutters` 默认开启。
 
 ## DevTools 光照预览
+
+在 `Build → Lightmap Settings… → Lightmap` 中，`Bicubic Filter` 默认开启。关闭后使用双线性过滤，可降低移动端的采样开销。此设置同时用于普通和方向性烘焙，切换质量预设时保持不变。更改后需要重新构建并应用光照。只点击 `Apply Settings` 时，已烘焙的贴图继续使用原来的过滤方式。
+
+保存或导出场景时，`LightmapGIData.bicubicFilter` 记录本次烘焙实际使用的过滤方式。播放端优先读取该值，未记录该字段的场景沿用 model 插件的全局设置。
 
 在 `Build → Lightmap Settings… → Lightmap` 中勾选 `Directional` 可启用方向性烘焙并显示 `Specular Intensity`。这个开关同时影响预览和正式构建，切换质量预设时保持不变。已应用的普通光照需要重新烘焙。
 
@@ -91,12 +97,13 @@ const lighting = bake.apply();
 | `resolution` | 2048 | 每页图集的最大边长，16 至 4096 |
 | `texelScale` | 1 | 全局纹素密度倍率 |
 | `directional` | false | 烘焙一阶球谐系数，使表面法线贴图参与光照重建 |
+| `bicubicFilter` | 沿用全局设置，默认 true | 开启时使用 4 × 4 双三次过滤，关闭时使用 2 × 2 双线性过滤，选择随烘焙结果保存 |
 | `rays` | 512 | 每个纹素的目标射线数，1 至 1024 |
 | `bounces` | 16 | 漫反射缓存迭代次数，0 至 64。设为 0 关闭缓存 |
 | `cacheSize` | 256 | 每页反弹缓存的最大宽度，8 至 2048，高度保持图集比例 |
 | `cacheSamples` | 32 | 迭代结束后的缓存累积样本数，1 至 256 |
 | `denoise` | false | 普通模式使用四轮平面拟合，方向性模式使用联合非局部均值降噪 |
-| `stitchSeams` | true | 对 UV 接缝两侧的双线性采样值执行 64 轮阻尼 Jacobi 迭代 |
+| `stitchSeams` | true | 按运行时的 Lightmap 过滤方式，对 UV 接缝两侧的采样值执行 64 轮阻尼 Jacobi 迭代 |
 | `fillGutters` | true | 沿八个方向查找 4 个纹素以内的有效样本，填充 UV 岛边缘的空白纹素 |
 
 Web Worker 按三角形中心分布最长轴的中点划分 BVH，所有页共享同一棵树。WebGPU 采样时，最近交点用于反弹，阴影射线找到遮挡后立即返回。反弹命中三角形时读取对应层的上一轮缓存，整轮完成后交换两套缓存。正式烘焙逐页复用累积、降噪和回读资源。渐进预览同时累积各页的可见区域。
@@ -107,7 +114,9 @@ Web Worker 按三角形中心分布最长轴的中点划分 BVH，所有页共�
 
 启用降噪会增加显存开销。普通模式下，设备支持 `float32-blendable` 时，以 32 位浮点精度累积，并在降噪时估计亮度方差。其他设备使用带权半浮点累积，降噪时按亮度估计噪声。
 
-两种模式先拼接接缝，再填充 UV 岛边缘。只有同一网格内位置和法线均一致、UV 不同的边才参与拼接。求解器只用有采样覆盖的纹素确定取值范围，空白纹素从这个范围的中点开始迭代。普通模式处理一层，方向性模式逐层处理四层系数，共用接缝约束和临时缓冲区。接缝处理的耗时随接缝长度、数量和贴图层数增加。
+两种模式先拼接接缝，再填充 UV 岛边缘。只有同一网格内位置和法线均一致、UV 不同的边才参与拼接。默认开启 `bicubicFilter`，求解器使用与渲染一致的 4 × 4 双三次权重，并提高已覆盖纹素保留原始光照的权重。关闭后使用 2 × 2 双线性权重。切换过滤方式后需要重新烘焙才能更新接缝。
+
+求解器只用有采样覆盖的纹素确定取值范围，空白纹素从这个范围的中点开始迭代。普通模式处理一层，方向性模式逐层处理四层系数，共用接缝约束和临时缓冲区。接缝处理的耗时和临时显存用量随过滤范围和接缝数量增加。
 
 ## 方向性烘焙
 

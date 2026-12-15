@@ -1,5 +1,5 @@
-import type { Composition, Geometry } from '@galacean/effects';
-import type { MeshComponent } from '@galacean/effects-plugin-model';
+import { type Composition, type Geometry, getConfig } from '@galacean/effects';
+import { LIGHTMAP_SETTINGS, type LightmapSettings, type MeshComponent } from '@galacean/effects-plugin-model';
 import { collectScene } from './scene';
 import { buildAtlas } from './atlas';
 import { maxRaysPerSample } from './batches';
@@ -30,6 +30,7 @@ export interface BakeStatus {
   preparedMeshes: number,
   totalMeshes: number,
   directional: boolean,
+  bicubicFilter: boolean,
   bakedRays: number,
   samples: number,
   targetRays: number,
@@ -44,6 +45,8 @@ export interface BakeOptions {
   texelScale?: number,
   /** Bake first-order spherical harmonics in four RGB16F layers per page, default false. */
   directional?: boolean,
+  /** Use bicubic filtering for seam stitching and playback. Defaults to the model plugin setting. */
+  bicubicFilter?: boolean,
   /** Gather rays per texel, default 512. */
   rays?: number,
   /** Diffuse cache iterations, default 16. */
@@ -90,6 +93,7 @@ export class LightmapBaker {
 
   private async run (composition: Composition, options: BakeOptions): Promise<LightingBake> {
     const { resolution = 2048, texelScale = 1, directional = false, rays = 512, bounces = 16, cacheSize = 256, cacheSamples = 32, signal } = options;
+    const bicubicFilter = options.bicubicFilter ?? getConfig<LightmapSettings>(LIGHTMAP_SETTINGS).bicubicFilter;
 
     checkRange('resolution', resolution, 16, 4096);
     checkRange('rays', rays, 1, 1024);
@@ -108,7 +112,7 @@ export class LightmapBaker {
 
     function status (phase: BakePhase, bakedRays: number, samples: number, progress = Math.min(bakedRays / rays, 1)): BakeStatus {
       return {
-        phase, done: phase === BakePhase.Finished, resolution, directional, bakedRays, targetRays: rays, samples,
+        phase, done: phase === BakePhase.Finished, resolution, directional, bicubicFilter, bakedRays, targetRays: rays, samples,
         width, height, pages, preparedMeshes, totalMeshes, progress, elapsedMs: performance.now() - start,
       };
     }
@@ -157,7 +161,7 @@ export class LightmapBaker {
     const cacheWeight = cacheRays / (cacheRays + rays);
     const { onPreview } = options;
     const result = await computeLighting(gpu, scene, atlas, {
-      directional, rays, bounces, cacheSize, cacheSamples, signal,
+      directional, bicubicFilter, rays, bounces, cacheSize, cacheSamples, signal,
       denoise: options.denoise === true, stitchSeams: options.stitchSeams !== false, fillGutters: options.fillGutters !== false,
       onIndirect: progress => report(BakePhase.Indirect, 0, 0, progress * cacheWeight),
       onBatch: (baked, samples, progress) => report(BakePhase.Baking, baked, samples, cacheWeight + progress * (1 - cacheWeight)),

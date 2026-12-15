@@ -37,7 +37,7 @@ export function bindLightmap (
 
   material.enableMacro('USE_LIGHTMAP', true);
   setFlag(material, 'USE_SH_LIGHTMAP', lightmap.usesSphericalHarmonics);
-  setFlag(material, 'LIGHTMAP_BICUBIC_FILTER', getConfig<LightmapSettings>(LIGHTMAP_SETTINGS).bicubicFilter);
+  setFlag(material, 'LIGHTMAP_BICUBIC_FILTER', lightmap.bicubicFilter ?? getConfig<LightmapSettings>(LIGHTMAP_SETTINGS).bicubicFilter);
   material.setVector4('_LightmapUvScale', binding.lightmapUvScale);
   material.setVector2('_LightmapTextureSize', getTextureSize(texture));
 

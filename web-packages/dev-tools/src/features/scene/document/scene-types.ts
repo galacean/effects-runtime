@@ -24,6 +24,7 @@ export interface UnbuiltLightingObject {
 }
 export interface LightmapSettings {
   directional: boolean,
+  bicubicFilter: boolean,
   specularIntensity: number,
 }
 export interface SceneEditorData {

@@ -6,7 +6,7 @@ import seams from './seams.wgsl?raw';
 import gutters from './gutter.wgsl?raw';
 
 // Only weld coincident edges with identical endpoint normals within the same mesh.
-function findSeams ({ meshes, vertices, indices, pages }: Atlas, page: AtlasPage): number[] {
+function findSeams ({ meshes, vertices, indices, pages, chartIds }: Atlas, page: AtlasPage): number[] {
   const { firstVertex, vertexCount, firstIndex } = page;
   const ids = new Uint32Array(vertexCount);
   const pairs: number[] = [];
@@ -37,6 +37,10 @@ function findSeams ({ meshes, vertices, indices, pages }: Atlas, page: AtlasPage
       ids[vertex - firstVertex] = id;
     }
     for (let i = first; i < end; i++) {
+      // Faces with collapsed lightmap UVs have no chart boundary to stitch.
+      if (!chartIds[indices[i]]) {
+        continue;
+      }
       const next = (i - first) % 3 === 2 ? i - 2 : i + 1;
       const a = ids[indices[i] - firstVertex];
       const b = ids[indices[next] - firstVertex];
@@ -71,9 +75,9 @@ function findSeams ({ meshes, vertices, indices, pages }: Atlas, page: AtlasPage
   return pairs;
 }
 
-// A constraint links the eight bilinear corners on the two sides of the seam.
-// Store the inverse lookup as contiguous ranges for the per-texel solver.
-function createSystem (pairs: number[], width: number, height: number) {
+// Both sides use the runtime filter footprint. The inverse lookup gives each
+// texel a contiguous range of the constraints in which it participates.
+function createSystem (pairs: number[], width: number, height: number, filterWidth: number) {
   const samples: number[] = [];
 
   for (let i = 0; i < pairs.length; i += 8) {
@@ -90,24 +94,30 @@ function createSystem (pairs: number[], width: number, height: number) {
 
   const unknowns = new Map<number, number>();
   const count = samples.length / 5;
-  const constraints = new Uint32Array(count * 16);
+  const taps = filterWidth * filterWidth;
+  const corners = 2 * taps;
+  // Corner indices followed by a vec4 of fractions and a 16-byte aligned weight slot.
+  const stride = corners + 8;
+  const constraints = new Uint32Array(count * stride);
   const floats = new Float32Array(constraints.buffer);
   const ranges: number[] = [];
+  const border = filterWidth / 2 - 1;
 
   for (let i = 0; i < count; i++) {
-    const offset = i * 16;
+    const offset = i * stride;
+    const fraction = offset + corners;
 
-    floats[offset + 12] = samples[i * 5 + 4];
+    floats[fraction + 4] = samples[i * 5 + 4];
     for (let side = 0; side < 2; side++) {
       const x = samples[i * 5 + side * 2] * width - 0.5;
       const y = samples[i * 5 + side * 2 + 1] * height - 0.5;
       const col = Math.floor(x);
       const row = Math.floor(y);
 
-      floats[offset + 8 + side * 2] = x - col;
-      floats[offset + 9 + side * 2] = y - row;
-      for (let corner = 0; corner < 4; corner++) {
-        const pixel = (row + (corner >> 1)) * width + col + (corner & 1);
+      floats[fraction + side * 2] = x - col;
+      floats[fraction + side * 2 + 1] = y - row;
+      for (let corner = 0; corner < taps; corner++) {
+        const pixel = (row - border + Math.floor(corner / filterWidth)) * width + col - border + corner % filterWidth;
         let index = unknowns.get(pixel);
 
         if (index === undefined) {
@@ -115,13 +125,13 @@ function createSystem (pairs: number[], width: number, height: number) {
           unknowns.set(pixel, index);
           ranges.push(pixel, 0, 0);
         }
-        constraints[offset + side * 4 + corner] = index;
+        constraints[offset + side * taps + corner] = index;
         ranges[index * 3 + 2]++;
       }
     }
   }
 
-  const entries = new Uint32Array(count * 8);
+  const entries = new Uint32Array(count * corners);
   const filled = new Uint32Array(unknowns.size);
   let start = 0;
 
@@ -130,7 +140,7 @@ function createSystem (pairs: number[], width: number, height: number) {
     start += ranges[i + 2];
   }
   for (let i = 0; i < entries.length; i++) {
-    const index = constraints[(i >> 3) * 16 + (i & 7)];
+    const index = constraints[Math.floor(i / corners) * stride + i % corners];
 
     entries[ranges[index * 3 + 1] + filled[index]++] = i;
   }
@@ -144,31 +154,33 @@ export interface SeamBuffers {
   entries: GPUBufferBinding,
   count: number,
   unknowns: number,
+  filterWidth: number,
 }
 
-function prepareSeams (gpu: BakeGPU, atlas: Atlas, page: AtlasPage): SeamBuffers | null {
+function prepareSeams (gpu: BakeGPU, atlas: Atlas, page: AtlasPage, filterWidth: number): SeamBuffers | null {
   const pairs = findSeams(atlas, page);
 
   if (!pairs.length) {
     return null;
   }
-  const system = createSystem(pairs, atlas.layout.width, atlas.layout.height);
+  const system = createSystem(pairs, atlas.layout.width, atlas.layout.height, filterWidth);
 
   return {
     texels: { buffer: gpu.upload('seamTexels', system.texels) },
     constraints: { buffer: gpu.upload('seamConstraints', system.constraints) },
     entries: { buffer: gpu.upload('seamEntries', system.entries) },
-    count: system.count, unknowns: system.unknowns,
+    count: system.count, unknowns: system.unknowns, filterWidth,
   };
 }
 
 function stitch (gpu: BakeGPU, encoder: GPUCommandEncoder, system: SeamBuffers, image: GPUTexture, layers: number): void {
   const { device } = gpu;
   const { texels, constraints, entries } = system;
-  const program = gpu.shader(seams);
+  const program = gpu.shader(`const filterWidth = ${system.filterWidth}u;\n${seams}`);
   const colors = { buffer: gpu.buffer('seamColors', system.unknowns * 16, GPUBufferUsage.STORAGE) };
   const values = { buffer: gpu.buffer('seamValues', system.unknowns * 48, GPUBufferUsage.STORAGE) };
-  const residuals = { buffer: gpu.buffer('seamResiduals', system.count * 16, GPUBufferUsage.STORAGE) };
+  // Before the iterations the same storage holds both covered samples per constraint.
+  const residuals = { buffer: gpu.buffer('seamResiduals', system.count * 32, GPUBufferUsage.STORAGE) };
   const pass = encoder.beginComputePass();
 
   function step (name: string, resources: (GPUBindingResource | undefined)[], count = system.unknowns) {
@@ -184,9 +196,11 @@ function stitch (gpu: BakeGPU, encoder: GPUCommandEncoder, system: SeamBuffers, 
   // All layers share the constraint system and reuse the same working buffers.
   for (let layer = 0; layer < layers; layer++) {
     const view = image.createView({ dimension: '2d', baseArrayLayer: layer, arrayLayerCount: 1 });
-    const initialize = step('initialize', [texels, constraints, entries, colors, undefined, values, view]);
+    const gather = step('gather', [texels, constraints, undefined, undefined, residuals, undefined, view], system.count);
+    const initialize = step('initialize', [texels, constraints, entries, colors, residuals, values, view]);
     const scatter = step('scatter', [texels, undefined, undefined, colors, undefined, undefined, undefined, view]);
 
+    gather();
     initialize();
     for (let i = 0; i < 64; i++) {
       residual();
@@ -204,8 +218,10 @@ export function filterAtlas (
   const layers = layersPerPage(options.directional);
 
   if (options.stitchSeams) {
-    if (geometry.seams === undefined || geometry.atlas.pages.length > 1) {
-      geometry.seams = prepareSeams(gpu, geometry.atlas, page);
+    const filterWidth = options.bicubicFilter ? 4 : 2;
+
+    if (geometry.seams === undefined || geometry.atlas.pages.length > 1 || (geometry.seams && geometry.seams.filterWidth !== filterWidth)) {
+      geometry.seams = prepareSeams(gpu, geometry.atlas, page, filterWidth);
     }
     if (geometry.seams) {
       stitch(gpu, encoder, geometry.seams, image, layers);

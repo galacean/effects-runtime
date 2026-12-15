@@ -34,9 +34,11 @@ interface LightingPreview {
 }
 
 function sceneBakeOptions (document: SceneDocument): BakeOptions {
+  const { directional, bicubicFilter } = document.lightmapSettings;
+
   return {
     texelScale: document.lightmapTexelScale,
-    directional: document.lightmapSettings.directional,
+    directional, bicubicFilter,
     sourceGeometries: document.serializer.lighting?.originals,
   };
 }

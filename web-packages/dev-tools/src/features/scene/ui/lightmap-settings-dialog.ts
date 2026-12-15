@@ -87,7 +87,7 @@ export class LightmapSettingsDialog extends EditorDialog {
     const document = sceneWorkspace.current!;
     const density = { texelScale: document.lightmapTexelScale };
     const draft = { ...this.options };
-    const lighting = { ...document.lightmapSettings };
+    const lighting = document.lightmapSettings;
     const apply = () => {
       this.options = draft;
       const preview = previewSettings(draft);
@@ -144,6 +144,9 @@ export class LightmapSettingsDialog extends EditorDialog {
         { tooltip: 'Multiply lightmap density for all meshes in this scene. Doubling the scale uses about four times as many texels.' });
       lightmap.number('Max Atlas Size', integer('resolution'), { min: 16, max: 4096, step: 1, precision: 0, suffix: ' px' },
         { tooltip: 'Maximum side length per page. The baker selects the layout with the fewest total pixels.' });
+      lightmap.boolean('Bicubic Filter', propertyBinding(lighting, 'bicubicFilter'), {
+        tooltip: 'Use bicubic filtering for seam stitching and playback. Turn off for faster bilinear filtering. Rebuild lighting to apply.',
+      });
       lightmap.boolean('Directional', {
         read: () => lighting.directional,
         write: value => {

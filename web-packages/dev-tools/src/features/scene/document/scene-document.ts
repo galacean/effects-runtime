@@ -1,8 +1,8 @@
 import type { GizmoDataChange } from '@galacean/effects-plugin-editor-gizmo';
 import type { Composition } from '@galacean/effects';
-import { CompositionComponent, EffectsObject, PostProcessVolume, TimelineClip, VFXItem, spec } from '@galacean/effects';
+import { CompositionComponent, EffectsObject, PostProcessVolume, TimelineClip, VFXItem, getConfig, spec } from '@galacean/effects';
 import type { LightingBake } from '@galacean/effects-plugin-lightmap-baker';
-import { LightmapGI } from '@galacean/effects-plugin-model';
+import { LIGHTMAP_SETTINGS, LightmapGI, type LightmapSettings as RuntimeLightmapSettings } from '@galacean/effects-plugin-model';
 import { EditorHistory, historyBytes } from '../../../framework/history/editor-history';
 import { EditorSelection } from '../../../framework/selection/editor-selection';
 import type { ObjectState } from '../serialization/scene-serializer';
@@ -118,14 +118,17 @@ export class SceneDocument {
     this.serializer.restoreEditor(this.editor);
     this.serializer.stabilizeRenderOrder(this.scene);
     this.refreshRenderSettings();
+    const lightmap = this.sceneLightmap?.lightData?.lightmap;
+
+    this.initialLightmapSettings = {
+      directional: lightmap?.usesSphericalHarmonics ?? false,
+      bicubicFilter: lightmap?.bicubicFilter ?? getConfig<RuntimeLightmapSettings>(LIGHTMAP_SETTINGS).bicubicFilter,
+      specularIntensity: this.sceneLightmap?.specularIntensity ?? 0,
+    };
     if (this.scene.miscs.some(entry => String(entry.dataType) === 'LightmapGIData')) {
       this.lightingState = new LightingState(this, undefined, this.editor.unbuiltLighting);
       delete this.editor.unbuiltLighting;
     }
-    this.initialLightmapSettings = {
-      directional: this.sceneLightmap?.lightData?.usesSphericalHarmonics ?? false,
-      specularIntensity: this.sceneLightmap?.specularIntensity ?? 0,
-    };
     if (this.scene.renderSettings?.postProcessingEnabled === undefined && this.postProcessVolumes.length) {
       // @ts-expect-error 沿用旧版场景设置中的 supportsHDR 默认值。
       this.scene.renderSettings = { supportsHDR: false, ...this.scene.renderSettings, postProcessingEnabled: true };
@@ -149,7 +152,7 @@ export class SceneDocument {
   }
 
   get lightmapSettings (): LightmapSettings {
-    return this.editor.lightmap ?? this.initialLightmapSettings;
+    return { ...this.initialLightmapSettings, ...this.editor.lightmap };
   }
 
   get editingContent (): boolean { return !!this.transaction?.before || !!this.transaction?.contentChanged; }
@@ -292,8 +295,8 @@ export class SceneDocument {
     this.previewSpecularIntensity = undefined;
     const previous = this.editor.lightmap;
     const previousScale = this.editor.lightmapTexelScale;
-    const { directional, specularIntensity } = this.lightmapSettings;
-    const affectsBake = directional !== settings.directional || texelScale !== this.lightmapTexelScale;
+    const { directional, bicubicFilter, specularIntensity } = this.lightmapSettings;
+    const affectsBake = directional !== settings.directional || bicubicFilter !== settings.bicubicFilter || texelScale !== this.lightmapTexelScale;
 
     if (!affectsBake && specularIntensity === settings.specularIntensity) {
       return;

@@ -39,12 +39,12 @@ function lightInputs (light: LightComponent): string | undefined {
 function meshInputs (mesh: MeshComponent, document: SceneDocument): string {
   const { serializer } = document;
   const geometry = serializer.lighting?.originals.get(mesh) ?? mesh.geometry;
-  const values: (string | number | null | undefined)[] = [
+  const values: (string | number | boolean | null | undefined)[] = [
     geometry && serializer.id(geometry), mesh.item.staticFlags & StaticFlags.Lightmap, ...mesh.transform.getWorldMatrix().elements,
   ];
 
   if (mesh.item.staticFlags & StaticFlags.Lightmap) {
-    values.push(mesh.lightmapTexelSize, document.lightmapTexelScale * mesh.lightmapTexelScale);
+    values.push(mesh.lightmapTexelSize, document.lightmapTexelScale * mesh.lightmapTexelScale, document.lightmapSettings.bicubicFilter);
   }
   for (const material of mesh.materials) {
     const base = material.getColor('_BaseColorFactor');

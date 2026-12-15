@@ -85,6 +85,7 @@ export class LightingBake {
 
     texture.images = images;
     data.usesSphericalHarmonics = directional;
+    data.lightmap.bicubicFilter = status.bicubicFilter;
     data.lightmapTextures = [texture];
     const originals = new Map<MeshComponent, Geometry>();
     const geometries: Geometry[] = [];
@@ -129,6 +130,7 @@ export class LightingBake {
           return false;
         }
         this.bake = bake;
+        data.lightmap.bicubicFilter = bake.status.bicubicFilter;
         for (let i = 0; i < images.length; i++) {
           images[i].updateSource({ data: { data: bake.getLayer(i), width, height } });
         }

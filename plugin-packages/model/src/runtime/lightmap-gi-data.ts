@@ -9,6 +9,7 @@ interface LightmapGIDataDefinition {
   dataType: spec.DataType | 'LightmapGIData',
   lightmapTextures?: (spec.DataPath | null)[],
   usesSphericalHarmonics?: boolean,
+  bicubicFilter?: boolean,
   userData?: LightmapUserData[],
 }
 
@@ -153,6 +154,7 @@ export class LightmapGIData extends Asset {
     }
     this.setLightmapTextures(textures);
     this.setUsesSphericalHarmonics(data.usesSphericalHarmonics ?? false);
+    this.lightmap.bicubicFilter = data.bicubicFilter;
     this.setUserData(data.userData ?? []);
   }
 
