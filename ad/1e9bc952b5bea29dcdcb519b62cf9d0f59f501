@@ -1,0 +1,32 @@
+plugin-packages/lightmap-baker/NOTICE
+  h_f2571758b99ad7 1-2,65-66
+plugin-packages/lightmap-baker/README.md
+  h_f2571758b99ad7 69-70,76-77,92
+plugin-packages/lightmap-baker/src/compute.ts
+  h_f2571758b99ad7 229-232,277-279,281-286,289,383,417,420-423,425,428
+plugin-packages/lightmap-baker/src/denoise.ts
+  h_f2571758b99ad7 63,134,150,156
+plugin-packages/lightmap-baker/src/denoise.wgsl
+  h_f2571758b99ad7 166
+plugin-packages/lightmap-baker/src/filter.ts
+  h_f2571758b99ad7 7-11,13-16,18-19,21-26,28-32,34-61,63,164-165,176-190,195-197,209-210,212-213,215,218
+plugin-packages/lightmap-baker/src/gpu.ts
+  h_f2571758b99ad7 141
+plugin-packages/lightmap-baker/src/gutter.wgsl
+  h_f2571758b99ad7 1-2,4-14,18,22-26,28-30
+plugin-packages/lightmap-baker/src/resolve.wgsl
+  h_f2571758b99ad7 6,10,25-32,36,43
+plugin-packages/lightmap-baker/src/seams.wgsl
+  h_f2571758b99ad7 14-18,24-28,35-44,47-48,59-61,64,67-93,95,102,113-114,119,121-122,127,130
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "ad1e9bc952b5bea29dcdcb519b62cf9d0f59f501",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
