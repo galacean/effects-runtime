@@ -1,4 +1,4 @@
-import type { math, spec } from '@galacean/effects';
+import type { math } from '@galacean/effects';
 import type { MeshInput, UnwrappedMesh } from './geometry';
 import UnwrapWorker from './unwrap-worker?worker';
 
@@ -6,7 +6,7 @@ export interface UnwrapRequest {
   positions: Float32Array,
   normals: Float32Array,
   indices: Uint32Array,
-  groups: Uint32Array,
+  indexCounts: number[],
   scale: number[],
   texelSize: number,
 }
@@ -62,24 +62,10 @@ const cacheLimit = 128 * 1024 * 1024;
 let bytes = 0;
 
 function byteLength (mesh: UnwrappedMesh): number {
-  return mesh.uv.byteLength + mesh.chartIds.byteLength + mesh.vertices.byteLength + mesh.indices.byteLength;
+  return mesh.uv.byteLength + mesh.chartIds.byteLength + mesh.vertices.byteLength + mesh.indices.byteLength + mesh.indexCounts.length * 8;
 }
 
-export function materialGroups (indices: MeshInput['indices'], subMeshes: spec.SubMesh[], indexed: boolean): Uint32Array {
-  const groups = new Uint32Array(indices.length / 3);
-
-  for (let i = 1; i < subMeshes.length; i++) {
-    const sub = subMeshes[i];
-    const first = indexed ? sub.offset / indices.BYTES_PER_ELEMENT : sub.offset;
-    const count = indexed ? sub.indexCount ?? indices.length - first : sub.vertexCount;
-
-    groups.fill(i, first / 3, (first + count) / 3);
-  }
-
-  return groups;
-}
-
-export async function unwrap (mesh: MeshInput, groups: Uint32Array, world: math.Matrix4, texelSize: number): Promise<UnwrappedMesh> {
+export async function unwrap (mesh: MeshInput, world: math.Matrix4, texelSize: number): Promise<UnwrappedMesh> {
   if (!Number.isFinite(texelSize) || texelSize <= 0) {
     throw new Error('Lightmap Texel Size must be a positive number.');
   }
@@ -92,19 +78,28 @@ export async function unwrap (mesh: MeshInput, groups: Uint32Array, world: math.
   if (scale.includes(0)) {
     throw new Error('Cannot unwrap a mesh with zero scale.');
   }
+  const indexCounts: number[] = [];
+  let count = 0;
+
+  for (const range of mesh.ranges) {
+    indexCounts.push(range.count);
+    count += range.count;
+  }
   const length = mesh.positions.length;
-  const buffer = new ArrayBuffer((length * 2 + mesh.indices.length + groups.length) * 4);
+  const buffer = new ArrayBuffer((length * 2 + count) * 4);
   const positions = new Float32Array(buffer, 0, length);
   const normals = new Float32Array(buffer, length * 4, length);
-  const indices = new Uint32Array(buffer, length * 8, mesh.indices.length);
-  const materials = new Uint32Array(buffer, indices.byteOffset + indices.byteLength);
+  const indices = new Uint32Array(buffer, length * 8);
+  let offset = 0;
 
   positions.set(mesh.positions);
   normals.set(mesh.normals);
-  indices.set(mesh.indices);
-  materials.set(groups);
+  for (const range of mesh.ranges) {
+    indices.set(mesh.indices.subarray(range.first, range.first + range.count), offset);
+    offset += range.count;
+  }
   const digest = await crypto.subtle.digest('SHA-256', buffer);
-  const key = [length, ...scale, texelSize, ...new Uint32Array(digest)].join(',');
+  const key = [length, ...scale, texelSize, ...indexCounts, ...new Uint32Array(digest)].join(',');
   const cached = cache.get(key);
 
   if (cached) {
@@ -119,7 +114,7 @@ export async function unwrap (mesh: MeshInput, groups: Uint32Array, world: math.
     return running;
   }
   const task = new Promise<UnwrappedMesh>((resolve, reject) => {
-    queue.push({ input: { positions, normals, indices, groups: materials, scale, texelSize }, resolve, reject });
+    queue.push({ input: { positions, normals, indices, indexCounts, scale, texelSize }, resolve, reject });
     if (active < 2) {
       runWorker();
     }

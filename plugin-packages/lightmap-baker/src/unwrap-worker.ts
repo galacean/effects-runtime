@@ -5,105 +5,44 @@ import type { UnwrapRequest } from './unwrap';
 const moduleReady = createXAtlas();
 const floatEpsilon = 2 ** -23;
 
-interface CollapsedFace {
-  first: number,
-  tip: number,
-  baseCorner: number,
-  tipCorner: number,
+function shortEdge (positions: Float32Array, a: number, b: number): boolean {
+  const x = Math.fround(positions[a] - positions[b]);
+  const y = Math.fround(positions[a + 1] - positions[b + 1]);
+  const z = Math.fround(positions[a + 2] - positions[b + 2]);
+  const xy = Math.fround(Math.fround(x * x) + Math.fround(y * y));
+
+  return Math.fround(xy + Math.fround(z * z)) < floatEpsilon;
 }
 
-// xatlas leaves zero-area faces without a chart. They cannot supply UVs for
-// a neighboring short edge, even if all three of their own edges are long.
-function collapsedEdge (p: Float32Array, a: number, b: number, c: number): number {
-  const x = p[b] - p[a];
-  const y = p[b + 1] - p[a + 1];
-  const z = p[b + 2] - p[a + 2];
-  const u = p[c] - p[a];
-  const v = p[c + 1] - p[a + 1];
-  const w = p[c + 2] - p[a + 2];
-  const ab = x * x + y * y + z * z;
-  const bc = (x - u) ** 2 + (y - v) ** 2 + (z - w) ** 2;
-  const ca = u * u + v * v + w * w;
-  const shortest = Math.min(ab, bc, ca);
-  const areaSquared = ((y * w - z * v) ** 2 + (z * u - x * w) ** 2 + (x * v - y * u) ** 2) * 0.25;
+// Compact the worker's copy in draw order. Keep empty material slots in place.
+function filterFaces ({ positions, indices, indexCounts }: UnwrapRequest): Uint32Array {
+  let read = 0;
+  let write = 0;
 
-  if (shortest >= floatEpsilon && areaSquared > floatEpsilon ** 2) {
-    return 0;
-  }
+  for (let group = 0; group < indexCounts.length; group++) {
+    const end = read + indexCounts[group];
+    const start = write;
 
-  return shortest === ab ? 1 : shortest === bc ? 2 : 3;
-}
+    for (; read < end; read += 3) {
+      const a = indices[read] * 3;
+      const b = indices[read + 1] * 3;
+      const c = indices[read + 2] * 3;
 
-// Avoid splitting a chart around a near-zero edge. Coincident positions can
-// have different source indices at a normal or texture seam.
-function unwrapFaces ({ positions, indices, groups }: UnwrapRequest) {
-  const short = new Uint8Array(groups.length);
-  const collapsed: CollapsedFace[] = [];
-  const anchors = new Map<string, number>();
-
-  function key (corner: number): string {
-    const p = indices[corner] * 3;
-
-    return `${groups[Math.floor(corner / 3)]},${positions[p]},${positions[p + 1]},${positions[p + 2]}`;
-  }
-
-  for (let i = 0; i < indices.length; i += 3) {
-    const edge = collapsedEdge(positions, indices[i] * 3, indices[i + 1] * 3, indices[i + 2] * 3);
-
-    if (edge) {
-      short[i / 3] = edge;
-      for (let j = i; j < i + 3; j++) {
-        anchors.set(key(j), -1);
-      }
-    }
-  }
-  if (!anchors.size) {
-    return { indices, groups, collapsed };
-  }
-  for (let i = 0; i < indices.length; i += 3) {
-    if (short[i / 3]) {
-      continue;
-    }
-    for (let j = i; j < i + 3; j++) {
-      const id = key(j);
-
-      if (anchors.has(id)) {
-        anchors.set(id, j);
-      }
-    }
-  }
-
-  const faces = new Uint32Array(indices.length);
-  const materials = new Uint32Array(groups.length);
-  let count = 0;
-
-  for (let i = 0; i < indices.length; i += 3) {
-    const edge = short[i / 3] - 1;
-
-    if (edge >= 0) {
-      const tip = (edge + 2) % 3;
-      const a = anchors.get(key(i + edge))!;
-      const b = anchors.get(key(i + (edge + 1) % 3))!;
-      const c = anchors.get(key(i + tip))!;
-      const base = a >= 0 ? a : b;
-
-      // An isolated small part still needs its own lightmap.
-      if (base >= 0 || c >= 0) {
-        collapsed.push({ first: i, tip, baseCorner: base >= 0 ? base : c, tipCorner: c >= 0 ? c : base });
+      if (shortEdge(positions, a, b) || shortEdge(positions, b, c) || shortEdge(positions, c, a)) {
         continue;
       }
+      indices[write++] = indices[read];
+      indices[write++] = indices[read + 1];
+      indices[write++] = indices[read + 2];
     }
-    materials[count / 3] = groups[i / 3];
-    faces[count++] = indices[i];
-    faces[count++] = indices[i + 1];
-    faces[count++] = indices[i + 2];
+    indexCounts[group] = write - start;
   }
 
-  return { indices: faces.subarray(0, count), groups: materials.subarray(0, count / 3), collapsed };
+  return indices.subarray(0, write);
 }
 
 function generate (module: XAtlasModule, input: UnwrapRequest): UnwrappedMesh {
-  const { positions, normals, scale, texelSize } = input;
+  const { positions, normals, scale, texelSize, indexCounts } = input;
 
   for (let i = 0; i < positions.length; i += 3) {
     for (let j = 0; j < 3; j++) {
@@ -118,11 +57,15 @@ function generate (module: XAtlasModule, input: UnwrapRequest): UnwrappedMesh {
       normals[i + 2] /= length;
     }
   }
-  const { indices, groups, collapsed } = unwrapFaces(input);
+  const indices = filterFaces(input);
+
+  if (!indices.length) {
+    throw new Error('No non-degenerate triangles to unwrap.');
+  }
   const atlas = module.createAtlas();
 
   try {
-    const error = atlas.addMesh({ positions, normals, indices, faceMaterialData: groups });
+    const error = atlas.addMesh({ positions, normals, indices });
 
     if (error !== module.AddMeshError.Success) {
       throw new Error(module.addMeshErrorString(error));
@@ -133,13 +76,13 @@ function generate (module: XAtlasModule, input: UnwrapRequest): UnwrappedMesh {
     if (!width || !height) {
       throw new Error('No non-degenerate triangles to unwrap.');
     }
-    const mesh = atlas.getMesh(0);
-    const vertices = new Uint32Array(mesh.vertexCount + collapsed.length * 3);
+    const { vertices: points, indices: output } = atlas.getMesh(0);
+    const vertices = new Uint32Array(points.length);
     const chartIds = new Uint32Array(vertices.length);
     const uv = new Float32Array(vertices.length * 2);
 
-    for (let i = 0; i < mesh.vertexCount; i++) {
-      const vertex = mesh.vertices[i];
+    for (let i = 0; i < points.length; i++) {
+      const vertex = points[i];
 
       vertices[i] = vertex.xref;
       chartIds[i] = vertex.chartIndex + 1;
@@ -147,39 +90,7 @@ function generate (module: XAtlasModule, input: UnwrapRequest): UnwrappedMesh {
       uv[i * 2 + 1] = vertex.uv[1] / height;
     }
 
-    if (!collapsed.length) {
-      return { width, height, vertices, uv, chartIds, indices: mesh.indices };
-    }
-
-    // Keep every source corner in draw order for attribute remapping, material
-    // ranges and ray tracing. Only the lightmap triangle collapses to a line.
-    const output = new Uint32Array(input.indices.length);
-    let start = 0;
-    let removed = 0;
-
-    for (const { first } of collapsed) {
-      output.set(mesh.indices.subarray(start - removed, first - removed), start);
-      start = first + 3;
-      removed += 3;
-    }
-    output.set(mesh.indices.subarray(start - removed), start);
-    let vertex = mesh.vertexCount;
-
-    for (const { first, tip, baseCorner, tipCorner } of collapsed) {
-      const base = output[baseCorner];
-      const end = output[tipCorner];
-
-      for (let j = 0; j < 3; j++) {
-        const from = j === tip && chartIds[base] === chartIds[end] ? end : base;
-
-        vertices[vertex] = input.indices[first + j];
-        uv[2 * vertex] = uv[2 * from];
-        uv[2 * vertex + 1] = uv[2 * from + 1];
-        output[first + j] = vertex++;
-      }
-    }
-
-    return { width, height, vertices, uv, chartIds, indices: output };
+    return { width, height, vertices, uv, chartIds, indices: output, indexCounts };
   } finally {
     // The atlas owns native allocations even when an input mesh is rejected.
     atlas.destroy();

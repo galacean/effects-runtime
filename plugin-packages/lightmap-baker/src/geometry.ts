@@ -2,7 +2,12 @@ import type { Geometry, GeometryProps, IndexData, math, spec, VertexBuffer } fro
 import { createTypedArray, getBytesPerElement, getGeometryProps, glContext, VertexElementType } from '@galacean/effects';
 import { MeshComponent } from '@galacean/effects-plugin-model';
 import type { Size } from './packing';
-import { materialGroups, unwrap } from './unwrap';
+import { unwrap } from './unwrap';
+
+export interface DrawRange {
+  first: number,
+  count: number,
+}
 
 export interface MeshData extends MeshInput {
   source: Geometry,
@@ -12,11 +17,13 @@ export interface MeshInput {
   positions: Float32Array,
   normals: Float32Array,
   indices: IndexData,
+  ranges: DrawRange[],
 }
 
 export interface UnwrappedMesh extends Size {
   vertices: Uint32Array,
   indices: Uint32Array,
+  indexCounts: number[],
   uv: Float32Array,
   chartIds: Uint32Array,
 }
@@ -31,14 +38,24 @@ export interface BakedGeometry extends GeometryProps {
   subMeshes: spec.SubMesh[],
 }
 
-function copyAttribute (source: Geometry, view: VertexBuffer, vertices?: Uint32Array): spec.TypedArray {
+interface AttributeStream {
+  view: VertexBuffer,
+  input: Uint8Array,
+  width: number,
+  stride: number,
+}
+
+function attributeStream (source: Geometry, view: VertexBuffer): AttributeStream {
   const data = source.getAttributeData(view.kind)!;
-  const bytes = getBytesPerElement(view.type);
-  const width = view.size * bytes;
-  const stride = view.byteStride || width;
-  const count = vertices ? vertices.length : Math.floor((data.byteLength - view.byteOffset - width) / stride) + 1;
-  const result = createTypedArray(view.type, count * view.size);
+  const width = view.size * getBytesPerElement(view.type);
   const input = new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+
+  return { view, input, width, stride: view.byteStride || width };
+}
+
+function copyAttribute ({ view, input, width, stride }: AttributeStream, vertices?: Uint32Array): spec.TypedArray {
+  const count = vertices ? vertices.length : Math.floor((input.byteLength - view.byteOffset - width) / stride) + 1;
+  const result = createTypedArray(view.type, count * view.size);
   const output = new Uint8Array(result.buffer);
 
   for (let i = 0; i < count; i++) {
@@ -64,7 +81,23 @@ function readFloat3 (source: Geometry, kind: VertexElementType): Float32Array {
     return data;
   }
 
-  return copyAttribute(source, view) as Float32Array;
+  return copyAttribute(attributeStream(source, view)) as Float32Array;
+}
+
+function drawRanges (indices: IndexData, subMeshes: spec.SubMesh[], indexed: boolean): DrawRange[] {
+  if (!subMeshes.length) {
+    return [{ first: 0, count: indices.length }];
+  }
+  const ranges: DrawRange[] = [];
+
+  for (const sub of subMeshes) {
+    const first = indexed ? sub.offset / indices.BYTES_PER_ELEMENT : sub.offset;
+    const count = indexed ? sub.indexCount ?? indices.length - first : sub.vertexCount;
+
+    ranges.push({ first, count });
+  }
+
+  return ranges;
 }
 
 /** Prime the same unwrap cache used by a later scene bake, before the model is instantiated. */
@@ -78,9 +111,9 @@ export async function prepareLightmapUVs (data: spec.GeometryData, world: math.M
     return;
   }
   const indices = props.indices?.data ?? sequentialIndices(position.data.length / 3);
-  const groups = materialGroups(indices, data.subMeshes, !!props.indices);
+  const ranges = drawRanges(indices, data.subMeshes, !!props.indices);
 
-  await unwrap({ positions: position.data, normals: normal.data, indices }, groups, world, texelSize);
+  await unwrap({ positions: position.data, normals: normal.data, indices, ranges }, world, texelSize);
 }
 
 function sequentialIndices (count: number): Uint32Array {
@@ -99,41 +132,139 @@ export function readMesh (source: Geometry): MeshData {
   const data = source.getIndexData();
   const indices = data.length ? data : sequentialIndices(positions.length / 3);
 
-  return { source, positions, normals, indices };
+  return { source, positions, normals, indices, ranges: drawRanges(indices, source.subMeshes, data.length > 0) };
 }
 
-// Chart seams can split vertices. Remap every attribute without mutating shared geometry.
-export function writeMesh (mesh: MeshData, output: UnwrappedMesh): BakedGeometry {
-  const { source } = mesh;
-  const { vertices, uv } = output;
-  const vertexCount = vertices.length;
-  const attributes: Record<string, BakedAttribute> = {};
+export function readBakedMesh (geometry: BakedGeometry): MeshInput {
+  const positions = geometry.attributes[VertexElementType.Position].data as Float32Array;
+  const normals = geometry.attributes[VertexElementType.Normal].data as Float32Array;
+  const indices = geometry.indices.data;
 
+  return { positions, normals, indices, ranges: drawRanges(indices, geometry.subMeshes, true) };
+}
+
+// Reindex per surface after unwrapping. The old UV2 can split otherwise identical
+// vertices, so compare only the attributes that will be drawn and the new UV2.
+function indexVertices (output: UnwrappedMesh, streams: AttributeStream[]) {
+  const { vertices, uv, indexCounts } = output;
+  const uvBits = new Uint32Array(uv.buffer, uv.byteOffset, uv.length);
+  const remap = new Uint32Array(vertices.length);
+  const order: number[] = [];
+  const vertexCounts: number[] = [];
+  const indices = new Uint32Array(output.indices.length);
+  const fnvPrime = 0x01000193;
+
+  function hash (vertex: number): number {
+    let value = Math.imul(uvBits[vertex * 2], fnvPrime) ^ uvBits[vertex * 2 + 1];
+
+    for (const { input, view, width, stride } of streams) {
+      const start = view.byteOffset + vertices[vertex] * stride;
+
+      for (let i = start; i < start + width; i++) {
+        value = Math.imul(value ^ input[i], fnvPrime);
+      }
+    }
+
+    return value;
+  }
+
+  function equal (a: number, b: number): boolean {
+    if (uvBits[a * 2] !== uvBits[b * 2] || uvBits[a * 2 + 1] !== uvBits[b * 2 + 1]) {
+      return false;
+    }
+    for (const { input, view, width, stride } of streams) {
+      const x = view.byteOffset + vertices[a] * stride;
+      const y = view.byteOffset + vertices[b] * stride;
+
+      for (let i = 0; i < width; i++) {
+        if (input[x + i] !== input[y + i]) {
+          return false;
+        }
+      }
+    }
+
+    return true;
+  }
+
+  let corner = 0;
+
+  for (const count of indexCounts) {
+    const lookup = new Map<number, number>();
+    const base = order.length;
+    const end = corner + count;
+
+    for (; corner < end; corner++) {
+      const vertex = output.indices[corner];
+
+      // Store one-based IDs so a vertex from a previous surface is never reused.
+      if (remap[vertex] <= base) {
+        let key = hash(vertex);
+        let index = lookup.get(key);
+
+        while (index !== undefined && !equal(vertex, order[index])) {
+          index = lookup.get(++key);
+        }
+        if (index === undefined) {
+          index = order.length;
+          lookup.set(key, index);
+          order.push(vertex);
+        }
+        remap[vertex] = index + 1;
+      }
+      indices[corner] = remap[vertex] - 1;
+    }
+    vertexCounts.push(order.length - base);
+  }
+
+  return { order, vertexCounts, indices: order.length > 65535 ? indices : new Uint16Array(indices) };
+}
+
+export function writeMesh (mesh: MeshData, output: UnwrappedMesh) {
+  const { source } = mesh;
   const buffers = source.getVertexBuffers();
+  const streams: AttributeStream[] = [];
 
   for (const name in buffers) {
-    const view = buffers[name];
-
     if ((name as VertexElementType) !== VertexElementType.TexCoord1) {
-      attributes[name] = {
-        size: view.size, type: view.type as spec.BufferType, normalize: view.normalized, data: copyAttribute(source, view, vertices),
-      };
+      streams.push(attributeStream(source, buffers[name]));
     }
   }
-  attributes[VertexElementType.TexCoord1] = { size: 2, data: uv };
-  const indices = vertexCount > 65535 ? output.indices : new Uint16Array(output.indices);
-  const subMeshes: spec.SubMesh[] = [];
-  const indexed = source.getIndexData().length > 0;
+  const { order, vertexCounts, indices } = indexVertices(output, streams);
+  const vertexCount = order.length;
+  const vertices = new Uint32Array(vertexCount);
+  const uv = new Float32Array(vertexCount * 2);
+  const chartIds = new Uint32Array(vertexCount);
 
-  for (const sub of source.subMeshes) {
-    const first = indexed ? sub.offset / mesh.indices.BYTES_PER_ELEMENT : sub.offset;
+  for (let i = 0; i < vertexCount; i++) {
+    const vertex = order[i];
 
-    subMeshes.push({
-      offset: first * indices.BYTES_PER_ELEMENT,
-      indexCount: indexed ? sub.indexCount : sub.vertexCount,
-      vertexCount,
-    });
+    vertices[i] = output.vertices[vertex];
+    uv[i * 2] = output.uv[vertex * 2];
+    uv[i * 2 + 1] = output.uv[vertex * 2 + 1];
+    chartIds[i] = output.chartIds[vertex];
   }
 
-  return { name: source.name, attributes, indices: { data: indices }, drawCount: indices.length, subMeshes };
+  const attributes: Record<string, BakedAttribute> = {};
+
+  for (const stream of streams) {
+    const { view } = stream;
+
+    attributes[view.kind] = {
+      size: view.size, type: view.type as spec.BufferType, normalize: view.normalized, data: copyAttribute(stream, vertices),
+    };
+  }
+  attributes[VertexElementType.TexCoord1] = { size: 2, data: uv };
+  const subMeshes: spec.SubMesh[] = [];
+  let offset = 0;
+
+  for (let i = 0; i < source.subMeshes.length; i++) {
+    const indexCount = output.indexCounts[i];
+
+    subMeshes.push({ offset, indexCount, vertexCount: vertexCounts[i] });
+    offset += indexCount * indices.BYTES_PER_ELEMENT;
+  }
+
+  const geometry: BakedGeometry = { name: source.name, attributes, indices: { data: indices }, drawCount: indices.length, subMeshes };
+
+  return { geometry, chartIds };
 }
