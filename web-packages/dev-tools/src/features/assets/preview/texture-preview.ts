@@ -1,5 +1,5 @@
 import type { Engine, GPUFramebuffer } from '@galacean/effects';
-import { Material, Texture, Texture2DArray, TextureSourceType, math, glContext } from '@galacean/effects';
+import { Material, Texture, TextureSourceType, math, glContext } from '@galacean/effects';
 import type { Control } from '@galacean/effects-plugin-gui';
 import type { RenderingDeviceWebGL } from '@galacean/effects-webgl';
 import type { PreviewTextureSource } from './texture-preview-cache';
@@ -115,10 +115,11 @@ export class TexturePresentation {
 
     if (device.contextWasLost || sourceDevice.contextWasLost || device.gl !== sourceDevice.gl) { return; }
     const layer = preview.layer;
-    const useArray = layer !== undefined && device.gpuCapability.level === 2 && source.source.sourceType === TextureSourceType.layers;
+    const arrayLayer = source.source.sourceType === TextureSourceType.layers ? layer : undefined;
+    const useArray = arrayLayer !== undefined && device.gpuCapability.level === 2;
 
-    if (layer !== undefined && !useArray && source instanceof Texture2DArray) {
-      source = source.getLayerData(layer)!;
+    if (arrayLayer !== undefined && !useArray) {
+      source = source.getLayerData(arrayLayer)!;
     }
     if (!initializePreviewTexture(source)) { return; }
     const premultiplied = source.source.premultiplyAlpha || source.source.sourceType === TextureSourceType.framebuffer;
@@ -158,7 +159,7 @@ export class TexturePresentation {
 
     if (useArray) {
       material.enableMacro('PREVIEW_ARRAY', true);
-      material.setFloat('_Layer', layer);
+      material.setFloat('_Layer', arrayLayer);
     } else {
       material.disableMacro('PREVIEW_ARRAY');
     }

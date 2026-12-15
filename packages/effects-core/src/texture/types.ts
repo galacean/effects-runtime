@@ -29,14 +29,20 @@ export interface TextureCubeJSONOptions extends spec.SerializedTextureCube {
   environment?: EnvironmentTextureData,
 }
 
-// TODO: 将半浮点纹理的 width、height 和二进制资源引用纳入 spec。
-/** Raw half-float pixels stored in a BinaryAsset. */
-export interface SerializedHalfFloatTexture extends spec.SerializedTexture2DImageSource {
+// TODO: 将 SerializedTexture2DArray 纳入 spec.TextureDefine。
+/**
+ * Raw half-float layers indexed by mip level, then array layer.
+ * @hidden
+ */
+export interface SerializedTexture2DArray extends spec.TextureConfigOptionsBase, spec.TextureFormatOptions {
   id: string,
-  source: spec.DataPath,
+  dataType: spec.DataType.Texture,
+  target: WebGL2RenderingContext['TEXTURE_2D_ARRAY'],
   type: WebGL2RenderingContext['HALF_FLOAT'],
+  format: GLenum,
   width: number,
   height: number,
+  mipmaps: spec.BinaryPointer[][],
 }
 
 export enum TextureLoadAction {

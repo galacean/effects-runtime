@@ -4,7 +4,7 @@ import * as spec from '@galacean/effects-specification';
 import { Asset } from '../asset';
 import { effectsClass } from '../decorators';
 import { TextureSourceType } from './types';
-import { getTextureSourceSize } from './utils';
+import { getTextureLayerSource, getTextureSourceSize } from './utils';
 import type { TextureFactorySourceFrom, TextureSourceOptions, TextureDataType, TextureOptionsBase, EnvironmentTextureData } from './types';
 import { glContext } from '../gl';
 import type { Engine } from '../engine';
@@ -32,6 +32,9 @@ export class Texture extends Asset {
   lodTextureHigh?: Texture;
   lodTextureMid?: Texture;
   lodTextureLow?: Texture;
+  private layerCount = 0;
+  /** Individual layers requested by renderers without array texture support. */
+  private layerTextures?: Texture[];
 
   /**
    * Texture 源数据宽度，不随 GPU 缩放或卸载改变。
@@ -166,6 +169,36 @@ export class Texture extends Asset {
     return this.height || 0;
   }
 
+  /** @hidden */
+  getLayers (): number {
+    return this.layerCount;
+  }
+
+  /** @hidden */
+  getLayerData (layer: number): Texture | null {
+    const existing = this.layerTextures?.[layer];
+
+    if (existing) {
+      return existing;
+    }
+    const source = this.source;
+
+    if (source.sourceType !== TextureSourceType.layers || !source.layers?.[0][layer]) {
+      return null;
+    }
+    const texture = new Texture(this.engine, getTextureLayerSource(source, layer));
+
+    this.layerTextures ??= [];
+    this.layerTextures[layer] = texture;
+
+    return texture;
+  }
+
+  /** @hidden */
+  hasLayerTexture (texture: Texture): boolean {
+    return this.layerTextures?.includes(texture) ?? false;
+  }
+
   /**
    * Refreshes the current video frame through the texture backend.
    * @param force - Bypass new-frame detection for seeks and other immediate refreshes.
@@ -247,6 +280,7 @@ export class Texture extends Asset {
     this.sourceType = this.source.sourceType;
     this.sourceFrom = this.source.sourceFrom;
     [this.width, this.height] = getTextureSourceSize(this.source);
+    this.updateLayerTextures();
     this.updateLodTextures();
     this.update(this.source);
   }
@@ -272,6 +306,29 @@ export class Texture extends Asset {
     this.rgbd = isRGBD && !expanded;
 
     return expanded;
+  }
+
+  private updateLayerTextures (): void {
+    const source = this.source;
+
+    // Keep the depth available after release() drops the CPU pixels.
+    this.layerCount = source.sourceType === TextureSourceType.layers ? source.layers[0].length : 0;
+    if (!this.layerTextures) {
+      return;
+    }
+    for (let i = 0; i < this.layerTextures.length; i++) {
+      const texture = this.layerTextures[i];
+
+      if (!texture) {
+        continue;
+      }
+      if (source.sourceType === TextureSourceType.layers && i < this.layerCount) {
+        texture.updateSource(getTextureLayerSource(source, i));
+      } else {
+        texture.dispose();
+      }
+    }
+    this.layerTextures.length = Math.min(this.layerTextures.length, this.layerCount);
   }
 
   private updateLodTextures (): void {
@@ -321,6 +378,13 @@ export class Texture extends Asset {
     if (this.gpuTexture?.isInitialized) {
       return;
     }
+    if (this.source.sourceType === TextureSourceType.layers && this.engine.displayServer.renderingDevice.gpuCapability.level !== 2) {
+      for (let i = 0; i < this.layerCount; i++) {
+        this.getLayerData(i)!.initialize();
+      }
+
+      return;
+    }
     this.engine.effectsObjectServer.addTexture(this);
     if (!this.prepareSource()) {
       this.getGPUTexture().initialize(this.source);
@@ -353,6 +417,7 @@ export class Texture extends Asset {
     this.sourceFrom = this.source.sourceFrom;
     this.name = this.source.name ?? '';
     [this.width, this.height] = getTextureSourceSize(this.source);
+    this.updateLayerTextures();
     this.updateLodTextures();
   }
 
@@ -414,6 +479,16 @@ export class Texture extends Asset {
   override dispose (): void {
     this.disposeVideoFrameTracker();
     this.disposeLodTextures();
+    if (this.layerTextures) {
+      for (const texture of this.layerTextures) {
+        texture?.dispose();
+      }
+      this.layerTextures = undefined;
+    }
+    if (this.layerCount) {
+      this.source = { sourceType: TextureSourceType.none };
+      this.layerCount = 0;
+    }
     this.gpuTexture?.dispose();
     this.disposeOwnedVideo();
     this.width = this.height = 0;

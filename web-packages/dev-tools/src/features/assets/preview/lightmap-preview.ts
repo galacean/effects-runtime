@@ -1,4 +1,4 @@
-import type { Engine, InputEventMouseButton, Texture2DArray } from '@galacean/effects';
+import type { Engine, InputEventMouseButton, Texture } from '@galacean/effects';
 import { MouseButton } from '@galacean/effects';
 import { Control } from '@galacean/effects-plugin-gui';
 import type { LightmapGIData } from '@galacean/effects-plugin-model';
@@ -16,7 +16,7 @@ export enum LightmapCoefficient {
 }
 
 export class LightmapAtlas {
-  readonly texture: Texture2DArray;
+  readonly texture: Texture;
   readonly layers: number;
   readonly pages: number;
   readonly width: number;
