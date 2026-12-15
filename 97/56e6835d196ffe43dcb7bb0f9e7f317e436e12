@@ -1,0 +1,22 @@
+plugin-packages/lightmap-baker/src/seams.wgsl
+  s_e9b98ae96fdbae::t_7158bc0e2a79c4 84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "9756e6835d196ffe43dcb7bb0f9e7f317e436e12",
+  "prompts": {},
+  "sessions": {
+    "s_e9b98ae96fdbae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27482-b9ca-7c10-9ac4-6129cd3141ab",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_7158bc0e2a79c4": 39
+  }
+}
