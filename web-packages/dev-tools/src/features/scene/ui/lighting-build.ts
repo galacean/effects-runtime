@@ -1,10 +1,8 @@
-import { loadBlob, type Engine, type spec } from '@galacean/effects';
+import type { Engine } from '@galacean/effects';
 import type { BakeOptions, BakeStatus, LightingBake, LightmapBaker } from '@galacean/effects-plugin-lightmap-baker';
 import type { Label } from '@galacean/effects-plugin-gui';
 import { Button, Control, MouseFilter, PanelContainer, ProgressBar, VerticalAlignment } from '@galacean/effects-plugin-gui';
 import { editorCommands } from '../../../framework/commands/editor-commands';
-import { blobDataURL } from '../../../platform/browser-files/blob-data-url';
-import { downloadBlob } from '../../../platform/browser-files/file-dialog';
 import { append, column, expand, label, row } from '../../../ui/controls/layout';
 import type { MenuAction } from '../../../ui/controls/menu';
 import { EditorPrimaryButton } from '../../../ui/controls/primary-button';
@@ -109,7 +107,7 @@ export class LightingBuild extends PanelContainer {
     const actions = append(body, row(engine, [], 8));
 
     this.download = append(actions, new Button(engine, 'Export JSON…'));
-    this.download.on('pressed', () => editorCommands.execute('scene.export-baked'));
+    this.download.on('pressed', () => editorCommands.execute('scene.export-build'));
     setTooltip(this.download, 'Download this build without changing the open scene.');
     append(actions, expand(new Control(engine), true, false));
     this.apply = append(actions, new EditorPrimaryButton(engine, 'Apply Now'));
@@ -129,8 +127,6 @@ export class LightingBuild extends PanelContainer {
         { label: 'Preview', checked: !!this.preview, enabled: editorCommands.canExecute('scene.build-lighting'), action: () => this.startPreview() },
       ] },
       { label: 'Lightmap Settings…', icon: 'settings', enabled: !!sceneWorkspace.current, action: () => this.settings.open(this) },
-      { label: '', separator: true },
-      { ...commandMenuItem('scene.export-baked'), icon: 'export' },
     ];
   }
 
@@ -283,33 +279,14 @@ export class LightingBuild extends PanelContainer {
     this.dismiss();
   }
 
-  get canExport (): boolean {
-    if (this.job) {
-      return !!this.job.result && this.job.document.bakeRevision === this.job.revision;
-    }
-
-    return !!sceneWorkspace.current?.hasBakedLighting;
+  get canExportResult (): boolean {
+    return !!this.job?.result && this.job.document.bakeRevision === this.job.revision;
   }
 
-  async exportScene (): Promise<void> {
-    const document = currentDocument();
+  exportResult (): Promise<void> {
+    const job = this.job!;
 
-    if (this.job && this.job.revision !== document.bakeRevision) {
-      return;
-    }
-    document.validate();
-    const scene = document.snapshot(this.job?.result).scene;
-    const name = document.name.replace(/[/\\:*?"<>|]/g, '_');
-    const bins: spec.BinaryFile[] = [];
-
-    // Bundle geometry and environment binaries alongside the embedded lightmap.
-    for (const bin of scene.bins ?? []) {
-      const url = bin.url.startsWith('data:') ? bin.url : await blobDataURL(await loadBlob(bin.url));
-
-      bins.push({ ...bin, url });
-    }
-
-    downloadBlob(new Blob([JSON.stringify({ ...scene, bins })], { type: 'application/json' }), name + '.json');
+    return sceneWorkspace.exportScene({ bake: job.result!, revision: job.revision });
   }
 
   private dismiss (): void {
@@ -329,7 +306,7 @@ export class LightingBuild extends PanelContainer {
       const { document, revision } = this.job;
 
       this.apply.disabled = sceneWorkspace.busy || !document.composition.getPaused() || document.bakeRevision !== revision;
-      this.download.disabled = !this.canExport;
+      this.download.disabled = !editorCommands.canExecute('scene.export-build');
       this.notice.text = document.bakeRevision === revision ? 'Apply the lighting, then save the scene to keep it.' : 'Scene changed. Discard this build and rebuild lighting.';
     }
     super.update(delta);

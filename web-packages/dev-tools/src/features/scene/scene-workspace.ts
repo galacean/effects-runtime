@@ -1,6 +1,9 @@
 import type { Composition, Scene, VFXItem, spec } from '@galacean/effects';
 import { RichTextComponent } from '@galacean/effects-plugin-rich-text';
-import { generateGUID } from '@galacean/effects';
+import { generateGUID, loadBlob } from '@galacean/effects';
+import type { LightingBake } from '@galacean/effects-plugin-lightmap-baker';
+import { blobDataURL } from '../../platform/browser-files/blob-data-url';
+import { downloadBlob } from '../../platform/browser-files/file-dialog';
 import { assetLibrary } from '../assets/asset-library';
 import { ASSET_ROOT } from '../assets/model/asset-types';
 import { SceneDocument } from './document/scene-document';
@@ -15,6 +18,12 @@ interface OpenRequest {
   stored?: StoredScene,
   created?: boolean,
 }
+
+interface SceneExportBuild {
+  bake: LightingBake,
+  revision: number,
+}
+
 type Loader = (source: Scene.LoadType) => Promise<{ composition: Composition, source: spec.JSONScene }>;
 
 export class SceneWorkspace {
@@ -163,6 +172,29 @@ export class SceneWorkspace {
     if (!this.current || this.busy) { return; }
     this.saveFolder = folder ?? assetLibrary.entry(this.current.storageId ?? '')?.parentId ?? assetLibrary.preferences.folder;
     this.nameBuffer[0] = this.current.name; this.dialog = 'save';
+  }
+
+  async exportScene (build?: SceneExportBuild): Promise<void> {
+    this.flushEdits();
+    const document = this.current!;
+
+    document.commit(true);
+    if (build && build.revision !== document.bakeRevision) {
+      return;
+    }
+    document.validate();
+    const scene = document.snapshot(build?.bake).scene;
+    const name = document.name.replace(/[/\\:*?"<>|]/g, '_');
+    const bins: spec.BinaryFile[] = [];
+
+    // Embed geometry and environment binaries so the JSON can be opened independently.
+    for (const bin of scene.bins ?? []) {
+      const url = bin.url.startsWith('data:') ? bin.url : await blobDataURL(await loadBlob(bin.url));
+
+      bins.push({ ...bin, url });
+    }
+
+    downloadBlob(new Blob([JSON.stringify({ ...scene, bins })], { type: 'application/json' }), name + '.json');
   }
 
   save (saveAs = false): Promise<boolean> {

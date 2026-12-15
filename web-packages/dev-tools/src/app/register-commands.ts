@@ -27,10 +27,15 @@ export function registerEditorCommands (lighting: LightingBuild): void {
     execute: () => lighting.build(),
     canExecute: () => hasScene() && !lighting.visible && sceneWorkspace.current!.composition.getPaused(),
   });
-  editorCommands.register('scene.export-baked', {
-    label: 'Export Baked Scene…',
-    execute: () => lighting.exportScene(),
-    canExecute: () => hasScene() && lighting.canExport,
+  editorCommands.register('scene.export', {
+    label: 'Export Scene…',
+    execute: () => sceneWorkspace.exportScene(),
+    canExecute: hasScene,
+  });
+  editorCommands.register('scene.export-build', {
+    label: 'Export JSON…',
+    execute: () => lighting.exportResult(),
+    canExecute: () => hasScene() && lighting.canExportResult,
   });
   editorCommands.register('project.new', { label: 'New Project...', execute: () => projectBrowser.show('new'), canExecute: () => idle() && projectWorkspace.ready });
   editorCommands.register('project.open', { label: 'Open Project...', execute: () => projectBrowser.show(), canExecute: () => idle() && projectWorkspace.ready });

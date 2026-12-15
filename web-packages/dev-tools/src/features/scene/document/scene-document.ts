@@ -156,7 +156,6 @@ export class SceneDocument {
   }
 
   get editingContent (): boolean { return !!this.transaction?.before || !!this.transaction?.contentChanged; }
-  get hasBakedLighting (): boolean { return !!this.lightingState; }
 
   get lightmapTexelScale (): number {
     return this.editor.lightmapTexelScale ?? 1;
@@ -283,8 +282,12 @@ export class SceneDocument {
     this.syncLightmapSpecular();
   }
 
+  get displayedLightmap (): LightmapGI | undefined {
+    return this.serializer.lighting?.lightmap ?? this.sceneLightmap;
+  }
+
   private syncLightmapSpecular (): void {
-    const lightmap = this.serializer.lighting?.lightmap ?? this.sceneLightmap;
+    const lightmap = this.displayedLightmap;
 
     if (lightmap) {
       lightmap.specularIntensity = this.previewSpecularIntensity ?? this.lightmapSettings.specularIntensity;

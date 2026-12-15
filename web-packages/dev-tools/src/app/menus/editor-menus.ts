@@ -35,6 +35,7 @@ export class EditorMenus {
   fileActions (): MenuAction[] {
     return [{ label: 'Open', heading: true }, commandMenuItem('scene.new'), commandMenuItem('scene.open'),
       { label: 'Save', heading: true }, commandMenuItem('scene.save'), commandMenuItem('scene.save-as'), commandMenuItem('scene.save-all'),
+      { label: 'Import/Export', heading: true }, { ...commandMenuItem('scene.export'), icon: 'export' },
       { label: 'Project', heading: true },
       commandMenuItem('project.new'), commandMenuItem('project.open'),
       { label: 'Recent Projects', children: [...projects.recent.map(project => ({ label: project.name, checked: project.id === projects.current?.id, action: () => { void projects.open(project.id); } })),

@@ -3,6 +3,7 @@ import { AnimationComponent, MeshComponent, ModelPluginComponent, SkyboxComponen
 import type { DetailsCustomization } from '../../../framework/registry/details-customization';
 import { detailsCustomization } from '../../../framework/registry/editor-registry';
 import { propertyBinding, type PropertyGroup } from '../../../ui/property-editor/property-sheet';
+import { openLightmap } from '../../assets/editors/asset-editor-registry';
 import { sceneWorkspace } from '../../scene/scene-workspace';
 
 @detailsCustomization(MeshComponent)
@@ -23,6 +24,14 @@ export class MeshDetailsCustomization implements DetailsCustomization {
       if (!component.rootBone && !component.morph && !component.defaultMorphWeights) {
         group.number('Lightmap Texel Scale', propertyBinding(component, 'lightmapTexelScale'), { min: 0.01, step: 0.0001, precision: 4 },
           { tooltip: 'Multiply the scene texel scale for this mesh only. Higher values add detail when baking.' });
+      }
+      const binding = component.getLightmapBinding();
+
+      if (binding.lightmap?.lightData?.lightmap.lightTexture) {
+        const page = binding.lightmapSliceIndex;
+
+        group.button('Lightmap', `Lightmap_${page}`, () => openLightmap(page), 'texture',
+          { tooltip: 'Open the texture editor and highlight this mesh in its atlas.' });
       }
 
       const behavior = spec.InteractBehavior;
