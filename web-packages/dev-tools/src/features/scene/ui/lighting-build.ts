@@ -14,7 +14,7 @@ import { commandMenuItem } from '../../../ui/menus/command-menu-item';
 import { editorBox, editorColors } from '../../../ui/theme/control-theme';
 import type { SceneDocument } from '../document/scene-document';
 import { sceneWorkspace } from '../scene-workspace';
-import { LightmapSettingsDialog } from './lightmap-settings-dialog';
+import { type LightmapBakeSettings, LightmapSettingsDialog } from './lightmap-settings-dialog';
 
 interface LightingJob {
   document: SceneDocument,
@@ -26,6 +26,7 @@ interface LightingJob {
 interface LightingPreview {
   document: SceneDocument,
   revision: number,
+  options: LightmapBakeSettings,
   baker?: LightmapBaker,
   scheduledAt?: number,
   controller?: AbortController,
@@ -44,10 +45,10 @@ function atlasLabel (status: BakeStatus): string {
   return `${status.pages} ${status.pages === 1 ? 'page' : 'pages'} · ${status.width} × ${status.height}`;
 }
 
-function previewNeedsUpdate (preview: LightingPreview): boolean {
+function previewNeedsUpdate (preview: LightingPreview, options: LightmapBakeSettings): boolean {
   const { document, revision } = preview;
 
-  return document.bakeRevision !== revision || document.editingContent
+  return preview.options !== options || document.bakeRevision !== revision || document.editingContent
     || !document.composition.getPaused() || sceneWorkspace.changingDocument;
 }
 
@@ -137,7 +138,7 @@ export class LightingBuild extends PanelContainer {
     }
     const document = currentDocument();
 
-    this.preview = { document, revision: document.bakeRevision, scheduledAt: 0 };
+    this.preview = { document, revision: document.bakeRevision, options: this.settings.previewOptions, scheduledAt: 0 };
     this.previewStatus.visible = true;
   }
 
@@ -159,10 +160,11 @@ export class LightingBuild extends PanelContainer {
   private updatePreview (preview: LightingPreview): void {
     if (preview.document !== sceneWorkspace.current) {
       this.stopPreview();
-    } else if (previewNeedsUpdate(preview)) {
+    } else if (previewNeedsUpdate(preview, this.settings.previewOptions)) {
       preview.controller?.abort();
       preview.controller = undefined;
       preview.revision = preview.document.bakeRevision;
+      preview.options = this.settings.previewOptions;
       preview.scheduledAt = performance.now() + 500;
     } else if (preview.scheduledAt !== undefined && performance.now() >= preview.scheduledAt) {
       preview.scheduledAt = undefined;
@@ -175,7 +177,7 @@ export class LightingBuild extends PanelContainer {
 
   private async bakePreview (preview: LightingPreview, signal: AbortSignal): Promise<void> {
     const { document } = preview;
-    const current = () => !signal.aborted && document === sceneWorkspace.current && !previewNeedsUpdate(preview);
+    const current = () => !signal.aborted && document === sceneWorkspace.current && !previewNeedsUpdate(preview, this.settings.previewOptions);
     const display = (bake: LightingBake) => {
       if (current()) {
         document.displayLighting(bake);
@@ -190,7 +192,7 @@ export class LightingBuild extends PanelContainer {
       }
       preview.baker ??= new LightmapBaker();
       const result = await preview.baker.bake(document.composition, {
-        ...LightmapSettingsDialog.previewOptions, ...sceneBakeOptions(document), signal,
+        ...preview.options, ...sceneBakeOptions(document), signal,
         onPreview: display,
       });
 

@@ -40,16 +40,29 @@ const lighting = bake.apply();
 
 直接调用烘焙器时，从 `MeshComponent.lightmapTexelSize` 读取导入尺寸，从 `MeshComponent.lightmapTexelScale` 读取实例倍率。全局倍率由 `BakeOptions.texelScale` 指定。
 
+## DevTools 烘焙质量
+
+可以在 `Build → Lighting Quality` 或 `Build → Lightmap Settings… → Global Illumination` 中选择质量预设。预设只修改 `Global Illumination` 下的 `Rays per Texel` 和 `Irradiance Caching` 下的 `Cache Samples`。手动调整后的组合与所有档位都不匹配时显示 `Custom`。
+
+| Lighting Quality | Rays per Texel | Cache Samples |
+| --- | ---: | ---: |
+| Preview | 32 | 4 |
+| Medium（默认） | 128 | 16 |
+| High | 512 | 32 |
+| Production | 1024 | 64 |
+
+切换档位会保留其他设置。`Global Illumination` 下的 `Bounces` 默认 4，设为 0 时禁用 `Irradiance Caching` 下的两项设置。`Cache Resolution` 默认 256，`Lightmap` 下的 `Max Atlas Size` 默认 2048。`Post-processing` 下的 `Denoise`、`Stitch Seams` 和 `Fill Gutters` 默认开启。
+
 ## DevTools 光照预览
 
-在 `Build → Lightmap Settings…` 中勾选 `Directional` 可启用方向性烘焙。这个开关同时影响预览和正式构建，切换质量预设时保持不变。已应用的普通光照需要重新烘焙。
+在 `Build → Lightmap Settings… → Lightmap` 中勾选 `Directional` 可启用方向性烘焙并显示 `Specular Intensity`。这个开关同时影响预览和正式构建，切换质量预设时保持不变。已应用的普通光照需要重新烘焙。
 
 已有方向性光照时，拖动 `Specular Intensity` 可实时预览随视角变化的高光，无需重新烘焙。强度范围为 0 到 10，步长为 0.01，默认值 0 表示关闭。点击 `Apply Settings` 确认，保存或导出场景时会将强度写入 `LightmapGI.specularIntensity`。
 
 在 `Build → Lighting Data` 中切换显示模式。
 
 - `Baked` 默认显示场景已保存或手动应用的烘焙结果。
-- `Preview` 沿用场景和网格的纹素密度设置，每页最大边长 512 像素，目标为 32 条射线和 2 次反弹。暂停播放时，场景内容编辑、撤销或重做结束 500 毫秒后自动更新。预览期间可以继续编辑，新修改会取消正在计算的预览。工具栏显示预览状态，悬停可查看不可用的原因。
+- `Preview` 自动预览使用 Preview 档的采样数，沿用当前图集上限、纹素密度、反弹次数、接缝和边缘填充设置。自动预览将缓存宽度限制在 128 像素以内，并关闭降噪。这两项限制只在自动预览时生效。暂停播放时，场景内容编辑、撤销或重做结束 500 毫秒后自动更新。预览期间可以继续编辑，新修改会取消正在计算的预览。工具栏显示预览状态，悬停可查看不可用的原因。
 
 预览先为整张图集采样一次，再优先细化视口内未被遮挡的纹素，最后补齐其余区域并处理接缝和边缘。每次预览按采样开始时的相机计算一次可见范围。移动视口不会触发重烘焙，也不会改变本轮的优先顺序。
 
@@ -71,7 +84,7 @@ const lighting = bake.apply();
 - Ambient 按线性颜色和强度累加，作为均匀环境光参与遮挡和反弹。使用 Lightmap 的网格从图集中读取这部分光照，其他网格仍实时计算 Ambient。修改 Ambient 后需要重新烘焙。
 - 自发光三角形按面积、亮度和发光面数采样。天空盒使用内存中可读取的立方体贴图首级，支持 RGBD 与 sRGB。材质使用基础色、金属度和自发光系数，不读取材质纹理。
 
-## 采样与后处理
+## 烘焙器 API 的采样与后处理
 
 | 选项 | 默认值 | 说明 |
 | --- | --- | --- |
