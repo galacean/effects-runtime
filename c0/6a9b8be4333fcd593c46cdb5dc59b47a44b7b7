@@ -1,9 +1,9 @@
 plugin-packages/model/src/runtime/mesh.ts
-  s_36c85054d2f9dd::t_c1d0164dcf16de 901-903,907,910,920-923
+  s_5a7c5e83dd0dca::t_46db2f3eea407a 901-903,907,910,920-923
 plugin-packages/model/src/runtime/scene.ts
-  s_36c85054d2f9dd::t_8af98d18ec99f9 323-325,335-339,345,355-358
+  s_5a7c5e83dd0dca::t_b010f8c586174a 323-325,335-339,345,355-358
 plugin-packages/model/src/runtime/skybox.ts
-  s_1522690e9f2fde::t_0e3240908eafaa 9,71-74,82,89-91,93,97-102,104-105,124-127,130,134,136-138,140-143,165-167,195,204-205,212,214-215
+  s_1522690e9f2fde::t_3cc5682e517c8b 9,71-74,82,89-91,93,97-102,104-105,124-127,130,134,136-138,140-143,165-167,195,204-205,212,214-215
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -19,10 +19,10 @@ plugin-packages/model/src/runtime/skybox.ts
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     },
-    "s_36c85054d2f9dd": {
+    "s_5a7c5e83dd0dca": {
       "agent_id": {
         "tool": "codex",
-        "id": "01a27415-2e04-7b61-947e-409a14072c16",
+        "id": "01a2751c-7732-7ee3-9efa-a7f010709384",
         "model": "gpt-6.3-astra"
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
