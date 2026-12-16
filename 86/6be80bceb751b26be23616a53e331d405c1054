@@ -1,53 +1,24 @@
-web-packages/dev-tools/src/features/inspector/customizations/model-details-customization.ts
-  s_5a7c5e83dd0dca::t_e92d2ee8467f56 6,28-34
-  s_5a7c5e83dd0dca::t_56d976a81ffc85 35
-web-packages/dev-tools/src/features/scene/ui/lighting-build.ts
-  s_5a7c5e83dd0dca::t_0c5173cee83370 1,110,282-283,286,309
-  s_5a7c5e83dd0dca::t_1002957c80b0ce 287,289
-web-packages/dev-tools/src/features/assets/preview/texture-preview.ts
-  s_5a7c5e83dd0dca::t_03aad280c16671 7-11,130,141,145,181-185,187
-  s_5a7c5e83dd0dca::t_01be00ffdc2faf 2,12-33,35-42,46-53,57-60,89-90,110,117-122,128-129,131-139,152,159-166,177-178
-  s_5a7c5e83dd0dca::t_ce40ec617bc3a2 34,54-55,167-176
-  s_5a7c5e83dd0dca::t_a27abf3b1296a5 43-45,56,199
-web-packages/dev-tools/src/features/assets/preview/image-preview-viewport.ts
-  s_5a7c5e83dd0dca::t_61ef86e1112556 3,5,45-50,56-57,69-71,73,75-76,79-83,87-102,104-109,111-115,120-131,135,137-159,174-179,182-190,192-193,206-210,240-245,252
-  s_5a7c5e83dd0dca::t_247c5bed449ac2 51-54,68,72,74,77-78,84-86,103,117-119,136,160-173,180-181,191,249,251
-web-packages/dev-tools/src/features/assets/editors/lightmap-editor.ts
-  s_5a7c5e83dd0dca::t_247c5bed449ac2 64
-  s_5a7c5e83dd0dca::t_cece17fb766d12 1,3-61,66-68,73-184
-  s_5a7c5e83dd0dca::t_1002957c80b0ce 62-63,65,69-72
-  s_5a7c5e83dd0dca::t_2c4598342b8691 2
-web-packages/dev-tools/src/features/scene/document/scene-document.ts
-  s_5a7c5e83dd0dca::t_fc6a43ddb7f60b 285-288,290
-web-packages/dev-tools/src/features/assets/editors/asset-editor-manager.ts
-  s_5a7c5e83dd0dca::t_a7b7eac66da8aa 5,7,30-36,55,57,66-67
 web-packages/dev-tools/src/app/menus/editor-menus.ts
-  s_5a7c5e83dd0dca::t_0c5173cee83370 38
-web-packages/dev-tools/src/features/assets/editors/asset-editor-layout.ts
-  s_5a7c5e83dd0dca::t_2c4598342b8691 3
-  s_5a7c5e83dd0dca::t_a7b7eac66da8aa 32,38,52,56-59,104
-web-packages/dev-tools/src/features/scene/scene-workspace.ts
-  s_5a7c5e83dd0dca::t_0c5173cee83370 3-6,178-181,183-185,187-197
-  s_5a7c5e83dd0dca::t_1002957c80b0ce 21-26,177,182,186
-  s_5a7c5e83dd0dca::t_7bb6ba18befda8 198-199
-web-packages/dev-tools/src/features/inspector/inspector-panel.ts
-  s_5a7c5e83dd0dca::t_1002957c80b0ce 162,294
-  s_5a7c5e83dd0dca::t_e92d2ee8467f56 21,47,155-161,163-166,287-293,295-296
-web-packages/dev-tools/src/features/assets/editors/asset-editor-registry.ts
-  s_5a7c5e83dd0dca::t_a7b7eac66da8aa 2,11-17
-  s_5a7c5e83dd0dca::t_906949aaac1796 18
-web-packages/dev-tools/src/features/assets/preview/lightmap-preview.ts
-  s_5a7c5e83dd0dca::t_2c4598342b8691 74
-  s_5a7c5e83dd0dca::t_cece17fb766d12 1-46,48-54,56-61,63-73,75-99
-  s_5a7c5e83dd0dca::t_1002957c80b0ce 47,55,62
+  s_5a7c5e83dd0dca::t_d8cbdabde35788 38
 web-packages/dev-tools/src/app/register-commands.ts
-  s_5a7c5e83dd0dca::t_0c5173cee83370 30-38
+  s_5a7c5e83dd0dca::t_66f340515edd63 30-38
+web-packages/dev-tools/src/features/assets/preview/lightmap-preview.ts
+  s_e9b98ae96fdbae::t_a0dbbf5e7ca12c 1-99
+web-packages/dev-tools/src/features/assets/preview/texture-preview.ts
+  s_e9b98ae96fdbae::t_4744641925592f 2,7-60,89-90,110,117-122,128-139,141,145,152,159-178,181-185,187,199
+web-packages/dev-tools/src/features/scene/document/scene-document.ts
+  s_5a7c5e83dd0dca::t_07a4987861ce06 285-288,290
 ---
 {
   "schema_version": "authorship/3.0.0",
   "git_ai_version": "1.7.9",
   "base_commit_sha": "866be80bceb751b26be23616a53e331d405c1054",
   "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
   "sessions": {
     "s_5a7c5e83dd0dca": {
       "agent_id": {
@@ -56,28 +27,14 @@ web-packages/dev-tools/src/app/register-commands.ts
         "model": "gpt-6.3-astra"
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_e9b98ae96fdbae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27482-b9ca-7c10-9ac4-6129cd3141ab",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     }
-  },
-  "trace_turns": {
-    "t_01be00ffdc2faf": 7,
-    "t_03aad280c16671": 12,
-    "t_0c5173cee83370": 12,
-    "t_0eac49c3ea143b": 8,
-    "t_1002957c80b0ce": 12,
-    "t_247c5bed449ac2": 12,
-    "t_2c4598342b8691": 12,
-    "t_570a8fde75a7e3": 7,
-    "t_61ef86e1112556": 12,
-    "t_7d5f3659606466": 7,
-    "t_8172cb34cd7897": 7,
-    "t_a27abf3b1296a5": 7,
-    "t_a7b7eac66da8aa": 12,
-    "t_b8aa1934ccfbf5": 7,
-    "t_ce40ec617bc3a2": 12,
-    "t_cece17fb766d12": 12,
-    "t_d3ccfe9918904a": 7,
-    "t_e92d2ee8467f56": 12,
-    "t_eae7d3b9e58702": 7,
-    "t_fc6a43ddb7f60b": 8
   }
 }
