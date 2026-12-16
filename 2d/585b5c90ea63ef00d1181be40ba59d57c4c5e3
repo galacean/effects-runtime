@@ -1,0 +1,57 @@
+packages/effects-core/src/render/draw-transparent-pass.ts
+  s_3f495ee0fac775::t_734b5612b89138 14
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline.ts
+  s_3f495ee0fac775::t_734b5612b89138 6,25,34,79-80,112-114
+plugin-packages/model/demo/src/wireframe.ts
+  s_3f495ee0fac775::t_734b5612b89138 33,39,42
+plugin-packages/editor-gizmo/src/3d/rendering/viewport-render-config.ts
+  s_3f495ee0fac775::t_734b5612b89138 1-12
+plugin-packages/editor-gizmo/src/editor.ts
+  s_3f495ee0fac775::t_734b5612b89138 4,15
+plugin-packages/editor-gizmo/src/3d/gizmo/wireframe.ts
+  s_3f495ee0fac775::t_734b5612b89138 1-2,7,9,12-15,18,21-36,38-40,49,55
+plugin-packages/editor-gizmo/src/2d/gizmo-manager.ts
+  s_3f495ee0fac775::t_734b5612b89138 106
+  s_3f495ee0fac775::t_be1fc5999ce42f 107
+plugin-packages/editor-gizmo/src/3d/index.ts
+  s_3f495ee0fac775::t_734b5612b89138 17
+plugin-packages/editor-gizmo/src/3d/editor-3d.ts
+  s_3f495ee0fac775::t_734b5612b89138 110-113,166,370-373
+web-packages/test/unit/src/plugin-editor-gizmo/3d/viewport-render.spec.ts
+  s_3f495ee0fac775::t_734b5612b89138 1-200
+plugin-packages/editor-gizmo/src/2d/editor-2d.ts
+  s_3f495ee0fac775::t_734b5612b89138 150
+plugin-packages/editor-gizmo/src/3d/gizmo/editor-primitives.ts
+  s_3f495ee0fac775::t_734b5612b89138 7,14,29,34
+packages/effects-core/src/render/renderer.ts
+  s_3f495ee0fac775::t_734b5612b89138 293-301
+plugin-packages/model/src/runtime/mesh.ts
+  s_3f495ee0fac775::t_734b5612b89138 17-18,188,197
+web-packages/test/unit/src/plugin-editor-gizmo/index.ts
+  s_3f495ee0fac775::t_734b5612b89138 43
+packages/effects-core/src/render/scene-rendering.ts
+  s_3f495ee0fac775::t_734b5612b89138 3,12-13
+plugin-packages/model/src/plugin/model-item.ts
+  s_3f495ee0fac775::t_734b5612b89138 12,104,111
+plugin-packages/editor-gizmo/src/3d/rendering/model-preview.ts
+  s_3f495ee0fac775::t_734b5612b89138 1-104
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "2d585b5c90ea63ef00d1181be40ba59d57c4c5e3",
+  "prompts": {},
+  "sessions": {
+    "s_3f495ee0fac775": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27cb8-e601-7653-aa3b-4a37ee748d27",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_734b5612b89138": 2
+  }
+}
