@@ -1,27 +1,14 @@
 plugin-packages/lightmap-baker/README.md
-  s_f04e594a81c72f::t_b00062f6b0d92b 5,9,11-14,17,19-24,28-31,33,37-39,41-42,44,46-48,50,52-54
-  s_f04e594a81c72f::t_78d86574f92053 3,7,26,35,56
-  s_f04e594a81c72f::t_b645a4777059b1 1,15
+  h_f2571758b99ad7 1,3,5,7,9,11-15,17,19-24,26,28-31,33,35,37-39,41-42,44,46-48,50,52-54,56
 ---
 {
   "schema_version": "authorship/3.0.0",
   "git_ai_version": "1.7.9",
   "base_commit_sha": "37c102e840092b075466bf88971721115f529b45",
   "prompts": {},
-  "sessions": {
-    "s_f04e594a81c72f": {
-      "agent_id": {
-        "tool": "codex",
-        "id": "01a278d2-6573-7992-bbb7-9be5365da115",
-        "model": "gpt-6.3-astra"
-      },
-      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     }
-  },
-  "trace_turns": {
-    "t_78d86574f92053": 6,
-    "t_a573ed578a9e0c": 4,
-    "t_b00062f6b0d92b": 6,
-    "t_b645a4777059b1": 4
   }
 }
