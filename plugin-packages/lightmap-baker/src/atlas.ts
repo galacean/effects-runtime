@@ -1,4 +1,4 @@
-import type { Geometry, Material } from '@galacean/effects';
+import type { Geometry, Material, VFXItem } from '@galacean/effects';
 import { glContext, math, spec, VertexElementType } from '@galacean/effects';
 import type { LightmapUserData, MeshComponent } from '@galacean/effects-plugin-model';
 import type { BakeScene, Receiver } from './scene';
@@ -220,7 +220,8 @@ export async function buildAtlas (scene: BakeScene, options: AtlasOptions, previ
   const sources: MeshSource[] = [];
   const lookup = new Map<Material, number>();
   const materials: number[] = [];
-  const paths = new Set<string>();
+  const receiverItems = new Set<VFXItem>();
+  const duplicateNames = new Map<VFXItem, Set<string>>();
   const receiverCount = scene.receivers.length;
   let reuseLayout = previous?.resolution === resolution
     && previous.meshes.length === receiverCount && previous.pages.length <= layerLimit;
@@ -258,14 +259,14 @@ export async function buildAtlas (scene: BakeScene, options: AtlasOptions, previ
     let path: string | undefined;
 
     if (sources.length < receiverCount) {
-      path = lightmapPath(scene.owner, component.item);
+      path = lightmapPath(scene.owner, component.item, duplicateNames);
       if (!Number.isFinite(texelScale) || texelScale <= 0) {
         throw new Error('Lightmap Texel Scale must be a positive number for ' + path);
       }
-      if (paths.has(path)) {
-        throw new Error('Ambiguous lightmap path "' + path + '". Give sibling meshes unique names.');
+      if (receiverItems.has(component.item)) {
+        throw new Error('Multiple lightmap receivers on the same item "' + path + '".');
       }
-      paths.add(path);
+      receiverItems.add(component.item);
       reuseLayout = reuseLayout && !!sameMesh && (sameTransform || sameShape(world, old.world));
     }
     if (sameTransform && old.path === path && sameValues(old.materialIds, materialIds)) {

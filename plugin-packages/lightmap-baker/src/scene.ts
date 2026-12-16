@@ -111,8 +111,22 @@ export function collectScene (composition: Composition): BakeScene {
   return scene;
 }
 
+function duplicateChildNames (parent: VFXItem): Set<string> {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+
+  for (const child of parent.children) {
+    if (seen.has(child.name)) {
+      duplicates.add(child.name);
+    }
+    seen.add(child.name);
+  }
+
+  return duplicates;
+}
+
 // Derive the path from the current hierarchy so renaming a mesh before saving keeps its binding.
-export function lightmapPath (owner: VFXItem, target: VFXItem): string {
+export function lightmapPath (owner: VFXItem, target: VFXItem, duplicateNames?: Map<VFXItem, Set<string>>): string {
   const ancestors: VFXItem[] = [];
   const segments: string[] = [];
 
@@ -130,6 +144,18 @@ export function lightmapPath (owner: VFXItem, target: VFXItem): string {
       throw new Error(`Rename "${name}" before baking. Lightmap paths require a name without "/" and reserve "." and "..".`);
     }
     segments.push(name);
+    if (duplicateNames) {
+      const parent = ancestors[i + 1];
+      let names = duplicateNames.get(parent);
+
+      if (!names) {
+        names = duplicateChildNames(parent);
+        duplicateNames.set(parent, names);
+      }
+      if (names.has(name)) {
+        throw new Error(`Ambiguous lightmap path "${segments.join('/')}". Give siblings named "${name}" under "${parent.name}" unique names.`);
+      }
+    }
   }
 
   return segments.join('/') || '.';
