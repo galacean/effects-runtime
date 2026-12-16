@@ -9,6 +9,7 @@ import {
 } from '../runtime';
 import { ModelLightComponent, ModelMeshComponent } from './model-item';
 import { fetchPBRShaderCode, fetchUnlitShaderCode, PluginHelper } from '../utility';
+import { ModelRenderModeFeature } from './model-render-mode';
 import { SkyboxRendererFeature } from '../runtime/skybox-renderer-feature';
 
 /**
@@ -22,6 +23,7 @@ export class ModelPlugin extends Plugin {
 
   override onEngineCreated (engine: Engine): void {
     engine.renderer.addRendererFeature(new SkyboxRendererFeature());
+    engine.renderer.addRendererFeature(new ModelRenderModeFeature());
   }
 
   override async onAssetsLoadStart (scene: Scene, options?: SceneLoadOptions | undefined): Promise<void> {
@@ -104,16 +106,6 @@ export class ModelPluginComponent extends Behaviour {
    * 支持在渲染的时候对透明 Mesh 进行动态排序
    */
   private enableDynamicSort = false;
-  /**
-   * 3D 渲染模式，支持可视化渲染中间结果
-   * none 表示正常的渲染结果
-   */
-  private renderMode3D = spec.RenderMode3D.none;
-  /**
-   * UV 渲染模式中，指定棋盘格的大小，相对于大小为 1 的纹理
-   * 取值范围(0, 1)
-   */
-  private renderMode3DUVGridSize = 1 / 16;
   /**
    * 合成缓存器
    */
@@ -198,8 +190,6 @@ export class ModelPluginComponent extends Behaviour {
     this.visBoundingBox = sceneParams['visBoundingBox'] ?? this.visBoundingBox;
     this.autoAdjustScene = sceneParams['autoAdjustScene'] ?? this.autoAdjustScene;
     this.enableDynamicSort = sceneParams['enableDynamicSort'] ?? this.enableDynamicSort;
-    this.renderMode3D = sceneParams['renderMode3D'] ?? this.renderMode3D;
-    this.renderMode3DUVGridSize = sceneParams['renderMode3DUVGridSize'] ?? this.renderMode3DUVGridSize;
 
     const component = this.item.composition as Composition;
 
@@ -211,8 +201,6 @@ export class ModelPluginComponent extends Behaviour {
       compatibleMode: this.compatibleMode,
       visBoundingBox: this.visBoundingBox,
       enableDynamicSort: this.enableDynamicSort,
-      renderMode3D: this.renderMode3D,
-      renderMode3DUVGridSize: this.renderMode3DUVGridSize,
       renderSkybox: this.renderSkybox,
       lightItemCount: this.getLightItemCount(),
       maxJointCount: this.getMaxJointCount(this.item.composition?.items ?? []),

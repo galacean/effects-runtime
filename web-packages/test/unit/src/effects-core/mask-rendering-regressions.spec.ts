@@ -1,5 +1,5 @@
 import {
-  CompositionComponent, FrameComponent, MaskComponent, Engine, RenderingData, SceneRendering, SpriteComponent, TextureLoadAction, VFXItem, math, spec,
+  CompositionComponent, DrawPass, FrameComponent, MaskComponent, Engine, RenderingData, SceneRendering, SpriteComponent, TextureLoadAction, VFXItem, math, spec,
 } from '@galacean/effects';
 import type { RendererComponent } from '@galacean/effects';
 import type { RenderingDeviceWebGL } from '@galacean/effects-webgl';
@@ -54,6 +54,7 @@ for (const glType of ['webgl', 'webgl2'] as const) {
         depthAction: TextureLoadAction.clear, clearDepth: 1,
         stencilAction: TextureLoadAction.clear, clearStencil: 0,
       });
+      engine.renderer.renderingData.drawPass = DrawPass.Forward;
       engine.renderer.drawRenderers(data.renderList.objects);
       data.frameData.dispose();
       const gl = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;

@@ -90,16 +90,7 @@ export abstract class PMaterialBase extends PObject {
    * 根据材质状态，更新 GE 材质状态
    * @param material - GE 材质
    */
-  updateUniforms (material: Material) {
-    // 渲染 UV 结果输出时，设置 uv 大小
-    const renderMode = PGlobalState.getInstance().renderMode3D;
-
-    if (renderMode === spec.RenderMode3D.uv) {
-      const debugUVGridSize = PGlobalState.getInstance().renderMode3DUVGridSize;
-
-      material.setFloat('_DebugUVGridSize', debugUVGridSize);
-    }
-  }
+  updateUniforms (material: Material): void {}
 
   /**
    * 生成顶点和片段着色器代码
@@ -352,8 +343,6 @@ export class PMaterialUnlit extends PMaterialBase {
    * @param material - GE 材质
    */
   override updateUniforms (material: Material) {
-    super.updateUniforms(material);
-
     if (this.baseColorTexture !== undefined) {
       material.setInt('_BaseColorUVSet', material.getInt('_BaseColorUVSet') ?? 0);
       material.setMatrix3('_BaseColorUVTransform', this.baseColorTextureTrans);
@@ -639,8 +628,6 @@ export class PMaterialPBR extends PMaterialBase {
    * @param material - GE 材质
    */
   override updateUniforms (material: Material) {
-    super.updateUniforms(material);
-
     if (this.baseColorTexture !== undefined) {
       material.setInt('_BaseColorUVSet', material.getInt('_BaseColorUVSet') ?? 0);
       material.setMatrix3('_BaseColorUVTransform', this.baseColorTextureTrans);

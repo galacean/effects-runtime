@@ -3,7 +3,7 @@ import type { Matrix4, Vector3, Vector4 } from '@galacean/effects-math/es/core/i
 import type { RendererComponent } from '../components';
 import type { Engine } from '../engine';
 import type { Camera } from '../camera';
-import { Material } from '../material';
+import { Material, type MaterialOverrides } from '../material';
 import { FilterMode, RenderTextureFormat } from './gpu-framebuffer';
 import type { GPUFramebuffer } from './gpu-framebuffer';
 import { Geometry } from './geometry';
@@ -291,24 +291,25 @@ export class Renderer {
   }
 
   drawRenderers (renderers: RendererComponent[]) {
-    for (const renderer of renderers) {
-      renderer.render(this);
+    for (const component of renderers) {
+      component.render(this);
     }
   }
 
-  drawGeometry (geometry: Geometry, matrix: Matrix4, material: Material, subMeshIndex = 0) {
+  drawGeometry (geometry: Geometry, matrix: Matrix4, material: Material, subMeshIndex = 0, overrides?: MaterialOverrides) {
     if (!geometry || !material) {
       return;
     }
 
     material.enableMacro('OUTPUT_LINEAR_SPACE', this.renderingData.outputLinearSpace);
-    material.initialize();
+    const variant = material.initialize(overrides);
+
     geometry.initialize();
     geometry.flush();
     material.setMatrix('effects_ObjectToWorld', matrix);
 
     try {
-      material.use(this, this.renderingData.globalUniforms);
+      material.use(this, this.renderingData.globalUniforms, variant, overrides);
     } catch (e) {
       console.error(e);
       this.engine.renderErrors.add(e as Error);
@@ -331,7 +332,7 @@ export class Renderer {
       return;
     }
 
-    geometry.bind(material.shaderVariant);
+    geometry.bind(variant);
     const instanceCount = geometry.instanceCount || undefined;
 
     if (indexBuffer) {

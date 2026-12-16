@@ -53,14 +53,6 @@ export interface PSceneOptions {
    */
   enableDynamicSort?: boolean,
   /**
-   * 3D 渲染模式
-   */
-  renderMode3D?: spec.RenderMode3D,
-  /**
-   * 3D 渲染模式中棋盘格大小
-   */
-  renderMode3DUVGridSize?: number,
-  /**
    * 是否渲染天空盒
    */
   renderSkybox: boolean,
@@ -262,8 +254,6 @@ export class PSceneManager {
     globalState.runtimeEnv = opts.runtimeEnv ?? PLAYER_OPTIONS_ENV_EDITOR;
     globalState.compatibleMode = opts.compatibleMode ?? 'gltf';
     globalState.visBoundingBox = opts.visBoundingBox ?? false;
-    globalState.renderMode3D = opts.renderMode3D ?? spec.RenderMode3D.none;
-    globalState.renderMode3DUVGridSize = opts.renderMode3DUVGridSize ?? 1 / 16;
   }
 
   private clean () {

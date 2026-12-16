@@ -1,5 +1,34 @@
 import 'fpsmeter';
-import { Player } from '@galacean/effects';
+import { Player, ViewFlags, ViewMode, type Camera } from '@galacean/effects';
+
+export function createViewControls (camera: Camera, modes: Record<string, ViewMode>) {
+  const controls = document.createElement('div');
+  const select = document.createElement('select');
+  const label = document.createElement('label');
+  const edges = document.createElement('input');
+
+  controls.className = 'my_ui';
+  for (const [name, mode] of Object.entries(modes)) {
+    select.add(new Option(name, String(mode)));
+  }
+  select.value = String(camera.renderMode);
+  select.onchange = () => {
+    camera.renderMode = Number(select.value);
+    edges.disabled = camera.renderMode === ViewMode.Wireframe;
+  };
+  edges.type = 'checkbox';
+  edges.checked = (camera.renderFlags & ViewFlags.MeshEdges) !== 0;
+  edges.onchange = () => {
+    if (edges.checked) {
+      camera.renderFlags |= ViewFlags.MeshEdges;
+    } else {
+      camera.renderFlags &= ~ViewFlags.MeshEdges;
+    }
+  };
+  label.append(edges, '叠加线框');
+  controls.append(select, label);
+  document.getElementsByClassName('demo-info')[0].appendChild(controls);
+}
 
 export class SelectUI<T> {
   modified = false;

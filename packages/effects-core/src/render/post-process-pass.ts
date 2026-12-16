@@ -8,7 +8,7 @@ import { Material } from '../material';
 import { Geometry } from './geometry';
 import { VertexElementType } from './vertex-element-type';
 import { Mesh } from './mesh';
-import { getTextureSize } from './rendering-data';
+import { DrawPass, getTextureSize } from './rendering-data';
 import type { RenderingData } from './rendering-data';
 import type { RenderPassDestroyOptions } from './render-pass';
 import { RenderPass, RenderPassEvent } from './render-pass';
@@ -284,6 +284,7 @@ export class ToneMappingPass extends RenderPass {
       this.screenMesh.material.setVector3('_VignetteColor', new Vector3(0.0, 0.0, 0.0));
     }
     this.screenMesh.material.setInt('_UseToneMapping', Number(tonemapping.active));
+    data.drawPass = DrawPass.Forward;
     renderer.drawRenderers([this.screenMesh]);
   }
 

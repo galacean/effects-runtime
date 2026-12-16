@@ -91,11 +91,6 @@ uniform vec4 _FogColor;
     #endif
 #endif
 
-#ifdef PREVIEW_BORDER
-uniform vec4 uPreviewColor;
-#endif
-
-
 uniform vec3 _Camera;
 
 uniform int _MipCount;
@@ -350,7 +345,8 @@ void main()
     vec3 f0 = vec3(0.04);
 
 #ifdef PREVIEW_BORDER
-    gl_FragColor = vec4(sRGBToOutput(uPreviewColor.rgb), uPreviewColor.a);
+    const vec3 wireframeColor = vec3(0.0, 1.0, 1.0);
+    gl_FragColor = vec4(sRGBToOutput(wireframeColor), 1.0);
     return;
 #endif
 

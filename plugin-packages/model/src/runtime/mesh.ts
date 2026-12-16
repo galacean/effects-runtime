@@ -1,5 +1,5 @@
 import type { Texture, Engine, math, VFXItem, Renderer, Geometry, SphericalPolynomial } from '@galacean/effects';
-import { spec, Material, GLSLVersion, VertexElementType } from '@galacean/effects';
+import { DrawPass, spec, Material, GLSLVersion, VertexElementType } from '@galacean/effects';
 import type { ModelMeshComponentData, ModelItemBounding } from '../index';
 import { PObjectType, PMaterialType, PGlobalState } from './common';
 import { PEntity } from './object';
@@ -13,6 +13,8 @@ import { GeometryBoxProxy, HitTestingProxy } from '../utility/plugin-helper';
 import { BoxMesh } from '../utility/ri-helper';
 import { RayBoxTesting } from '../utility/hit-test-helper';
 import type { ModelMeshComponent } from '../plugin/model-item';
+import { getModelViewOverrides } from '../plugin/model-render-mode';
+import { WireframeGeometry, wireframeOverrides } from './wireframe';
 
 type Box3 = math.Box3;
 const uvKinds = [
@@ -184,21 +186,28 @@ export class PMesh extends PEntity {
    * @param renderer - 渲染器
    */
   override render (scene: PSceneManager, renderer: Renderer) {
-    this.updateMaterial(scene);
+    const { drawPass, cameraData } = renderer.renderingData;
+    const camera = drawPass === DrawPass.Forward ? cameraData?.camera : undefined;
 
-    this.subMeshes.forEach((subMesh, index) => {
+    this.updateMaterial(scene);
+    for (let index = 0; index < this.subMeshes.length; index++) {
+      const subMesh = this.subMeshes[index];
       const material = subMesh.getEffectsMaterial();
       const geometry = subMesh.getEffectsGeometry();
 
       material.enableMacro('HAS_UV_SET1', geometry.getVertexBuffer(VertexElementType.TexCoord0) !== undefined);
       material.enableMacro('HAS_UV_SET2', geometry.getVertexBuffer(VertexElementType.TexCoord1) !== undefined);
-      renderer.drawGeometry(geometry, this.matrix, material, index);
-    });
+      if (drawPass === DrawPass.Wireframe) {
+        renderer.drawGeometry(subMesh.getWireframeGeometry(index), this.matrix, material, 0, wireframeOverrides);
+      } else {
+        const overrides = camera && getModelViewOverrides(camera.renderMode, geometry, material);
 
-    if (this.visBoundingBox && this.boundingBoxMesh !== undefined) {
-      const mesh = this.boundingBoxMesh.mesh;
+        renderer.drawGeometry(geometry, this.matrix, material, index, overrides);
+      }
+    }
 
-      renderer.drawGeometry(mesh.geometry, Matrix4.IDENTITY, mesh.material);
+    if (drawPass === DrawPass.Forward && this.visBoundingBox && this.boundingBoxMesh !== undefined) {
+      this.drawBoundingBox(renderer, this.boundingBoxMesh, scene.sceneStates.viewProjectionMatrix);
     }
   }
 
@@ -279,29 +288,28 @@ export class PMesh extends PEntity {
     const normalMatrix = worldMatrix.clone().invert().transpose();
     const sceneStates = scene.sceneStates;
 
-    this.subMeshes.forEach(prim => {
-      prim.updateMaterial(worldMatrix, normalMatrix, sceneStates);
-    });
-
-    if (this.boundingBoxMesh !== undefined) {
-      this.computeBoundingBox(worldMatrix);
-      const lineColor = new Vector3(1, 1, 1);
-      const minPos = this.boundingBox.min;
-      const maxPos = this.boundingBox.max;
-      const positions = new Float32Array([
-        minPos.x, minPos.y, minPos.z,
-        maxPos.x, minPos.y, minPos.z,
-        maxPos.x, maxPos.y, minPos.z,
-        minPos.x, maxPos.y, minPos.z,
-
-        minPos.x, minPos.y, maxPos.z,
-        maxPos.x, minPos.y, maxPos.z,
-        maxPos.x, maxPos.y, maxPos.z,
-        minPos.x, maxPos.y, maxPos.z,
-      ]);
-
-      this.boundingBoxMesh.update(worldMatrix, sceneStates.viewProjectionMatrix, positions, lineColor);
+    for (const subMesh of this.subMeshes) {
+      subMesh.updateMaterial(worldMatrix, normalMatrix, sceneStates);
     }
+  }
+
+  private drawBoundingBox (renderer: Renderer, box: BoxMesh, viewProjectionMatrix: Matrix4) {
+    const worldMatrix = this.matrix;
+    const { min, max } = this.computeBoundingBox(worldMatrix);
+    const positions = new Float32Array([
+      min.x, min.y, min.z,
+      max.x, min.y, min.z,
+      max.x, max.y, min.z,
+      min.x, max.y, min.z,
+
+      min.x, min.y, max.z,
+      max.x, min.y, max.z,
+      max.x, max.y, max.z,
+      min.x, max.y, max.z,
+    ]);
+
+    box.update(worldMatrix, viewProjectionMatrix, positions, new Vector3(1, 1, 1));
+    renderer.drawGeometry(box.mesh.geometry, Matrix4.IDENTITY, box.mesh.material);
   }
 
   /**
@@ -424,6 +432,7 @@ export class PSubMesh {
    */
   private morph?: PMorph;
   private geometry: PGeometry;
+  private wireframe?: WireframeGeometry;
   private material: PMaterial;
   //
   private jointMatrixList?: Float32Array;
@@ -500,7 +509,7 @@ export class PSubMesh {
    * @param skybox - 天空盒
    */
   build (lightCount: number, skybox?: PSkybox) {
-    const primitiveMacroList = this.getMacroList(lightCount, true, skybox);
+    const primitiveMacroList = this.getMacroList(lightCount, skybox);
     const materialMacroList = this.material.getMacroList(primitiveMacroList);
 
     let material: Material;
@@ -531,76 +540,7 @@ export class PSubMesh {
     }
   }
 
-  // TODO: 待移除？
-  private getFeatureList (lightCount: number, pbrPass: boolean, skybox?: PSkybox): string[] {
-    const featureList: string[] = [];
-
-    if (this.geometry.hasNormals()) {
-      featureList.push('HAS_NORMALS 1');
-    }
-    if (this.geometry.hasTangents()) {
-      featureList.push('HAS_TANGENTS 1');
-    }
-
-    if (this.morph !== undefined && this.morph.hasMorph()) {
-      // 存在 Morph 动画，需要配置 Morph 动画相关的 Shader 宏定义
-      // USE_MORPHING 是总开关，WEIGHT_COUNT 是 weights 数组长度（Shader）
-      featureList.push('USE_MORPHING');
-      featureList.push(`WEIGHT_COUNT ${this.morph.morphWeightsLength}`);
-      for (let i = 0; i < this.morph.morphWeightsLength; i++) {
-        if (this.morph.hasPositionMorph) {
-          featureList.push(`HAS_TARGET_POSITION${i}`);
-        }
-        if (this.morph.hasNormalMorph) {
-          featureList.push(`HAS_TARGET_NORMAL${i}`);
-        }
-        if (this.morph.hasTangentMorph) {
-          featureList.push(`HAS_TARGET_TANGENT${i}`);
-        }
-      }
-    }
-
-    if (this.skin !== undefined) {
-      featureList.push('USE_SKINNING 1');
-      featureList.push(`JOINT_COUNT ${this.skin.getJointCount()}`);
-      featureList.push('HAS_JOINT_SET1 1');
-      featureList.push('HAS_WEIGHT_SET1 1');
-      if (this.skin.textureDataMode) { featureList.push('USE_SKINNING_TEXTURE 1'); }
-    }
-
-    if (this.material.materialType !== PMaterialType.unlit) {
-      // let hasLight = false;
-
-      if (lightCount > 0 && this.geometry.hasNormals()) {
-        // hasLight = true;
-        featureList.push('USE_PUNCTUAL 1');
-        featureList.push(`LIGHT_COUNT ${lightCount}`);
-      }
-
-      if (skybox !== undefined && skybox.available) {
-        // hasLight = true;
-        featureList.push('USE_IBL 1');
-        featureList.push('USE_TEX_LOD 1');
-      }
-
-      // if(!hasLight){
-      //   featureList.push('MATERIAL_UNLIT 1');
-      // }
-    }
-
-    // 渲染中间结果输出，用于渲染效果调试，支持 pbr 和 unlit
-    const renderMode = PGlobalState.getInstance().renderMode3D;
-    const outputDefine = this.getRenderMode3DDefine(renderMode);
-
-    if (outputDefine !== undefined) {
-      featureList.push('DEBUG_OUTPUT 1');
-      featureList.push(`${outputDefine} 1`);
-    }
-
-    return featureList;
-  }
-
-  private getMacroList (lightCount: number, pbrPass: boolean, skybox?: PSkybox): MacroInfo[] {
+  private getMacroList (lightCount: number, skybox?: PSkybox): MacroInfo[] {
     const macroList: MacroInfo[] = [];
 
     if (this.geometry.hasNormals()) {
@@ -638,19 +578,6 @@ export class PSubMesh {
         macroList.push({ name: 'USE_IBL' });
         macroList.push({ name: 'USE_TEX_LOD' });
       }
-
-      // if(!hasLight){
-      //   featureList.push('MATERIAL_UNLIT 1');
-      // }
-    }
-
-    // 渲染中间结果输出，用于渲染效果调试，支持 pbr 和 unlit
-    const renderMode = PGlobalState.getInstance().renderMode3D;
-    const outputDefine = this.getRenderMode3DDefine(renderMode);
-
-    if (outputDefine !== undefined) {
-      macroList.push({ name: 'DEBUG_OUTPUT' });
-      macroList.push({ name: outputDefine });
     }
 
     return macroList;
@@ -665,6 +592,7 @@ export class PSubMesh {
     this.parent = undefined;
     this.skin = undefined;
     this.morph = undefined;
+    this.releaseWireframe();
     this.geometry.dispose();
     this.material.dispose();
     //
@@ -679,13 +607,15 @@ export class PSubMesh {
   /**
    * 更新内部 GE 材质着色器 Uniform 数据，根据场景状态
    * @param worldMatrix - 世界矩阵
-   * @param nomralMatrix - 法线矩阵
+   * @param normalMatrix - 法线矩阵
    * @param sceneStates - 场景状态
    */
-  updateMaterial (worldMatrix: Matrix4, nomralMatrix: Matrix4, sceneStates: PSceneStates) {
-    this.updateUniformsByAnimation(worldMatrix, nomralMatrix);
-    this.updateUniformsByScene(sceneStates);
-    this.material.updateUniforms(this.getEffectsMaterial());
+  updateMaterial (worldMatrix: Matrix4, normalMatrix: Matrix4, sceneStates: PSceneStates) {
+    this.updateUniformsByAnimation(worldMatrix, normalMatrix);
+    if (this.engine.renderer.renderingData.drawPass !== DrawPass.Wireframe) {
+      this.updateUniformsByScene(sceneStates);
+      this.material.updateUniforms(this.getEffectsMaterial());
+    }
   }
 
   /**
@@ -748,34 +678,6 @@ export class PSubMesh {
     proxy.create(this.geometry.geometry, bindMatrices);
 
     return proxy.getBoundingBox(this.boundingBox);
-  }
-
-  /**
-   * 渲染输出模式转成着色器中的宏定义
-   * @param mode - 渲染输出模式
-   * @returns 返回相应的宏定义
-   */
-  getRenderMode3DDefine (mode: spec.RenderMode3D): string | undefined {
-    switch (mode) {
-      case spec.RenderMode3D.uv:
-        return 'DEBUG_UV';
-      case spec.RenderMode3D.normal:
-        return 'DEBUG_NORMAL';
-      case spec.RenderMode3D.basecolor:
-        return 'DEBUG_BASECOLOR';
-      case spec.RenderMode3D.alpha:
-        return 'DEBUG_ALPHA';
-      case spec.RenderMode3D.metallic:
-        return 'DEBUG_METALLIC';
-      case spec.RenderMode3D.roughness:
-        return 'DEBUG_ROUGHNESS';
-      case spec.RenderMode3D.ao:
-        return 'DEBUG_OCCLUSION';
-      case spec.RenderMode3D.emissive:
-        return 'DEBUG_EMISSIVE';
-      case spec.RenderMode3D.diffuse:
-        return 'DEBUG_DIFFUSE';
-    }
   }
 
   private updateUniformsByAnimation (worldMatrix: Matrix4, normalMatrix: Matrix4) {
@@ -923,11 +825,23 @@ export class PSubMesh {
    * @param val - 插件或 GE 几何体
    */
   setGeometry (val: PGeometry | Geometry) {
+    this.releaseWireframe();
     if (val instanceof PGeometry) {
       this.geometry = val;
     } else {
       this.geometry = new PGeometry(val);
     }
+  }
+
+  getWireframeGeometry (index: number): Geometry {
+    this.wireframe ??= new WireframeGeometry(this.getEffectsGeometry());
+
+    return this.wireframe.update(index);
+  }
+
+  releaseWireframe (): void {
+    this.wireframe?.geometry.dispose();
+    this.wireframe = undefined;
   }
 
   /**

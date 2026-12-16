@@ -1,10 +1,11 @@
 import type { Renderer, RenderingData, RenderPassDestroyOptions } from '@galacean/effects';
 import {
   COPY_VERTEX_SHADER, COPY_FRAGMENT_SHADER, glContext, Material, math,
-  RenderPass, RenderPassEvent, RendererFeature, ResourceData, TextureLoadAction,
+  DrawPass, RenderPass, RenderPassEvent, RendererFeature, TextureLoadAction,
   EDITOR_PRIMITIVES_RENDER_GROUP,
 } from '@galacean/effects';
 import type { Editor3D } from '../editor-3d';
+import { EditorSceneDepth, SceneDepthPass } from '../rendering/scene-depth-pass';
 
 /** Renderer-owned overlay pass reused by the active editor. */
 export class EditorPrimitivesRendererFeature extends RendererFeature {
@@ -17,7 +18,7 @@ export class EditorPrimitivesRendererFeature extends RendererFeature {
   }
 
   override create (renderer: Renderer): void {
-    this.passes = [new EditorPrimitivesPass(renderer, this)];
+    this.passes = [new SceneDepthPass(renderer), new EditorPrimitivesPass(renderer, this)];
   }
 
   override addRenderPasses (renderer: Renderer, data: RenderingData): void {
@@ -69,7 +70,7 @@ class EditorPrimitivesPass extends RenderPass {
     const viewport = editor.viewportSize;
 
     renderer.setGlobalVector4('effects_GizmoViewportSize', new math.Vector4(viewport.x, viewport.y, 0, 0));
-    const sceneDepth = data.frameData.get(ResourceData).cameraDepth;
+    const sceneDepth = data.frameData.get(EditorSceneDepth).texture;
     const target = data.cameraData?.targetTexture ?? null;
 
     if (sceneDepth && sceneDepth !== target?.getDepthTexture()) {
@@ -80,6 +81,7 @@ class EditorPrimitivesPass extends RenderPass {
       if (gizmo.visible && !gizmo.isActive) { gizmo.draw(renderer); }
     });
     editor.updateBillboards();
+    data.drawPass = DrawPass.Forward;
     renderer.drawRenderers(data.renderList.groups.get(EDITOR_PRIMITIVES_RENDER_GROUP) ?? []);
     editor.drawComponentVisualizers(renderer);
     renderer.clear({ depthAction: TextureLoadAction.clear });
