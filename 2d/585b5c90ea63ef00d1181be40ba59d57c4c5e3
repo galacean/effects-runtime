@@ -41,6 +41,11 @@ plugin-packages/editor-gizmo/src/3d/rendering/model-preview.ts
   "git_ai_version": "1.7.9",
   "base_commit_sha": "2d585b5c90ea63ef00d1181be40ba59d57c4c5e3",
   "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
   "sessions": {
     "s_3f495ee0fac775": {
       "agent_id": {
@@ -49,6 +54,22 @@ plugin-packages/editor-gizmo/src/3d/rendering/model-preview.ts
         "model": "gpt-6.3-astra"
       },
       "human_author": "赤芍 <603173553@qq.com>"
+    },
+    "s_a0249d28ed43f3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27e31-c03f-7a91-b201-717665850149",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_c03cebf2980940": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a277b7-ca13-7aa0-826b-31476d7c8805",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     }
   },
   "trace_turns": {
