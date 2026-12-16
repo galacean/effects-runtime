@@ -16,7 +16,7 @@ import { Matrix4, Vector3 } from '../../math';
 import { toColor } from '../drawing';
 import { curveConfig } from '../configs/builtin-configs';
 import type { CurveConfig } from '../configs/types';
-import { cloneConfigValue } from '../configs/config-definition';
+import { cloneConfigValue } from '../../configs/config-definition';
 import { localToView, viewToLocal } from './content-edit-utils';
 import { GestureCursorType } from '../cursor';
 import { motionPathChange, findMotionPaths, setMotionPath, type MotionPathTarget } from './motion-path';
@@ -61,7 +61,7 @@ export class CurveGizmo extends Gizmo {
   private targets (): MotionPathTarget[] {
     return this._owner.getSelection().getSelectedPlayerItems()
       .filter(item => item.isVisible && !this.excludedItemIds.has(item.getInstanceId()))
-      .flatMap(findMotionPaths);
+      .flatMap(findMotionPaths).filter(target => target.path[1].length > 1);
   }
 
   override onUpdate (): void {

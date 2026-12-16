@@ -3,8 +3,9 @@ import type { Editor3D } from '../../editor-3d';
 import type { Point3 } from '../../../math/types';
 import { add3, sub3, mul3, length3, unit3 } from '../../../math/vector3';
 import { cameraOrientation, interpolateCamera, orbitEditorCamera, dollyEditorCamera, lookEditorCamera, flyEditorCamera } from './camera-operations';
-import type { ViewportCameraState, ViewportCameraEvent } from './viewport-camera-types';
-import { getItemWorldBoundsCorners } from '../item-bounds';
+import { cameraNavigation3DConfig, type CameraNavigation3DConfig } from '../../configs';
+import type { NavigationState, ViewportCameraState, ViewportCameraEvent } from './viewport-camera-types';
+import { getItemWorldBoundsCorners } from '../../../items/item-bounds';
 
 const vector = (point: Point3) => new math.Vector3(point.x, point.y, point.z);
 
@@ -30,13 +31,39 @@ export class ViewportCamera {
   private alignment?: { to: ViewportCameraState, elapsed: number };
   private smoothing = false;
   private start?: math.Vector2;
-  private action?: 'orbit' | 'pan' | 'look' | 'dolly';
+  private action: NavigationState['action'];
   private zoomUsesY = true;
   private flyKeys = new Set<string>();
   private flyTime = 0;
-  private flySpeed = 5;
 
   constructor (private readonly viewport: Editor3D) {}
+
+  private get config () { return this.viewport.getConfigManager().get(cameraNavigation3DConfig); }
+
+  get flySpeed (): number {
+    const { flySpeed, minSpeed, maxSpeed } = this.config;
+
+    return math.clamp(flySpeed, minSpeed, maxSpeed);
+  }
+
+  get isFlying (): boolean { return this.action === 'look'; }
+
+  get navigationState (): NavigationState {
+    const { boostKey, boostMultiplier } = this.config;
+    const flySpeed = this.flySpeed;
+
+    return { action: this.action, isFlying: this.isFlying, flySpeed, speedMultiplier: flySpeed / cameraNavigation3DConfig.defaults.flySpeed,
+      effectiveSpeed: flySpeed * (this.flyKeys.has(boostKey.toLowerCase()) ? boostMultiplier : 1) };
+  }
+
+  private notifyNavigation (): void {
+    this.viewport.emit('navigationchange', this.navigationState);
+  }
+
+  onConfigChange (partial: Partial<CameraNavigation3DConfig>): void {
+    if (partial.flyKeys || partial.boostKey !== undefined || !Object.keys(partial).length) { this.flyKeys.clear(); }
+    this.notifyNavigation();
+  }
 
   get isNavigating (): boolean { return !!this.navigation; }
 
@@ -178,8 +205,11 @@ export class ViewportCamera {
     this.alignment = undefined;
     this.smoothing = false;
     this.start = undefined;
+    const action = this.action;
+
     this.action = undefined;
     this.flyKeys.clear();
+    if (action) { this.notifyNavigation(); }
     if (navigation && navigation.composition === this.viewport.composition) {
       this.publish(canceled ? navigation.initial : navigation.current, canceled ? 'cancel' : 'commit');
     }
@@ -213,10 +243,13 @@ export class ViewportCamera {
       if (progress >= 1 && this.navigation === navigation) { this.finish(false); }
     }
     if (this.navigation && this.action === 'look' && this.flyKeys.size) {
-      const down = (key: string) => this.flyKeys.has(key) ? 1 : 0;
-      const camera = this.navigation.current, distance = dt * this.flySpeed * (this.flyKeys.has('shift') ? 5 : 1);
+      const keys = this.config.flyKeys;
+      const down = (key: string | undefined) => key && this.flyKeys.has(key.toLowerCase()) ? 1 : 0;
+      const x = down(keys.right) - down(keys.left), y = down(keys.up) - down(keys.down), z = down(keys.forward) - down(keys.backward);
 
-      this.preview(flyEditorCamera(camera, down('d') - down('a'), down('e') - down('q'), down('w') - down('s'), distance));
+      if (x || y || z) {
+        this.preview(flyEditorCamera(this.navigation.current, x, y, z, dt * this.navigationState.effectiveSpeed));
+      }
     }
     if (this.smoothing && dt > 0) {
       const target = navigation.current;
@@ -238,21 +271,30 @@ export class ViewportCamera {
     const actionKey = event.ctrlPressed || event.metaPressed;
     let action: typeof this.action;
 
-    if (event.buttonIndex === MouseButton.Middle || event.buttonIndex === MouseButton.Left
+    const { flyEnabled, flyButton, flyModifiers, boostKey } = this.config;
+    const matches = (['alt', 'ctrl', 'meta', 'shift'] as const).every(key =>
+      event[`${key}Pressed`] === flyModifiers.includes(key) || key === boostKey.toLowerCase() && !flyModifiers.includes(key));
+
+    if (flyEnabled && event.buttonIndex === flyButton && matches) {
+      action = 'look';
+    } else if (event.buttonIndex === MouseButton.Middle || event.buttonIndex === MouseButton.Left
       && (event.altPressed && actionKey || this.viewport.tool === 'camera' && !event.altPressed)) {
       action = 'pan';
     } else if (event.buttonIndex === MouseButton.Right && event.altPressed) {
       action = 'dolly';
     } else if (event.buttonIndex === MouseButton.Left && event.altPressed) {
       action = 'orbit';
-    } else if (event.buttonIndex === MouseButton.Right && !actionKey) {
-      action = 'look';
     }
     if (!action) { return; }
     if (!this.beginNavigation()) { return; }
     this.start = event.position.clone();
     this.action = action;
-    if (event.shiftPressed) { this.flyKeys.add('shift'); }
+    if (this.isFlying) {
+      for (const key of ['alt', 'ctrl', 'meta', 'shift'] as const) {
+        if (key === boostKey.toLowerCase() && event[`${key}Pressed`]) { this.flyKeys.add(key); }
+      }
+    }
+    this.notifyNavigation();
     event.accept();
   }
   onMouseDrag (event: InputEventMouseMotion): void {
@@ -263,9 +305,13 @@ export class ViewportCamera {
     this.start.copyFrom(event.position);
 
     if (this.action === 'look') {
-      this.preview(lookEditorCamera(before, dx, dy));
+      const { lookSensitivityX, lookSensitivityY, invertX, invertY } = this.config;
+      const yaw = (invertX ? dx : -dx) * lookSensitivityX;
+      const pitch = (invertY ? dy : -dy) * lookSensitivityY;
+
+      this.preview(lookEditorCamera(before, yaw, pitch));
     } else if (this.action === 'orbit') {
-      this.preview(orbitEditorCamera(before, dx, dy));
+      this.preview(orbitEditorCamera(before, -dx * 0.003, -dy * 0.003));
     } else if (this.action === 'dolly') {
       if (Math.abs(Math.abs(dx) - Math.abs(dy)) > Math.max(Math.abs(dx), Math.abs(dy)) * 0.1) {
         this.zoomUsesY = Math.abs(dy) > Math.abs(dx);
@@ -300,7 +346,16 @@ export class ViewportCamera {
 
     if (this.navigation && !this.alignment) {
       if (this.action === 'look') {
-        this.flySpeed = Math.max(0.01, Math.min(10000, this.flySpeed * (direction < 0 ? factor : 1 / factor)));
+        const { wheelEnabled, wheelStep, invertWheel, minSpeed, maxSpeed } = this.config;
+
+        if (wheelEnabled) {
+          const step = 1 + Math.abs(event.factor) * wheelStep;
+          const speed = this.flySpeed * ((direction < 0) !== invertWheel ? step : 1 / step);
+
+          this.viewport.getConfigManager().set(cameraNavigation3DConfig, {
+            flySpeed: math.clamp(speed, minSpeed, maxSpeed),
+          });
+        }
         event.accept();
 
         return;
@@ -326,14 +381,25 @@ export class ViewportCamera {
   onKeyDown (event: InputEventKey): void {
     const key = event.keycode.toLowerCase();
 
-    if (this.action === 'look' && ['w', 'a', 's', 'd', 'q', 'e', 'shift'].includes(key)) {
-      this.flyKeys.add(key); event.accept();
+    if (!this.isFlying) { return; }
+    const { boostKey, flyKeys } = this.config;
+    const boost = key === boostKey.toLowerCase();
 
-      return;
+    if (boost || Object.values(flyKeys).some(binding => binding?.toLowerCase() === key)) {
+      const changed = !this.flyKeys.has(key);
+
+      this.flyKeys.add(key);
+      if (boost && changed) { this.notifyNavigation(); }
+      event.accept();
     }
   }
   onKeyUp (event: InputEventKey): void {
-    if (this.flyKeys.delete(event.keycode.toLowerCase())) { event.accept(); }
+    const key = event.keycode.toLowerCase();
+
+    if (this.flyKeys.delete(key)) {
+      if (key === this.config.boostKey.toLowerCase()) { this.notifyNavigation(); }
+      event.accept();
+    }
   }
   focusSelection (): void {
     this.focusItems(this.viewport.transformGizmo.selectedParents);

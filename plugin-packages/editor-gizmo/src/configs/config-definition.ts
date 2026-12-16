@@ -4,8 +4,8 @@ export type ConfigDefinition<Id extends string, T extends object> = {
   readonly id: Id,
   /** 配置默认值。 */
   readonly defaults: Readonly<T>,
-  /** 校验并归一化外部配置。 */
-  readonly validate?: (input: unknown) => Partial<T> | undefined,
+  /** 结合当前值校验并归一化增量配置。 */
+  validate?(input: Partial<T>, previous: Readonly<T>): Partial<T> | undefined,
 };
 
 /** 任意配置定义的通用类型。 */

@@ -241,6 +241,8 @@ export type GradientConfig = {
 
 /** FFD 晶格编辑绘制配置。颜色使用 0xRRGGBBAA，尺寸单位为 CSS 像素。 */
 export type CrystalLatticeConfig = {
+  /** 拖动与键盘微移时显示像素位移。 */
+  showMoveLabel: boolean,
   /** 普通网格线颜色。 */
   lineColor: number,
   /** 普通网格线宽度。 */
@@ -537,8 +539,28 @@ export type ItemCreateConfig = {
   frameChildBoxColor: number,
 };
 
-/** 钢笔工具节点、线段和控制柄辅助显示配置。 */
-export type PenConfig = {
+/** 钢笔和图形各自保存的创建样式，颜色格式为 0xRRGGBBAA。 */
+type InitialShapeConfig = {
+  /** 钢笔未指定时，按路径是否闭合决定填充。 */
+  initialFillEnabled?: boolean,
+  initialStrokeEnabled: boolean,
+  initialOpacity: number,
+  initialStrokeAlignment: number,
+  initialStrokeMiterLimit: number,
+  /** 新元素填充颜色，格式为 0xRRGGBBAA。 */
+  initialFillColor: number,
+  /** 新元素描边颜色，格式为 0xRRGGBBAA。 */
+  initialStrokeColor: number,
+  /** 新元素描边宽度。 */
+  initialStrokeWidth: number,
+  /** 新元素描边端点样式。 */
+  initialStrokeCap: spec.LineCap,
+  /** 新元素描边连接样式。 */
+  initialStrokeJoin: spec.LineJoin,
+};
+
+/** 钢笔创建样式与节点、线段和控制柄辅助显示配置。 */
+export type PenConfig = InitialShapeConfig & {
   /** 节点命中距离。 */
   hitDistance: number,
   /** 锚点直径。 */
@@ -593,8 +615,18 @@ export type PenConfig = {
   lassoLineWidth: number,
 };
 
+/** 事件使用不带 initial 前缀的已解析样式。 */
+export type ShapeCreationProperties = {
+  [K in keyof InitialShapeConfig as K extends `initial${infer Name}` ? Uncapitalize<Name> : never]-?: InitialShapeConfig[K]
+};
+
 /** 造型工具预览与新形状初始化配置。 */
-export type ShapeConfig = {
+export type ShapeConfig = InitialShapeConfig & {
+  /** 各图形可独立覆盖上面的创建样式。 */
+  rectInitProperty?: Partial<ShapeCreationProperties>,
+  ellipseInitProperty?: Partial<ShapeCreationProperties>,
+  polygonInitProperty?: Partial<ShapeCreationProperties>,
+  starInitProperty?: Partial<ShapeCreationProperties>,
   /** 造型拖动预览颜色，格式为 0xRRGGBBAA。 */
   previewColor: number,
   /** 造型拖动预览线宽。 */
@@ -609,18 +641,6 @@ export type ShapeConfig = {
   minHeight: number,
   /** 多边形和星形的最小半径。 */
   minRadius: number,
-  /** 新元素填充颜色，格式为 0xRRGGBBAA。 */
-  initialFillColor: number,
-  /** 新元素描边颜色，格式为 0xRRGGBBAA。 */
-  initialStrokeColor: number,
-  /** 新元素描边宽度。 */
-  initialStrokeWidth: number,
-  /** 新元素描边端点样式。 */
-  initialStrokeCap: spec.LineCap,
-  /** 新元素描边连接样式。 */
-  initialStrokeJoin: spec.LineJoin,
-  /** 新元素渲染模式。 */
-  initialRenderMode: spec.RenderMode,
   /** 矩形圆角。 */
   rectangleRoundness: number,
   /** 多边形顶点数。 */
@@ -700,4 +720,9 @@ export type RulerConfig = {
   shiftSnapEnabled: boolean,
   /** 参考元素吸附距离，单位为 CSS 像素。 */
   shiftSnapDistance: number,
+};
+
+/** 预合成按内容逐层选择，或直接选中所属实例。 */
+export type SelectionBehaviorConfig = {
+  compositionSelection: 'children' | 'owner',
 };

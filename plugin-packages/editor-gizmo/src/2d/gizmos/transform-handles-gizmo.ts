@@ -19,8 +19,10 @@ import { transformHandlesConfig } from '../configs/builtin-configs';
 import type { TransformHandlesConfig } from '../configs/types';
 import { localToView, snapTranslation, viewToLocal } from './content-edit-utils';
 import { TransformType, type ResizeSelectionGizmo } from './resize-selection-gizmo';
+import { GizmoViewportUtils } from '../viewport';
+import { getSelectionBox } from '../items';
 import { getShapeRenderBounds } from '../items/shape-editing';
-import { beginDataEdit, updateDataEdit, transformEditTargets, type DataEditState } from '../data-editing';
+import { beginDataEdit, dataEditInterrupted, updateDataEdit, transformEditTargets, type DataEditState } from '../data-editing';
 
 type Handle = 'anchor' | 'x' | 'y' | 'scale' | 'rotate';
 type Snapshot = {
@@ -49,6 +51,7 @@ export class TransformHandlesGizmo extends Gizmo {
   readonly type = GizmoType.TRANSFORM_HANDLES;
   private readonly configOff: () => void;
   private hover?: Handle;
+  private snapping = false;
   private dataEdit?: DataEditState;
   private motionPaths: MotionPathSnapshot[] = [];
   private session?: {
@@ -99,10 +102,6 @@ export class TransformHandlesGizmo extends Gizmo {
     }
   }
 
-  private items (): VFXItem[] {
-    return this._owner.getSelection().getSelectedPlayerItems().filter(item => item.isVisible);
-  }
-
   override prepareForDispatch (): void {
     this.resize.refreshWireframeBySelectedItems();
   }
@@ -111,8 +110,7 @@ export class TransformHandlesGizmo extends Gizmo {
     return this.resize.wireframe.transform ? getTransformedBoxCorners(this.resize.wireframe.transform) : [];
   }
 
-  private anchorEnabled (): boolean {
-    const items = this.items();
+  private anchorEnabled (items: VFXItem[]): boolean {
     const box = this.resize.wireframe.box;
     const radius = Math.max(this.config.anchorRadius, this.config.anchorFillRadius);
 
@@ -121,10 +119,10 @@ export class TransformHandlesGizmo extends Gizmo {
       && !!(items[0].getComponent(SpriteComponent) || items[0].getComponent(ShapeComponent));
   }
 
-  private hit (point: Vector2): { handle: Handle, corner?: Vector2 } | undefined {
+  private hit (point: Vector2, items = this.resize.selectedItems): { handle: Handle, corner?: Vector2 } | undefined {
     const frame = this.resize.wireframe;
 
-    if (!frame.interactive || !this.items().length) {
+    if (!frame.interactive || !items.length) {
       return;
     }
     const relative = point.clone().subtract(frame.anchor);
@@ -132,7 +130,7 @@ export class TransformHandlesGizmo extends Gizmo {
     const anchorRadius = Math.max(config.anchorRadius, config.anchorFillRadius);
     const axisHitWidth = Math.max(config.axisArrowWidth, config.axisLineWidth, config.activeAxisLineWidth) / 2 + 1;
 
-    if (this.anchorEnabled() && relative.length() < anchorRadius) {
+    if (this.anchorEnabled(items) && relative.length() < anchorRadius) {
       return { handle: 'anchor' };
     }
     if (config.xAxisEnabled && relative.x > anchorRadius
@@ -143,7 +141,7 @@ export class TransformHandlesGizmo extends Gizmo {
       && -relative.y <= config.axisLength && Math.abs(relative.x) < axisHitWidth) {
       return { handle: 'y' };
     }
-    if (this.items().length > 1) {
+    if (items.length > 1) {
       const hitSize = config.groupCornerSize / 2 + 3;
 
       for (const corner of this.corners()) {
@@ -191,13 +189,12 @@ export class TransformHandlesGizmo extends Gizmo {
     if (event.buttonIndex !== MouseButton.Left) {
       return;
     }
-    this.prepareForDispatch();
-    const hit = this.hit(event.position);
+    const items = this.resize.refreshWireframeBySelectedItems();
+    const hit = this.hit(event.position, items);
 
     if (!hit) {
       return;
     }
-    const items = this.items();
     const center = this.resize.wireframe.anchor.clone();
     const fixed = hit.handle === 'scale'
       && !event.altPressed
@@ -258,6 +255,11 @@ export class TransformHandlesGizmo extends Gizmo {
   }
 
   override onMouseDrag (event: InputEventMouseMotion): void {
+    if (dataEditInterrupted(this.dataEdit)) {
+      this.cancelInteraction();
+
+      return;
+    }
     const session = this.session;
 
     if (!session) {
@@ -300,6 +302,7 @@ export class TransformHandlesGizmo extends Gizmo {
       const step = event.position.clone().subtract(session.last);
 
       if (session.alt !== event.altPressed) {
+        this.resetSnapping();
         session.alt = event.altPressed;
         session.last.copyFrom(event.position);
 
@@ -318,10 +321,41 @@ export class TransformHandlesGizmo extends Gizmo {
           }
         }
       } else {
-        if (handle === 'x') {
-          step.y = 0;
+        step[handle === 'x' ? 'y' : 'x'] = 0;
+        if (!step[handle]) {
+          session.last.copyFrom(event.position);
+
+          return;
+        }
+        this._owner.setSelectionTransformKind('move');
+        const snap = this._owner.getSnapManager();
+
+        if (snap.enabled) {
+          const engine = this._owner.getEngine();
+          const size = GizmoViewportUtils.getContainerSize(engine.canvas.parentElement!);
+          const items = snapshots.map(({ item }) => item);
+          const box = getSelectionBox(items, size);
+
+          if (box.isEmpty()) {
+            this.resetSnapping();
+          } else {
+            if (!this.snapping) {
+              snap.reset();
+              snap.cacheSnapTargetsForSelection(engine.sceneServer.compositions[0]?.items ?? [], items, size);
+              this.snapping = true;
+            }
+            const previous = snap.result[handle] ?? 0;
+
+            snap.prepareBox(step, box, undefined, handle === 'x', handle === 'y');
+            step[handle] += previous - (snap.result[handle] ?? 0);
+          }
         } else {
-          step.x = 0;
+          this.resetSnapping();
+        }
+        if (Math.abs(step[handle]) < 1e-6) {
+          session.last.copyFrom(event.position);
+
+          return;
         }
         const translations = snapshots.map(({ item: target }) => {
           const parent = target.transform.getParentMatrix() ?? new Matrix4();
@@ -345,7 +379,10 @@ export class TransformHandlesGizmo extends Gizmo {
           return { target, local };
         });
 
-        if (translations.some(translation => !translation)) {
+        if (translations.some(translation => !translation || !translation.local.toArray().every(Number.isFinite))) {
+          session.last.copyFrom(event.position);
+          this.resetSnapping();
+
           return;
         }
         for (const translation of translations) {
@@ -433,13 +470,21 @@ export class TransformHandlesGizmo extends Gizmo {
     return true;
   }
 
+  private resetSnapping (): void {
+    if (this.snapping) {
+      this._owner.getSnapManager().reset();
+      this.snapping = false;
+    }
+  }
+
   override onMouseUp (event: InputEventMouseButton): void {
     const session = this.session;
 
     if (!session) {
       return;
     }
-    if (event.isCanceled()) {
+    this.resetSnapping();
+    if (event.isCanceled() || dataEditInterrupted(this.dataEdit)) {
       this.cancelInteraction();
     } else {
       this.session = undefined;
@@ -461,10 +506,12 @@ export class TransformHandlesGizmo extends Gizmo {
   }
 
   override onUpdate (): void {
-    if (this.session
-      && (this.items().length !== this.session.snapshots.length
-        || this.session.snapshots.some(({ item }) =>
-          !this.items().includes(item)))) {
+    if (this.snapping && !this._owner.getSnapManager().enabled) { this.resetSnapping(); }
+    if (!this.session) { return; }
+    const items = new Set(this.resize.selectedItems);
+
+    if (dataEditInterrupted(this.dataEdit) || items.size !== this.session.snapshots.length
+      || this.session.snapshots.some(({ item }) => !items.has(item))) {
       this.cancelInteraction();
     }
   }
@@ -481,6 +528,7 @@ export class TransformHandlesGizmo extends Gizmo {
     if (!session) {
       return;
     }
+    this.resetSnapping();
     this.session = undefined;
     this.motionPaths.forEach(restoreMotionPaths);
     for (const { item, position, scale, quat, rotation, anchor } of session.snapshots) {
@@ -526,8 +574,9 @@ export class TransformHandlesGizmo extends Gizmo {
   }
 
   override draw (control: Control): void {
-    this.resize.refreshWireframeBySelectedItems();
-    if (!this.resize.wireframe.interactive || !this.items().length) {
+    const items = this.resize.refreshWireframeBySelectedItems();
+
+    if (!this.resize.wireframe.interactive || !items.length) {
       return;
     }
     const anchor = this.resize.wireframe.anchor;
@@ -550,14 +599,14 @@ export class TransformHandlesGizmo extends Gizmo {
       control.drawLine(anchor.x, anchor.y, end.x, end.y, line, width);
       control.fillTriangle(tip.x, tip.y, a.x, a.y, b.x, b.y, fill);
     }
-    if (this.anchorEnabled()) {
+    if (this.anchorEnabled(items)) {
       control.fillCircle(anchor.x, anchor.y, config.anchorFillRadius, toColor(config.anchorFillColor));
       control.drawCircle(
         anchor.x, anchor.y, config.anchorRadius,
         toColor(config.anchorLineColor), config.anchorLineWidth,
       );
       if ((this.session?.handle ?? this.hover) === 'anchor') {
-        const item = this.items()[0];
+        const item = items[0];
         const size = item.transform.size;
         const bounds = getShapeRenderBounds(item.getComponent(ShapeComponent)) ?? {
           min: new Vector2(-Math.abs(size.x) / 2, -Math.abs(size.y) / 2),
@@ -590,7 +639,7 @@ export class TransformHandlesGizmo extends Gizmo {
         });
       }
     }
-    if (this.items().length > 1) {
+    if (items.length > 1) {
       const size = config.groupCornerSize;
 
       for (const point of this.corners()) {

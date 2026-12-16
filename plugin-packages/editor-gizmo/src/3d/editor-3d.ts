@@ -1,6 +1,5 @@
 import { BillboardComponent, EventEmitter, PluginSystem, math, type Renderer, type VFXItem, type Composition, type EventEmitterListener, type InputEventKey, type InputEventMouse, type InputEventMouseButton, type InputEventMouseMotion, type MouseButton } from '@galacean/effects';
 import { Control, FocusMode, MouseFilter, type ControlEvent } from '@galacean/effects-plugin-gui';
-import type { Selection } from '../2d/selection/selection';
 import type { Editor } from '../editor';
 import type { Point2, Point3, Ray3 } from '../math/types';
 import { rayPlanePoint } from '../math/plane';
@@ -10,7 +9,8 @@ import { GridGizmo } from './gizmo/grid-gizmo';
 import { BoxSelection3D } from './gizmo/box-selection-3d';
 import { TransformGizmo, type PivotType, type TransformSpace, type TransformActionEvent, type TransformMode } from './gizmo/transform-gizmo';
 import { ViewportCamera } from './viewport/cameras/viewport-camera';
-import type { ViewportCameraEvent } from './viewport/cameras/viewport-camera-types';
+import { cameraNavigation3DConfig, transform3DConfig } from './configs';
+import type { NavigationState, ViewportCameraEvent } from './viewport/cameras/viewport-camera-types';
 import { DirectionGizmo } from './gizmo/direction-gizmo';
 import { color, transformGizmoStyle } from './gizmo/gizmo-settings';
 import { SelectionOutlineRendererFeature } from './rendering/selection-outline';
@@ -31,6 +31,7 @@ export type Editor3DInteractionEvents = {
   actionupdate: [event: TransformActionEvent],
   actioncommit: [event: TransformActionEvent],
   camerachange: [event: ViewportCameraEvent],
+  navigationchange: [state: NavigationState],
   toolchange: [tool: ViewportTool, space: TransformSpace],
 };
 
@@ -41,7 +42,7 @@ const marqueeOutline = math.Color.fromHexString('#79adffff');
 
 function isInteractionEvent (name: keyof Editor3DEvents): name is keyof Editor3DInteractionEvents {
   return name === 'actionstart' || name === 'actionupdate' || name === 'actioncommit' || name === 'camerachange'
-    || name === 'toolchange' || name === 'keyDown';
+    || name === 'navigationchange' || name === 'toolchange' || name === 'keyDown';
 }
 
 interface PointerCapture {
@@ -68,6 +69,7 @@ export class Editor3D extends Control {
   private _activeGizmo?: Gizmo3D;
   private editorPrimitivesFeature?: EditorPrimitivesRendererFeature;
   private selectionOutlineFeature?: SelectionOutlineRendererFeature;
+  private readonly offConfig: (() => void)[];
   private readonly offSelectionChange: () => void;
   private offCameraUpdate?: () => void;
   private capture?: PointerCapture;
@@ -83,7 +85,20 @@ export class Editor3D extends Control {
     this.focusMode = FocusMode.Click;
     this.viewportCamera = new ViewportCamera(this);
     this.directionGizmo = this.addChild(new DirectionGizmo(this));
-    this.transformGizmo = new TransformGizmo(this);
+    const configs = this.getConfigManager();
+
+    this.transformGizmo = new TransformGizmo(this, configs.get(transform3DConfig));
+    this.offConfig = [
+      configs.onChange(transform3DConfig, ({ current }) => this.setTool(this.tool, current.space)),
+      configs.onChange(cameraNavigation3DConfig, ({ current, previous, partial }) => {
+        if (this.viewportCamera.isFlying && (!current.flyEnabled || current.flyButton !== previous.flyButton
+          || current.flyModifiers.join() !== previous.flyModifiers.join())) {
+          this.cancel('navigation-config');
+        } else {
+          this.viewportCamera.onConfigChange(partial);
+        }
+      }),
+    ];
     this.boxSelection = new BoxSelection3D(this);
     this.grid = new GridGizmo(this);
     this.activeGizmo = this.transformGizmo;
@@ -108,7 +123,10 @@ export class Editor3D extends Control {
     gizmo?.onActivated();
   }
 
-  get selection (): Selection { return this.editor.selection; }
+  /** Both viewports share this editor's configuration and subscriptions. */
+  getConfigManager () { return this.editor.configs; }
+
+  get selection (): Editor['selection'] { return this.editor.selection; }
 
   /** Optional document roots used for picking and selection. */
   selectableItems?: ReadonlySet<VFXItem>;
@@ -381,6 +399,7 @@ export class Editor3D extends Control {
     this.activeGizmo = tool === 'camera' ? undefined : this.transformGizmo;
     if (tool !== 'camera') { this.transformGizmo.setMode(tool); }
     this.transformGizmo.setSpace(space);
+    this.getConfigManager().set(transform3DConfig, { space });
     this.updateGizmos();
     this.emit('toolchange', tool, space);
   }
@@ -527,6 +546,7 @@ export class Editor3D extends Control {
   override onDestroy (): void {
     this.offCameraUpdate?.();
     this.offSelectionChange();
+    this.offConfig.forEach(off => off());
     this.cancel('viewport-exit');
     this.viewportCamera.restoreSceneCamera();
     this.editorPrimitivesFeature?.dispose();

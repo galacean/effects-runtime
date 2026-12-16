@@ -1,7 +1,8 @@
+export * from './configs';
 export { Editor3D } from './editor-3d';
 export type { Editor3DEvents, Editor3DInteractionEvents, ViewportTool, TransformSnapSettings } from './editor-3d';
 export { ViewportCamera } from './viewport/cameras/viewport-camera';
-export type { ViewportCameraState, ViewportCameraEvent } from './viewport/cameras/viewport-camera-types';
+export type { NavigationState, ViewportCameraState, ViewportCameraEvent } from './viewport/cameras/viewport-camera-types';
 export { Gizmo3D } from './gizmo/gizmo-3d';
 export { TransformGizmo } from './gizmo/transform-gizmo';
 export { getTransformRotation } from './math/rotation';
@@ -11,6 +12,6 @@ export { GridGizmo } from './gizmo/grid-gizmo';
 export { BoxSelection3D } from './gizmo/box-selection-3d';
 export { createEditorPrimitivesMaterial } from './gizmo/editor-primitives-material';
 export { createGizmoMesh, createGizmoIcon, type GizmoGeometryOptions, type GizmoMesh } from './gizmo/gizmo-drawing';
-export { PrimitiveType, createPrimitiveGeometry, type PrimitiveGeometryOptions } from './geometry/primitives';
+export { PrimitiveType, createPrimitiveGeometry, type PrimitiveGeometryOptions } from '../geometry/primitives';
 export { createGridGeometry } from './gizmo/grid-gizmo';
 export { createLineShapeGeometry, createWireFrustumGeometry, createWireDirectionalLightGeometry, createWirePointLightGeometry, createWireSpotLightGeometry } from './gizmo/debug-draw';

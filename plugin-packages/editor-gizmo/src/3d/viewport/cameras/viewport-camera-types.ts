@@ -12,3 +12,11 @@ export interface ViewportCameraEvent {
   camera: ViewportCameraState,
   phase: 'start' | 'update' | 'commit' | 'cancel',
 }
+
+export interface NavigationState {
+  action?: 'orbit' | 'pan' | 'look' | 'dolly',
+  isFlying: boolean,
+  flySpeed: number,
+  speedMultiplier: number,
+  effectiveSpeed: number,
+}

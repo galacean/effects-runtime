@@ -2,15 +2,13 @@ import { Gizmo } from '../gizmo';
 import { GizmoType } from '../gizmo-type';
 import {
   MouseButton,
+  spec,
   type InputEventMouseButton,
   type InputEventMouseMotion,
 } from '@galacean/effects';
 import { Vector2 } from '../../math';
 import type { SelectionHitSnapshot } from '../selection';
-import {
-  getItemChildren,
-  getPlayerItemById,
-} from '../items';
+import { getPlayerItemById } from '../items';
 
 /** 单次按下选择交互的状态。 */
 type SelectionPressSession = {
@@ -33,6 +31,10 @@ export class ChangeSelectionGizmo extends Gizmo {
   readonly type = GizmoType.CHANGE_SELECTION;
   private session: SelectionPressSession | undefined;
   private hoverItemId: string | undefined;
+
+  override requiresDragThreshold (): boolean {
+    return !this.session?.pressTarget || this.session.shiftKey;
+  }
 
   /**
    * 更新悬停目标。
@@ -223,17 +225,10 @@ export class ChangeSelectionGizmo extends Gizmo {
       return this._owner.getSelection().isPointInSelectedViewBox(session.pressHit.point) ? undefined : [];
     }
 
-    if (session.pressHit.selectedScopeHitIds.includes(target)) {
-      if (!selection.isItemSelected(target)) {
-        session.mode = 'deferred';
-        session.deferredTarget = target;
-      }
-
-      return undefined;
-    }
-
-    // 步骤 4：重叠未选目标延迟到抬起时确认。
-    if (session.pressHit.selectedScopeHitIds.length > 0) {
+    // 运行时只命中已发出的粒子。发射器选框内按下也要等到抬起，才能区分拖动和点选下层元素。
+    if (session.pressHit.selectedScopeHitIds.length > 0
+      || selection.getSelectedPlayerItems().some(item => item.type === spec.ItemType.particle)
+        && selection.isPointInSelectedViewBox(session.pressHit.point)) {
       if (!selection.isItemSelected(target)) {
         session.mode = 'deferred';
         session.deferredTarget = target;
@@ -252,22 +247,13 @@ export class ChangeSelectionGizmo extends Gizmo {
    */
   private resolveContextSelection (event: InputEventMouseButton): boolean {
     const selection = this._owner.getSelection();
-    const hitId = selection.createHitSnapshot(
+    const { topmostId: hitId, selectedScopeHitIds } = selection.createHitSnapshot(
       new Vector2(event.position.x, event.position.y),
-    ).topmostId;
-    const selectedIds = [...selection.getSelectedIds()];
-    const selectedScopeIds = new Set([
-      ...selectedIds,
-      ...selectedIds.flatMap(id => {
-        const item = getPlayerItemById(this._owner.getEngine().sceneServer.compositions[0], id);
+    );
 
-        return item ? getItemChildren(item).map(child => child.getInstanceId()) : [];
-      }),
-    ]);
-
-    if (hitId && !selectedScopeIds.has(hitId)) {
+    if (hitId && !selectedScopeHitIds.includes(hitId)) {
       return selection.commitSelectedItems(
-        event.shiftPressed ? [...selectedIds, hitId] : [hitId],
+        event.shiftPressed ? [...selection.getSelectedIds(), hitId] : [hitId],
       );
     }
 

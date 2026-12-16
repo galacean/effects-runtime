@@ -91,7 +91,7 @@ export class ConfigManager extends EventEmitter<ConfigManagerEvents> {
   ): void {
     this.assertDefinition(definition);
     const previous = this.get(definition);
-    const validated = definition.validate?.(partial);
+    const validated = definition.validate?.(partial, previous);
 
     if (definition.validate && !validated) {
       return;

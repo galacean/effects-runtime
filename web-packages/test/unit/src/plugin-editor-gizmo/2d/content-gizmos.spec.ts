@@ -60,6 +60,7 @@ import {
   gradientConfig,
   crystalLatticeConfig,
   ffdWireframeConfig,
+  selectionBehaviorConfig,
   selectionSnapConfig,
   captureMotionPaths,
   getGradientPaint,
@@ -75,6 +76,7 @@ import {
   type GizmoDataChange,
   type PenPathData,
 } from '../../../../../../plugin-packages/editor-gizmo/src/2d';
+import { cameraNavigation3DConfig, transform3DConfig } from '../../../../../../plugin-packages/editor-gizmo/src/3d/configs';
 import { Editor } from '../../../../../../plugin-packages/editor-gizmo/src/editor';
 import { getTransformedBoxCorners, inverseTransformBoxPoint, transformBoxPoint } from '../../../../../../plugin-packages/editor-gizmo/src/math';
 import { beginDataEdit, updateDataEdit } from '../../../../../../plugin-packages/editor-gizmo/src/2d/data-editing';
@@ -1910,7 +1912,7 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
       }
       for (const object of [item, ...item.components, component]) { object.definition = serializer.read(object).data; }
       if (target instanceof FFDComponent) {
-        target.fromData(target.definition as spec.FFDComponentData);
+        serializer.apply(serializer.read(target));
       }
       component.sampleTime(3);
       const original = structuredClone(clip.definition);
@@ -2126,6 +2128,138 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     document.redo();
     expect(serializer.read(clip).data).deep.equals(edited);
     gizmo.dispose(); resize.dispose(); document.dispose();
+  });
+
+  it('adds one key to a single-point motion path when a drag is committed', () => {
+    const { item, component, clip } = path();
+
+    setMotionPath({ composition: component, clip }, [
+      [[spec.BezierKeyframeType.LINE, [0, 0]]], [[1, 2, 0]], [],
+    ]);
+    component.sampleTime(3);
+    handler.getConfigManager().set(selectionSnapConfig, { enabled: false });
+    const gizmo = new MoveSelectionGizmo(handler);
+    const start = localToView(item, new Vector3());
+    const end = start.clone().add(new Vector2(30, -20));
+
+    gizmo.onMouseDown(down(start));
+    gizmo.onMouseDrag(drag(start.clone().add(new Vector2(10, -10))));
+    gizmo.onMouseDrag(drag(end));
+    gizmo.onMouseUp(down(end));
+    const [times, points] = findMotionPaths(item)[0].path;
+
+    expect(times).length(2);
+    expect(points[0]).deep.equals([1, 2, 0]);
+    component.sampleTime(3);
+    expect(localToView(item, new Vector3()).distance(end)).lessThan(0.01);
+    gizmo.dispose();
+  });
+
+  it('snaps a horizontal handle to a guide without moving the item vertically', () => {
+    const item = sprite();
+    const resize = new ResizeSelectionGizmo(handler);
+    const gizmo = new TransformHandlesGizmo(handler, resize);
+    const size = new Vector2(800, 600);
+    const initial = getItemViewBox(item, size).max;
+    const guide = initial.x + 10;
+    const off = handler.getSnapManager().registerGuideProvider(() => [{ axis: 'x', coordinate: guide }]);
+
+    handler.getConfigManager().set(selectionSnapConfig, { enabled: true, distance: 5 });
+    resize.refreshWireframeBySelectedItems();
+    const start = resize.wireframe.anchor.clone().add(new Vector2(40, 0));
+    const end = start.clone().add(new Vector2(7, 30));
+
+    gizmo.onMouseDown(down(start));
+    gizmo.onMouseDrag(drag(end));
+    gizmo.onMouseUp(down(end));
+    const moved = getItemViewBox(item, size).max;
+
+    expect(moved.x).closeTo(guide, 1e-4);
+    expect(moved.y).closeTo(initial.y, 1e-4);
+    off();
+    gizmo.dispose();
+    resize.dispose();
+  });
+
+  it('selects a composition on click and its child after entering the composition', () => {
+    const owner = DefaultVFXItems.createComposition(composition);
+    const child = DefaultVFXItems.createSprite(composition, owner);
+    const selection = handler.getSelection();
+
+    child.getComponent(SpriteComponent).setTexture(player.engine.assetServer.whiteTexture);
+    handler.setActiveTool(new MoveGizmoTool(handler));
+    handler.getConfigManager().set(selectionBehaviorConfig, { compositionSelection: 'owner' });
+    const click = handler.getGizmoManager().get('change-selection')!;
+    const point = localToView(child, new Vector3());
+
+    click.onMouseDown(down(point));
+    click.onMouseUp(down(point));
+    expect(selection.getSelectedIds()).deep.equals([owner.getInstanceId()]);
+    selection.enterEffectsEditScope(owner.getInstanceId());
+    click.onMouseDown(down(point));
+    click.onMouseUp(down(point));
+    expect(selection.getSelectedIds()).deep.equals([child.getInstanceId()]);
+  });
+
+  it('moves a particle emitter together with its selection box', () => {
+    const item = DefaultVFXItems.createParticle(composition);
+
+    handler.getConfigManager().set(selectionSnapConfig, { enabled: false });
+    handler.setActiveTool(new MoveGizmoTool(handler));
+    select(item);
+    const resize = handler.getGizmoManager().get('resize-selection')!;
+    const move = handler.getGizmoManager().get('move-selection')!;
+
+    resize.onUpdate();
+    const start = resize.wireframe.box.getCenter();
+    const end = start.clone().add(new Vector2(40, 30));
+
+    move.onMouseDown(down(start));
+    move.onMouseDrag(drag(end));
+    move.onMouseUp(down(end));
+    resize.onUpdate();
+    expect(localToView(item, new Vector3()).distance(end)).lessThan(0.01);
+    expect(resize.wireframe.box.getCenter().distance(end)).lessThan(0.01);
+  });
+
+  it('scales the selected object along the configured local axis in 3D', () => {
+    const item = sprite();
+    const editor = gizmoEditor.editor3D;
+
+    item.transform.setRotation(0, 0, 90);
+    handler.getConfigManager().set(transform3DConfig, { space: 'local' });
+    gizmoEditor.setMode('3d');
+    editor.setTool('scale');
+    const center = editor.project(item.transform.position)!;
+    const localX = new Vector3(1, 0, 0).applyMatrix(item.transform.getWorldMatrix());
+    const axis = editor.project(localX)!.subtract(center).normalize();
+    const start = center.clone().add(axis.clone().multiply(40));
+    const end = center.clone().add(axis.multiply(60));
+
+    editor.onMouseDown(down(start));
+    editor.onMouseMove(drag(end));
+    editor.onMouseUp(down(end, { pressed: false, buttonMask: MouseButtonMask.None }));
+    expect(item.transform.scale.x).greaterThan(1);
+    expect(item.transform.scale.y).closeTo(1, 1e-6);
+    expect(item.transform.scale.z).closeTo(1, 1e-6);
+  });
+
+  it('flies the 3D camera with the configured movement key and speed', () => {
+    const editor = gizmoEditor.editor3D;
+    const camera = editor.viewportCamera;
+    const center = new Vector2(400, 300);
+
+    gizmoEditor.setMode('3d');
+    editor.getConfigManager().set(cameraNavigation3DConfig, { flyKeys: { forward: 'i' }, flySpeed: 8 });
+    const start = camera.state!.position.z;
+
+    editor.onMouseDown(down(center, { buttonIndex: MouseButton.Right, buttonMask: MouseButtonMask.Right }));
+    editor.onKeyDown(key('i'));
+    camera.update(50);
+    editor.onKeyUp(key('i'));
+    editor.onMouseUp(down(center, { buttonIndex: MouseButton.Right, pressed: false, buttonMask: MouseButtonMask.None }));
+    expect(camera.state!.position.z).closeTo(start - 0.4, 1e-5);
+    expect(camera.isFlying).equals(false);
   });
 
   for (const axis of ['free', 'x', 'y']) {
@@ -2706,6 +2840,10 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
 
       gizmo.onMouseDown(down(start));
       gizmo.onMouseDrag(drag(start.clone().add(new Vector2(20, 8)), false, true));
+      calls.length = 0;
+      gizmo.draw(control);
+      expect(calls.some(call => call.kind === 'text')).equals(false);
+      handler.getConfigManager().set(crystalLatticeConfig, { showMoveLabel: true });
       calls.length = 0;
       gizmo.draw(control);
       expect(calls.find(call => call.kind === 'text')!.coords[2]).equals(18);

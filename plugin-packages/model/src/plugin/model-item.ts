@@ -342,6 +342,8 @@ export class ModelSkyboxComponent extends RendererComponent {
 
   override fromData (data: ModelSkyboxComponentData): void {
     super.fromData(data);
+    // An empty skybox can be mounted before an environment is assigned.
+    if (!data.environmentTexture) { return; }
     this.environmentTexture = this.findObject(data.environmentTexture, Texture);
     this.backgroundIntensity = data.backgroundIntensity ?? 1;
 

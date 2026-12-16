@@ -8,7 +8,7 @@ import type { PenConfig } from '../../configs/types';
 import { GestureCursorType } from '../../cursor';
 import { Vector2 } from '../../../math';
 import { toColor } from '../../drawing';
-import { appendPenHandle, cloneGeometry, deletePenPoint, disconnectPenSegment, hitPenCurve, nextGeometrySession, openClosedShapeAt, penEditOperations, splitPenSegment,
+import { drawShapePreview, shapeProperties, appendPenHandle, cloneGeometry, deletePenPoint, disconnectPenSegment, hitPenCurve, nextGeometrySession, openClosedShapeAt, penEditOperations, splitPenSegment,
   type GeometryGizmoHost, type HandleMirrorMode,
   type PenNodeSelection, type PenPathData, type PenToolState, type PathIndex, type PathPoint, type ShapeDrawingActionEvent } from './geometry';
 import { createPenEditContext, type PenEditContext, type PenHit } from './pen-edit-context';
@@ -20,6 +20,9 @@ export class PenGizmo extends Gizmo {
   readonly type = GizmoType.PEN;
   private readonly editContext: PenEditContext;
   private hover?: PenHit;
+  private dragOffset?: Vector2;
+  private lastDragPoint?: Vector2;
+
   private hoverPosition?: Vector2;
   private targetLoaded = false;
 
@@ -35,6 +38,10 @@ export class PenGizmo extends Gizmo {
   ) {
     super(owner);
     this.editContext = sharedContext ?? createPenEditContext();
+  }
+
+  override requiresDragThreshold (): boolean {
+    return !this.dragOffset;
   }
 
   /** 当前钢笔辅助显示配置。 */
@@ -257,6 +264,12 @@ export class PenGizmo extends Gizmo {
       this.editContext.dragPath = this.editContext.beforeDrag;
       this.beginSession();
       this.editContext.dragging = hit;
+      const index = this.editContext.path.shapes[hit.shape].indexes[hit.index];
+      const position = hit.part === 'point' ? this.toView(this.editContext.path.points[index.point])
+        : this.handlePosition(index, hit.part);
+
+      this.lastDragPoint = position?.clone();
+      this.dragOffset = position?.subtract(event.position);
       this.editContext.independentHandleEdit = hit.part !== 'point' && event.altPressed;
     } else {
       if (!this.editContext.drawing) {
@@ -345,12 +358,19 @@ export class PenGizmo extends Gizmo {
     this.editContext.independentHandleEdit = (hit.part === 'in' || hit.part === 'out')
       && (event.altPressed || this.editContext.mirrorMode === 'none' || this.editContext.mirrorMode === 'independent');
     this._owner.getSnapManager().clearSnappingVisualizations();
-    const point = this.toLocal(hit.part !== 'point' && event.shiftPressed ? event.position : this.snapPoint(event.position, hit));
+    const cursor = this.dragOffset ? event.position.clone().add(this.dragOffset) : event.position;
+
+    if (this.lastDragPoint?.equals(cursor)) { return; }
+    const snapped = hit.part !== 'point' && event.shiftPressed ? cursor : this.snapPoint(cursor, hit);
+
+    if (this.lastDragPoint?.equals(snapped)) { return; }
+    const point = this.toLocal(snapped);
     const index = this.editContext.path.shapes[hit.shape]?.indexes[hit.index];
 
     if (!point || !index) {
       return;
     }
+    this.lastDragPoint?.copyFrom(snapped);
     if (hit.part === 'point') {
       const before = this.editContext.dragPath ?? this.editContext.beforeDrag ?? this.editContext.path;
       const source = before.shapes[hit.shape]?.indexes[hit.index];
@@ -451,6 +471,7 @@ export class PenGizmo extends Gizmo {
       return;
     }
     this.editContext.interactionState = this.editContext.drawing ? 'drawing' : 'editing';
+    this.dragOffset = this.lastDragPoint = undefined;
     this.editContext.dragging = undefined; this.editContext.independentHandleEdit = false; event.accept();
     if (!this.editContext.drawing) {
       this.emit('commit');
@@ -530,6 +551,10 @@ export class PenGizmo extends Gizmo {
 
   override draw (control: Control): void {
     const config = this.config;
+
+    if (this.editContext.drawing && !this.editContext.target && this.editContext.path.points.length > 1) {
+      drawShapePreview(control, this.create(), this.host);
+    }
     const pathColor = toColor(config.lineColor);
     const previewColor = toColor(config.previewLineColor);
     const selectedColor = toColor(config.selectedLineColor);
@@ -652,6 +677,7 @@ export class PenGizmo extends Gizmo {
   }
 
   private resetState (): void {
+    this.dragOffset = this.lastDragPoint = undefined;
     this._owner.getSnapManager().reset(); this.editContext.path = this.emptyPath();
     this.editContext.drawing = false; this.editContext.interactionState = 'idle'; this.editContext.target = undefined; this.editContext.targetKind = undefined; this.editContext.targetRevision = undefined;
     this.editContext.selected = undefined; this.editContext.selectedNodes.clear(); this.editContext.dragging = undefined; this.editContext.dragPath = undefined; this.editContext.dragOrigin = undefined; this.editContext.beforeDrag = undefined; this.editContext.beforeDrawing = undefined;
@@ -1121,13 +1147,18 @@ export class PenGizmo extends Gizmo {
       }
       action.finish = false;
     } else {
-      action.create = { kind: 'pen', path: cloneGeometry(this.editContext.path) };
+      action.create = this.create(cloneGeometry(this.editContext.path));
     }
 
     return action;
   }
+  private create (path = this.editContext.path) {
+    return { kind: 'pen' as const, path, properties: shapeProperties(this.config, path.shapes.some(shape => shape.close)) };
+  }
+
   private emit (phase: 'start' | 'update' | 'commit'): void { this._owner.emit(`action${phase}`, this.action(phase)); }
   private cancel (finish: boolean): void {
+    this.dragOffset = this.lastDragPoint = undefined;
     const active = this.editContext.sessionId !== 0 || (!!this.editContext.target && finish);
 
     if (!active) {

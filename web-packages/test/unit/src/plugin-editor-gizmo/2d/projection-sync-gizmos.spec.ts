@@ -13,7 +13,7 @@ import { GestureCursorType, type GestureCursorResult } from '../../../../../../p
 import { Box2 } from '@galacean/effects-math/es/extension/index';
 import type { Matrix3 } from '../../../../../../plugin-packages/editor-gizmo/src/math';
 import { Vector2, getBoxTransform, getBoxTransformFromBox, getBoxCorners, getTransformedBoxCorners, setBoxFromPoints, transformBoxPoint } from '../../../../../../plugin-packages/editor-gizmo/src/math';
-import { ConfigManager } from '../../../../../../plugin-packages/editor-gizmo/src/2d/configs/config-manager';
+import { ConfigManager } from '../../../../../../plugin-packages/editor-gizmo/src/configs/config-manager';
 
 const { expect } = chai;
 

@@ -38,7 +38,7 @@ describe('plugin-editor-gizmo/loading-manager', () => {
       expect(manager.get('item-a')?.position).to.be.instanceOf(Vector2);
       expect(manager.get('item-a')?.position).not.to.equal(position);
       expect(manager.get('item-a')?.loadingBox).not.to.equal(loadingBox);
-      expect(manager.get('item-a')?.loadingBox).to.deep.equal(new Box2(new Vector2(1, 2), new Vector2(3, 4)));
+      expect(manager.get('item-a')?.loadingBox?.equals(new Box2(new Vector2(1, 2), new Vector2(3, 4)))).to.be.true;
       expect(getSpyCalls(change).at(-1)).to.deep.equal([{
         ids: ['item-a'],
         addedIds: ['item-a'],
@@ -52,11 +52,11 @@ describe('plugin-editor-gizmo/loading-manager', () => {
       manager.update('item-a', { type: LoadingTextTipType.TEXT, text: 'Almost done', position: nextPosition });
       nextPosition.y = 99;
       expect(manager.get('item-a')).to.have.property('text', 'Almost done');
-      expect(manager.get('item-a')?.position).to.deep.equal({ x: 4, y: 6 });
+      expect(manager.get('item-a')?.position?.equals(new Vector2(4, 6))).to.be.true;
       expect(manager.get('item-a')?.position).to.be.instanceOf(Vector2);
 
       manager.update('item-a', { type: LoadingTextTipType.TEXT, text: 'Almost done', position: undefined });
-      expect(manager.get('item-a')?.position).to.deep.equal({ x: 4, y: 6 });
+      expect(manager.get('item-a')?.position?.equals(new Vector2(4, 6))).to.be.true;
 
       manager.delete('item-a');
       expect(manager.ids).to.deep.equal([]);
@@ -89,15 +89,17 @@ describe('plugin-editor-gizmo/loading-manager', () => {
       const loadingBox = new Box2(new Vector2(10, 20), new Vector2(42, 52));
 
       manager.add('item-a', { type: LoadingTextTipType.TEXT, text: 'Loading', loadingBox });
-      manager.update('item-a', { type: LoadingTextTipType.TEXTURE, texture: first });
+      manager.update('item-a', { type: LoadingTextTipType.TEXTURE, texture: first, size: new Vector2(24, 16) });
       expect(manager.get('item-a')).to.have.property('texture', first);
       expect(manager.get('item-a')).not.to.have.property('text');
       manager.update('item-a', { type: LoadingTextTipType.TEXTURE, texture: next });
       expect(manager.get('item-a')).to.have.property('texture', next);
-      expect(manager.get('item-a')?.loadingBox).to.deep.equal(loadingBox);
+      expect(manager.get('item-a')).to.have.deep.property('size', new Vector2(24, 16));
+      expect(manager.get('item-a')?.loadingBox?.equals(loadingBox)).to.be.true;
       manager.update('item-a', { type: LoadingTextTipType.TEXT, text: 'Almost done' });
       expect(manager.get('item-a')).to.have.property('text', 'Almost done');
       expect(manager.get('item-a')).not.to.have.property('texture');
+      expect(manager.get('item-a')).not.to.have.property('size');
       manager.delete('item-a');
       expect(manager.ids).to.deep.equal([]);
       expect(dispose).not.to.have.been.called();

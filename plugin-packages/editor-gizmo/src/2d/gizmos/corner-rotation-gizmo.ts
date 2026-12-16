@@ -76,7 +76,7 @@ export class CornerRotationGizmo extends Gizmo {
 
   /** 当前选中的对象。 */
   get selectedItems (): VFXItem[] {
-    return this._owner.getSelection().getSelectedPlayerItems();
+    return this.resizeSelection.selectedItems;
   }
 
   /**

@@ -1,8 +1,8 @@
 import { CompositionComponent, EventEmitter, FrameComponent, PlayState, ShapeComponent, SpriteComponent, TextComponent, Texture, TextureSourceType, glContext, math, spec } from '@galacean/effects';
 import type { Composition, Player, VFXItem } from '@galacean/effects';
 import { RichTextComponent } from '@galacean/effects-plugin-rich-text';
-import { DefaultVFXItems, VFXItemFactory, cloneGeometry, pauseVideoComponent, playVideoComponent, resizeSelectionConfig, shapeConfig, toColor } from '@galacean/effects-plugin-editor-gizmo';
-import type { PenPathData, ShapeConfig, ShapeGeometry } from '@galacean/effects-plugin-editor-gizmo';
+import { DefaultVFXItems, VFXItemFactory, cloneGeometry, creationShape, pauseVideoComponent, playVideoComponent, resizeSelectionConfig, shapeConfig, shapePaint, shapeProperties } from '@galacean/effects-plugin-editor-gizmo';
+import type { PenPathData, ShapeConfig, ShapeCreation, ShapeCreationProperties, ShapeGeometry } from '@galacean/effects-plugin-editor-gizmo';
 import { VideoComponent } from '@galacean/effects-plugin-multimedia';
 import { createGizmoReference, gizmoExampleNames, type GizmoExampleKind } from './reference-examples';
 
@@ -74,17 +74,6 @@ function vectorShapeData (type: ShapeGeometry['shapeType'], width: number, heigh
   }
 }
 
-function shapeStyle (config: Readonly<ShapeConfig>) {
-  return {
-    fills: [{ type: spec.FillType.Solid, color: toColor(config.initialFillColor) }],
-    strokes: [{ type: spec.FillType.Solid, color: toColor(config.initialStrokeColor) }],
-    strokeWidth: config.initialStrokeWidth,
-    strokeCap: config.initialStrokeCap,
-    strokeJoin: config.initialStrokeJoin,
-    renderer: { renderMode: config.initialRenderMode },
-  };
-}
-
 function vectorShapeBaseSize (shape: VectorShapeAttributes): Point2D | undefined {
   switch (shape.type) {
     case spec.ShapePrimitiveType.Rectangle:
@@ -104,7 +93,7 @@ function vectorShapeBaseSize (shape: VectorShapeAttributes): Point2D | undefined
 export class DemoScene extends EventEmitter<SceneEvents> {
   private readonly items: DemoItem[] = [];
   private richTextCount = 0;
-  private readonly shapeConfigs = new WeakMap<DemoItem, Readonly<ShapeConfig>>();
+  private readonly shapeStyles = new WeakMap<DemoItem, ShapeCreationProperties>();
   private frameCount = 0;
   private textCount = 0;
   private videoCount = 0;
@@ -420,56 +409,32 @@ export class DemoScene extends EventEmitter<SceneEvents> {
     return data;
   }
 
-  createCustomShape (path: PenPathData, name = `钢笔形状 ${++this.customShapeCount}`, config: Readonly<ShapeConfig> = shapeConfig.defaults): DemoItem {
+  createShape (create: ShapeCreation): DemoItem {
+    const pen = create.kind === 'pen';
+    const name = pen ? `钢笔形状 ${++this.customShapeCount}` : `矢量形状 ${++this.vectorCount}`;
     const item = DefaultVFXItems.createShapeItem(this.composition, null, name);
-    const data = { item, name, kind: 'CustomShape' as const };
+    const data: DemoItem = { item, name, kind: pen ? 'CustomShape' : 'Vector' };
+    const origin = pen ? create.path.points[0] ?? { x: 0, y: 0 } : create.geometry.center;
+    const geometry = creationShape(create);
 
-    this.shapeConfigs.set(data, config);
-    item.setPosition(0, 0, 0);
+    if ('points' in geometry) {
+      geometry.points = geometry.points.map(point => ({ x: point.x - origin.x, y: point.y - origin.y }));
+    }
+    this.shapeStyles.set(data, create.properties);
+    item.setPosition(origin.x, origin.y, 0);
     item.transform.setSize(1, 1);
-    item.transform.setScale(1, 1, 1);
-    this.applyCustomShape(data, path);
-    this.register(data);
+    item.getComponent(ShapeComponent).fromData({ ...geometry, ...shapePaint(create.properties) } as unknown as spec.ShapeComponentData);
 
-    return data;
+    return this.register(data);
   }
 
   updateCustomShape (data: DemoItem, path: PenPathData): void {
-    if (data.kind !== 'CustomShape' && data.kind !== 'Vector') {
-      return;
-    }
-    this.applyCustomShape(data, path);
+    if (data.kind !== 'CustomShape' && data.kind !== 'Vector') { return; }
+    data.item.getComponent(ShapeComponent).fromData({
+      type: spec.ShapePrimitiveType.Custom, ...cloneGeometry(path),
+      ...shapePaint(this.shapeStyles.get(data) ?? shapeProperties(shapeConfig.defaults)),
+    } as unknown as spec.CustomShapeData);
     this.emit('change');
-  }
-
-  fitCustomShape (data: DemoItem, path: PenPathData): void {
-    if (data.kind !== 'CustomShape') {
-      return;
-    }
-    const origin = path.points[0] ?? { x: 0, y: 0 };
-    const normalized: PenPathData = {
-      points: path.points.map(point => ({ x: point.x - origin.x, y: point.y - origin.y })),
-      easingIns: path.easingIns.map(point => ({ ...point })),
-      easingOuts: path.easingOuts.map(point => ({ ...point })),
-      shapes: path.shapes.map(shape => ({ close: shape.close, indexes: shape.indexes.map(index => ({ ...index })) })),
-    };
-
-    data.item.setPosition(origin.x, origin.y, 0);
-    data.item.transform.setSize(1, 1);
-    data.item.transform.setScale(1, 1, 1);
-    this.applyCustomShape(data, normalized);
-    this.emit('change');
-  }
-
-  createVectorShape (geometry: ShapeGeometry, name = `矢量形状 ${++this.vectorCount}`, config: Readonly<ShapeConfig> = shapeConfig.defaults): DemoItem {
-    const item = DefaultVFXItems.createShapeItem(this.composition, null, name);
-    const data = { item, name, kind: 'Vector' as const };
-
-    this.shapeConfigs.set(data, config);
-    this.updateVectorShape(data, geometry, false);
-    this.register(data);
-
-    return data;
   }
 
   snapshotVectorShape (data: DemoItem): ShapeComponent['shape'] | undefined {
@@ -486,7 +451,7 @@ export class DemoScene extends EventEmitter<SceneEvents> {
     }
     // 节点编辑只写形状属性；恢复原始属性，保留元素的镜像、旋转和位置。
     data.item.getComponent(ShapeComponent).fromData({
-      ...shapeStyle(this.getShapeConfig(data)),
+      ...shapePaint(this.shapeStyles.get(data) ?? shapeProperties(shapeConfig.defaults)),
       ...cloneGeometry(snapshot),
     } as unknown as spec.ShapeComponentData);
     this.emit('change');
@@ -526,11 +491,10 @@ export class DemoScene extends EventEmitter<SceneEvents> {
     return { shapeType, center: { x: center.x, y: center.y }, width, height };
   }
 
-  updateVectorShape (data: DemoItem, geometry: ShapeGeometry, notify = true): void {
+  updateVectorShape (data: DemoItem, geometry: ShapeGeometry, config: Readonly<ShapeConfig> = shapeConfig.defaults): void {
     if (data.kind !== 'Vector') {
       return;
     }
-    const config = this.getShapeConfig(data);
     const width = Math.max(Math.abs(geometry.width), config.minWidth);
     const height = Math.max(Math.abs(geometry.height), config.minHeight);
     const shapeData = vectorShapeData(geometry.shapeType, width, height, config);
@@ -544,11 +508,9 @@ export class DemoScene extends EventEmitter<SceneEvents> {
     data.item.transform.setScale(base?.[0] ? width / base[0] : 1, base?.[1] ? height / base[1] : 1, 1);
     shape.fromData({
       ...shapeData,
-      ...shapeStyle(config),
+      ...shapePaint(this.shapeStyles.get(data) ?? shapeProperties(config, true, config[`${geometry.shapeType}InitProperty`])),
     } as unknown as spec.ShapeComponentData);
-    if (notify) {
-      this.emit('change');
-    }
+    this.emit('change');
   }
 
   removeItem (data: DemoItem): void {
@@ -594,24 +556,6 @@ export class DemoScene extends EventEmitter<SceneEvents> {
     this.emit('change');
 
     return data;
-  }
-
-  private applyCustomShape (data: DemoItem, path: PenPathData): void {
-    const shape = data.item.getComponent(ShapeComponent);
-    const config = this.getShapeConfig(data);
-
-    shape.fromData({
-      type: spec.ShapePrimitiveType.Custom,
-      points: path.points.map(point => ({ x: point.x, y: point.y })),
-      easingIns: path.easingIns.map(point => ({ x: point.x, y: point.y })),
-      easingOuts: path.easingOuts.map(point => ({ x: point.x, y: point.y })),
-      shapes: path.shapes.map(current => ({ close: current.close, indexes: current.indexes.map(index => ({ ...index })) })),
-      ...shapeStyle(config),
-    } as unknown as spec.CustomShapeData);
-  }
-
-  private getShapeConfig (data: DemoItem): Readonly<ShapeConfig> {
-    return this.shapeConfigs.get(data) ?? shapeConfig.defaults;
   }
 
   private createContainer (position: Point2D, size: Point2D, kind: 'Frame' | 'Effects', name: string, parent?: VFXItem): DemoItem {

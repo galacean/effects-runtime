@@ -8,7 +8,7 @@ import {
   type VFXItem,
 } from '@galacean/effects';
 import { Matrix4, Vector3 } from '../../math';
-import { cloneConfigValue } from '../configs/config-definition';
+import { cloneConfigValue } from '../../configs/config-definition';
 
 export type MotionPathTarget = {
   item: VFXItem,
@@ -73,8 +73,9 @@ export function findMotionPaths (item: VFXItem): MotionPathTarget[] {
       return [];
     }
     const data = path[1];
+    const count = data[1].length;
 
-    return data[1].length > 1 && data[2].length === (data[1].length - 1) * 2 && data[0].length === data[1].length
+    return count > 0 && data[0].length === count && (count === 1 || data[2].length === (count - 1) * 2)
       ? [{ ...target, item, path: data }] : [];
   });
 }

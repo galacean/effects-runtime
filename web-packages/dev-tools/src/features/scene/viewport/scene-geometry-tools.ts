@@ -1,7 +1,7 @@
 import type { Composition } from '@galacean/effects';
 import { FrameComponent, ShapeComponent, TextComponent, VFXItem, math, spec } from '@galacean/effects';
 import {
-  GizmoViewportUtils, ItemCreateType, createInteractionPlane, projectPoint, shapeConfig, toColor, viewPositionToWorld,
+  GizmoViewportUtils, ItemCreateType, createInteractionPlane, projectPoint, creationShape, shapePaint, viewPositionToWorld,
 } from '@galacean/effects-plugin-editor-gizmo';
 import type {
   Editor2D, GeometryGizmoHost, GizmoActionLifecycleEvent, GizmoItemCreateActionEvent, GizmoPlacementChangeEvent, PenPathData, ShapeDrawingActionEvent,
@@ -220,39 +220,18 @@ export class SceneGeometryTools implements GeometryGizmoHost {
 
   private createGeometry (event: ShapeDrawingActionEvent): void {
     const create = event.create!;
-    const config = this.handler.getConfigManager().get(shapeConfig);
-    const rgba = (value: number) => {
-      const { r, g, b, a } = toColor(value);
-
-      return { r, g, b, a };
-    };
-
     const labels = { rect: 'Rectangle', ellipse: 'Ellipse', polygon: 'Polygon', star: 'Star' };
 
     new SceneItemOperations(sceneWorkspace.current!).create({ type: spec.ItemType.shape, label: create.kind === 'pen' ? 'Path' : labels[create.geometry.shapeType] }, undefined, item => {
       const component = item.getComponent(ShapeComponent);
       const base = readShapeComponentData(component);
-      let geometry: Record<string, unknown>;
 
-      if (create.kind === 'pen') {
-        geometry = { type: spec.ShapePrimitiveType.Custom, ...create.path };
-      } else {
-        const { center, width, height, shapeType } = create.geometry;
-        const types = { rect: spec.ShapePrimitiveType.Rectangle, ellipse: spec.ShapePrimitiveType.Ellipse,
-          polygon: spec.ShapePrimitiveType.Polygon, star: spec.ShapePrimitiveType.Star };
+      if (create.kind === 'shape') {
+        const { center } = create.geometry;
 
         item.transform.setPosition(center.x, center.y, 0);
-        geometry = { type: types[shapeType], width, height, xRadius: width / 2, yRadius: height / 2, roundness: config.rectangleRoundness,
-          pointCount: shapeType === 'star' ? config.starPointCount : config.polygonPointCount,
-          radius: width / 2, outerRadius: width / 2, innerRadius: width / 2 * config.starInnerRadius / config.starOuterRadius,
-          outerRoundness: config.starOuterRoundness, innerRoundness: config.starInnerRoundness };
       }
-      applyShapeComponentData(component, { ...base, ...geometry,
-        fills: create.kind === 'pen' && create.path.shapes.every(shape => !shape.close) ? [] : [{ type: spec.FillType.Solid, color: rgba(config.initialFillColor) }],
-        strokes: [{ type: spec.FillType.Solid, color: rgba(config.initialStrokeColor) }],
-        strokeWidth: create.kind === 'pen' ? Math.max(config.initialStrokeWidth, .02) : config.initialStrokeWidth,
-        strokeCap: config.initialStrokeCap, strokeJoin: config.initialStrokeJoin,
-      });
+      applyShapeComponentData(component, { ...base, ...creationShape(create), ...shapePaint(create.properties) });
       component.onUpdate(0);
     });
     this.created(create.kind, !!event.continueCreate, event.finish !== false);

@@ -2,18 +2,18 @@ export {
   cloneConfigValue,
   defineConfig,
   freezeConfigValue,
-} from './config-definition';
+} from '../../configs/config-definition';
 export type {
   AnyConfigDefinition,
   ConfigChange,
   ConfigDefinition,
   ConfigValue,
-} from './config-definition';
-export { ConfigManager } from './config-manager';
+} from '../../configs/config-definition';
+export { ConfigManager } from '../../configs/config-manager';
 export type {
   AnyConfigChange,
   ConfigManagerEvents,
-} from './config-manager';
+} from '../../configs/config-manager';
 export {
   effectsEditModeConfig,
   iconConfig,
@@ -29,6 +29,7 @@ export {
   gradientConfig,
   crystalLatticeConfig,
   ffdWireframeConfig,
+  selectionBehaviorConfig,
   selectionPreviewConfig,
   selectionSnapConfig,
   penConfig,
@@ -53,10 +54,12 @@ export type {
   GradientConfig,
   CrystalLatticeConfig,
   FFDWireframeConfig,
+  SelectionBehaviorConfig,
   SelectionPreviewConfig,
   SnapConfig,
   PenConfig,
   ShapeConfig,
+  ShapeCreationProperties,
   SpriteTextEditConfig,
   ViewportNavigationConfig,
   ViewportOverlayConfig,

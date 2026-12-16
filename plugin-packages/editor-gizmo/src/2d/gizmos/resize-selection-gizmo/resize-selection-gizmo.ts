@@ -20,7 +20,7 @@ import {
 } from './anchored-resize';
 import type { ResizeSelectionBehavior, ResizeSelectionConfig } from '../../configs/types';
 import { resizeSelectionConfig } from '../../configs/builtin-configs';
-import type { ConfigChange } from '../../configs/config-definition';
+import type { ConfigChange } from '../../../configs/config-definition';
 import {
   createInteractionPlane,
   viewPositionToWorld,
@@ -29,13 +29,12 @@ import { resizeFrameItem } from '../../frame/frame-resize';
 import {
   decomposeItemTransform,
   getItemViewAnchor,
-  getItemViewTransform,
+  getItemSelectionTransform,
   getItemWorldSize,
   isEffectsPlayerItem,
   isFramePlayerItem,
   isGeneratorPlayerItem,
   isGroupPlayerItem,
-  isRichTextPlayerItem,
   isVideoGeneratorPlayerItem,
 } from '../../items';
 import {
@@ -384,9 +383,9 @@ export class ResizeSelectionGizmo extends Gizmo {
     };
   }
 
-  /** 选中的元素列表（直读 selection）。 */
+  /** 只变换选区内的二维编辑目标，保留原始选区。 */
   get selectedItems (): VFXItem[] {
-    return this._owner.getSelection().getSelectedPlayerItems();
+    return this._owner.getSelection().getTransformTargets().map(target => target.item);
   }
 
   /** 当前选区缩放配置。 */
@@ -702,15 +701,14 @@ export class ResizeSelectionGizmo extends Gizmo {
    * 根据选中元素刷新变换线框：计算包围盒、子元素盒与缩放角点；
    * 单选时根据元素类型决定图标类型；成组不生成缩放角点。
    */
-  refreshWireframeBySelectedItems () {
+  refreshWireframeBySelectedItems (): VFXItem[] {
     // 步骤 1：解析选区类型并重置线框数据。
-    const { selectedItems, scaleEnabled } = this;
-    const isSingleText = this.isSingleTextSelection();
-    const transformEnabled = this.interactionEnabled && !this.hasLoadingSelection(selectedItems);
+    const containerSize = GizmoViewportUtils.getContainerSize(this._owner.getEngine().canvas.parentElement!);
+    const targets = this._owner.getSelection().getTransformTargets();
+    const selectedItems = targets.map(target => target.item);
+    const isSingleText = this.isSingleTextSelection(selectedItems);
+    const transformEnabled = this.interactionEnabled && selectedItems.length > 0 && !this.hasLoadingSelection(selectedItems);
 
-    if (isSingleText && isRichTextPlayerItem(selectedItems[0])) {
-      selectedItems[0].getComponent(RichTextComponent).ensureLayout();
-    }
     this.iconType = selectedItems.length === 1
       ? this.getIconType(selectedItems[0])
       : ResizeSelectionIconType.NULL;
@@ -725,7 +723,7 @@ export class ResizeSelectionGizmo extends Gizmo {
     this.wireframe.widthScaleEdges = [];
     this.wireframe.childrenTransforms = [];
 
-    this.wireframe.cornerEnable = scaleEnabled && transformEnabled;
+    this.wireframe.cornerEnable = this.scaleEnabled && transformEnabled;
     this.wireframe.interactive = transformEnabled;
     if (!transformEnabled) {
       this.activeType = TransformType.NULL;
@@ -733,36 +731,23 @@ export class ResizeSelectionGizmo extends Gizmo {
     }
 
     // 步骤 2：计算单选或多选包围盒、锚点和子元素轮廓。
-    const containerSize = GizmoViewportUtils.getContainerSize(this._owner.getEngine().canvas.parentElement!);
-
-    if (selectedItems.length > 1) {
-      selectedItems.forEach(item => {
-        if (item.isVisible) {
-          const itemTransform = getItemViewTransform(item, containerSize);
-
-          if (itemTransform) {
-            box.union(getTransformedBox(itemTransform));
-            this.wireframe.childrenTransforms.push(itemTransform);
-          }
-        }
-      });
-
+    if (targets.length > 1) {
+      for (const target of targets) {
+        box.union(getTransformedBox(target.transform));
+        this.wireframe.childrenTransforms.push(target.transform);
+      }
       transform = getBoxTransformFromBox(box);
       this.wireframe.anchor = box.getCenter();
-      this.wireframe.interactive = transformEnabled;
-    } else if (selectedItems.length === 1) {
-      const item = selectedItems[0];
+    } else if (targets.length === 1) {
+      const { item } = targets[0];
 
-      if (item.isVisible) {
-        transform = getItemViewTransform(item, containerSize);
-        if (transform) {
-          box.copyFrom(getTransformedBox(transform));
-        }
-
-        this.wireframe.anchor = isSingleText
-          ? box.getCenter()
-          : getItemViewAnchor(item, containerSize) ?? box.getCenter();
+      transform = targets[0].transform;
+      if (isSingleText && item.type === spec.ItemType.richtext) {
+        item.getComponent(RichTextComponent).ensureLayout();
+        transform = getItemSelectionTransform(item, containerSize);
       }
+      if (transform) { box.copyFrom(getTransformedBox(transform)); }
+      this.wireframe.anchor = isSingleText ? box.getCenter() : getItemViewAnchor(item, containerSize) ?? box.getCenter();
     }
 
     const isBoxEmpty = box.isEmpty();
@@ -818,6 +803,8 @@ export class ResizeSelectionGizmo extends Gizmo {
         this.wireframe.scaleCorners.push(new Circle(point, scaleCircleSize));
       });
     }
+
+    return selectedItems;
   }
 
   /**
@@ -1227,10 +1214,10 @@ export class ResizeSelectionGizmo extends Gizmo {
     return { xAxis, yAxis };
   }
 
-  /** 是否为单个文字元素选区。 */
-  private isSingleTextSelection (): boolean {
-    return this.selectedItems.length === 1
-      && (this.selectedItems[0].type === spec.ItemType.text || isRichTextPlayerItem(this.selectedItems[0]));
+  /** 富文本排版在 fromData 时初始化，在此之前沿用普通变换手柄。 */
+  private isSingleTextSelection (items = this.selectedItems): boolean {
+    return items.length === 1 && (items[0].type === spec.ItemType.text
+      || items[0].type === spec.ItemType.richtext && !!items[0].getComponent(RichTextComponent)?.textLayout);
   }
 
   /**
@@ -1361,7 +1348,7 @@ export class ResizeSelectionGizmo extends Gizmo {
     const richComponent = item.type === spec.ItemType.richtext ? item.getComponent(RichTextComponent) : undefined;
     let richText: AnchoredResizeSession['richText'];
 
-    if (richComponent && !richComponent.textLayout.useLegacyRichText) {
+    if (richComponent?.textLayout && !richComponent.textLayout.useLegacyRichText) {
       const snapshot = createRichTextResizeSnapshot(richComponent, textResizeMode);
       const fixedLocal = fixedPoint.clone().applyMatrix(itemMatrix.clone().invert());
       const { size } = item.transform;
