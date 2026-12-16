@@ -1,8 +1,9 @@
 import type { SerializedTexture2DArray, VFXItem } from '@galacean/effects';
 import { generateGUID, glContext, spec } from '@galacean/effects';
 import type { LightmapUserData } from '@galacean/effects-plugin-model';
-import { getGeometryDataFromPropsList } from '@galacean/effects-plugin-model';
+import { getGeometryDataFromPropsList, LightmapGI, LightmapGIData, MeshComponent } from '@galacean/effects-plugin-model';
 import type { BakedMesh, LightingBake } from '@galacean/effects-plugin-lightmap-baker';
+import type { SceneDocument } from '../document/scene-document';
 import type { SceneSerializer } from './scene-serializer';
 
 // TODO: spec 补齐 LightmapGI 组件协议后改用 spec.LightmapGIComponentData。
@@ -17,6 +18,99 @@ interface LightmapData extends spec.EffectsObjectData {
   usesSphericalHarmonics: boolean,
   bicubicFilter: boolean,
   userData: LightmapUserData[],
+}
+
+// Walk outwards from the lightmap owner so paths also cover receivers in sibling branches.
+function visitReceivers (owner: VFXItem, accept: (item: VFXItem, path: string) => void): void {
+  function visit (item: VFXItem, path: string, from?: VFXItem): void {
+    if (item.getComponent(MeshComponent)) {
+      accept(item, path || '.');
+    }
+    const prefix = path ? path + '/' : '';
+
+    if (item.parent && item.parent !== from) {
+      visit(item.parent, prefix + '..', item);
+    }
+    for (const child of item.children) {
+      if (child !== from) {
+        visit(child, prefix + child.name, item);
+      }
+    }
+  }
+
+  visit(owner, '');
+}
+
+// History restores the scene JSON before replaying mutations. Only keep the resource reference.
+function syncLightmapUsers (document: SceneDocument, data: LightmapGIData): void {
+  const id = document.serializer.id(data);
+  const sync = () => {
+    const saved = document.scene.miscs.find(entry => entry.id === id) as LightmapData;
+
+    data.userData = saved.userData;
+  };
+
+  sync();
+  document.recordMutation(data, { undo: sync, redo: sync });
+}
+
+/** Resolve stored paths before editing, then follow the same items through the hierarchy change. */
+export function captureLightmapUsers (document: SceneDocument): () => void {
+  const updates: (() => void)[] = [];
+  const { scene, serializer } = document;
+
+  for (const entry of scene.components) {
+    if (String(entry.dataType) !== 'LightmapGI') {
+      continue;
+    }
+    // A live preview may temporarily replace the component's lightData.
+    const component = serializer.object(entry.id);
+    const id = (entry as LightmapComponent).lightData?.id;
+    const saved = scene.miscs.find(data => data.id === id) as LightmapData | undefined;
+    const data = saved && serializer.object(saved.id);
+
+    if (!(component instanceof LightmapGI) || !saved || !(data instanceof LightmapGIData)) {
+      continue;
+    }
+    const owner = component.item;
+    const targets = new Map<string, VFXItem>();
+
+    visitReceivers(owner, (item, path) => {
+      if (!targets.has(path)) {
+        targets.set(path, item);
+      }
+    });
+    updates.push(() => {
+      const paths = new Map<VFXItem, string>();
+      const users: LightmapUserData[] = [];
+      let changed = false;
+
+      visitReceivers(owner, (item, path) => paths.set(item, path));
+      for (const user of saved.userData) {
+        const target = targets.get(user.path);
+        const path = target ? paths.get(target) : user.path;
+
+        if (path !== user.path) {
+          changed = true;
+        }
+        // Exclude deleted receivers, but leave previously unresolved paths intact.
+        if (path !== undefined) {
+          user.path = path;
+          users.push(user);
+        }
+      }
+      if (changed) {
+        saved.userData = users;
+        syncLightmapUsers(document, data);
+      }
+    });
+  }
+
+  return () => {
+    for (const update of updates) {
+      update();
+    }
+  };
 }
 
 function writeMeshes (json: spec.JSONScene, serializer: SceneSerializer, bake: LightingBake): LightmapUserData[] {

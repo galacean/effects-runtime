@@ -23,6 +23,7 @@ import { applyMaterialSlot } from '../assets/runtime/apply-material-data';
 import { getEditorRotation } from '../scene/operations/editor-transform';
 import { sceneWorkspace } from '../scene/scene-workspace';
 import type { SceneDocument } from '../scene/document/scene-document';
+import { captureLightmapUsers } from '../scene/serialization/scene-lighting';
 import { inspectedObjectIcon } from './inspected-object-icons';
 import { DebugInspector } from './debug-inspector';
 import { buildControlLayout } from './layout-details';
@@ -147,7 +148,21 @@ export class InspectorPanel extends EditorWindow {
     const object = this.activeObject as { name?: string } | undefined, name = this.name?.text.trim();
 
     if (!object || !name || typeof object.name !== 'string' || name === object.name) { return; }
-    sceneWorkspace.observe('Rename object', () => object.name = name, [object]); sceneWorkspace.current?.commit();
+    const document = sceneWorkspace.current;
+    const updateLightmapUsers = object instanceof VFXItem && document ? captureLightmapUsers(document) : undefined;
+
+    const changed = sceneWorkspace.observe('Rename object', () => {
+      object.name = name;
+      if (object instanceof VFXItem) {
+        object.transform.name = name;
+      }
+    }, [object]);
+
+    if (changed && updateLightmapUsers) {
+      updateLightmapUsers();
+      document?.refreshRenderSettings(true);
+    }
+    document?.commit();
   }
   override flushEdits (): void {
     this.commitName(); for (const owner of this.editing) { sceneWorkspace.current?.setScopeActive(owner, false); } this.editing.clear();
