@@ -3,7 +3,7 @@ plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/resize-selecti
 packages/effects-core/src/plugins/shape/shape-component.ts
   s_b7f7b9926aec69::t_5e0002cf7f4953 173-174,608-609,770
 packages/effects-core/src/render/graphics.ts
-  s_b7f7b9926aec69::t_3e33810b477058 827
+  s_b7f7b9926aec69::t_3e33810b477058 827,887
 ---
 {
   "schema_version": "authorship/3.0.0",
