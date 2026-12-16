@@ -4,7 +4,7 @@ import type {
   BinaryAsset, Engine, HitTestTriangleParams, Maskable, Renderer, Texture,
 } from '@galacean/effects';
 import {
-  effectsClass, HitTestType, math, PLAYER_OPTIONS_ENV_EDITOR, RendererComponent,
+  decimalEqual, effectsClass, HitTestType, math, PLAYER_OPTIONS_ENV_EDITOR, RendererComponent,
   spec, UpdateModes,
 } from '@galacean/effects';
 import { SlotGroup } from './slot-group';
@@ -242,18 +242,12 @@ export class SpineComponent extends RendererComponent implements Maskable {
 
   private advanceAnimationList (remaining: number): void {
     let current = this.state.getCurrent(0);
-    let immediateTransitions = 0;
 
     while (current?.next) {
       const speed = this.state.timeScale * current.timeScale;
       const delay = Math.max(0, current.next.delay - current.trackTime);
 
       if (speed <= 0 || delay > remaining * speed) {
-        break;
-      }
-      // 混合时长覆盖整个动作时，切换不消耗时间，避免整组循环一直停在同一时刻。
-      immediateTransitions = delay === 0 ? immediateTransitions + 1 : 0;
-      if (immediateTransitions > this.activeAnimation.length) {
         break;
       }
       const step = delay / speed;
@@ -496,16 +490,25 @@ export class SpineComponent extends RendererComponent implements Maskable {
 
   private queueAnimationList (append = false): void {
     const { state, activeAnimation, animationListMode } = this;
-    let entry = append
+    const first = append
       ? state.addAnimation(0, activeAnimation[0], false)
       : state.setAnimation(0, activeAnimation[0], false);
+    let entry = first;
+    let cycleDelay = first.delay;
+    let maxDuration = first.animationEnd;
 
     for (let i = 1; i < activeAnimation.length; i++) {
       const loop = animationListMode === AnimationListMode.LoopEnd && i === activeAnimation.length - 1;
 
       entry = state.addAnimation(0, activeAnimation[i], loop, loop ? entry.animationEnd : 0);
+      cycleDelay += entry.delay;
+      maxDuration = Math.max(maxDuration, entry.animationEnd);
     }
-    if (animationListMode === AnimationListMode.Loop) {
+    if (animationListMode === AnimationListMode.Loop && maxDuration > 0) {
+      // 混合使整组动作同时开始时，等最长的动作播完再接下一轮。
+      if (append && decimalEqual(cycleDelay, 0)) {
+        first.delay = maxDuration;
+      }
       // 末动作开始时接上下一轮，清空轨道时不会重新入队。
       entry.listener = { start: () => this.queueAnimationList(true) };
     }
