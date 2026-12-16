@@ -32,10 +32,6 @@ export class ChangeSelectionGizmo extends Gizmo {
   private session: SelectionPressSession | undefined;
   private hoverItemId: string | undefined;
 
-  override requiresDragThreshold (): boolean {
-    return !this.session?.pressTarget || this.session.shiftKey;
-  }
-
   /**
    * 更新悬停目标。
    * @param event 鼠标移动事件。

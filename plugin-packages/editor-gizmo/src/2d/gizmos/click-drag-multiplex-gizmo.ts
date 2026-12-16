@@ -49,7 +49,7 @@ function canceledReleaseFromMotion (
  * @param event 鼠标拖拽事件。
  * @returns 是否按下 Command 或 Ctrl。
  */
-function isStandardShortcutPressed (event: InputEventMouseMotion | InputEventMouseButton): boolean {
+function isStandardShortcutPressed (event: InputEventMouseMotion): boolean {
   const isApplePlatform = typeof navigator !== 'undefined'
     && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
 
@@ -93,17 +93,6 @@ export class ClickDragMultiplexGizmo extends Gizmo {
     this.clickCandidateList = [...options.clickCandidates];
     this.dragCandidateList = [...options.dragCandidates];
     this.auxiliaryBehaviorGizmo = options.auxiliaryBehavior;
-  }
-
-  override requiresDragThreshold (): boolean {
-    if (this.dragWinner) {
-      return false;
-    }
-    const down = this.downSnapshot;
-
-    return !down || down.doubleClick || isStandardShortcutPressed(down)
-      || !this.dragCandidateList.some(candidate => candidate.type === 'move-selection')
-      || !this.clickWinner || this.clickWinner.requiresDragThreshold();
   }
 
   /** @returns 点击候选的只读列表。 */
@@ -152,9 +141,6 @@ export class ClickDragMultiplexGizmo extends Gizmo {
    * @param event 鼠标拖拽事件。
    */
   override onMouseDrag (event: InputEventMouseMotion): void {
-    if (!this.dragWinner && this.downSnapshot?.position.equals(event.position) && !this.requiresDragThreshold()) {
-      return;
-    }
     // 步骤 1：允许已建立会话的点击候选优先处理拖拽。
     for (const candidate of this.clickCandidateList) {
       if (this.invoke(candidate, event, 'drag')) {

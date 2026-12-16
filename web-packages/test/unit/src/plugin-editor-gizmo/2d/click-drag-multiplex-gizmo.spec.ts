@@ -66,7 +66,6 @@ function candidate (
   return {
     type,
     calls,
-    requiresDragThreshold: () => true,
     onUpdate: chai.spy(() => {
       calls.push('onUpdate');
     }),
