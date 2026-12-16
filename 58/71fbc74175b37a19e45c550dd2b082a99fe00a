@@ -1,15 +1,7 @@
-packages/effects-core/src/vfx-item.ts
-  s_c03cebf2980940::t_4647f7e051293b 524
-plugin-packages/model/src/plugin/model-plugin.ts
-  s_c03cebf2980940::t_c49f5c14f2fa94 229-231
-plugin-packages/model/src/runtime/scene.ts
-  s_c03cebf2980940::t_2d36cfb9c959d9 2,6,8,364-365,367-370,378,380
-plugin-packages/model/test/src/plugin-unit.spec.ts
-  s_c03cebf2980940::t_865095672df6f6 216,289-290,298,341-344,381-384
-web-packages/dev-tools/src/features/scene/document/scene-document.ts
-  s_c03cebf2980940::t_a52e7aa6c12c87 424
-web-packages/dev-tools/src/features/scene/serialization/scene-serializer.ts
-  s_c03cebf2980940::t_4790d1df725bdd 423-424,427,429,570-574
+packages/effects-core/src/camera.ts
+  s_c03cebf2980940::t_939c58d12bc490 2,4,108-109,179,188,210,224,305-306,338,398
+web-packages/test/case/src/profiles/3d/gltf-loaders/old-loader.ts
+  s_a0249d28ed43f3::t_a7bc32ff2aa5eb 99,106,125
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -22,6 +14,14 @@ web-packages/dev-tools/src/features/scene/serialization/scene-serializer.ts
     }
   },
   "sessions": {
+    "s_a0249d28ed43f3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27e31-c03f-7a91-b201-717665850149",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
     "s_c03cebf2980940": {
       "agent_id": {
         "tool": "codex",
