@@ -1,13 +1,11 @@
 packages/effects-core/src/material/material.ts
-  s_a9ab6d6b76876f::t_deb2c756246355 150,152,320,322,345,347,463,465,595,597,702,704,840,842
+  s_a9ab6d6b76876f::t_e3f22e1ec858ab 150,152,320,322,345,347,463,465,595,597,702,704,840,842
 packages/effects-core/src/plugin-system.ts
-  s_12200c52b738f0::t_c336a3c5ff6593 13-14
-packages/effects-core/src/texture/texture.ts
-  s_82bbea610da12c::t_dfa61fce698e91 97
+  s_12200c52b738f0::t_7b0b21ce3008a9 13-14
 plugin-packages/model/src/runtime/skybox.ts
-  s_1522690e9f2fde::t_6c64d0442d613a 102
+  s_1522690e9f2fde::t_ca7c6191e450c1 102
 plugin-packages/model/src/utility/plugin-helper.ts
-  s_36c85054d2f9dd::t_acc3c783580b83 368,600-602,744-745
+  s_36c85054d2f9dd::t_8129a48563d77d 368,600-602,744-745
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -36,14 +34,6 @@ plugin-packages/model/src/utility/plugin-helper.ts
         "tool": "codex",
         "id": "01a27415-2e04-7b61-947e-409a14072c16",
         "model": "gpt-6.3-astra"
-      },
-      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
-    },
-    "s_82bbea610da12c": {
-      "agent_id": {
-        "tool": "codex",
-        "id": "01a2632a-4ff2-72e3-a7ea-5121f5e7e6ac",
-        "model": "gpt-6.2-astra"
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     },
