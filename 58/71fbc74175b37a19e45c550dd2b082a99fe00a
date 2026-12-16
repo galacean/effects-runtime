@@ -1,90 +1,34 @@
-packages/effects-core/src/camera.ts
-  h_f2571758b99ad7 2,4,108-109,179,188,210,224,305-306,338,398
-packages/effects-core/src/fallback/index.ts
-  h_f2571758b99ad7 12,41-52,98-100
-packages/effects-core/src/fallback/legacy-transform.ts
-  h_f2571758b99ad7 1-23
-packages/effects-core/src/fallback/migration.ts
-  h_f2571758b99ad7 14,953-960
-packages/effects-core/src/fallback/rotation-axes.ts
-  h_f2571758b99ad7 1-155
-packages/effects-core/src/fallback/rotation.ts
-  h_f2571758b99ad7 1-182
-packages/effects-core/src/fallback/transform.ts
-  h_f2571758b99ad7 5,326-327
-packages/effects-core/src/plugins/camera/camera-controller-node.ts
-  h_f2571758b99ad7 44,66
-packages/effects-core/src/transform.ts
-  h_f2571758b99ad7 35,41,52,240,256,399,462,581,618-620,627,629-640,642,644-646
 packages/effects-core/src/vfx-item.ts
-  h_f2571758b99ad7 524
-plugin-packages/editor-gizmo/src/2d/data-editing.ts
-  h_f2571758b99ad7 5,88,165,399
-plugin-packages/editor-gizmo/src/2d/gizmos/corner-rotation-gizmo.ts
-  h_f2571758b99ad7 15,17,281-284,421
-plugin-packages/editor-gizmo/src/2d/gizmos/transform-handles-gizmo.ts
-  h_f2571758b99ad7 16,229,304,424
-plugin-packages/editor-gizmo/src/3d/gizmo/transform-gizmo.ts
-  h_f2571758b99ad7 5,603-604,728,730,766,768,899-900
-plugin-packages/editor-gizmo/src/3d/math/rotation.ts
-  h_f2571758b99ad7 4,7-8,23,29
+  s_c03cebf2980940::t_4647f7e051293b 524
 plugin-packages/model/src/plugin/model-plugin.ts
-  h_f2571758b99ad7 229-231
-plugin-packages/model/src/runtime/camera.ts
-  h_f2571758b99ad7 83,88
+  s_c03cebf2980940::t_c49f5c14f2fa94 229-231
 plugin-packages/model/src/runtime/scene.ts
-  h_f2571758b99ad7 2,6,8,364-365,367-370,378,380
+  s_c03cebf2980940::t_2d36cfb9c959d9 2,6,8,364-365,367-370,378,380
 plugin-packages/model/test/src/plugin-unit.spec.ts
-  h_f2571758b99ad7 216,289-290,298,341-344,381-384
-plugin-packages/orientation-transformer/src/composition-transformer-acceler.ts
-  h_f2571758b99ad7 1,4-23,25-30,73-79,91,110,119-120,123-135
-plugin-packages/orientation-transformer/src/orientation-component.ts
-  h_f2571758b99ad7 2,9,17-18
-web-packages/dev-tools/src/features/inspector/customizations/shape-details-customization.ts
-  h_f2571758b99ad7 188-192
+  s_c03cebf2980940::t_865095672df6f6 216,289-290,298,341-344,381-384
 web-packages/dev-tools/src/features/scene/document/scene-document.ts
-  h_f2571758b99ad7 424
-web-packages/dev-tools/src/features/scene/factories/scene-template.ts
-  h_f2571758b99ad7 12
-web-packages/dev-tools/src/features/scene/operations/editor-transform.ts
-  h_f2571758b99ad7 1,4
+  s_c03cebf2980940::t_a52e7aa6c12c87 424
 web-packages/dev-tools/src/features/scene/serialization/scene-serializer.ts
-  h_f2571758b99ad7 423-424,427,429,570-574
-web-packages/dev-tools/src/features/sequencer/sequencer-document.ts
-  h_f2571758b99ad7 1471
-web-packages/test/case/src/common/player/test-controller.ts
-  h_f2571758b99ad7 7
-web-packages/test/case/src/common/player/test-player.ts
-  h_f2571758b99ad7 63-65
-web-packages/test/case/src/profiles/3d/gltf-loaders/old-loader.ts
-  h_f2571758b99ad7 99,106,125
-web-packages/test/unit/src/effects-core/composition/camera.spec.ts
-  h_f2571758b99ad7 61,106,182-192
-web-packages/test/unit/src/effects-core/fallback/mask.spec.ts
-  h_f2571758b99ad7 148
-web-packages/test/unit/src/effects-core/fallback/particle/base.spec.ts
-  h_f2571758b99ad7 418
-web-packages/test/unit/src/effects-core/plugins/cal/transform-clip-mix.spec.ts
-  h_f2571758b99ad7 2,39,44,55,130,137,272,298-316,405,411,417
-web-packages/test/unit/src/effects-core/plugins/particle/transform.spec.ts
-  h_f2571758b99ad7 34,225
-web-packages/test/unit/src/effects-core/plugins/sprite/sprite-transform.spec.ts
-  h_f2571758b99ad7 32,226-227,242-243
-web-packages/test/unit/src/effects-core/transform.spec.ts
-  h_f2571758b99ad7 45,48-56
-web-packages/test/unit/src/plugin-editor-gizmo/2d/content-gizmos.spec.ts
-  h_f2571758b99ad7 3126-3127,3130-3131,3266,3268,3293-3294,3356,3800
-web-packages/test/unit/src/plugin-editor-gizmo/2d/corner-rotation-gizmo.spec.ts
-  h_f2571758b99ad7 59,70,73,293,301,323,337,345,354
+  s_c03cebf2980940::t_4790d1df725bdd 423-424,427,429,570-574
 ---
 {
   "schema_version": "authorship/3.0.0",
-  "git_ai_version": "1.7.8",
+  "git_ai_version": "1.7.9",
   "base_commit_sha": "5871fbc74175b37a19e45c550dd2b082a99fe00a",
   "prompts": {},
   "humans": {
     "h_f2571758b99ad7": {
       "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "sessions": {
+    "s_c03cebf2980940": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a277b7-ca13-7aa0-826b-31476d7c8805",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     }
   }
 }
