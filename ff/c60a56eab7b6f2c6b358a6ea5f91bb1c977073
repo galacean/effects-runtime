@@ -1,38 +1,18 @@
-plugin-packages/lightmap-baker/README.md
-  s_f258fe2bf4b20a::t_100ec17f81c284 22-42
-plugin-packages/lightmap-baker/src/atlas.ts
-  s_f258fe2bf4b20a::t_f1ef59c6129f0c 2,6,23-24,36-38,40-44,96,103,106,115-116,123-124,128,132,145,156,169,172-224,227-230,232-233,236-251,254-295,299-300,304-316,319,321,329,331-332,336,338-340
-plugin-packages/lightmap-baker/src/bake.wgsl
-  s_f258fe2bf4b20a::t_0d98a8b8f886b6 11,51,250-254
-plugin-packages/lightmap-baker/src/compute.ts
-  s_f258fe2bf4b20a::t_161499fb016479 1,4-5,13-26,37,41,44-49,65-66,69,95,104-105,107-110,112-115,117,119-123,126,128-129,131-132,142-144,146-151,158,160,163-166,171-174,176-179,181-183,186-187,197,202,204-206,214,222-223,244-250,252-253,256,265-268,274-276,279,282,285-286,293-299,301-306,308-311,317-322,341,344-378,385,387,389-390
-plugin-packages/lightmap-baker/src/denoise.ts
-  s_f258fe2bf4b20a::t_0d04795e61064b 2,51,54-55,58-62,67,82-83,86,97-100,103,107
-plugin-packages/lightmap-baker/src/filter.ts
-  s_f258fe2bf4b20a::t_dfcf77869df6de 3,151-159,163-180,184,206,208-213,218-221,226,237
-plugin-packages/lightmap-baker/src/gpu.ts
-  s_f258fe2bf4b20a::t_811db887d8f7fa 2-22,32-37,40-41,43-46,48-49,52-139
-plugin-packages/lightmap-baker/src/index.ts
-  s_f258fe2bf4b20a::t_d7b5fbbcab32ff 1-2,4-6,44-45,48-49,52-61,63,65,68-98,100-101,103-147
-plugin-packages/lightmap-baker/src/lighting.ts
-  s_f258fe2bf4b20a::t_ea0666e804135f 12-13,45,63,75-78,81,86,97-106
-plugin-packages/lightmap-baker/src/visibility.ts
-  s_f258fe2bf4b20a::t_cc537ebace7e14 1-39
-web-packages/dev-tools/src/features/scene/ui/lighting-build.ts
-  s_f258fe2bf4b20a::t_312ed8724d37fe 2,4,26-40,51,54,67-71,101,111-114,121-196,199-200,217,262,293-295,304,310
-web-packages/dev-tools/src/features/scene/ui/lightmap-settings-dialog.ts
-  s_f258fe2bf4b20a::t_6f638374f3fc6c 56-57
+web-packages/dev-tools/src/app/editor-application.ts
+  s_c03cebf2980940::t_2b9d2c8fa0a70e 50-53
+web-packages/dev-tools/src/features/scene/document/scene-document.ts
+  s_c03cebf2980940::t_ac6759c62f5d7c 65,128-131,224,234-244,246,248-249
 ---
 {
   "schema_version": "authorship/3.0.0",
-  "git_ai_version": "1.7.8",
+  "git_ai_version": "1.7.9",
   "base_commit_sha": "ffc60a56eab7b6f2c6b358a6ea5f91bb1c977073",
   "prompts": {},
   "sessions": {
-    "s_f258fe2bf4b20a": {
+    "s_c03cebf2980940": {
       "agent_id": {
         "tool": "codex",
-        "id": "01a273e4-286e-75a1-8038-d4e51dfe0a5c",
+        "id": "01a277b7-ca13-7aa0-826b-31476d7c8805",
         "model": "gpt-6.3-astra"
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
