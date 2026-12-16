@@ -1,13 +1,11 @@
 packages/effects-core/src/effects-object-server.ts
-  s_12200c52b738f0::t_d9153b14218d3e 14,18,28,130,135,143-166,170
+  s_12200c52b738f0::t_ebe0f73a3b5ad9 14,18,28,130,135,143-166,170
 packages/effects-core/src/material/material.ts
-  s_a9ab6d6b76876f::t_efe181582b6ec7 770
+  s_a9ab6d6b76876f::t_9c1a6819b8199d 770
 packages/effects-core/src/scene-server.ts
-  s_41a2855eb678e1::t_2d84c24e707e11 59
-packages/effects-core/src/texture/texture.ts
-  s_82bbea610da12c::t_e0be6a6d4cc4b4 45,100,278-283
+  s_41a2855eb678e1::t_6fb653b873d22f 59
 web-packages/dev-tools/src/platform/effects-runtime/deserialize-assets.ts
-  s_81d9008a549f95::t_305101e09ca8cc 1-14
+  s_81d9008a549f95::t_5a17a29c9260ef 1-14
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -36,14 +34,6 @@ web-packages/dev-tools/src/platform/effects-runtime/deserialize-assets.ts
         "tool": "codex",
         "id": "01a1f2b1-5bd0-7a62-aa4f-fdb3e19c5d9a",
         "model": "gpt-6.1-sol"
-      },
-      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
-    },
-    "s_82bbea610da12c": {
-      "agent_id": {
-        "tool": "codex",
-        "id": "01a2632a-4ff2-72e3-a7ea-5121f5e7e6ac",
-        "model": "gpt-6.2-astra"
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     },
