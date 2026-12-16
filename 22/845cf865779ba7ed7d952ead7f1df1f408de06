@@ -138,6 +138,7 @@ web-packages/dev-tools/src/features/scene/serialization/scene-serializer.ts
   s_d5aaf58010768c::t_71a1da0048ee5c 232
 web-packages/test/unit/src/effects-core/mask-processor.spec.ts
   h_f2571758b99ad7 46-47,56-57,341,345,354,375,377,390
+  s_f733b02a892418::t_6421740d1906bf 238
 web-packages/test/unit/src/effects-core/engine-server.spec.ts
   s_32ce5d4a71b8e1::t_b48d7e64a939c3 281-307
   s_32ce5d4a71b8e1::t_0dcc165b487c76 278-280
@@ -378,6 +379,14 @@ web-packages/test/unit/src/effects-webgl/texture-utils.ts
         "model": "gpt-6.1-sol"
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_f733b02a892418": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f1eb-9633-7ca0-a7b2-1d6458d48ef7",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "澄弈 <chengyi.zzm@gmail.com>"
     }
   }
 }

@@ -9,11 +9,13 @@ packages/effects-core/src/scene.ts
 packages/effects-core/src/plugins/shape/shape-component.ts
   s_b7f7b9926aec69::t_5e0002cf7f4953 177-178
 packages/effects-core/src/render/graphics.ts
-  s_b7f7b9926aec69::t_3e33810b477058 854
+  s_b7f7b9926aec69::t_3e33810b477058 794,854
 packages/effects-core/src/material/mask-ref-manager.ts
   s_1959265e50472a::t_82f76945ee73a6 57,59,64,66,180,189
 web-packages/test/unit/src/effects-webgl/rendering-device-three.spec.ts
   s_1959265e50472a::t_68fe3f46e22669 87-88,97,99,102-103
+plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/resize-selection-gizmo.ts
+  s_aeb2d42f373258::t_1bd1e295623b1a 928
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -44,6 +46,22 @@ web-packages/test/unit/src/effects-webgl/rendering-device-three.spec.ts
         "model": "gpt-6-astra"
       },
       "human_author": "澄弈 <chengyi.zzm@gmail.com>"
+    },
+    "s_a2dcef6c33d20d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1be4b-d762-7640-8181-ea7ce4c5a88e",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_aeb2d42f373258": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1c8a9-28a4-7d21-beb3-0f456d65e63a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": null
     },
     "s_b7f7b9926aec69": {
       "agent_id": {
