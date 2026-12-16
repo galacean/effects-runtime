@@ -1,0 +1,107 @@
+packages/effects-core/src/plugins/timeline/activation-behaviours.ts
+  s_88a2cb498d8402::t_f1ee7436aed283 1-6,11-27,30,32-35,38,40-45
+  s_88a2cb498d8402::t_00ce4b51786901 7,28,36
+  s_88a2cb498d8402::t_92cb1ddda2a51d 8-10,29,31,37,39
+packages/effects-core/src/components/effect-component.ts
+  s_88a2cb498d8402::t_950217e3c7e2de 32-34
+  s_462572512bef05::t_3d0cb29d938955 28,30
+  s_88a2cb498d8402::t_19b76bbeedb164 14
+  s_462572512bef05::t_adf6ee7bee9917 5,15
+packages/effects-core/src/plugins/timeline/timeline-asset.ts
+  s_462572512bef05::t_90763fa22ff48c 13-15
+packages/effects-core/src/plugins/timeline/playables/activation-mixer-playable.ts
+  s_88a2cb498d8402::t_f1ee7436aed283 6,11
+  s_88a2cb498d8402::t_8d7777e6cb435e 2,10,12,26,28-29,37-38,42-43
+  s_88a2cb498d8402::t_6fbc4fe3d6f198 27,36
+  s_88a2cb498d8402::t_92cb1ddda2a51d 41
+  s_88a2cb498d8402::t_47d7ebacdb54b6 1
+  s_88a2cb498d8402::t_45e5deebf834d2 30-34
+  s_88a2cb498d8402::t_92bea97efcdc13 35,39-40
+packages/effects-core/src/plugins/timeline/tracks/activation-track.ts
+  s_88a2cb498d8402::t_8d7777e6cb435e 2,4,19,24-25,31-32,34-35,37-38
+  s_88a2cb498d8402::t_f1ee7436aed283 13,23,26-30,36
+  s_88a2cb498d8402::t_45e5deebf834d2 6,14,16-17
+  s_88a2cb498d8402::t_92cb1ddda2a51d 15,18
+  s_88a2cb498d8402::t_17b3cf0bcbccdb 9-12
+  s_88a2cb498d8402::t_36aeb895bdbe8d 8
+packages/effects-core/src/plugins/timeline/tracks/object-binding-track.ts
+  s_88a2cb498d8402::t_54c701cc0aa05a 9
+web-packages/test/case/src/profiles/3d/gltf-loaders/old-loader.ts
+  s_88a2cb498d8402::t_00ce4b51786901 97
+web-packages/dev-tools/src/features/scene/operations/scene-item-operations.ts
+  s_462572512bef05::t_2b3c4821930067 145-150,153-159
+packages/effects-core/src/plugins/timeline/index.ts
+  s_88a2cb498d8402::t_00ce4b51786901 11
+packages/effects-core/src/plugins/sprite/sprite-item.ts
+  s_462572512bef05::t_16c6c6937f977c 7-8,12,52,148-150
+  s_88a2cb498d8402::t_19b76bbeedb164 51
+packages/effects-core/src/plugins/particle/particle-system.ts
+  s_88a2cb498d8402::t_54c701cc0aa05a 307
+plugin-packages/spine/src/index.ts
+  s_88a2cb498d8402::t_54c701cc0aa05a 7
+plugin-packages/spine/src/spine-component.ts
+  s_462572512bef05::t_28e2bb24148aed 240,281
+  s_88a2cb498d8402::t_0c6b64622d2e6f 197-198,204-205
+  s_88a2cb498d8402::t_7e4b1e73593627 209
+  s_88a2cb498d8402::t_1f829d987797a7 1,72-77,120,242,270-271,285
+  s_88a2cb498d8402::t_222d50e2684d38 273-278
+  s_88a2cb498d8402::t_82297c1bfed8c3 470-471,484,492-495,497-501,503-504,506,508-510
+  s_462572512bef05::t_adf6ee7bee9917 8,85,203
+  s_88a2cb498d8402::t_19b76bbeedb164 71,84
+  s_462572512bef05::t_fc8ddf750f05c3 206-208,280,283,286
+  s_88a2cb498d8402::t_eea8027a06f8f0 241,459,469,472,485-489
+  s_462572512bef05::t_d3fff957e76ed0 279
+  s_88a2cb498d8402::t_a193c92f6a2202 210-211
+  s_462572512bef05::t_aa9038805d042c 237-239
+  s_88a2cb498d8402::t_2a92b46fb7e3c5 243-245,267-269
+  s_88a2cb498d8402::t_517a99da6000d1 272
+  s_462572512bef05::t_088062d3d8bd33 287
+plugin-packages/spine/src/spine-activation-track.ts
+  s_88a2cb498d8402::t_45e5deebf834d2 1-2,11-19
+  s_88a2cb498d8402::t_f1ee7436aed283 5-6,8,21-23,25
+  s_88a2cb498d8402::t_92cb1ddda2a51d 7,9-10
+  s_88a2cb498d8402::t_54c701cc0aa05a 3-4,24
+  s_88a2cb498d8402::t_3ff77ce1c64ec9 20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "58fe363d035efaf0130e2481936f53b74b3b0d13",
+  "prompts": {},
+  "sessions": {
+    "s_462572512bef05": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27cc0-14b1-7120-bc58-02ad144da6fc",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": null
+    },
+    "s_88a2cb498d8402": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27d08-94d1-7570-8b80-70fb43d9286c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_00ce4b51786901": 38,
+    "t_17b3cf0bcbccdb": 26,
+    "t_1fce81413ebd3a": 15,
+    "t_45e5deebf834d2": 32,
+    "t_47d7ebacdb54b6": 25,
+    "t_54c701cc0aa05a": 11,
+    "t_6fbc4fe3d6f198": 23,
+    "t_7e4b1e73593627": 9,
+    "t_87dceecbefba5c": 27,
+    "t_8d7777e6cb435e": 11,
+    "t_92bea97efcdc13": 27,
+    "t_92cb1ddda2a51d": 34,
+    "t_92daa08fbeabd7": 12,
+    "t_950217e3c7e2de": 29,
+    "t_dddfebb2b6319a": 12,
+    "t_f1ee7436aed283": 26
+  }
+}
