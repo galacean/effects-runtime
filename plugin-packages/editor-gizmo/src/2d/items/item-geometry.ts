@@ -5,10 +5,10 @@ import { Euler, EulerOrder, Matrix4, Quaternion, Vector2, Vector3, boxTransformF
 import { projectPoint, worldSizeToViewSize } from '../viewport/coordinates';
 import { getItemWorldBoxes, isModel, worldBoxCorners } from '../../items/item-bounds';
 import { isFramePlayerItem } from './item-predicates';
-import { getCustomItemGeometry, type GizmoItemGeometry } from './custom-item-geometry';
+import { getCustomItemGeometry } from './custom-item-geometry';
 
-/** 单位缩放下，发射器选框需在角点之间留出拖动区域（CSS 像素）。 */
-const MIN_EMITTER_SIZE = 32;
+/** 粒子发射器在视图中的固定边长（CSS 像素）。 */
+const EMITTER_SIZE = 60;
 
 // 首次 onStart 前还没有 renderer，此时也可以编辑发射器。
 function getActiveEmitter (item: VFXItem): ParticleSystem | undefined {
@@ -77,8 +77,11 @@ function projectItem (
     return isModel(item) && includeChildren && item.children?.length
       ? projectBoxes(item, containerSize, getItemWorldBoxes([item])) : undefined;
   }
-  const customGeometry = getCustomItemGeometry(item)
-    ?? (purpose === 'selection' && item.type === spec.ItemType.particle ? getEmitterGeometry(item, containerSize) : undefined);
+  const customGeometry = getCustomItemGeometry(item);
+
+  if (!customGeometry && item.type === spec.ItemType.particle) {
+    return projectEmitter(item, containerSize);
+  }
 
   if (!customGeometry && isModel(item)) {
     return projectBoxes(item, containerSize, getItemWorldBoxes([item]));
@@ -87,9 +90,7 @@ function projectItem (
   const hasFrameComponent = item.type === spec.ItemType.null && !!item.getComponent(FrameComponent);
   let viewTransform: Matrix3 | undefined;
 
-  if (!customGeometry && item.type === spec.ItemType.particle) {
-    if (purpose === 'content') { viewTransform = projectParticles(item, containerSize); }
-  } else if (!customGeometry && (item.type === spec.ItemType.spine || item.type === spec.ItemType.effect)) {
+  if (!customGeometry && (item.type === spec.ItemType.spine || item.type === spec.ItemType.effect)) {
     const renderer = item.getComponent(RendererComponent);
     const bounds = renderer?.isActiveAndEnabled && renderer.getBoundingBox();
 
@@ -153,58 +154,20 @@ function projectItem (
   return hasChildBox ? getBoxTransformFromBox(box) : viewTransform;
 }
 
-/** 发射器变换作用于局部发射范围，已经发出的世界空间粒子可能仍在原处。 */
-function getEmitterGeometry (item: VFXItem, size: Vector2): GizmoItemGeometry | undefined {
-  const system = getActiveEmitter(item);
+/** 仅投影发射器原点，避免缩放、旋转和粒子扩散改变编辑框。 */
+function projectEmitter (item: VFXItem, size: Vector2): Matrix3 | undefined {
   const camera = item.composition?.camera;
 
-  if (!camera || !system) { return; }
-  const world = item.transform.getWorldMatrix();
-  const projection = camera.getProjectionMatrix();
-  const origin = new math.Vector4(0, 0, 0, 1).applyMatrix(world).applyMatrix(camera.getViewMatrix()).applyMatrix(projection);
+  if (!camera || !getActiveEmitter(item)) { return; }
+  const origin = new math.Vector4(0, 0, 0, 1).applyMatrix(item.transform.getWorldMatrix())
+    .applyMatrix(camera.getViewMatrix()).applyMatrix(camera.getProjectionMatrix());
 
-  if (origin.w <= 0 || origin.z < -origin.w) { return; }
-  const shape = system.props?.shape;
-  const diameter = shape && 'radius' in shape ? Math.abs(shape.radius) * 2 : 0;
-  // 点、线发射器没有完整的二维面积，用元素自身尺寸补齐缺失的轴。
-  const width = shape && 'width' in shape ? Math.abs(shape.width) : diameter;
-  const height = shape && 'height' in shape ? Math.abs(shape.height) : diameter;
-  // 按父空间换算像素下限，保留发射器自身的缩放，让拖动时对角点保持固定。
-  const parentScale = item.transform.parentTransform?.getWorldMatrix().getScale(new Vector3());
-  const minHalfWidth = MIN_EMITTER_SIZE * origin.w / Math.abs(projection.elements[0] * size.x * (parentScale?.x ?? 1));
-  const minHalfHeight = MIN_EMITTER_SIZE * origin.w / Math.abs(projection.elements[5] * size.y * (parentScale?.y ?? 1));
-
-  if (!Number.isFinite(minHalfWidth) || !Number.isFinite(minHalfHeight)) { return; }
-  const halfWidth = Math.max((width || Math.abs(item.transform.size.x) || 1) / 2, minHalfWidth);
-  const halfHeight = Math.max((height || Math.abs(item.transform.size.y) || 1) / 2, minHalfHeight);
-
-  return { min: [-halfWidth, -halfHeight], max: [halfWidth, halfHeight], includeChildren: true };
-}
-
-/** 粒子默认已在世界空间中，跟随父节点时才应用发射器变换。 */
-function projectParticles (item: VFXItem, size: Vector2): Matrix3 | undefined {
-  const system = getActiveEmitter(item);
-  const camera = item.composition?.camera;
-
-  if (!camera || !system?.renderer || !system.particleCount) { return; }
-  const view = camera.getViewMatrix().clone();
-  const projection = camera.getProjectionMatrix();
+  if (origin.z < -origin.w) { return; }
   const box = new Box2();
 
-  const point = new Vector3();
-  const clip = new math.Vector4();
+  includeProjectedPoint(box, origin, size);
 
-  if (system.options.particleFollowParent) { view.multiply(item.transform.getWorldMatrix()); }
-  for (const { center, size: extent } of system.getParticleBoxes()) {
-    point.copyFrom(center).applyMatrix(view);
-
-    for (const sign of [-0.5, 0.5]) {
-      clip.set(point.x + sign * extent.x, point.y + sign * extent.y, point.z, 1).applyMatrix(projection);
-      if (clip.z >= -clip.w) { includeProjectedPoint(box, clip, size); }
-    }
-  }
-
-  return getBoxTransformFromBox(box);
+  return getBoxTransformFromBox(box.expandByScalar(EMITTER_SIZE / 2));
 }
 
 function includeProjectedPoint (box: Box2, p: math.Vector4, size: Vector2): void {

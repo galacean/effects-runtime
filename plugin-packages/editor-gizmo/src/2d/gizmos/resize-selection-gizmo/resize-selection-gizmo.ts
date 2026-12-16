@@ -751,7 +751,8 @@ export class ResizeSelectionGizmo extends Gizmo {
     }
 
     const isBoxEmpty = box.isEmpty();
-    const boxExpandScalar = isBoxEmpty || isSingleText ? 0 : 1;
+    const isSingleParticle = selectedItems.length === 1 && selectedItems[0].type === spec.ItemType.particle;
+    const boxExpandScalar = isBoxEmpty || isSingleText || isSingleParticle ? 0 : 1;
     const totalBoxExpandScalar = isBoxEmpty ? 0 : 16;
 
     this.wireframe.activeType = !selectedItems.length ? TransformType.NULL : this.wireframe.activeType;
