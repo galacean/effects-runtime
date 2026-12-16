@@ -1,42 +1,42 @@
-packages/effects-webgl/package.json
+plugin-packages/orientation-transformer/package.json
   h_f2571758b99ad7 3
-plugin-packages/ffd/package.json
+plugin-packages/model/package.json
   h_f2571758b99ad7 3
-packages/effects-helper/package.json
-  h_f2571758b99ad7 3
-plugin-packages/spine/package.json
-  h_f2571758b99ad7 3
-plugin-packages/gui/package.json
+packages/effects-core/package.json
   h_f2571758b99ad7 3
 plugin-packages/rich-text/package.json
   h_f2571758b99ad7 3
+CHANGELOG.md
+  h_f2571758b99ad7 10-15
+plugin-packages/ffd/package.json
+  h_f2571758b99ad7 3
+packages/effects-webgl/package.json
+  h_f2571758b99ad7 3
+plugin-packages/dom-content/package.json
+  h_f2571758b99ad7 3
+plugin-packages/editor-gizmo/package.json
+  h_f2571758b99ad7 3
+packages/effects-threejs/package.json
+  h_f2571758b99ad7 3
+plugin-packages/ktx2/package.json
+  h_f2571758b99ad7 3
+plugin-packages/downgrade/package.json
+  h_f2571758b99ad7 3
+plugin-packages/gui/package.json
+  h_f2571758b99ad7 3
+plugin-packages/alipay-downgrade/package.json
+  h_f2571758b99ad7 3
 CHANGELOG-zh_CN.md
   h_f2571758b99ad7 11-16
+packages/effects/package.json
+  h_f2571758b99ad7 3
 plugin-packages/stats/package.json
   h_f2571758b99ad7 3
 plugin-packages/multimedia/package.json
   h_f2571758b99ad7 3
-plugin-packages/downgrade/package.json
+packages/effects-helper/package.json
   h_f2571758b99ad7 3
-plugin-packages/dom-content/package.json
-  h_f2571758b99ad7 3
-plugin-packages/alipay-downgrade/package.json
-  h_f2571758b99ad7 3
-plugin-packages/model/package.json
-  h_f2571758b99ad7 3
-packages/effects-threejs/package.json
-  h_f2571758b99ad7 3
-plugin-packages/orientation-transformer/package.json
-  h_f2571758b99ad7 3
-packages/effects/package.json
-  h_f2571758b99ad7 3
-plugin-packages/editor-gizmo/package.json
-  h_f2571758b99ad7 3
-plugin-packages/ktx2/package.json
-  h_f2571758b99ad7 3
-CHANGELOG.md
-  h_f2571758b99ad7 10-15
-packages/effects-core/package.json
+plugin-packages/spine/package.json
   h_f2571758b99ad7 3
 ---
 {
