@@ -1,9 +1,9 @@
 packages/effects-core/src/precompositions/precomposition.ts
   h_f2571758b99ad7 2,7,16,22-40
-packages/effects-core/src/composition.ts
-  h_f2571758b99ad7 19,213,264,359,362,721-722,724-725,727-734,861
 packages/effects-core/src/scene-objects-factory.ts
   h_f2571758b99ad7 29,78
+packages/effects-core/src/composition.ts
+  h_f2571758b99ad7 19,213,264,359,362,721-722,724-725,727-734,861
 ---
 {
   "schema_version": "authorship/3.0.0",

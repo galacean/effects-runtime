@@ -1,47 +1,47 @@
+packages/effects-webgl/package.json
+  h_f2571758b99ad7 3
+plugin-packages/ffd/package.json
+  h_f2571758b99ad7 3
+packages/effects-helper/package.json
+  h_f2571758b99ad7 3
+plugin-packages/spine/package.json
+  h_f2571758b99ad7 3
+plugin-packages/gui/package.json
+  h_f2571758b99ad7 3
+plugin-packages/rich-text/package.json
+  h_f2571758b99ad7 3
 CHANGELOG-zh_CN.md
   h_f2571758b99ad7 11-16
+plugin-packages/stats/package.json
+  h_f2571758b99ad7 3
+plugin-packages/multimedia/package.json
+  h_f2571758b99ad7 3
+plugin-packages/downgrade/package.json
+  h_f2571758b99ad7 3
+plugin-packages/dom-content/package.json
+  h_f2571758b99ad7 3
+plugin-packages/alipay-downgrade/package.json
+  h_f2571758b99ad7 3
+plugin-packages/model/package.json
+  h_f2571758b99ad7 3
+packages/effects-threejs/package.json
+  h_f2571758b99ad7 3
+plugin-packages/orientation-transformer/package.json
+  h_f2571758b99ad7 3
+packages/effects/package.json
+  h_f2571758b99ad7 3
+plugin-packages/editor-gizmo/package.json
+  h_f2571758b99ad7 3
+plugin-packages/ktx2/package.json
+  h_f2571758b99ad7 3
 CHANGELOG.md
   h_f2571758b99ad7 10-15
 packages/effects-core/package.json
   h_f2571758b99ad7 3
-packages/effects-helper/package.json
-  h_f2571758b99ad7 3
-packages/effects-threejs/package.json
-  h_f2571758b99ad7 3
-packages/effects-webgl/package.json
-  h_f2571758b99ad7 3
-packages/effects/package.json
-  h_f2571758b99ad7 3
-plugin-packages/alipay-downgrade/package.json
-  h_f2571758b99ad7 3
-plugin-packages/dom-content/package.json
-  h_f2571758b99ad7 3
-plugin-packages/downgrade/package.json
-  h_f2571758b99ad7 3
-plugin-packages/editor-gizmo/package.json
-  h_f2571758b99ad7 3
-plugin-packages/ffd/package.json
-  h_f2571758b99ad7 3
-plugin-packages/gui/package.json
-  h_f2571758b99ad7 3
-plugin-packages/ktx2/package.json
-  h_f2571758b99ad7 3
-plugin-packages/model/package.json
-  h_f2571758b99ad7 3
-plugin-packages/multimedia/package.json
-  h_f2571758b99ad7 3
-plugin-packages/orientation-transformer/package.json
-  h_f2571758b99ad7 3
-plugin-packages/rich-text/package.json
-  h_f2571758b99ad7 3
-plugin-packages/spine/package.json
-  h_f2571758b99ad7 3
-plugin-packages/stats/package.json
-  h_f2571758b99ad7 3
 ---
 {
   "schema_version": "authorship/3.0.0",
-  "git_ai_version": "1.7.8",
+  "git_ai_version": "1.7.9",
   "base_commit_sha": "55defb2876af12191a070844722497307fe6406f",
   "prompts": {},
   "humans": {

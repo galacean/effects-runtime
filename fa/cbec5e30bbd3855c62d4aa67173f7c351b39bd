@@ -37,6 +37,14 @@ web-packages/dev-tools/src/features/assets/preview/preview-scene.ts
         "model": "gpt-6.3-astra"
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_b7f7b9926aec69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a54c-b3f4-7280-a196-f604ffdb00b4",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     }
   },
   "trace_turns": {

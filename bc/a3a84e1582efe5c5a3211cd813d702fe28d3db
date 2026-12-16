@@ -1,45 +1,24 @@
-plugin-packages/lightmap-baker/src/atlas.ts
-  s_e9b98ae96fdbae::t_3adffed670c860 101,157,290-291,303,305-306,319,358,375-376,415,423-424,426
-  s_e9b98ae96fdbae::t_135990c46b7e0e 8-10,99,102,107,111-112,116-149,151-153,316,343-344,346,352-357,359-363,367,369-370,377-381,401,404-406,409,416,427
 plugin-packages/lightmap-baker/src/unwrap-worker.ts
-  s_e9b98ae96fdbae::t_6cdffdbc5476da 8-12,14,17-20,22-24,26-29,31,34-36,38,41,45,60-64,68,79,93
-  s_e9b98ae96fdbae::t_29e236fc8ae878 80,84-85
-plugin-packages/lightmap-baker/src/unwrap.ts
-  s_e9b98ae96fdbae::t_e0a087b205ccbd 1,9,65,68,81-87,89,92-93,97-100,102,117
-plugin-packages/lightmap-baker/src/geometry.ts
-  s_e9b98ae96fdbae::t_873aeef266b18b 138-152,154,156-157,159-163,165-169,171,173-215,217-218,220-223,225,229,233-255,258,260-261,264,267-269
-  s_e9b98ae96fdbae::t_8269e11ce8b61a 153,155,158,164,172,216,219,232,263
-  s_e9b98ae96fdbae::t_457b2d31eecc8a 5-10,20,26,41-48,50,52-58,84-100,114,116,135
-plugin-packages/lightmap-baker/README.md
-  s_e9b98ae96fdbae::t_42355b57a2fc53 43,86
+  s_c03cebf2980940::t_1c101504d95f16 8-12,14,17-20,22-24,26-29,31,34-36,38,41,45,60-64,68,79-80,84-85,93
 ---
 {
   "schema_version": "authorship/3.0.0",
   "git_ai_version": "1.7.9",
   "base_commit_sha": "bca3a84e1582efe5c5a3211cd813d702fe28d3db",
   "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
   "sessions": {
-    "s_e9b98ae96fdbae": {
+    "s_c03cebf2980940": {
       "agent_id": {
         "tool": "codex",
-        "id": "01a27482-b9ca-7c10-9ac4-6129cd3141ab",
+        "id": "01a277b7-ca13-7aa0-826b-31476d7c8805",
         "model": "gpt-6.3-astra"
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     }
-  },
-  "trace_turns": {
-    "t_135990c46b7e0e": 33,
-    "t_29e236fc8ae878": 31,
-    "t_3adffed670c860": 33,
-    "t_3b9392c46e0b5b": 33,
-    "t_42355b57a2fc53": 33,
-    "t_457b2d31eecc8a": 33,
-    "t_6cdffdbc5476da": 33,
-    "t_71ab79e2807982": 31,
-    "t_8269e11ce8b61a": 33,
-    "t_873aeef266b18b": 33,
-    "t_e0a087b205ccbd": 33,
-    "t_e8c517bb3ec17e": 31
   }
 }

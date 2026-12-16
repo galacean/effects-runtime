@@ -9,6 +9,30 @@ packages/effects-core/src/plugins/shape/shape-component.ts
   "base_commit_sha": "52f801ab9c8da4e62baf84e6508a5e0c0e923f28",
   "prompts": {},
   "sessions": {
+    "s_13b128c446dab7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1bff9-1e9e-7c01-b4c9-8a650e2c33f0",
+        "model": "gpt-6-astra"
+      },
+      "human_author": null
+    },
+    "s_1959265e50472a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a167e8-3a91-7343-a48b-562f2e9d9a2c",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "澄弈 <chengyi.zzm@gmail.com>"
+    },
+    "s_aeb2d42f373258": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1c8a9-28a4-7d21-beb3-0f456d65e63a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": null
+    },
     "s_b7f7b9926aec69": {
       "agent_id": {
         "tool": "codex",

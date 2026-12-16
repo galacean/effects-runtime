@@ -1,0 +1,117 @@
+packages/effects-core/src/components/mask-component.ts
+  s_1959265e50472a::t_4032ac196080fe 15
+  s_1959265e50472a::t_411cbbefdc067f 84,250-309
+  s_1959265e50472a::t_82f76945ee73a6 14,16-79,111-151,245
+  s_1959265e50472a::t_1448b41df5f56e 203
+  s_1959265e50472a::t_cb73978d94ed48 11-13
+  s_1959265e50472a::t_cad0c3c4e3bd9d 80-83
+  s_1959265e50472a::t_40e873f07de4ad 85-87,108-110
+  s_1959265e50472a::t_95371212fcc01a 152-154,200-202
+  s_1959265e50472a::t_cbed3cfd4cd5f8 204-206,242-244
+  s_1959265e50472a::t_d719987ed34c3d 246-249
+  s_1959265e50472a::t_7cc99574bd9e0c 310-312
+packages/effects-core/src/material/mask-stencil.ts
+  s_1959265e50472a::t_82f76945ee73a6 1
+  s_1959265e50472a::t_a7bb828821374c 2-4
+web-packages/dev-tools/src/features/scene/serialization/shape-component-data.ts
+  s_1959265e50472a::t_6bcb6b06da160e 35,37-38
+  s_1959265e50472a::t_925f99fb7d1933 34,36,39
+packages/effects-core/src/plugins/shape/shape-component.ts
+  s_1959265e50472a::t_cedb56d6114e54 22,436-437,597,599,604
+  s_1959265e50472a::t_411cbbefdc067f 43
+  s_1959265e50472a::t_25103715fdbf5f 435
+packages/effects-core/src/plugins/shape/path-geometry.ts
+  s_1959265e50472a::t_82f76945ee73a6 14-16,58-61
+  s_1959265e50472a::t_411cbbefdc067f 1-6,17
+  s_1959265e50472a::t_03606fcb9a1458 7-9,11-13
+  s_1959265e50472a::t_11b32803618016 18-20,55-57
+  s_1959265e50472a::t_a0a4f998f3c3d5 62-64
+packages/effects-core/src/material/mask-ref-manager.ts
+  s_1959265e50472a::t_4032ac196080fe 27
+  s_1959265e50472a::t_82f76945ee73a6 18-20,26,28,31-32,35,37,40,54,57,61,80-103,105,107-108,111-112,115-117,119,126,144-145,151,156-158,161,164-165,169,174-175,178,181,186,189,193,196,200,207,211,216-221,223-225,229-231,233-237,239-250,252-255,257-258,262-272,280-349,351,355,357,366-382,386,389,394,398,412,414-416,421,428
+  s_1959265e50472a::t_c2340c6e741d3d 74
+  s_1959265e50472a::t_e50d73d741158f 75-79
+web-packages/test/unit/src/effects-core/plugins/shape/path-geometry.spec.ts
+  s_1959265e50472a::t_411cbbefdc067f 50
+  s_1959265e50472a::t_533f1cc3486122 47-49
+  s_1959265e50472a::t_2f86383c177a2a 51-53
+packages/effects-core/src/material/types.ts
+  s_1959265e50472a::t_82f76945ee73a6 93-95
+  s_1959265e50472a::t_cd51feb5b71aea 96
+packages/effects-core/src/render/renderer.ts
+  s_1959265e50472a::t_82f76945ee73a6 311-314,377-380
+  s_1959265e50472a::t_06887bdd88389f 381-383
+web-packages/test/unit/src/effects-core/plugins/sprite/sprite-graphic.spec.ts
+  s_1959265e50472a::t_82f76945ee73a6 66
+  s_1959265e50472a::t_e8ead7091f1db1 63-65
+  s_1959265e50472a::t_248aa83d7910a5 67-69
+web-packages/test/unit/src/effects-core/mask-rendering-regressions.spec.ts
+  s_1959265e50472a::t_c2340c6e741d3d 104,122-310
+  s_1959265e50472a::t_d6e90a521c10eb 101-103
+  s_1959265e50472a::t_afed56da42cea2 105-107,119-121
+  s_1959265e50472a::t_039b537bd3f808 311-313
+packages/effects-core/src/components/renderer-component.ts
+  s_1959265e50472a::t_82f76945ee73a6 71-74
+  s_1959265e50472a::t_6437b414e768fc 75-77
+packages/effects-core/src/components/base-render-component.ts
+  s_1959265e50472a::t_82f76945ee73a6 311-316,318-327
+  s_1959265e50472a::t_5892ac8f3463c3 328-330
+web-packages/demo/src/multi-mask.ts
+  s_1959265e50472a::t_411cbbefdc067f 76-78,80-82,84-100,102-104,106,108,112
+  s_1959265e50472a::t_82f76945ee73a6 241-254,256-315,317-329,332-340,342-345,347-363,365-367,369,371-372,374-375,377-404,407-411,413,416-429,432-456,460-462,464-513,515-520,522-538,540-547,549-564,566-567,569-570,572-573,575-576,578-579,581-582,584,586-590,592-601,603-657
+  s_1959265e50472a::t_b1190317cdfbe8 73-75
+  s_1959265e50472a::t_939faa2bb2f4f6 113-115
+  s_1959265e50472a::t_61a85818b52fba 238-240
+  s_1959265e50472a::t_c54a3d4b615935 658-660
+packages/effects-core/src/material/material.ts
+  s_1959265e50472a::t_82f76945ee73a6 269-271
+  s_c03cebf2980940::t_c15a725a04237c 272-278
+web-packages/test/unit/src/effects-core/components/maskable-graphic-compat.spec.ts
+  s_1959265e50472a::t_c2340c6e741d3d 62
+  s_1959265e50472a::t_e1d29bbb2cf95d 59-61
+  s_1959265e50472a::t_78ac958a0dd183 63-65
+web-packages/test/unit/src/effects-core/owned-mask.spec.ts
+  s_1959265e50472a::t_82f76945ee73a6 290
+  s_1959265e50472a::t_411cbbefdc067f 19-27,304
+  s_1959265e50472a::t_9fdfdd7d46d990 16-18
+  s_1959265e50472a::t_1402358316d6f8 28-30,287-289
+  s_1959265e50472a::t_b3543fe33d7e1b 291-293,301-303
+  s_1959265e50472a::t_887abf725322cb 305-307
+web-packages/dev-tools/src/features/inspector/customizations/shape-details-customization.ts
+  s_1959265e50472a::t_c2340c6e741d3d 39,71,223,225-227,229-231,249,252-254,256-257,260
+web-packages/test/unit/src/effects-core/mask-processor.spec.ts
+  s_1959265e50472a::t_028c722c2535dd 409
+  s_1959265e50472a::t_881ae2020c89d2 92,111,114,351-366
+  s_1959265e50472a::t_b5bf8a5d483ca1 91
+  s_1959265e50472a::t_34a41e9f7e1cf4 93-95,108-110
+  s_1959265e50472a::t_4015d898d8c3d9 112-113
+  s_1959265e50472a::t_9cb7b0e66bee28 115
+web-packages/test/unit/src/effects-core/fallback/mask.spec.ts
+  s_1959265e50472a::t_82f76945ee73a6 189
+  s_1959265e50472a::t_d8c9814a6183b8 186-188
+  s_1959265e50472a::t_94d381786e2106 190-192
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "0c349e4d4a62a711d64a8e4c288156c704719463",
+  "prompts": {},
+  "sessions": {
+    "s_1959265e50472a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a167e8-3a91-7343-a48b-562f2e9d9a2c",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "澄弈 <chengyi.zzm@gmail.com>"
+    },
+    "s_c03cebf2980940": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a277b7-ca13-7aa0-826b-31476d7c8805",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
