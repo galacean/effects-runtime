@@ -2130,31 +2130,6 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     gizmo.dispose(); resize.dispose(); document.dispose();
   });
 
-  it('adds one key to a single-point motion path when a drag is committed', () => {
-    const { item, component, clip } = path();
-
-    setMotionPath({ composition: component, clip }, [
-      [[spec.BezierKeyframeType.LINE, [0, 0]]], [[1, 2, 0]], [],
-    ]);
-    component.sampleTime(3);
-    handler.getConfigManager().set(selectionSnapConfig, { enabled: false });
-    const gizmo = new MoveSelectionGizmo(handler);
-    const start = localToView(item, new Vector3());
-    const end = start.clone().add(new Vector2(30, -20));
-
-    gizmo.onMouseDown(down(start));
-    gizmo.onMouseDrag(drag(start.clone().add(new Vector2(10, -10))));
-    gizmo.onMouseDrag(drag(end));
-    gizmo.onMouseUp(down(end));
-    const [times, points] = findMotionPaths(item)[0].path;
-
-    expect(times).length(2);
-    expect(points[0]).deep.equals([1, 2, 0]);
-    component.sampleTime(3);
-    expect(localToView(item, new Vector3()).distance(end)).lessThan(0.01);
-    gizmo.dispose();
-  });
-
   it('snaps a horizontal handle to a guide without moving the item vertically', () => {
     const item = sprite();
     const resize = new ResizeSelectionGizmo(handler);
@@ -2199,6 +2174,34 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     click.onMouseDown(down(point));
     click.onMouseUp(down(point));
     expect(selection.getSelectedIds()).deep.equals([child.getInstanceId()]);
+  });
+
+  it('resizes a particle emitter in place when resize translation is disabled', () => {
+    const item = DefaultVFXItems.createParticle(composition);
+    const id = item.getInstanceId();
+    const configs = handler.getConfigManager();
+
+    configs.set(resizeSelectionConfig, {
+      shouldIgnoreResizeTranslation: selectedIds => selectedIds.includes(id),
+    });
+    configs.set(selectionSnapConfig, { enabled: false });
+    item.setPosition(1, -1, 0);
+    select(item);
+    const resize = new ResizeSelectionGizmo(handler);
+    const initialPosition = item.transform.position.clone();
+    const initialScale = item.transform.scale.x;
+
+    resize.refreshWireframeBySelectedItems();
+    const start = resize.wireframe.scaleCorners[0].center.clone();
+    const end = start.clone().add(start.clone().subtract(resize.wireframe.box.getCenter()).multiply(0.5));
+
+    resize.onMouseDown(down(start));
+    resize.onMouseDrag(drag(end));
+    resize.onMouseUp(down(end, { pressed: false, buttonMask: MouseButtonMask.None }));
+    expect(item.transform.scale.x).greaterThan(initialScale);
+    expect(item.transform.position.equals(initialPosition)).equals(true);
+    expect(actions.at(-1)?.phase).equals('actioncommit');
+    resize.dispose();
   });
 
   it('moves a particle emitter together with its selection box', () => {

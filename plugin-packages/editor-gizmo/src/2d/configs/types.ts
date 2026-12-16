@@ -345,6 +345,8 @@ export type ResizeSelectionConfig = {
   contentRatio: number,
   /** 按运行时元素 ID 解析整体缩放或排版尺寸调整行为；默认整体缩放。 */
   resolveResizeBehavior?: (itemId: string) => ResizeSelectionBehavior,
+  /** 缩放开始时接收本次选区的运行时元素 ID。返回 true 时忽略缩放引起的位移，默认应用位移。 */
+  shouldIgnoreResizeTranslation?: (selectedItemIds: readonly string[]) => boolean,
   /** 线框颜色，格式为 0xRRGGBBAA。 */
   wireframeColor: number,
   /** 线框线宽 */

@@ -55,6 +55,7 @@ function createSurface (item: VFXItem, primitive: PrimitiveType) {
     }
   }
   material.enableMacro('MATERIAL_UNLIT');
+  material.enableMacro('MATERIAL_METALLICROUGHNESS');
   material.setColor('_BaseColorFactor', new math.Color(1, 1, 1, 1));
 
   return { geometry: { id: geometry.getInstanceId() }, materials: [{ id: material.getInstanceId() }] };
@@ -62,8 +63,18 @@ function createSurface (item: VFXItem, primitive: PrimitiveType) {
 
 /** 创建内置类型 VFXItem，默认挂到目标合成的场景根节点。 */
 export class DefaultVFXItems {
-  /** 按元素类型创建，预合成默认使用空时间轴。 */
-  static createByType (composition: Composition, type: spec.ItemType, parent: VFXItem | null = null, name?: string): VFXItem {
+  /** 按元素类型创建。天空盒需要传入环境纹理，预合成默认使用空时间轴。 */
+  static createByType (
+    composition: Composition,
+    type: spec.ItemType,
+    parent: VFXItem | null = null,
+    name?: string,
+    environment?: Texture,
+  ): VFXItem {
+    if (type === spec.ItemType.skybox) {
+      return DefaultVFXItems.createSkybox(composition, parent, name, environment);
+    }
+
     return creators[type](composition, parent, name);
   }
 
@@ -188,17 +199,18 @@ export class DefaultVFXItems {
     });
   });
 
-  /** 创建天空盒，可传入已加载的环境纹理。 */
+  /** 使用已加载的环境纹理创建天空盒。缺少纹理时抛出异常。 */
   static readonly createSkybox = defineItem(spec.ItemType.skybox, 'NewSkybox', (item, composition, environment?: Texture) => {
+    if (!environment) {
+      throw new Error('A skybox requires an environment texture.');
+    }
     const skybox = item.addComponent(ModelSkyboxComponent);
 
-    if (environment) {
-      skybox.fromData({
-        ...componentData(skybox, spec.DataType.SkyboxComponent),
-        renderable: true, intensity: 1, reflectionsIntensity: 1,
-        environmentTexture: { id: environment.getInstanceId() },
-      });
-    }
+    skybox.fromData({
+      ...componentData(skybox, spec.DataType.SkyboxComponent),
+      renderable: true, intensity: 1, reflectionsIntensity: 1,
+      environmentTexture: { id: environment.getInstanceId() },
+    });
   });
 
   /** 创建 Spine 元素，需先引入 Spine 插件。 */
@@ -265,7 +277,7 @@ export class DefaultVFXItems {
   }
 }
 
-const creators: Record<spec.ItemType, ItemCreator> = {
+const creators: Record<Exclude<spec.ItemType, spec.ItemType.skybox>, ItemCreator> = {
   [spec.ItemType.base]: DefaultVFXItems.createBase,
   [spec.ItemType.sprite]: DefaultVFXItems.createSprite,
   [spec.ItemType.particle]: DefaultVFXItems.createParticle,
@@ -279,7 +291,6 @@ const creators: Record<spec.ItemType, ItemCreator> = {
   [spec.ItemType.tree]: DefaultVFXItems.createTree,
   [spec.ItemType.text]: DefaultVFXItems.createText,
   [spec.ItemType.light]: DefaultVFXItems.createLight,
-  [spec.ItemType.skybox]: DefaultVFXItems.createSkybox,
   [spec.ItemType.effect]: DefaultVFXItems.createEffect,
   [spec.ItemType.shape]: DefaultVFXItems.createShapeItem,
   [spec.ItemType.postProcessVolume]: DefaultVFXItems.createPostProcessVolume,

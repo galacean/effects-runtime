@@ -63,6 +63,7 @@ export class TransformHandlesGizmo extends Gizmo {
     center: Vector2,
     pivot: Vector3,
     corner?: Vector2,
+    ignoreTranslation: boolean,
     alt: boolean,
     angle: number,
     applied: Set<TransformType>,
@@ -210,6 +211,9 @@ export class TransformHandlesGizmo extends Gizmo {
     if (!pivot) {
       return;
     }
+    this.resetSnapping();
+    const ignoreTranslation = hit.handle === 'scale'
+      && (this.resize.config.shouldIgnoreResizeTranslation?.(items.map(item => item.getInstanceId())) ?? false);
     const snapshots = items.map(item => ({
       item,
       position: item.transform.position.clone(),
@@ -233,11 +237,12 @@ export class TransformHandlesGizmo extends Gizmo {
       pivot,
       start: event.position.clone(),
       last: event.position.clone(),
+      ignoreTranslation,
       alt: event.altPressed,
       angle: 0,
       applied: new Set(),
     };
-    const targets = transformEditTargets(items);
+    const targets = transformEditTargets(items, { ignoreTranslation });
 
     this.motionPaths = hit.handle === 'anchor' ? items.map(captureMotionPaths) : [];
     if (hit.handle === 'anchor') {
@@ -430,7 +435,15 @@ export class TransformHandlesGizmo extends Gizmo {
   }
 
   private applyGroupTransform (scale: number, angle: number): boolean {
-    const { pivot, snapshots } = this.session!;
+    const { pivot, snapshots, ignoreTranslation } = this.session!;
+
+    if (ignoreTranslation) {
+      for (const { item, scale: initialScale } of snapshots) {
+        item.transform.setScale(initialScale.x * scale, initialScale.y * scale, initialScale.z * scale);
+      }
+
+      return true;
+    }
     const rotation = new Quaternion(0, 0, -Math.sin(angle / 2), Math.cos(angle / 2));
     const affine = new Matrix4().compose(new Vector3(), rotation, new Vector3(scale, scale, scale), pivot);
     const poses = snapshots.map(({ item, world, anchor }) => {

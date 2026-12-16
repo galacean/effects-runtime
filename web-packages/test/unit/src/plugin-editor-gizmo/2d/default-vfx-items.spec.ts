@@ -1,6 +1,8 @@
-import { Composition, CompositionComponent, ParticleSystem, Player, TimelineAsset, spec } from '@galacean/effects';
-import { DefaultVFXItems } from '@galacean/effects-plugin-editor-gizmo';
-import { ModelMeshComponent } from '@galacean/effects-plugin-model';
+import { Composition, CompositionComponent, ParticleSystem, Player, Scene, SceneLoader, Texture, TimelineAsset, math, spec } from '@galacean/effects';
+import { createSceneItemData, DefaultVFXItems } from '@galacean/effects-plugin-editor-gizmo';
+import { ModelMeshComponent, ModelSkyboxComponent } from '@galacean/effects-plugin-model';
+import type { RenderingDeviceWebGL } from '@galacean/effects-webgl';
+import { loadDefaultSkyboxResources } from '../../../../../dev-tools/src/features/scene/factories/default-skybox';
 
 const { expect } = chai;
 
@@ -44,5 +46,40 @@ describe('plugin-editor-gizmo/default-vfx-items', () => {
 
     player.tick(150);
     expect(item.getComponent(ParticleSystem).particleCount).to.be.greaterThan(0);
+  });
+
+  it('creates a skybox using the bundled environment texture', async () => {
+    const [source] = await loadDefaultSkyboxResources();
+    const texture = Texture.create(player.engine, source);
+
+    try {
+      const item = DefaultVFXItems.createByType(composition, spec.ItemType.skybox, null, undefined, texture);
+      const skybox = item.getComponent(ModelSkyboxComponent);
+
+      expect(skybox.content.environmentTexture).to.equal(texture);
+      item.dispose();
+    } finally {
+      texture.dispose();
+    }
+  });
+
+  it('renders a white default Effect from scene item data', () => {
+    composition.camera.position = new math.Vector3(0, 0, 8);
+    const { item, objects } = createSceneItemData({
+      type: spec.ItemType.effect, label: 'Effect', includeBuiltinShaders: false,
+    }, 1);
+    const scene = new Scene({} as spec.JSONScene);
+
+    for (const object of objects) {
+      scene.objectsDataCache.set(object.id, object);
+    }
+    composition.addItem(SceneLoader.instantiateItem(item, player.engine, undefined, scene));
+    player.tick(16);
+    const gl = (player.engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;
+    const pixel = new Uint8Array(4);
+
+    gl.readPixels(player.canvas.width >> 1, player.canvas.height >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    expect(Array.from(pixel)).to.deep.equal([255, 255, 255, 255]);
+    expect(Array.from(player.engine.renderErrors)).to.be.empty;
   });
 });

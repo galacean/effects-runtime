@@ -8,6 +8,13 @@ import type { NavigationState, ViewportCameraState, ViewportCameraEvent } from '
 import { getItemWorldBoundsCorners } from '../../../items/item-bounds';
 
 const vector = (point: Point3) => new math.Vector3(point.x, point.y, point.z);
+const flyModifierKeys = ['alt', 'ctrl', 'meta', 'shift'] as const;
+
+function normalizeNavigationKey (key: string): string {
+  const name = key.toLowerCase();
+
+  return name === 'control' ? 'ctrl' : name;
+}
 
 function cameraTransform (camera: Camera): Transform {
   return (camera as Camera & { readonly transform: Transform }).transform;
@@ -53,7 +60,7 @@ export class ViewportCamera {
     const flySpeed = this.flySpeed;
 
     return { action: this.action, isFlying: this.isFlying, flySpeed, speedMultiplier: flySpeed / cameraNavigation3DConfig.defaults.flySpeed,
-      effectiveSpeed: flySpeed * (this.flyKeys.has(boostKey.toLowerCase()) ? boostMultiplier : 1) };
+      effectiveSpeed: flySpeed * (this.flyKeys.has(normalizeNavigationKey(boostKey)) ? boostMultiplier : 1) };
   }
 
   private notifyNavigation (): void {
@@ -244,7 +251,7 @@ export class ViewportCamera {
     }
     if (this.navigation && this.action === 'look' && this.flyKeys.size) {
       const keys = this.config.flyKeys;
-      const down = (key: string | undefined) => key && this.flyKeys.has(key.toLowerCase()) ? 1 : 0;
+      const down = (key: string | undefined) => key && this.flyKeys.has(normalizeNavigationKey(key)) ? 1 : 0;
       const x = down(keys.right) - down(keys.left), y = down(keys.up) - down(keys.down), z = down(keys.forward) - down(keys.backward);
 
       if (x || y || z) {
@@ -272,8 +279,13 @@ export class ViewportCamera {
     let action: typeof this.action;
 
     const { flyEnabled, flyButton, flyModifiers, boostKey } = this.config;
-    const matches = (['alt', 'ctrl', 'meta', 'shift'] as const).every(key =>
-      event[`${key}Pressed`] === flyModifiers.includes(key) || key === boostKey.toLowerCase() && !flyModifiers.includes(key));
+    const boost = normalizeNavigationKey(boostKey);
+    const modifiers = flyModifiers.map(normalizeNavigationKey);
+    const matches = flyModifierKeys.every(key => {
+      const required = modifiers.includes(key);
+
+      return event[`${key}Pressed`] === required || (!required && key === boost);
+    });
 
     if (flyEnabled && event.buttonIndex === flyButton && matches) {
       action = 'look';
@@ -290,8 +302,8 @@ export class ViewportCamera {
     this.start = event.position.clone();
     this.action = action;
     if (this.isFlying) {
-      for (const key of ['alt', 'ctrl', 'meta', 'shift'] as const) {
-        if (key === boostKey.toLowerCase() && event[`${key}Pressed`]) { this.flyKeys.add(key); }
+      for (const key of flyModifierKeys) {
+        if (key === boost && event[`${key}Pressed`]) { this.flyKeys.add(key); }
       }
     }
     this.notifyNavigation();
@@ -379,13 +391,13 @@ export class ViewportCamera {
     event.accept();
   }
   onKeyDown (event: InputEventKey): void {
-    const key = event.keycode.toLowerCase();
+    const key = normalizeNavigationKey(event.keycode);
 
     if (!this.isFlying) { return; }
     const { boostKey, flyKeys } = this.config;
-    const boost = key === boostKey.toLowerCase();
+    const boost = key === normalizeNavigationKey(boostKey);
 
-    if (boost || Object.values(flyKeys).some(binding => binding?.toLowerCase() === key)) {
+    if (boost || Object.values(flyKeys).some(binding => binding && normalizeNavigationKey(binding) === key)) {
       const changed = !this.flyKeys.has(key);
 
       this.flyKeys.add(key);
@@ -394,10 +406,10 @@ export class ViewportCamera {
     }
   }
   onKeyUp (event: InputEventKey): void {
-    const key = event.keycode.toLowerCase();
+    const key = normalizeNavigationKey(event.keycode);
 
     if (this.flyKeys.delete(key)) {
-      if (key === this.config.boostKey.toLowerCase()) { this.notifyNavigation(); }
+      if (key === normalizeNavigationKey(this.config.boostKey)) { this.notifyNavigation(); }
       event.accept();
     }
   }

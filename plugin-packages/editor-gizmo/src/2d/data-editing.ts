@@ -210,7 +210,7 @@ export function beginDataEdit (targets: DataEditTarget[], pause = true): DataEdi
         property.blocked = true; // A non-active animation is not a static property.
         const time = source.composition.getTime() - source.clip.start;
 
-        return source.clip.duration > 0 && time >= 0 && (time < source.clip.duration || source.clip.endBehavior !== spec.EndBehavior.destroy)
+        return source.clip.duration > 0 && time >= 0 && (time <= source.clip.duration || source.clip.endBehavior !== spec.EndBehavior.destroy)
           ? [{ ...source, path: sourcePath }] : [];
       });
 
@@ -321,9 +321,13 @@ function createVertexTrack (state: DataEditState, property: PropertyEdit, refere
 }
 
 /** Existing transform and resize tools share the same small, explicit property list. */
-export function transformEditTargets (items: VFXItem[], geometry = false): DataEditTarget[] {
+export function transformEditTargets (
+  items: VFXItem[],
+  { geometry = false, ignoreTranslation = false }: { geometry?: boolean, ignoreTranslation?: boolean } = {},
+): DataEditTarget[] {
   return items.flatMap(item => {
-    const targets: DataEditTarget[] = [{ item, target: item, paths: ['transform.position', 'transform.anchor', 'transform.size',
+    const targets: DataEditTarget[] = [{ item, target: item, paths: [
+      ...(ignoreTranslation ? [] : ['transform.position']), 'transform.anchor', 'transform.size',
       'transform.rotation.x', 'transform.rotation.y', 'transform.rotation.z', 'transform.scale.x', 'transform.scale.y', 'transform.scale.z'] }];
     const shape = geometry && item instanceof VFXItem && item.getComponent(ShapeComponent);
 

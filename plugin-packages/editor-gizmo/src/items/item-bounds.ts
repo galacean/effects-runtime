@@ -7,20 +7,27 @@ export function isModel (item: VFXItem): boolean {
 }
 
 // A synchronous frame may ask for the same skinned bounds from the handles, focus and 2D projection.
-const frameBounds = new WeakMap<RendererComponent, { time: number, box: math.Box3 }>();
+const frameBounds = new WeakMap<RendererComponent, { time: number, matrix: math.Matrix4, box: math.Box3 }>();
 
 function localBounds (renderer: RendererComponent): math.Box3 {
   if (!(renderer instanceof ModelMeshComponent) || !renderer.content?.hasSkin) {
     return renderer.getBoundingBox();
   }
   const time = renderer.item.composition?.time;
+
+  if (time === undefined) {
+    return renderer.getBoundingBox();
+  }
+  const matrix = renderer.transform.getWorldMatrix();
   const cached = frameBounds.get(renderer);
 
-  if (time !== undefined && cached?.time === time) { return cached.box; }
+  if (cached?.time === time && matrix.elements.every((value, i) => value === cached.matrix.elements[i])) {
+    return cached.box;
+  }
   const box = renderer.getBoundingBox();
 
-  if (time !== undefined) {
-    frameBounds.set(renderer, { time, box });
+  frameBounds.set(renderer, { time, matrix: matrix.clone(), box });
+  if (!cached) {
     queueMicrotask(() => frameBounds.delete(renderer));
   }
 

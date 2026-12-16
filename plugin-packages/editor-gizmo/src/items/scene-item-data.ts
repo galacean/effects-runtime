@@ -14,6 +14,7 @@ export interface SceneItemOptions {
   cameraEnabled?: boolean,
   /** A loaded scene already supplies built-in shaders through the model plugin. */
   includeBuiltinShaders?: boolean,
+  /** Required for skybox items. */
   environmentTexture?: spec.DataPath,
   frame?: boolean,
   generatorType?: 'image' | 'video',
@@ -21,15 +22,13 @@ export interface SceneItemOptions {
   spine?: SpineData,
 }
 
-type Data = spec.EffectsObjectData & Record<string, any>;
-
 /** Build the same item and reference definitions for saved scenes and live editor items. */
 export function createSceneItemData (entry: SceneItemOptions, duration: number): {
   item: spec.VFXItemData & { transform: spec.TransformData, visible: boolean },
-  objects: Data[],
+  objects: spec.EffectsObjectData[],
 } {
-  const id = generateGUID(), objects: Data[] = [];
-  const component = (dataType: spec.DataType, data: Record<string, any> = {}) => {
+  const id = generateGUID(), objects: spec.EffectsObjectData[] = [];
+  const component = (dataType: spec.DataType, data: Record<string, unknown> = {}) => {
     const result = { id: generateGUID(), dataType, item: { id }, enabled: true, ...data };
 
     objects.push(result);
@@ -53,7 +52,9 @@ export function createSceneItemData (entry: SceneItemOptions, duration: number):
     const audio = entry.audio ? { id: generateGUID() } : undefined;
 
     if (audio) {
-      objects.push({ ...audio, dataType: 'DataAsset' as spec.DataType, data: entry.audio });
+      const asset = { ...audio, dataType: 'DataAsset' as spec.DataType, data: entry.audio };
+
+      objects.push(asset);
     }
     components.push(component(spec.DataType.AudioComponent, { options: { playbackRate: 1, volume: 1, muted: false, audio } }));
   } else if (entry.type === spec.ItemType.shape) {
@@ -73,21 +74,34 @@ export function createSceneItemData (entry: SceneItemOptions, duration: number):
   } else if (entry.type === spec.ItemType.mesh || entry.type === spec.ItemType.effect) {
     const mesh = entry.type === spec.ItemType.mesh;
     const geometry = createSurfaceGeometry(mesh);
-    const material = { id: generateGUID(), name: entry.label + ' Material', dataType: spec.DataType.Material,
-      shader: { id: spec.BuiltinObjectGUID.UnlitShader }, stringTags: { RenderType: spec.RenderType.Opaque, RenderFace: spec.RenderFace.Front },
+    const shader = mesh && entry.includeBuiltinShaders === false ? undefined : createUnlitShaderData();
+
+    if (shader && !mesh) {
+      // EffectComponent does not apply the model material's shader macros.
+      shader.id = generateGUID();
+      shader.name = 'Unlit Effect Shader';
+      shader.fragment = '#define MATERIAL_UNLIT 1\n#define MATERIAL_METALLICROUGHNESS 1\n' + shader.fragment;
+    }
+    const material: spec.MaterialData = { id: generateGUID(), name: entry.label + ' Material', dataType: spec.DataType.Material,
+      shader: { id: shader?.id ?? spec.BuiltinObjectGUID.UnlitShader }, stringTags: { RenderType: spec.RenderType.Opaque, RenderFace: spec.RenderFace.Front },
       macros: [], ints: {}, floats: { ZWrite: 1, ZTest: 1 }, vector4s: {}, colors: { _BaseColorFactor: { r: 1, g: 1, b: 1, a: 1 } }, textures: {} };
 
     objects.push(geometry, material);
-    if (entry.includeBuiltinShaders !== false) { objects.push(createUnlitShaderData()); }
+    if (shader) { objects.push(shader); }
     const surface = { geometry: { id: geometry.id }, materials: [{ id: material.id }] };
 
     components.push(mesh ? component(spec.DataType.MeshComponent, {
       ...surface, interaction: { type: spec.ModelBoundingType.box, center: [0, 0, 0], size: [1, 1, 1] },
     }) : component(spec.DataType.EffectComponent, { ...surface, _priority: 0 }));
   } else if (entry.type === spec.ItemType.skybox) {
+    const environmentTexture = entry.environmentTexture;
+
+    if (typeof environmentTexture?.id !== 'string' || !environmentTexture.id.trim()) {
+      throw new Error('A skybox requires an environment texture reference.');
+    }
     components.push(component(spec.DataType.SkyboxComponent, {
       renderable: true, intensity: 1, reflectionsIntensity: 1, backgroundIntensity: 1,
-      environmentTexture: entry.environmentTexture,
+      environmentTexture,
     }));
   } else if (entry.type === spec.ItemType.spine) {
     components.push(component(spec.DataType.SpineComponent, {

@@ -45,7 +45,7 @@ export function addGizmoShowcase (scene: spec.JSONScene): void {
     lightType: spec.LightType.ambient, color: { r: 0.6, g: 0.75, b: 1, a: 1 }, intensity: 0.05,
   });
   // Authored cameras remain disabled so they do not take over the scene view.
-  const camera = add('Scene Camera', spec.ItemType.camera, [8, 8, -9], [-35, -60, 0]);
+  const camera = add('Scene Camera', spec.ItemType.camera, [8, 8, -9], [-35, -60, 0]) as spec.CameraControllerData;
 
   camera.options.fov = 35;
   add('Skybox', spec.ItemType.skybox, [-6, 4.5, -9]);
@@ -60,7 +60,7 @@ export function addGizmoShowcase (scene: spec.JSONScene): void {
 
   for (const row of rows) {
     row.names.forEach((name, index) => {
-      const label = add(name, spec.ItemType.text, [row.startX + index * 4, row.y, -9], [20, 0, 0]);
+      const label = add(name, spec.ItemType.text, [row.startX + index * 4, row.y, -9], [20, 0, 0]) as spec.TextComponentData;
 
       label.options.fontSize = 32;
       label.options.lineHeight = 40;

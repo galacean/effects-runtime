@@ -2,7 +2,6 @@ import { restoreTestState } from '../helpers/spies';
 import {
   ConfigManager,
   defineConfig,
-  selectionPreviewConfig,
   selectionSnapConfig,
   iconConfig,
 } from '../../../../../../plugin-packages/editor-gizmo/src/2d';
