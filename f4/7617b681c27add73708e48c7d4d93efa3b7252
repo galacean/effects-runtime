@@ -1,0 +1,34 @@
+plugin-packages/model/src/plugin/animation-component.ts
+  h_f2571758b99ad7 46-47,53-65
+plugin-packages/model/src/plugin/mesh-component.ts
+  h_f2571758b99ad7 100-101
+web-packages/dev-tools/src/app/bootstrap.ts
+  h_f2571758b99ad7 25-28
+web-packages/dev-tools/src/features/assets/editors/model-asset-editor.ts
+  h_f2571758b99ad7 12,22,60,146
+web-packages/dev-tools/src/features/assets/preview/asset-preview-renderer.ts
+  h_f2571758b99ad7 2,8,17,61
+web-packages/dev-tools/src/features/assets/preview/asset-thumbnail-cache.ts
+  h_f2571758b99ad7 11,15,63-67
+web-packages/dev-tools/src/features/assets/preview/material-preview-renderer.ts
+  h_f2571758b99ad7 2,10,103,123-139,143-147
+web-packages/dev-tools/src/features/assets/preview/model-preview.ts
+  h_f2571758b99ad7 1-3,10,18-20,23-25,27-33,35,37-42,45-50,52,54-55,57-59,62-64,68-71,74,77-81,83,85-98,105,108-111,113-121,125-129,131-135,137-139,141-144,146-186
+web-packages/dev-tools/src/features/assets/preview/preview-scene.ts
+  h_f2571758b99ad7 1-82
+web-packages/dev-tools/src/features/content-browser/content-asset-source.ts
+  h_f2571758b99ad7 20
+web-packages/dev-tools/src/platform/effects-runtime/editor-runtime-session.ts
+  h_f2571758b99ad7 1,11-12,15-43,49-50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "f47617b681c27add73708e48c7d4d93efa3b7252",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
