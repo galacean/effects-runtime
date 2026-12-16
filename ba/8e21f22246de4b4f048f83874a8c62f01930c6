@@ -1,0 +1,272 @@
+packages/effects-core/src/components/mesh-component.ts
+  s_a0249d28ed43f3::t_e0227f9beefab0 31-32
+  s_a0249d28ed43f3::t_0a1886358de28d 9,30
+web-packages/test/unit/src/plugin-editor-gizmo/index.ts
+  s_3f495ee0fac775::t_734b5612b89138 43
+packages/effects-core/src/plugins/particle/particle-system-renderer.ts
+  s_a0249d28ed43f3::t_e0227f9beefab0 42-43
+  s_a0249d28ed43f3::t_0a1886358de28d 10,41
+web-packages/test/unit/src/plugin-model/render-mode.spec.ts
+  s_c053870e339cd1::t_94862e847f9229 64-66,75
+  s_c053870e339cd1::t_0049e76e40b2db 1,9,32-34,58,63,74,83,148,150,152,157
+  s_c053870e339cd1::t_a1f36762f88ac2 6-8,10-11,30-31,57,59-62,92-93,97-98,102,113-114,118,147
+  s_a0249d28ed43f3::t_56ae3520581703 48,85-89
+  s_3f495ee0fac775::t_e2ac3f095c4067 2-5,12-29,35-47,49-50,54-56,81,95,99-100,123-128,146,151,153-154,158,160-161
+  s_c053870e339cd1::t_d034adc474fc6c 51-53,67-73,80,82,90-91,94,96,107,129-145,149,155-156
+  s_a0249d28ed43f3::t_acab5c13c57b0c 76-79,84
+  s_3f495ee0fac775::t_10c4b466304794 101,103-106,108-112,115-117,119-121,159
+  s_c053870e339cd1::t_87d4d6d41882e1 122
+packages/effects-core/src/render/renderer.ts
+  s_a0249d28ed43f3::t_a8a4d145d9e97b 295
+  s_3f495ee0fac775::t_734b5612b89138 294
+  s_c053870e339cd1::t_8326ebcee4d288 6,299,305,312
+  s_c053870e339cd1::t_05df9f550b2df6 306,335
+plugin-packages/model/src/runtime/wireframe.ts
+  s_c053870e339cd1::t_77d60fabd4e30e 2,4-20,22-61
+  s_3f495ee0fac775::t_b611accdef1a47 21,62-63
+  s_c053870e339cd1::t_0aad4f31c404bd 1,3
+plugin-packages/model/src/runtime/skybox-renderer-feature.ts
+  s_a0249d28ed43f3::t_b2cbf91d36f674 2,33
+packages/effects-threejs/src/rendering-device-three.ts
+  s_a0249d28ed43f3::t_589fb45bdacbe4 62
+  s_a0249d28ed43f3::t_b2cbf91d36f674 5
+web-packages/test/unit/src/effects-core/mask-rendering-regressions.spec.ts
+  s_a0249d28ed43f3::t_acab5c13c57b0c 2,57
+plugin-packages/model/demo/src/editor-mode.ts
+  s_c053870e339cd1::t_2d80b31b4bc4e5 2,4,66,68-72
+  s_3f495ee0fac775::t_165c56c0734e0d 12
+  s_3f495ee0fac775::t_5add6865cf99ab 7,9,13,62-63,75
+packages/effects-core/src/material/types.ts
+  s_c053870e339cd1::t_8326ebcee4d288 38-46
+web-packages/test/unit/src/index.ts
+  s_3f495ee0fac775::t_e2ac3f095c4067 7
+packages/effects-threejs/src/three-mesh.ts
+  s_a0249d28ed43f3::t_0a1886358de28d 5,123
+packages/effects-core/src/render/rendering-data.ts
+  s_a0249d28ed43f3::t_a8a4d145d9e97b 14,19
+  s_a0249d28ed43f3::t_6ccbfbbf689d4d 20,28
+  s_a0249d28ed43f3::t_b5de5d5bf315d4 12-13,15-18,21-22,29
+packages/effects-core/src/camera.ts
+  s_c053870e339cd1::t_bd266c25985517 62,64,81,83,105,107
+  s_c053870e339cd1::t_d6c4fb3d094b72 10-13,15,17-30,32-34,63,65,82,84,106,108,142-143,152-153,411-412,438-439
+  s_c053870e339cd1::t_fd0fe930b1c922 14,16,31
+packages/effects-core/src/material/material.ts
+  s_c053870e339cd1::t_8326ebcee4d288 14,349,351-352,385,389,393
+  s_c053870e339cd1::t_46a7113d7d9b98 348,353,355,357,371-372,375,382,882
+  s_c053870e339cd1::t_4e058b01b601a8 381,386
+web-packages/test/unit/src/effects-core/plugins/sprite/sprite-graphic.spec.ts
+  s_a0249d28ed43f3::t_acab5c13c57b0c 3,56,58,71
+packages/effects-core/src/material/material-state.ts
+  s_c053870e339cd1::t_4e058b01b601a8 282-283,286-287,301,315-317
+  s_c053870e339cd1::t_8326ebcee4d288 3,280
+plugin-packages/editor-gizmo/demo/src/model-scene.ts
+  s_3f495ee0fac775::t_5add6865cf99ab 5
+web-packages/test/unit/src/effects-core/owned-mask.spec.ts
+  s_a0249d28ed43f3::t_acab5c13c57b0c 2,229
+packages/effects-core/src/render/draw-transparent-pass.ts
+  s_a0249d28ed43f3::t_b5de5d5bf315d4 1,4
+  s_a0249d28ed43f3::t_589fb45bdacbe4 15
+packages/effects-core/src/plugins/text/text-item.ts
+  s_a0249d28ed43f3::t_0a1886358de28d 14,110
+  s_a0249d28ed43f3::t_e0227f9beefab0 111-112
+packages/effects-threejs/src/three-sprite-component.ts
+  s_a0249d28ed43f3::t_0a1886358de28d 2,94
+plugin-packages/editor-gizmo/demo/src/gizmo-wireframe.ts
+  s_c053870e339cd1::t_1511498b27d2b0 1,10
+  s_3f495ee0fac775::t_5add6865cf99ab 7
+plugin-packages/model/demo/src/utility.ts
+  s_c053870e339cd1::t_502925d94e8e70 2-31
+plugin-packages/editor-gizmo/src/3d/gizmo/editor-primitives.ts
+  s_c053870e339cd1::t_27cea1d4a58398 8,21,73
+  s_a0249d28ed43f3::t_b2cbf91d36f674 4
+  s_a0249d28ed43f3::t_6ccbfbbf689d4d 84
+packages/effects-core/src/components/base-render-component.ts
+  s_a0249d28ed43f3::t_0a1886358de28d 13,189
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline.ts
+  s_c053870e339cd1::t_612736459d4ff4 2
+  s_c053870e339cd1::t_27cea1d4a58398 3,7,73,200
+  s_a0249d28ed43f3::t_8e6193975a3ba2 110
+plugin-packages/model/src/plugin/model-render-mode.ts
+  s_3f495ee0fac775::t_f50174ed22ba00 22,29,38,40-42,44,47-48,54-56,59-61,67,72-73
+  s_c053870e339cd1::t_726a5687e49ac0 2,23,28,31,35-36,43,46,50-51,53,58,62,65
+  s_c053870e339cd1::t_ee4718ac57ce92 5-7,17,20
+  s_c053870e339cd1::t_559b18c2d35fd9 3,18,21,26,30,45,49,57,63-64,66,68-69
+  s_a0249d28ed43f3::t_589fb45bdacbe4 52,71
+  s_c053870e339cd1::t_0aad4f31c404bd 1,4,8-16,19,24-25,27,39
+  s_c053870e339cd1::t_fd0fe930b1c922 32,37
+  s_c053870e339cd1::t_3234082d95ea68 33-34
+  s_a0249d28ed43f3::t_8e6193975a3ba2 70
+web-packages/test/unit/src/plugin-model/model-triangle.ts
+  s_3f495ee0fac775::t_37174700392a8d 17,19
+  s_3f495ee0fac775::t_e2ac3f095c4067 1-16,18,20-31
+plugin-packages/editor-gizmo/src/3d/rendering/scene-depth-pass.ts
+  s_a0249d28ed43f3::t_5a341bb6e8397c 29,33,48-49
+  s_c053870e339cd1::t_27cea1d4a58398 1,3-27,37-40,43-44,46-47,51,53-64
+  s_a0249d28ed43f3::t_94cdea26c00196 31
+  s_a0249d28ed43f3::t_8e6193975a3ba2 50
+  s_c053870e339cd1::t_9fd84b71fbd033 28,41-42,45,52
+  s_c053870e339cd1::t_1511498b27d2b0 2
+  s_a0249d28ed43f3::t_9cf06764e993a5 30
+  s_a0249d28ed43f3::t_0847e99f8c525b 32
+web-packages/test/unit/src/effects-webgl/render-pipeline.spec.ts
+  s_a0249d28ed43f3::t_a9421633c06d93 232-233
+  s_a0249d28ed43f3::t_2585745be34995 193,230,234-235,242,249,253
+  s_a0249d28ed43f3::t_03a20c0387dba4 3,200,231,468
+web-packages/test/unit/src/plugin-editor-gizmo/3d/viewport-render.spec.ts
+  s_a0249d28ed43f3::t_f25cb37d409949 88,131-161
+  s_3f495ee0fac775::t_e2ac3f095c4067 4-5,41
+  s_3f495ee0fac775::t_734b5612b89138 1,3,6-40,42-45,47-49,54-60,62,64-69,73,77,82,86,100-110,112,162-168
+  s_a0249d28ed43f3::t_a4b015f847b179 125-130
+  s_a0249d28ed43f3::t_15ceb7fdbe6c0b 2,61,75-76,81,83-85,92,121
+  s_c053870e339cd1::t_01ddd0e46f323d 63,87,90-91,93,111,113
+  s_c053870e339cd1::t_a1f36762f88ac2 89,94-95,97-98
+  s_a0249d28ed43f3::t_03a20c0387dba4 50-53,70-72,96,117-118,120
+  s_c053870e339cd1::t_d034adc474fc6c 46,114-116,119,122-124
+  s_a0249d28ed43f3::t_5792fc42483da4 79
+  s_c053870e339cd1::t_0049e76e40b2db 74,99
+  s_a0249d28ed43f3::t_14da1b8b9270d2 80
+plugin-packages/model/src/plugin/model-item.ts
+  s_a0249d28ed43f3::t_a8a4d145d9e97b 25
+  s_c053870e339cd1::t_4929d4676f42f5 115-123
+  s_c053870e339cd1::t_507a2314297d72 5
+  s_a0249d28ed43f3::t_0a1886358de28d 107
+  s_a0249d28ed43f3::t_b627e2256d8357 24
+plugin-packages/model/demo/src/render-mode.ts
+  s_c053870e339cd1::t_2d80b31b4bc4e5 2,4,80-81,83-89
+  s_3f495ee0fac775::t_5add6865cf99ab 7,9,13,76-77
+  s_3f495ee0fac775::t_165c56c0734e0d 12
+packages/effects-core/src/render/post-process-pass.ts
+  s_a0249d28ed43f3::t_b2cbf91d36f674 11,287
+plugin-packages/model/src/plugin/model-plugin.ts
+  s_3f495ee0fac775::t_b611accdef1a47 26
+  s_c053870e339cd1::t_ee4718ac57ce92 12
+plugin-packages/model/src/runtime/material.ts
+  s_c053870e339cd1::t_a1f36762f88ac2 93
+packages/effects-core/src/components/frame-component.ts
+  s_a0249d28ed43f3::t_e0227f9beefab0 187-188
+  s_a0249d28ed43f3::t_0a1886358de28d 7,186
+plugin-packages/model/src/runtime/shader-libs/standard/functions.frag.glsl
+  s_c053870e339cd1::t_87d4d6d41882e1 150,152,158
+packages/effects-core/src/plugins/shape/shape-component.ts
+  s_a0249d28ed43f3::t_0a1886358de28d 12,371
+  s_a0249d28ed43f3::t_e0227f9beefab0 372-373
+plugin-packages/model/src/runtime/mesh.ts
+  s_c053870e339cd1::t_0aad4f31c404bd 16-17,201,203,205
+  s_a0249d28ed43f3::t_8e6193975a3ba2 2,189,192,292,613,615
+  s_a0249d28ed43f3::t_b627e2256d8357 190,209
+  s_c053870e339cd1::t_33c541125de7d3 200,291,610,614,616-618
+  s_c053870e339cd1::t_7cdc24629a130f 210,296-312
+  s_c053870e339cd1::t_c8bdb673e26264 512,543
+  s_c053870e339cd1::t_4929d4676f42f5 193-194,202,206-207,313,435,595,828,836-845
+  s_c053870e339cd1::t_9ae05eda98e48c 314
+  s_c053870e339cd1::t_79c4608d69a0cd 846
+packages/effects-core/src/render/geometry.ts
+  s_c053870e339cd1::t_bb797d58fef8cd 89,295-298,307,322,581
+  s_c053870e339cd1::t_33f93da8ee6986 294
+plugin-packages/model/src/runtime/shader-libs/standard/metallic-roughness.frag.glsl
+  s_c053870e339cd1::t_0aad4f31c404bd 348-349
+packages/effects-core/src/render/mesh.ts
+  s_a0249d28ed43f3::t_0a1886358de28d 8,100
+plugin-packages/spine/src/spine-component.ts
+  s_a0249d28ed43f3::t_0a1886358de28d 7,213
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "ba8e21f22246de4b4f048f83874a8c62f01930c6",
+  "prompts": {},
+  "sessions": {
+    "s_3f495ee0fac775": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27cb8-e601-7653-aa3b-4a37ee748d27",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    },
+    "s_a0249d28ed43f3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27e31-c03f-7a91-b201-717665850149",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_c053870e339cd1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27d8f-346d-7060-b752-9fd129355f5e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0049e76e40b2db": 33,
+    "t_01ddd0e46f323d": 3,
+    "t_03a20c0387dba4": 7,
+    "t_05df9f550b2df6": 3,
+    "t_0791b4f7ea085d": 3,
+    "t_0a1886358de28d": 23,
+    "t_0aad4f31c404bd": 33,
+    "t_11733ec6ecdbf0": 17,
+    "t_1511498b27d2b0": 18,
+    "t_15ceb7fdbe6c0b": 3,
+    "t_2585745be34995": 12,
+    "t_27cea1d4a58398": 7,
+    "t_2d80b31b4bc4e5": 18,
+    "t_3234082d95ea68": 18,
+    "t_33c541125de7d3": 7,
+    "t_356d7506c2d1a7": 24,
+    "t_46a7113d7d9b98": 7,
+    "t_4929d4676f42f5": 3,
+    "t_4e058b01b601a8": 3,
+    "t_5007a803a6cf5d": 17,
+    "t_502925d94e8e70": 18,
+    "t_507a2314297d72": 3,
+    "t_559b18c2d35fd9": 3,
+    "t_56ae3520581703": 9,
+    "t_5792fc42483da4": 17,
+    "t_589fb45bdacbe4": 16,
+    "t_5a341bb6e8397c": 23,
+    "t_612736459d4ff4": 3,
+    "t_6bb0966a1e295d": 3,
+    "t_6ccbfbbf689d4d": 9,
+    "t_703c82594b748b": 3,
+    "t_726a5687e49ac0": 18,
+    "t_77d60fabd4e30e": 3,
+    "t_7cdc24629a130f": 7,
+    "t_8326ebcee4d288": 33,
+    "t_87d4d6d41882e1": 29,
+    "t_8afb7b02ae5dd0": 12,
+    "t_8e6193975a3ba2": 3,
+    "t_94862e847f9229": 3,
+    "t_94cdea26c00196": 17,
+    "t_99da6f0b56638c": 18,
+    "t_9cf3c48f465c5f": 7,
+    "t_9fd84b71fbd033": 7,
+    "t_a1f36762f88ac2": 3,
+    "t_a4b015f847b179": 12,
+    "t_a8a4d145d9e97b": 12,
+    "t_a9421633c06d93": 7,
+    "t_acab5c13c57b0c": 16,
+    "t_b2cbf91d36f674": 7,
+    "t_b5de5d5bf315d4": 3,
+    "t_b627e2256d8357": 7,
+    "t_bb797d58fef8cd": 3,
+    "t_bd266c25985517": 20,
+    "t_c8bdb673e26264": 7,
+    "t_cbbd62d240ef66": 3,
+    "t_cdaa21d03a9154": 3,
+    "t_d034adc474fc6c": 18,
+    "t_d1d3ea3b67922e": 7,
+    "t_d6c4fb3d094b72": 18,
+    "t_e0227f9beefab0": 16,
+    "t_ee4718ac57ce92": 24,
+    "t_f25cb37d409949": 23,
+    "t_f60881530af455": 3,
+    "t_f7e9695bfa0b4c": 17,
+    "t_fc0198fc3d18f6": 18,
+    "t_fd0fe930b1c922": 18
+  }
+}
