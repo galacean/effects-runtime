@@ -1,17 +1,15 @@
 packages/effects-core/src/effects-object-server.ts
-  s_12200c52b738f0::t_fa0f4eed95aa6a 24,100-101,103,108,113,126-130,141
-packages/effects-core/src/texture/texture.ts
-  s_82bbea610da12c::t_a2a71bfc7df5bf 7,31,35,181,186,225
+  s_12200c52b738f0::t_eef6493c32a8e0 24,100-101,103,108,113,126-130,141
 packages/effects-webgl/src/gpu-texture-webgl.ts
-  s_6d98e41e5061ff::t_44d85be3e39a3f 401-402
+  s_6d98e41e5061ff::t_42daaefd94b89d 401-402
 plugin-packages/model/test/src/plugin-unit.spec.ts
-  s_36c85054d2f9dd::t_0b2683f557b7cb 2,774-776,1122-1124
+  s_36c85054d2f9dd::t_e64728d4fd71a0 2,774-776,1122-1124
 web-packages/dev-tools/src/features/assets/editors/runtime-asset-editor.ts
-  s_51c439f7af958a::t_7b6152a5c209fc 109
+  s_51c439f7af958a::t_0c960b0dcb31fa 109
 web-packages/dev-tools/src/features/assets/model/resource-identity.ts
-  s_af6225be994016::t_4032d735ad10cc 46
+  s_af6225be994016::t_67bf34371bc131 46
 web-packages/dev-tools/src/features/scene/serialization/scene-serializer.ts
-  s_36c85054d2f9dd::t_48b52b46d3f108 124,173,441
+  s_e9b98ae96fdbae::t_7181039f91428a 124,173,441
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -51,18 +49,18 @@ web-packages/dev-tools/src/features/scene/serialization/scene-serializer.ts
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     },
-    "s_82bbea610da12c": {
-      "agent_id": {
-        "tool": "codex",
-        "id": "01a2632a-4ff2-72e3-a7ea-5121f5e7e6ac",
-        "model": "gpt-6.2-astra"
-      },
-      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
-    },
     "s_af6225be994016": {
       "agent_id": {
         "tool": "codex",
         "id": "01a273b9-e16b-7353-a3f0-a64af27d82f9",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_e9b98ae96fdbae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27482-b9ca-7c10-9ac4-6129cd3141ab",
         "model": "gpt-6.3-astra"
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
