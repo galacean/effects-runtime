@@ -176,6 +176,14 @@ web-packages/test/unit/src/plugin-gui/graphics-clip.spec.ts
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     },
+    "s_5a7c5e83dd0dca": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2751c-7732-7ee3-9efa-a7f010709384",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
     "s_65a3cb8fa557a9": {
       "agent_id": {
         "tool": "codex",
