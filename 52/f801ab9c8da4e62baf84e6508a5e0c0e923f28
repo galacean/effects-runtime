@@ -25,6 +25,14 @@ packages/effects-core/src/plugins/shape/shape-component.ts
       },
       "human_author": "澄弈 <chengyi.zzm@gmail.com>"
     },
+    "s_a2dcef6c33d20d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1be4b-d762-7640-8181-ea7ce4c5a88e",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
     "s_aeb2d42f373258": {
       "agent_id": {
         "tool": "codex",

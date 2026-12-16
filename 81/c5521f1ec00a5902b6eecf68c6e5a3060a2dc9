@@ -1,5 +1,7 @@
 web-packages/test/unit/src/plugin-spine/spine-mesh.spec.ts
   s_b95fdb585843ae::t_7969b640843687 1-283
+packages/effects-core/src/plugins/shape/shape-component.ts
+  s_b7f7b9926aec69::t_5e0002cf7f4953 173-174
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -7,10 +9,42 @@ web-packages/test/unit/src/plugin-spine/spine-mesh.spec.ts
   "base_commit_sha": "81c5521f1ec00a5902b6eecf68c6e5a3060a2dc9",
   "prompts": {},
   "sessions": {
+    "s_13b128c446dab7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1bff9-1e9e-7c01-b4c9-8a650e2c33f0",
+        "model": "gpt-6-astra"
+      },
+      "human_author": null
+    },
+    "s_1959265e50472a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a167e8-3a91-7343-a48b-562f2e9d9a2c",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "澄弈 <chengyi.zzm@gmail.com>"
+    },
     "s_a2dcef6c33d20d": {
       "agent_id": {
         "tool": "codex",
         "id": "01a1be4b-d762-7640-8181-ea7ce4c5a88e",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_aeb2d42f373258": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1c8a9-28a4-7d21-beb3-0f456d65e63a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": null
+    },
+    "s_b7f7b9926aec69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a54c-b3f4-7280-a196-f604ffdb00b4",
         "model": "gpt-6.1-sol"
       },
       "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"

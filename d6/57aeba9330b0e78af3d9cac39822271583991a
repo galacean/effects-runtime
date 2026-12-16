@@ -7,6 +7,38 @@ packages/effects-core/src/plugins/shape/shape-component.ts
   "base_commit_sha": "d657aeba9330b0e78af3d9cac39822271583991a",
   "prompts": {},
   "sessions": {
+    "s_13b128c446dab7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1bff9-1e9e-7c01-b4c9-8a650e2c33f0",
+        "model": "gpt-6-astra"
+      },
+      "human_author": null
+    },
+    "s_1959265e50472a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a167e8-3a91-7343-a48b-562f2e9d9a2c",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "澄弈 <chengyi.zzm@gmail.com>"
+    },
+    "s_a2dcef6c33d20d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1be4b-d762-7640-8181-ea7ce4c5a88e",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_aeb2d42f373258": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1c8a9-28a4-7d21-beb3-0f456d65e63a",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": null
+    },
     "s_b7f7b9926aec69": {
       "agent_id": {
         "tool": "codex",
