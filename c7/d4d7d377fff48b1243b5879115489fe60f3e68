@@ -1,5 +1,5 @@
 packages/effects-core/src/render/graphics.ts
-  s_b7f7b9926aec69::t_3e33810b477058 922
+  s_b7f7b9926aec69::t_3e33810b477058 859,922
 packages/effects-core/src/plugins/shape/shape-component.ts
   s_b7f7b9926aec69::t_5e0002cf7f4953 206-207,595-596,600,601,604,834,879-880,888
 plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/resize-selection-gizmo.ts
@@ -26,6 +26,14 @@ plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/resize-selecti
         "model": "gpt-6-astra"
       },
       "human_author": "澄弈 <chengyi.zzm@gmail.com>"
+    },
+    "s_a2dcef6c33d20d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1be4b-d762-7640-8181-ea7ce4c5a88e",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
     },
     "s_aeb2d42f373258": {
       "agent_id": {
