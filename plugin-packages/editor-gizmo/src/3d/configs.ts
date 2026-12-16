@@ -15,7 +15,9 @@ export type CameraNavigation3DConfig = {
   flyKeys: Partial<Record<'forward' | 'backward' | 'left' | 'right' | 'down' | 'up', string>>,
   boostKey: string,
   flySpeed: number,
+  /** 最小飞行速度。修改时需同时传入 maxSpeed。 */
   minSpeed: number,
+  /** 最大飞行速度。修改时需同时传入 minSpeed。 */
   maxSpeed: number,
   wheelEnabled: boolean,
   wheelStep: number,
@@ -27,6 +29,10 @@ export type CameraNavigation3DConfig = {
   invertY: boolean,
 };
 
+const numericKeys = [
+  'minSpeed', 'maxSpeed', 'flySpeed', 'boostMultiplier', 'wheelStep', 'lookSensitivityX', 'lookSensitivityY',
+] as const;
+
 export const cameraNavigation3DConfig = defineConfig<'camera.navigation.3d', CameraNavigation3DConfig>({
   id: 'camera.navigation.3d',
   defaults: {
@@ -37,12 +43,23 @@ export const cameraNavigation3DConfig = defineConfig<'camera.navigation.3d', Cam
     wheelEnabled: true, wheelStep: 0.08, invertWheel: false,
     lookSensitivityX: 0.003, lookSensitivityY: 0.003, invertX: false, invertY: false,
   },
-  validate (partial, previous) {
-    const { minSpeed, maxSpeed, flySpeed, boostMultiplier, wheelStep, lookSensitivityX, lookSensitivityY } = { ...previous, ...partial };
-
-    if (![minSpeed, maxSpeed, flySpeed, boostMultiplier, wheelStep, lookSensitivityX, lookSensitivityY].every(Number.isFinite)
-      || minSpeed <= 0 || minSpeed > maxSpeed || boostMultiplier < 0 || wheelStep < 0) {
+  validate (input) {
+    if (!input || typeof input !== 'object' || Array.isArray(input)) {
       return;
+    }
+    const partial = { ...input } as Partial<CameraNavigation3DConfig>;
+    const { minSpeed, maxSpeed, boostMultiplier, wheelStep } = partial;
+
+    if (numericKeys.some(key => key in partial && !Number.isFinite(partial[key]))
+      || (boostMultiplier !== undefined && boostMultiplier < 0)
+      || (wheelStep !== undefined && wheelStep < 0)) {
+      return;
+    }
+
+    if (minSpeed !== undefined || maxSpeed !== undefined) {
+      if (minSpeed === undefined || maxSpeed === undefined || minSpeed <= 0 || maxSpeed < minSpeed) {
+        return;
+      }
     }
 
     return partial;

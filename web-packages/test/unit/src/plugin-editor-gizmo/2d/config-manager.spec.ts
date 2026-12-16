@@ -5,6 +5,7 @@ import {
   selectionSnapConfig,
   iconConfig,
 } from '../../../../../../plugin-packages/editor-gizmo/src/2d';
+import { cameraNavigation3DConfig } from '../../../../../../plugin-packages/editor-gizmo/src/3d/configs';
 
 const { expect } = chai;
 
@@ -76,6 +77,28 @@ describe('plugin-editor-gizmo/config-manager', () => {
       manager.get(first);
 
       expect(() => manager.get(second)).to.throw('Duplicate config id');
+    });
+  });
+
+  describe('3D camera navigation', () => {
+    it('rejects separate and reversed speed bounds without applying the patch', () => {
+      const manager = new ConfigManager();
+      const defaults = manager.get(cameraNavigation3DConfig);
+
+      manager.set(cameraNavigation3DConfig, { minSpeed: 10, flySpeed: 8 });
+      manager.set(cameraNavigation3DConfig, { maxSpeed: 5 });
+      manager.set(cameraNavigation3DConfig, { minSpeed: 10, maxSpeed: 5 });
+
+      expect(manager.get(cameraNavigation3DConfig)).to.equal(defaults);
+    });
+
+    it('updates ordered speed bounds together and allows independent speed updates', () => {
+      const manager = new ConfigManager();
+
+      manager.set(cameraNavigation3DConfig, { minSpeed: 2, maxSpeed: 10 });
+      manager.set(cameraNavigation3DConfig, { flySpeed: 8 });
+
+      expect(manager.get(cameraNavigation3DConfig)).to.include({ minSpeed: 2, maxSpeed: 10, flySpeed: 8 });
     });
   });
 });
