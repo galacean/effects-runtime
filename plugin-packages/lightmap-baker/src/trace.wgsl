@@ -53,6 +53,7 @@ fn intersects(box: Box, origin: vec3f, inv: vec3f, parallel: vec3<bool>, limit: 
   return entry < limit && entry <= min(end.x, min(end.y, end.z));
 }
 
+// Stack-based traversal adapted from three-mesh-bvh 0.9.18 for the nodes packed by buildBVH.
 fn trace(origin: vec3f, direction: vec3f, reach: f32, shadow: bool) -> Hit {
   let parallel = direction == vec3f(0.0);
   let inv = 1.0 / select(direction, vec3f(1.0), parallel);

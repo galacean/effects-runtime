@@ -70,6 +70,7 @@ function generate (module: XAtlasModule, input: UnwrapRequest): UnwrappedMesh {
     if (error !== module.AddMeshError.Success) {
       throw new Error(module.addMeshErrorString(error));
     }
+    // Pass the xatlas_mesh_lightmap_unwrap_callback options (Godot, 1c4f1d9768) to jpcy/xatlas via xatlas-wasm 0.2.0.
     atlas.generate({ fixWinding: true }, { texelsPerUnit: 1 / texelSize, maxChartSize: 4094, padding: 1, blockAlign: true });
     const { width, height } = atlas;
 

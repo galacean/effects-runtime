@@ -88,12 +88,14 @@ export function packMeshes (sizes: Size[], names: string[], limit: number, layer
     sorted.push({ index, width, height });
     largest = Math.max(largest, width, height);
   }
+  // Keep potpack's tallest-first ordering for the skyline on each page.
   sorted.sort((a, b) => b.height - a.height || b.width - a.width);
   let width = Math.min(limit, 2 ** Math.ceil(Math.log2(largest)));
   let height = width;
   let best: Layout | undefined;
   let pixels = Infinity;
 
+  // Minimize total pixels across pages as in LightmapperRD::_blit_meshes_into_atlas (Godot, 1c4f1d9768).
   // Compare only layouts that fit on the device, retaining the smaller page on ties.
   while (width * height < pixels) {
     const candidate = pack(sorted, width, height);

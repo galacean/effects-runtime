@@ -1,3 +1,4 @@
+// Damped Jacobi iteration and anchor weights follow examples/jsm/utils/SeamStitchGenerator.js (three.js, 9bf6d406a1).
 const taps = filterWidth * filterWidth;
 const cornersPerConstraint = 2u * taps;
 

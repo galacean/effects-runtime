@@ -225,6 +225,7 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
     data.set(world.elements, 32);
   }
 
+  // Atlas jitter and diffuse accumulation weights follow examples/jsm/lighting/LightMapper.js (three.js, 9bf6d406a1).
   function samplesFor (
     start: number, count: number, perSample: number, solving: boolean, region = SampleRegion.All,
   ): GPUBindGroup[] {

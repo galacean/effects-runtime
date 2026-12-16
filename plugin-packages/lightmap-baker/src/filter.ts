@@ -5,7 +5,8 @@ import { layersPerPage } from './lighting';
 import seams from './seams.wgsl?raw';
 import gutters from './gutter.wgsl?raw';
 
-// Only weld coincident edges with identical endpoint normals within the same mesh.
+// As in modules/lightmapper_rd/lightmapper_rd.cpp (Godot, 1c4f1d9768), only weld edges
+// within one mesh when both endpoint positions and normals match exactly.
 function findSeams ({ meshes, vertices, indices, pages, chartIds }: Atlas, page: AtlasPage): number[] {
   const { firstVertex, vertexCount, firstIndex } = page;
   const ids = new Uint32Array(vertexCount);
