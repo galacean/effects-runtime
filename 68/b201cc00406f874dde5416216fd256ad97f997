@@ -70,7 +70,9 @@ packages/effects-threejs/src/rendering-device-three.ts
 plugin-packages/spine/src/spine-mesh.ts
   s_13b128c446dab7::t_729437e9c69493 138
 packages/effects-core/src/render/graphics.ts
-  s_b7f7b9926aec69::t_3e33810b477058 854
+  s_b7f7b9926aec69::t_3e33810b477058 794,854
+plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/resize-selection-gizmo.ts
+  s_aeb2d42f373258::t_1bd1e295623b1a 811
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -83,6 +85,30 @@ packages/effects-core/src/render/graphics.ts
         "tool": "codex",
         "id": "01a1bff9-1e9e-7c01-b4c9-8a650e2c33f0",
         "model": "gpt-6-astra"
+      },
+      "human_author": null
+    },
+    "s_1959265e50472a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a167e8-3a91-7343-a48b-562f2e9d9a2c",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "澄弈 <chengyi.zzm@gmail.com>"
+    },
+    "s_a2dcef6c33d20d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1be4b-d762-7640-8181-ea7ce4c5a88e",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_aeb2d42f373258": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1c8a9-28a4-7d21-beb3-0f456d65e63a",
+        "model": "gpt-6.1-sol"
       },
       "human_author": null
     },
