@@ -4,13 +4,12 @@ import { ColorPlayable } from '../../animation';
 import { effectsClass } from '../../decorators';
 import type { Engine } from '../../engine';
 import type { Texture2DSourceOptionsVideo } from '../../texture';
-import type { FrameContext } from '../timeline';
-import { ClipPlayable, TimelineClip, TrackMixerPlayable, TrackAsset } from '../timeline';
-import { VFXItem } from '../../vfx-item';
+import type { ClipPlayable } from '../timeline/playable';
+import { TimelineClip } from '../timeline/timeline-clip';
 import type { Geometry } from '../../render';
 import { BufferUsage, VertexElementType } from '../../render';
 import { rotateVec2 } from '../../shape';
-import { MaskableGraphic, EffectComponent } from '../../components';
+import { MaskableGraphic, UpdateModes } from '../../components';
 import type { Sprite } from './sprite';
 import { SpriteRotation } from './sprite';
 
@@ -42,42 +41,6 @@ export class SpriteColorPlayableAsset extends TimelineClip {
   }
 }
 
-export class ComponentTimeTrack extends TrackAsset {
-  override createTrackMixer (): TrackMixerPlayable {
-    return new TrackMixerPlayable();
-  }
-}
-
-export class SpriteComponentTimeTrack extends ComponentTimeTrack {
-  override resolveBoundObject (boundObject: object): object | undefined {
-    return boundObject instanceof VFXItem ? boundObject.getComponent(SpriteComponent) : undefined;
-  }
-}
-
-export class EffectComponentTimeTrack extends ComponentTimeTrack {
-  override resolveBoundObject (boundObject: object): object | undefined {
-    return boundObject instanceof VFXItem ? boundObject.getComponent(EffectComponent) : undefined;
-  }
-}
-
-export class ComponentTimePlayableAsset extends TimelineClip {
-  override createPlayable (): ClipPlayable {
-    const componentTimePlayable = new ComponentTimePlayable();
-
-    return componentTimePlayable;
-  }
-}
-
-export class ComponentTimePlayable extends ClipPlayable {
-  override evaluate (boundObject: object | undefined, context: FrameContext): void {
-    if (!boundObject || !('time' in boundObject)) {
-      return;
-    }
-
-    boundObject.time = context.time;
-  }
-}
-
 /**
  * Sprite component class
  */
@@ -85,6 +48,8 @@ export class ComponentTimePlayable extends ClipPlayable {
 export class SpriteComponent extends MaskableGraphic {
   time = 0;
   duration = 1;
+  /** @internal */
+  updateMode = UpdateModes.EveryUpdate;
 
   protected textureSheetAnimation?: spec.TextureSheetAnimation;
 
@@ -180,7 +145,9 @@ export class SpriteComponent extends MaskableGraphic {
       ]);
     }
 
-    this.time = time + dt / 1000;
+    if (this.updateMode === UpdateModes.EveryUpdate) {
+      this.time = time + dt / 1000;
+    }
   }
 
   override onDisable (): void {

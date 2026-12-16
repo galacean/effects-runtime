@@ -49,7 +49,6 @@ export const COLORS = {
     SpriteColorTrack: new math.Color(0.95, 0.20, 0.85, 1.0), // Vibrant Magenta
     ObjectReferencePropertyTrack: new math.Color(0.30, 0.80, 0.95, 1.0), // Cyan（对象引用 K 帧轨道）
     SubCompositionTrack: new math.Color(0.50, 0.50, 0.50, 1.0), // Gray for subcomposition
-    ParticleTrack: new math.Color(1.00, 0.85, 0.10, 1.0), // Vibrant Yellow
     default: new math.Color(0.33, 0.38, 0.42, 1.0), // Dark Slate Gray/Blue (matched to screenshot)
   } as Record<string, math.Color>,
 };
