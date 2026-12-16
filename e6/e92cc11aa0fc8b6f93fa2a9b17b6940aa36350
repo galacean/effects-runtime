@@ -1,0 +1,64 @@
+CHANGELOG-zh_CN.md
+  h_f2571758b99ad7 11-16
+CHANGELOG.md
+  h_f2571758b99ad7 10-15
+packages/effects-core/package.json
+  h_f2571758b99ad7 3
+packages/effects-core/src/components/frame-title.ts
+  h_f2571758b99ad7 43,69,71-78,243,249-254,257-258,510
+packages/effects-helper/package.json
+  h_f2571758b99ad7 3
+packages/effects-threejs/package.json
+  h_f2571758b99ad7 3
+packages/effects-webgl/package.json
+  h_f2571758b99ad7 3
+packages/effects/package.json
+  h_f2571758b99ad7 3
+plugin-packages/alipay-downgrade/package.json
+  h_f2571758b99ad7 3
+plugin-packages/dom-content/package.json
+  h_f2571758b99ad7 3
+plugin-packages/downgrade/package.json
+  h_f2571758b99ad7 3
+plugin-packages/editor-gizmo/package.json
+  h_f2571758b99ad7 3
+plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/resize-selection-gizmo.ts
+  h_f2571758b99ad7 810,1347
+plugin-packages/editor-gizmo/src/2d/selection/selection.ts
+  h_f2571758b99ad7 1,13,392-393,395,398-414,419-424
+plugin-packages/ffd/package.json
+  h_f2571758b99ad7 3
+plugin-packages/gui/package.json
+  h_f2571758b99ad7 3
+plugin-packages/ktx2/package.json
+  h_f2571758b99ad7 3
+plugin-packages/model/package.json
+  h_f2571758b99ad7 3
+plugin-packages/multimedia/package.json
+  h_f2571758b99ad7 3
+plugin-packages/multimedia/src/video/video-component.ts
+  h_f2571758b99ad7 43-44,169-170,630,648
+plugin-packages/multimedia/test/src/video-component.spec.ts
+  h_f2571758b99ad7 535-578
+plugin-packages/orientation-transformer/package.json
+  h_f2571758b99ad7 3
+plugin-packages/rich-text/package.json
+  h_f2571758b99ad7 3
+plugin-packages/spine/package.json
+  h_f2571758b99ad7 3
+plugin-packages/stats/package.json
+  h_f2571758b99ad7 3
+web-packages/demo/src/gizmo-2d/scene.ts
+  h_f2571758b99ad7 1,118,312
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "e6e92cc11aa0fc8b6f93fa2a9b17b6940aa36350",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}

@@ -1,0 +1,65 @@
+web-packages/test/unit/src/effects-core/composition/plugin.spec.ts
+  s_0c51331fc2ba97::t_3433f453556c7f 24,32-34,45,57,66,72
+plugin-packages/model/src/plugin/model-plugin.ts
+  s_0c51331fc2ba97::t_3433f453556c7f 77-80
+web-packages/test/unit/src/effects-core/composition/load-tex.spec.ts
+  s_0c51331fc2ba97::t_3433f453556c7f 267
+packages/effects-core/src/scene.ts
+  s_0c51331fc2ba97::t_3433f453556c7f 38,48,307
+packages/effects-core/src/plugins/shape/shape-component.ts
+  s_b7f7b9926aec69::t_5e0002cf7f4953 177-178
+packages/effects-core/src/render/graphics.ts
+  s_b7f7b9926aec69::t_3e33810b477058 854
+packages/effects-core/src/material/mask-ref-manager.ts
+  s_1959265e50472a::t_82f76945ee73a6 57,59,64,66,180,189
+web-packages/test/unit/src/effects-webgl/rendering-device-three.spec.ts
+  s_1959265e50472a::t_68fe3f46e22669 87-88,97,99,102-103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "214373fd0e3239c9a92da9a3547011c1fae82fbc",
+  "prompts": {},
+  "sessions": {
+    "s_0c51331fc2ba97": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f852-a08f-78d1-a75a-6e294b393259",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_13b128c446dab7": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1bff9-1e9e-7c01-b4c9-8a650e2c33f0",
+        "model": "gpt-6-astra"
+      },
+      "human_author": null
+    },
+    "s_1959265e50472a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a167e8-3a91-7343-a48b-562f2e9d9a2c",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "澄弈 <chengyi.zzm@gmail.com>"
+    },
+    "s_b7f7b9926aec69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a54c-b3f4-7280-a196-f604ffdb00b4",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_f733b02a892418": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f1eb-9633-7ca0-a7b2-1d6458d48ef7",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": null
+    }
+  }
+}

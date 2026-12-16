@@ -1,0 +1,23 @@
+plugin-packages/editor-gizmo/src/3d/gizmo/transform-gizmo.ts
+  s_bb3f30c8bf708c::t_1b0d0219674d83 329,387,408-420
+  s_bb3f30c8bf708c::t_095d3cedcdbc06 306,309,311,313,319-321,324-328,382,390-404,407,507,514
+  s_bb3f30c8bf708c::t_5cbaafbcd9eac0 504-506
+  s_bb3f30c8bf708c::t_68da01f93de63d 508-513
+  s_bb3f30c8bf708c::t_417f48a0e94a85 515-517
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d1904d0c33c5da1f0822dd9720b18893c68765d1",
+  "prompts": {},
+  "sessions": {
+    "s_bb3f30c8bf708c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21707-6d5c-7662-9c33-0b7879822073",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}

@@ -1,0 +1,91 @@
+web-packages/dev-tools/src/features/scene/factories/scene-template.ts
+  h_f2571758b99ad7 12
+packages/effects-core/src/camera.ts
+  h_f2571758b99ad7 2,4,108-109,179,188,210,224,305-306,338,398
+plugin-packages/orientation-transformer/src/composition-transformer-acceler.ts
+  h_f2571758b99ad7 1,4-23,25-30,73-79,91,110,119-120,123-135
+web-packages/test/unit/src/effects-core/composition/camera.spec.ts
+  h_f2571758b99ad7 61,106,182-192
+web-packages/dev-tools/src/features/inspector/customizations/shape-details-customization.ts
+  h_f2571758b99ad7 188-192
+packages/effects-core/src/fallback/transform.ts
+  h_f2571758b99ad7 5,326-327
+plugin-packages/model/src/runtime/camera.ts
+  h_f2571758b99ad7 83,88
+plugin-packages/model/src/runtime/scene.ts
+  h_f2571758b99ad7 2,6,8,364-365,367-370,378,380
+web-packages/test/unit/src/effects-core/fallback/particle/base.spec.ts
+  h_f2571758b99ad7 418
+plugin-packages/editor-gizmo/src/2d/gizmos/transform-handles-gizmo.ts
+  h_f2571758b99ad7 16,229,304,424
+packages/effects-core/src/plugins/camera/camera-controller-node.ts
+  h_f2571758b99ad7 44,66
+web-packages/test/unit/src/plugin-editor-gizmo/2d/content-gizmos.spec.ts
+  h_f2571758b99ad7 3126-3127,3130-3131,3266,3268,3293-3294,3356,3800
+web-packages/test/case/src/profiles/3d/gltf-loaders/old-loader.ts
+  h_f2571758b99ad7 99,106,125
+packages/effects-core/src/fallback/index.ts
+  h_f2571758b99ad7 12,41-52,98-100
+packages/effects-core/src/fallback/rotation.ts
+  h_f2571758b99ad7 1-274
+web-packages/dev-tools/src/features/scene/serialization/scene-serializer.ts
+  h_f2571758b99ad7 423-424,427,429,570-574
+plugin-packages/editor-gizmo/src/3d/math/rotation.ts
+  h_f2571758b99ad7 4,7-8,23,29
+web-packages/test/case/src/common/player/test-player.ts
+  h_f2571758b99ad7 63-65
+web-packages/test/unit/src/effects-core/plugins/particle/transform.spec.ts
+  h_f2571758b99ad7 34,225
+web-packages/test/unit/src/effects-core/transform.spec.ts
+  h_f2571758b99ad7 45,48-56
+web-packages/test/unit/src/effects-core/fallback/mask.spec.ts
+  h_f2571758b99ad7 148
+plugin-packages/model/src/plugin/model-plugin.ts
+  h_f2571758b99ad7 229-231
+web-packages/test/unit/src/plugin-editor-gizmo/2d/corner-rotation-gizmo.spec.ts
+  h_f2571758b99ad7 59,70,73,293,301,323,337,345,354
+packages/effects-core/src/fallback/rotation-axes.ts
+  h_f2571758b99ad7 1-171
+web-packages/test/unit/src/effects-core/plugins/sprite/sprite-transform.spec.ts
+  h_f2571758b99ad7 32,226-227,242-243
+plugin-packages/model/test/src/plugin-unit.spec.ts
+  h_f2571758b99ad7 216,289-290,298,341-344,381-384
+packages/effects-core/src/fallback/migration.ts
+  h_f2571758b99ad7 14,953-960
+packages/effects-core/src/fallback/legacy-transform.ts
+  h_f2571758b99ad7 1-23
+web-packages/dev-tools/src/features/scene/document/scene-document.ts
+  h_f2571758b99ad7 424
+plugin-packages/editor-gizmo/src/2d/gizmos/corner-rotation-gizmo.ts
+  h_f2571758b99ad7 15,17,281-284,421
+plugin-packages/orientation-transformer/src/orientation-component.ts
+  h_f2571758b99ad7 2,9,17-18
+web-packages/test/case/src/common/player/test-controller.ts
+  h_f2571758b99ad7 7
+plugin-packages/editor-gizmo/src/3d/gizmo/transform-gizmo.ts
+  h_f2571758b99ad7 5,603-604,728,730,766,768,899-900
+web-packages/dev-tools/src/features/scene/operations/editor-transform.ts
+  h_f2571758b99ad7 1,4
+packages/effects-core/src/vfx-item.ts
+  h_f2571758b99ad7 524
+packages/effects-core/src/transform.ts
+  h_f2571758b99ad7 26,36,42,53,241,256,261-271,408,471,590,627-629,636,638-641,643-654,656,658-660
+  h_f2571758b99ad7 637
+web-packages/dev-tools/src/features/sequencer/sequencer-document.ts
+  h_f2571758b99ad7 1471
+plugin-packages/editor-gizmo/src/2d/data-editing.ts
+  h_f2571758b99ad7 5,88,165,399
+web-packages/test/unit/src/effects-core/plugins/cal/transform-clip-mix.spec.ts
+  h_f2571758b99ad7 2,39,44,55,130,137,272,298-316,405,411,417
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "5cbe13ab91df3d7dc85f8f4482347e9ba3501fbc",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}

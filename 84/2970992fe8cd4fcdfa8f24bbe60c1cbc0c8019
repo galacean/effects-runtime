@@ -1,0 +1,19 @@
+packages/effects-core/src/scene-server.ts
+  s_41a2855eb678e1::t_3a7c21c0bbd9bd 1,5-6,10-11,50-100,108-109,111,113,115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "842970992fe8cd4fcdfa8f24bbe60c1cbc0c8019",
+  "prompts": {},
+  "sessions": {
+    "s_41a2855eb678e1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a20c93-f12b-7883-b6b6-cfe81faccf0f",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}

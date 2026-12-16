@@ -1,0 +1,39 @@
+web-packages/dev-tools/src/features/assets/preview/material-preview-renderer.ts
+  s_94cf56364d750c::t_92dcc094ac38b6 171
+web-packages/dev-tools/src/platform/effects-runtime/editor-rendering-device.ts
+  s_94cf56364d750c::t_4e4f66e5206952 1,37
+  s_94cf56364d750c::t_92dcc094ac38b6 21,50,57
+packages/effects-core/src/render/gpu-framebuffer.ts
+  s_94cf56364d750c::t_92dcc094ac38b6 45-46
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline.frag.glsl
+  s_94cf56364d750c::t_7d07fe74d27b81 55,70-73
+web-packages/dev-tools/src/platform/effects-runtime/editor-runtime-session.ts
+  s_94cf56364d750c::t_4e4f66e5206952 37
+  s_94cf56364d750c::t_87b0092dd93c5c 38-39
+packages/effects-webgl/src/gpu-framebuffer-webgl.ts
+  s_94cf56364d750c::t_92dcc094ac38b6 356,369,372,380-382,386
+packages/effects-core/src/render/renderer.ts
+  s_94cf56364d750c::t_92dcc094ac38b6 218-219,229-230,277,362
+  s_94cf56364d750c::t_4e4f66e5206952 207
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline.ts
+  s_94cf56364d750c::t_92dcc094ac38b6 113,153
+  s_94cf56364d750c::t_7d07fe74d27b81 21,29,197,199-208,214-215,225-228
+packages/effects-core/src/rendering-server.ts
+  s_94cf56364d750c::t_4e4f66e5206952 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "53f457525e6908e270c88e224f7163e6105cc9c8",
+  "prompts": {},
+  "sessions": {
+    "s_94cf56364d750c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23abe-0a04-7873-9da9-52b5d5afa423",
+        "model": "gpt-6-astra"
+      },
+      "human_author": null
+    }
+  }
+}

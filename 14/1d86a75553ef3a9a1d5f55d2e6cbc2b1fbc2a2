@@ -1,0 +1,328 @@
+web-packages/dev-tools/src/features/scene/ui/lighting-build.ts
+  s_0bef79c8eba788::t_7b78a930508e34 2,23,111-112,127,149,154-159,163-170,197-198
+  s_0bef79c8eba788::t_9c762330f14be8 70
+  s_0bef79c8eba788::t_b926928c2f5b0b 17,36,49,88-89,99,103,113,129,205
+  s_0bef79c8eba788::t_3d4ac06e673f9e 1,5-6,12,26-34,39,41,54,59-63,74-75,79,96,102,105,107,130-131,151-153,162,171-178,180
+  s_0bef79c8eba788::t_4acd079c6825bb 3-4,7-11,13-16,18-22,24-25,35,37-38,40,42-48,50-53,55-58,64-69,71-73,76-78,80-87,90-95,97-98,100-101,104,106,108-110,114-126,128,132-148,150,160-161,179,181-196,199-204,206-208
+plugin-packages/lightmap-baker/src/compute.ts
+  s_0bef79c8eba788::t_13ab6b236953b5 6-10,16-20,22,31-72,79-81,83,95-100,102-103,107-110,115-133,136-140,142-144,146-148,150-162,164-173,175-185,187,200,203-204,206-225,227-234,236-239,241,253-255,257,259-270,272-278,281-287,290-294
+  s_0bef79c8eba788::t_d9a48c82fbc295 105
+  s_0bef79c8eba788::t_95fe76ca30bee7 141,149,163,288
+  s_15190f07f3026a::t_27eab05de2fce4 106,188-199,202
+  s_0bef79c8eba788::t_f109628fdde82b 5,73,87,101,104,145
+  s_0bef79c8eba788::t_4df86211ce23d3 4,201
+  s_0bef79c8eba788::t_20a4818f2c6cb6 85-86,88-94
+  s_0bef79c8eba788::t_37040dac0c77e4 111-114,134,186
+  s_0bef79c8eba788::t_554bffebace424 25-30,235,240,242-252,271,279-280,295
+  s_12200c52b738f0::t_607dd72d61a5fb 1-3,11-15,21,23-24,74-78,82,84,135,174,205,226,256,258,289,296
+plugin-packages/lightmap-baker/src/resolve.wgsl
+  s_0bef79c8eba788::t_523328497133bb 1-40
+web-packages/dev-tools/src/features/scene/scene-workspace.ts
+  s_0bef79c8eba788::t_11494d3c5c1df5 13-17
+web-packages/dev-tools/src/features/inspector/inspector-panel.ts
+  s_0bef79c8eba788::t_8391f145627c45 2,229-238
+plugin-packages/lightmap-baker/src/filter.ts
+  s_0bef79c8eba788::t_95fe76ca30bee7 2-53,56-61,63-78,81-82,84-126,128-129,134-136,138-143,145,147-154,157-215,217-219,221-223
+  s_12200c52b738f0::t_af6e3e28da85a4 1,54-55,62,79-80,83,127,130-133,137,144,146,155-156,216,220,224
+plugin-packages/lightmap-baker/src/gpu.ts
+  s_0bef79c8eba788::t_941d4b8b29fb77 15,57,61
+  s_0bef79c8eba788::t_4df86211ce23d3 1-10
+  s_0bef79c8eba788::t_cd695a3f042366 11-14,16-56,58-60,62
+plugin-packages/lightmap-baker/src/denoise.wgsl
+  s_0bef79c8eba788::t_08301f54ee6790 1-68,70-156
+  s_0bef79c8eba788::t_20a4818f2c6cb6 69
+web-packages/dev-tools/tsconfig.json
+  s_0bef79c8eba788::t_a1eddb3042499d 5
+plugin-packages/lightmap-baker/src/seams.wgsl
+  s_0bef79c8eba788::t_15c20969b90e1c 1-112
+packages/effects-core/src/asset-manager.ts
+  s_12200c52b738f0::t_80493fc374e4b1 11,381-395
+plugin-packages/lightmap-baker/src/bake.wgsl
+  s_0bef79c8eba788::t_934d68a4ec922e 1-10,14-16,20-30,33-36,39,41-47,53-59,61-64,67-68,71-72,75-78,81-92,95-111,114-139,142-149,151-157,159-168,170-174,176,178-207,209-210,212-213,215-218,220-222,225-242
+  s_12200c52b738f0::t_fef0352e91def2 11-13,17-19,31-32,37-38,40,60,65-66,69-70,73-74,79-80,93-94,112-113,140-141,150,158,175,223-224,243
+  s_0bef79c8eba788::t_37040dac0c77e4 48-52,169,177,208,211,214,219
+web-packages/dev-tools/src/app/bootstrap.ts
+  s_0bef79c8eba788::t_aebb860874d8ac 22
+plugin-packages/lightmap-baker/src/geometry.ts
+  s_12200c52b738f0::t_be0849a4cfda6b 3-4,6-7,9-11,13-16,43-44,46,50,53,58-59,61-62,66,73-77,79-80,97-98,100-101,103-112,115
+  s_0bef79c8eba788::t_37040dac0c77e4 25-26
+  s_0bef79c8eba788::t_3ea20f6f2e42b2 93
+  s_0bef79c8eba788::t_c5ea69fca852b5 2,5,8,21,23-24,27-29,36-37,39,42,45,47-49,51-52,54-57,60,63,65,67-72,78,81-83,87,96,99,102,113-114
+  s_0bef79c8eba788::t_8653a98444fbb1 12,84-85
+  s_0bef79c8eba788::t_7b78a930508e34 17-20,22,34-35,40-41,86,95
+  s_0bef79c8eba788::t_1b057873272eb2 1,30-33,38,64,88-92,94
+plugin-packages/lightmap-baker/src/sky.ts
+  s_0bef79c8eba788::t_0e25e1e7155334 2-5,7-9,11,14,18,20-22,24-35,47-60,73-84
+  s_0bef79c8eba788::t_f109628fdde82b 1,6,10,12-13,15-17,19,23,36-46
+  s_0bef79c8eba788::t_d36e6f4b03fe1f 61-72
+plugin-packages/model/src/runtime/mesh.ts
+  s_0bef79c8eba788::t_3ea20f6f2e42b2 124-126
+web-packages/dev-tools/src/app/editor-application.ts
+  s_0bef79c8eba788::t_aebb860874d8ac 10,25,32,41-42,73-76,122
+packages/effects-core/src/material/material.ts
+  s_0bef79c8eba788::t_dea2a35ff6b9aa 591-593
+  s_a9ab6d6b76876f::t_ec0764e36dc535 594-595
+plugin-packages/lightmap-baker/src/bvh.ts
+  s_0bef79c8eba788::t_d113c6423836e0 1-13,15-16,18-20,31-34,38-42,44-45,47,50-51,54-61,63-65,67-71,74-91,93-102,104-105,111,127
+  s_0bef79c8eba788::t_77e56dcfb7efb7 106-109,112,116-118,124-126
+  s_12200c52b738f0::t_a3835e9becdb67 17,21-22,27-28,35-37,43,46,48-49,52-53,62,66,72-73,92,103,110,128,130
+  s_0bef79c8eba788::t_95fe76ca30bee7 14,23-26,29-30,113-115,119-123
+  s_15190f07f3026a::t_27eab05de2fce4 129
+plugin-packages/lightmap-baker/src/env.d.ts
+  s_12200c52b738f0::t_941f36bfed8138 1-2
+plugin-packages/lightmap-baker/src/denoise.ts
+  s_0bef79c8eba788::t_20a4818f2c6cb6 97
+  s_0bef79c8eba788::t_4df86211ce23d3 2,91
+  s_0bef79c8eba788::t_947954faeb237e 1,3-6,8-19,21-32,41-50,52-80,82-90,92-96,98-115
+  s_0bef79c8eba788::t_95fe76ca30bee7 7,20,33-40,51,81
+plugin-packages/model/src/plugin/lightmap-gi.ts
+  s_0bef79c8eba788::t_81718fb6fe2c8b 58,63,67,72,75-76,86,88-93,95,101-102
+  s_0bef79c8eba788::t_5732f4cea1670f 96-97,104-105,107-110
+  s_12200c52b738f0::t_aa2273a8095071 50,62,68,78-82,84-85
+  s_a9ab6d6b76876f::t_2f56ff03a7e418 100,103
+plugin-packages/lightmap-baker/tsconfig.json
+  s_12200c52b738f0::t_79c3b3882fa47a 1-13
+plugin-packages/lightmap-baker/src/atlas.ts
+  s_0bef79c8eba788::t_3ea20f6f2e42b2 180
+  s_0bef79c8eba788::t_f109628fdde82b 1-2,6,16-18,20-21,24,46-51,84,109,114,118,131,136,144,147-149,166,169-170,172,175,177,182,184-186,189,192-193,196,204-207,209,228
+  s_12200c52b738f0::t_76fc28cedec142 4,10,22,32,38,44-45,82,85,137,164,167-168,174,178-179,181,183,195,199,232,245,247-249
+  s_0bef79c8eba788::t_4df86211ce23d3 11-15,23,37,135,160,162-163,224-226
+  s_0bef79c8eba788::t_b4b3ebfbd277f2 150
+  s_12200c52b738f0::t_968e4b3557ca15 64-65
+  s_0bef79c8eba788::t_20a4818f2c6cb6 52,72,95,157
+  s_0bef79c8eba788::t_5732f4cea1670f 3,5,19,200,213-223
+  s_0bef79c8eba788::t_84f9ca2a2ebbf5 7-9,25-26,29-31,34-36,40-43,53-63,66-71,73-81,86-94,96-101,104,106-108,110-113,115-117,119-129,132-134,138-143,145-146,151-156,158-159,161,165,171,173,176,187-188,198,201-202,208,212,233-244,246
+  s_0bef79c8eba788::t_95fe76ca30bee7 27-28,83,102-103,105,190-191,194,197,203,210-211,227,229-231
+  s_0bef79c8eba788::t_71b6c58c9f292a 33,39,130
+web-packages/dev-tools/src/features/scene/operations/scene-structure-edit.ts
+  s_0bef79c8eba788::t_cbb33ff712abf2 106
+plugin-packages/lightmap-baker/src/sky.wgsl
+  s_0bef79c8eba788::t_64c994c9b0cc76 1-54
+  s_0bef79c8eba788::t_d36e6f4b03fe1f 69-96
+  s_0bef79c8eba788::t_15432ab5a11c98 55-68
+plugin-packages/lightmap-baker/src/unwrap.ts
+  s_0bef79c8eba788::t_76a1b35540deb0 364
+  s_0bef79c8eba788::t_cb6108ab2cb7f6 3,10,30-37,40-42,56-57,59,100,110,131,138-141,144,147,152-153,160-161,177,183,190-191,216-217,226,232-235,258,266-269,274-276,281,284,296-297,330,336,360,373,376,383-384,390-393,398,401,425,439,444,452
+  s_0bef79c8eba788::t_d724ccc8a88e1b 1-2,4-9,11-29,38-39,43-55,58,60-99,101-109,111-130,132-137,142-143,145-146,148-151,154-159,162-176,178-182,184-189,192-215,218-225,227-231,236-257,259-265,270-273,277-280,282-283,285-295,298-329,331-335,337-359,361-363,365-372,374-375,377-382,385-389,394-397,399-400,402-424,426-438,440-443,445-451,453-518
+packages/effects-threejs/src/material/three-material.ts
+  s_0bef79c8eba788::t_dea2a35ff6b9aa 373-379
+web-packages/dev-tools/src/features/scene/ui/lightmap-settings-dialog.ts
+  s_0bef79c8eba788::t_e256a59a133c95 1-36,53-136
+  s_0bef79c8eba788::t_dd3826f5d78063 37-44,46-52
+  s_0bef79c8eba788::t_1a377c10f2debf 45
+plugin-packages/lightmap-baker/src/gutter.wgsl
+  s_0bef79c8eba788::t_3903c6ec3f094f 1-35,50-53
+  s_0bef79c8eba788::t_16452efab41a69 36-49
+plugin-packages/lightmap-baker/NOTICE
+  s_0bef79c8eba788::t_9b1b4d82668104 1-2,4,13-14,21-22,24,27,46-62
+  s_12200c52b738f0::t_6208a353b0042f 3,5-12,15-20,23,25-26,28-45
+web-packages/dev-tools/src/features/scene/serialization/scene-lighting.ts
+  s_0bef79c8eba788::t_6c1f6a508d4dbd 1-3,7,12-19,63,70,77-78,81-138,140-143,145-155
+  s_0bef79c8eba788::t_3ea20f6f2e42b2 5,23-24,28,32-36,39-40,42,45
+  s_0bef79c8eba788::t_5732f4cea1670f 59
+  s_0bef79c8eba788::t_7d08ee4d056bc0 4,6,8-11,20-22,25-27,29-31,37-38,41,43-44,46-58,60-62,64-69,71-76,79-80,139,144
+web-packages/dev-tools/src/features/inspector/customizations/light-details-customization.ts
+  s_0bef79c8eba788::t_8391f145627c45 2,9,16,23-25,46-54
+web-packages/dev-tools/package.json
+  s_0bef79c8eba788::t_a1eddb3042499d 13
+plugin-packages/lightmap-baker/src/index.ts
+  s_0bef79c8eba788::t_3ea20f6f2e42b2 7
+  s_0bef79c8eba788::t_a69f6b0197dbda 21,28,30,32,35,37,39,48-54,57,59-60,69,72-73,75-78,81-86
+  s_0bef79c8eba788::t_c5ea69fca852b5 1-2,5,8-9,27,46-47,70-71,74,80
+  s_0bef79c8eba788::t_f1e84fe921b9e2 34,36,38
+  s_12200c52b738f0::t_d664bd173ecdb0 3-4,6,10-20,22-26,29,31,33,40-45,55-56,58,61-68,79,87
+web-packages/dev-tools/src/app/menus/editor-menus.ts
+  s_0bef79c8eba788::t_aebb860874d8ac 55-57
+web-packages/dev-tools/src/app/register-commands.ts
+  s_0bef79c8eba788::t_aebb860874d8ac 4,7,25-31,34
+  s_0bef79c8eba788::t_3d4ac06e673f9e 32-33
+web-packages/dev-tools/src/features/scene/serialization/scene-serializer.ts
+  s_0bef79c8eba788::t_9c762330f14be8 462-464
+  s_0bef79c8eba788::t_7b78a930508e34 7,135,491-493,495,771-772
+  s_0bef79c8eba788::t_8391f145627c45 486-488
+  s_0bef79c8eba788::t_eaa728ae608d6f 57
+  s_0bef79c8eba788::t_9f5f17a160fd88 773
+plugin-packages/model/src/runtime/shader-libs/standard/lightmap.frag.glsl
+  s_0bef79c8eba788::t_02210fe26fe864 97
+web-packages/dev-tools/src/examples/initialize-example-assets.ts
+  s_0bef79c8eba788::t_eaa728ae608d6f 11
+web-packages/dev-tools/src/examples/scenes/material-showcase.ts
+  s_0bef79c8eba788::t_b071b1b6e604e1 77,98
+plugin-packages/model/src/plugin/mesh-component.ts
+  s_0bef79c8eba788::t_bb19edc8446350 38,55-65,82
+packages/effects-core/src/texture/types.ts
+  s_12200c52b738f0::t_80493fc374e4b1 29-30,32-37
+  s_12200c52b738f0::t_077e5c6a0012cd 31
+plugin-packages/lightmap-baker/src/scene.ts
+  s_0bef79c8eba788::t_6c1f6a508d4dbd 1-3,6,11,15,19,23-24,26-27,30,32,37-38,40-41,43-44,46-47,50-53,56-62,65-66,69
+  s_12200c52b738f0::t_43c3c92a23d4f7 4-5,7-10,12-13,17-18,21-22,25,28-29,34-36,45,48-49,55,63-64,67-68,71-73,75-79,104
+  s_0bef79c8eba788::t_3ea20f6f2e42b2 39,42,54,70,74,80-103
+  s_0bef79c8eba788::t_8653a98444fbb1 14,16,20,31,33
+plugin-packages/lightmap-baker/vite.config.js
+  s_12200c52b738f0::t_79c3b3882fa47a 1-15
+plugin-packages/lightmap-baker/README.md
+  s_12200c52b738f0::t_426775df7ca860 1-5,7-8,10-16,18-19,21-23,30,32,43,53-54
+  s_0bef79c8eba788::t_3ea20f6f2e42b2 6,9,17,27,29,50
+  s_0bef79c8eba788::t_f1e84fe921b9e2 25-26,28,31,33-42,44-49,51-52
+  s_0bef79c8eba788::t_6f4803295d3bc9 20,24
+web-packages/dev-tools/src/app/editor-main-toolbar.ts
+  s_0bef79c8eba788::t_aebb860874d8ac 26
+web-packages/dev-tools/src/features/scene/document/scene-document.ts
+  s_0bef79c8eba788::t_7b78a930508e34 4,9,208,217-242,324,329,616,741,773
+  s_0bef79c8eba788::t_cbb33ff712abf2 5,254-267,792,825
+  s_0bef79c8eba788::t_995edcb066af8c 635-647
+plugin-packages/lightmap-baker/package.json
+  s_12200c52b738f0::t_79c3b3882fa47a 1-27
+plugin-packages/lightmap-baker/src/trace.wgsl
+  s_0bef79c8eba788::t_d9a48c82fbc295 60,70-71,75-78,89-90,96
+  s_15190f07f3026a::t_27eab05de2fce4 39
+  s_0bef79c8eba788::t_1f3c4a4dad1c8b 1-5,14-33,35,38,40-59,61-69,72-74,79-83,87-88,91-95,97-101,103-114,117
+  s_0bef79c8eba788::t_77e56dcfb7efb7 6-13,34,84-86,102
+  s_0bef79c8eba788::t_95fe76ca30bee7 36-37,115-116
+plugin-packages/lightmap-baker/src/packing.ts
+  s_0bef79c8eba788::t_76a1b35540deb0 76
+  s_0bef79c8eba788::t_4df86211ce23d3 84
+  s_0bef79c8eba788::t_eff4e13aa536e7 1-11,14-21,25-30,32,34-42,46-47,49-52,54-58,60-75,77-82,86-95,116,118-119,121-125
+  s_0bef79c8eba788::t_b8dc40ad37fbf3 12-13,22-24,31,33,43-45,48,53,59,83,85,96-115,117,120
+plugin-packages/lightmap-baker/src/lighting.ts
+  s_0bef79c8eba788::t_dea2a35ff6b9aa 104-109
+  s_0bef79c8eba788::t_3ea20f6f2e42b2 7,39-40
+  s_0bef79c8eba788::t_5732f4cea1670f 37-38
+  s_0bef79c8eba788::t_bb19edc8446350 67,111
+  s_0bef79c8eba788::t_81718fb6fe2c8b 3
+  s_0bef79c8eba788::t_c5ea69fca852b5 1-2,4-6,8-11,13-28,31-36,41-60,62-66,68-72,88-91,93-99,101,112-123
+  s_0bef79c8eba788::t_78d7c7bb2017f5 61,74-85
+  s_0bef79c8eba788::t_cbb33ff712abf2 12,73,86-87,92
+  s_0bef79c8eba788::t_a29b6b282b73b3 29-30,100,102-103,110
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "141d86a75553ef3a9a1d5f55d2e6cbc2b1fbc2a2",
+  "prompts": {},
+  "sessions": {
+    "s_0bef79c8eba788": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2730b-60c4-7a51-91b4-5d9a0b59c0df",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_12200c52b738f0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26479-1810-7683-8cf0-12949b1c445e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_15190f07f3026a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2734f-b598-71f0-b1f7-403dcdea285b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_a9ab6d6b76876f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a263c9-5737-7083-90b9-1f6fa43f6429",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_02210fe26fe864": 4,
+    "t_077e5c6a0012cd": 57,
+    "t_08301f54ee6790": 4,
+    "t_0e25e1e7155334": 4,
+    "t_0f0b44b6cace1d": 57,
+    "t_11494d3c5c1df5": 8,
+    "t_13ab6b236953b5": 4,
+    "t_15432ab5a11c98": 4,
+    "t_15c20969b90e1c": 4,
+    "t_16452efab41a69": 4,
+    "t_1a377c10f2debf": 10,
+    "t_1f3c4a4dad1c8b": 4,
+    "t_20a4818f2c6cb6": 4,
+    "t_27eab05de2fce4": 5,
+    "t_2a450a3e59085c": 57,
+    "t_2ef04cffb882e0": 8,
+    "t_37040dac0c77e4": 4,
+    "t_3903c6ec3f094f": 4,
+    "t_3d4ac06e673f9e": 8,
+    "t_3ea20f6f2e42b2": 1,
+    "t_3fe0db7b51b8bc": 57,
+    "t_426775df7ca860": 57,
+    "t_43c3c92a23d4f7": 57,
+    "t_4acd079c6825bb": 8,
+    "t_4df86211ce23d3": 4,
+    "t_523328497133bb": 4,
+    "t_538097e6def456": 4,
+    "t_554bffebace424": 12,
+    "t_5732f4cea1670f": 1,
+    "t_607dd72d61a5fb": 57,
+    "t_6208a353b0042f": 57,
+    "t_64c994c9b0cc76": 4,
+    "t_6c1f6a508d4dbd": 1,
+    "t_6f4803295d3bc9": 1,
+    "t_766dc71f3a93d8": 1,
+    "t_76a1b35540deb0": 4,
+    "t_76fc28cedec142": 57,
+    "t_77e56dcfb7efb7": 4,
+    "t_78d7c7bb2017f5": 8,
+    "t_79c3b3882fa47a": 57,
+    "t_7b78a930508e34": 1,
+    "t_7d08ee4d056bc0": 1,
+    "t_80493fc374e4b1": 57,
+    "t_81718fb6fe2c8b": 8,
+    "t_8391f145627c45": 8,
+    "t_84f9ca2a2ebbf5": 4,
+    "t_8653a98444fbb1": 4,
+    "t_8bc30b0154dd81": 1,
+    "t_934d68a4ec922e": 4,
+    "t_941d4b8b29fb77": 4,
+    "t_941f36bfed8138": 57,
+    "t_947954faeb237e": 4,
+    "t_95fe76ca30bee7": 4,
+    "t_968e4b3557ca15": 57,
+    "t_995edcb066af8c": 8,
+    "t_9b1b4d82668104": 4,
+    "t_9c762330f14be8": 8,
+    "t_a1eddb3042499d": 8,
+    "t_a3835e9becdb67": 57,
+    "t_a69f6b0197dbda": 4,
+    "t_aa2273a8095071": 61,
+    "t_aebb860874d8ac": 8,
+    "t_af6e3e28da85a4": 57,
+    "t_b071b1b6e604e1": 8,
+    "t_b4b3ebfbd277f2": 2,
+    "t_b8dc40ad37fbf3": 4,
+    "t_b926928c2f5b0b": 10,
+    "t_bb19edc8446350": 6,
+    "t_be0849a4cfda6b": 57,
+    "t_c5ea69fca852b5": 1,
+    "t_cb6108ab2cb7f6": 4,
+    "t_cbb33ff712abf2": 8,
+    "t_cd695a3f042366": 4,
+    "t_d0c94b7a063e69": 8,
+    "t_d113c6423836e0": 4,
+    "t_d36e6f4b03fe1f": 4,
+    "t_d664bd173ecdb0": 57,
+    "t_d724ccc8a88e1b": 1,
+    "t_d9a48c82fbc295": 4,
+    "t_dd3826f5d78063": 10,
+    "t_dea2a35ff6b9aa": 4,
+    "t_e256a59a133c95": 10,
+    "t_e83b989a17369c": 4,
+    "t_eaa728ae608d6f": 8,
+    "t_ec99d760c635d5": 2,
+    "t_eff4e13aa536e7": 1,
+    "t_f109628fdde82b": 1,
+    "t_f1e84fe921b9e2": 4,
+    "t_fef0352e91def2": 57
+  }
+}

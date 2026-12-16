@@ -1,0 +1,38 @@
+plugin-packages/model/src/runtime/material.ts
+  s_12b707587bfa1e::t_e796aaaa848c02 358,645,650,655,660,665
+plugin-packages/model/src/runtime/mesh.ts
+  s_12b707587bfa1e::t_858e329797759d 191,193-195
+  s_12b707587bfa1e::t_116857b76b15cd 784,786-794
+plugin-packages/model/src/runtime/shader-libs/standard/metallic-roughness.frag.glsl
+  s_12b707587bfa1e::t_e1d66c8f924deb 368,370,402,404
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "36d5163e2193427c542c15ec81b33275e29c2106",
+  "prompts": {},
+  "sessions": {
+    "s_12b707587bfa1e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24045-81c6-7050-b7db-4a3a91ec1571",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_116857b76b15cd": 25,
+    "t_215c5d93cf2ceb": 37,
+    "t_3fb3451996810f": 2,
+    "t_56b5469c98e35b": 46,
+    "t_56bb5dab3d2e82": 26,
+    "t_5d8450c8f7165a": 2,
+    "t_6abe4d1565b8f1": 2,
+    "t_7dd018efd0ac7f": 2,
+    "t_858e329797759d": 3,
+    "t_8bb492dcc2b5ee": 3,
+    "t_96ea869ea8b254": 34,
+    "t_e1d66c8f924deb": 26
+  }
+}

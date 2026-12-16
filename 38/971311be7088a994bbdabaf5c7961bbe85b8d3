@@ -1,0 +1,503 @@
+plugin-packages/editor-gizmo/src/3d/gizmo/box-selection-3d.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-85
+web-packages/dev-tools/src/features/scene/viewport/scene-geometry-tools.ts
+  s_1959265e50472a::t_8d86013fad69b6 7,26,31-35,54-56,59,65-67,82-84,89-91,95-99,112-114,128-130,137-139,143-145,158-163,168-170,178-182,193-200,206-211,213-217,272-274,277-279,284-286
+plugin-packages/editor-gizmo/src/2d/items/item-geometry.ts
+  s_1959265e50472a::t_8d86013fad69b6 3-4
+plugin-packages/editor-gizmo/src/3d/rendering/sprite-selection.frag.glsl
+  s_1959265e50472a::t_8d86013fad69b6 1-28
+packages/effects-core/src/plugins/particle/particle-mesh.ts
+  s_1959265e50472a::t_8d86013fad69b6 202
+plugin-packages/editor-gizmo/src/3d/gizmo/editor-primitives.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-96
+plugin-packages/ffd/vite.config.js
+  s_1959265e50472a::t_8d86013fad69b6 15
+plugin-packages/model/demo/src/editor-mode.ts
+  s_1959265e50472a::t_8d86013fad69b6 2,5,20,117,130,132-136,142-143,145-146,289
+web-packages/dev-tools/src/features/scene/document/scene-document.ts
+  s_1959265e50472a::t_8d86013fad69b6 1,3,58,85-87,91-93,151-153,157-161,166-169,181-182,194-196,198-200,216-218,232-234,236-238,257-259,273-275,289-291,305,319-321,323,336-338,342-406,413-415,417-418,420-422,427-435,441-443,448-452,460-463,469-471,476-478,491-493,509-514,530-532,535-537,544-546,552-554,571-573,580-585,610,613-635,642-644,653-655,661-663,668-670,672-674,698-699,706-711,724-727,730-734,739-741,745-752,758-768,771-775
+plugin-packages/editor-gizmo/demo/src/gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-3,6-7,9
+plugin-packages/editor-gizmo/src/3d/assets/gizmo-icons.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-34
+web-packages/demo/src/gizmo-2d/app.ts
+  s_1959265e50472a::t_8d86013fad69b6 3-4,22-23,43,46-48,102
+packages/effects-core/src/render/rendering-data.ts
+  s_1959265e50472a::t_8d86013fad69b6 7,17-18,20
+plugin-packages/editor-gizmo/src/3d/gizmo/gizmo-bounds.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-72
+plugin-packages/editor-gizmo/src/2d/gizmos/image-interaction.ts
+  s_1959265e50472a::t_8d86013fad69b6 2
+packages/effects-webgl/src/gpu-framebuffer-webgl.ts
+  s_1959265e50472a::t_8d86013fad69b6 22-26,48-52,249-405,435,457,501,508,512-520,573-579,589
+plugin-packages/editor-gizmo/src/2d/gizmos/click-drag-multiplex-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 9
+plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/anchored-resize.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-2
+plugin-packages/editor-gizmo/src/3d/gizmo/editor-primitives-material.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-43
+web-packages/dev-tools/src/ui/icons/editor-icon-paths.ts
+  s_1959265e50472a::t_8d86013fad69b6 3-5
+packages/effects-webgl/src/rendering-device-webgl.ts
+  s_1959265e50472a::t_8d86013fad69b6 7,586-589,599-609,611-623,625-626,1082-1086,1107
+plugin-packages/editor-gizmo/src/2d/frame/layout-calculations.ts
+  s_1959265e50472a::t_8d86013fad69b6 3
+plugin-packages/editor-gizmo/src/2d/gizmos/corner-rotation-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 1,15-16,36,156,161,184-185,188,285,297,331-332,335
+plugin-packages/editor-gizmo/src/2d/viewport/viewport-operations.ts
+  s_1959265e50472a::t_8d86013fad69b6 2
+plugin-packages/editor-gizmo/src/2d/gizmos/change-selection-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 7
+plugin-packages/editor-gizmo/src/math/projection.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-44
+plugin-packages/editor-gizmo/src/2d/selection/selection.ts
+  s_1959265e50472a::t_8d86013fad69b6 5
+plugin-packages/editor-gizmo/src/2d/gizmos/image-expand-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 2
+plugin-packages/model/src/runtime/shader-libs/standard/skybox.vert.glsl
+  s_1959265e50472a::t_8d86013fad69b6 4,6-9
+web-packages/test/unit/src/plugin-editor-gizmo/helpers/items.ts
+  s_1959265e50472a::t_8d86013fad69b6 3
+plugin-packages/editor-gizmo/src/2d/gizmos/image-cut-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 2
+web-packages/test/unit/src/plugin-editor-gizmo/2d/assisted-layout.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 10
+web-packages/test/unit/src/plugin-editor-gizmo/2d/shape-model-gizmo.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 5
+web-packages/test/unit/src/plugin-editor-gizmo/2d/loading-gizmo.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 3,7,9,17-35,60,76,95,97-105
+web-packages/dev-tools/src/platform/effects-runtime/editor-rendering-device.ts
+  s_1959265e50472a::t_8d86013fad69b6 1,21,49
+plugin-packages/editor-gizmo/src/3d/editor-gizmo-plugin.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-62
+plugin-packages/gui/src/gui-server.ts
+  s_1959265e50472a::t_8d86013fad69b6 2,4,11,40-41,52
+web-packages/dev-tools/src/features/scene/viewport/scene-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 4-7,45,47-49,63,85-91,168-171,179-180,185,190,196-197,199,202-208,275,279-280,284,288-289,293-295,325
+plugin-packages/editor-gizmo/README.md
+  s_1959265e50472a::t_8d86013fad69b6 12-16,19-20
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline-material.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-65
+web-packages/test/unit/src/plugin-editor-gizmo/2d/text-gizmo.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 8
+web-packages/test/unit/src/plugin-editor-gizmo/2d/corner-rotation-gizmo.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 4
+plugin-packages/editor-gizmo/src/2d/gizmos/loading-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 5-6,23,29,32,51-55,90,105,107,121,127,142,166,174-177,179,182-189,191-195,199-200,202-204,206-208,210-214,216-218,241-245,257-272,277-278,281
+packages/effects-core/src/engine.ts
+  s_1959265e50472a::t_8d86013fad69b6 217
+web-packages/test/unit/src/effects-core/post-processing-regressions.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 35-41,67,87-89,114,139,143,153,156,160,164,169,175,177,190,192
+plugin-packages/editor-gizmo/src/3d/gizmo/gizmo-settings.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-15
+plugin-packages/editor-gizmo/src/2d/gizmos/text-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 10
+plugin-packages/editor-gizmo/src/2d/viewport/viewport-range.ts
+  s_1959265e50472a::t_8d86013fad69b6 1
+packages/effects-core/src/render/renderer-feature.ts
+  s_1959265e50472a::t_8d86013fad69b6 12
+web-packages/test/unit/src/effects-core/engine-server.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 4,6,30-49,92,545,551,563-569,571,575-577,579
+plugin-packages/editor-gizmo/src/2d/gizmo-owner.ts
+  s_1959265e50472a::t_8d86013fad69b6 1
+web-packages/test/unit/src/plugin-editor-gizmo/2d/loading-manager.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 2,4-5,25,32,35-39,41,52,54-56,58-59,84-103
+  s_1959265e50472a::t_5b79f558aa660e 104-105
+packages/effects-core/README-zh_CN.md
+  s_1959265e50472a::t_8d86013fad69b6 234
+plugin-packages/editor-gizmo/src/2d/gizmos/viewport-overlay-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 4-5
+plugin-packages/spine/src/spine-mesh.ts
+  s_1959265e50472a::t_8d86013fad69b6 3,159
+plugin-packages/editor-gizmo/src/2d/gizmos/rich-text-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 8
+plugin-packages/editor-gizmo/src/2d/data-editing.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-788
+web-packages/test/unit/src/plugin-editor-gizmo/2d/anchored-resize.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 2
+web-packages/dev-tools/src/features/scene/viewport/scene-viewport-panel.ts
+  s_1959265e50472a::t_8d86013fad69b6 1,3,37-38,47-51,62,78-80,85-89,91-106,108-110,113,117,119-121,134-140,155-157,162-163,166-169,179-190,194-199,201-205,207-217,220-227,233-235,254,267-269,271,274-277,279,284-297,299-301,304,306-315,317,320,322,327-332,334,340-342,346-348,358,364-370,380-382,397-399,409-411,424-442,444-467,470-472,511-512,530-532,543-546
+web-packages/demo/src/gizmo-2d/editor.ts
+  s_1959265e50472a::t_8d86013fad69b6 38,139,308,626,686,850
+plugin-packages/editor-gizmo/src/2d/gizmos/icon-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 9
+plugin-packages/editor-gizmo/demo/src/scene.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-4,7-10,12-13
+plugin-packages/model/src/runtime/skybox.ts
+  s_1959265e50472a::t_8d86013fad69b6 9,71-74,82,89-91,93,97-102,104-105,124-127,130,134,136-138,140-143,165-167,195,204-205,212,214-215
+plugin-packages/model/src/utility/plugin-helper.ts
+  s_1959265e50472a::t_8d86013fad69b6 19
+web-packages/dev-tools/src/features/assets/model/resource-identity.ts
+  s_1959265e50472a::t_8d86013fad69b6 28-33,46-48,57,59
+packages/effects-core/src/components/animator.ts
+  s_1959265e50472a::t_8d86013fad69b6 19-26
+  s_1959265e50472a::t_51a09784a73d2a 18
+plugin-packages/editor-gizmo/src/math/projected-line.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-66
+web-packages/test/unit/src/plugin-gui/canvas-topology.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 9,122-125
+packages/effects-webgl/src/gpu-texture-webgl.ts
+  s_1959265e50472a::t_8d86013fad69b6 34-35,124
+  s_1959265e50472a::t_f91f20cbbbb596 125
+web-packages/test/unit/src/plugin-editor-gizmo/2d/drawing.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 8
+web-packages/test/unit/src/effects-webgl/gl-context-lost.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 123,137-139
+plugin-packages/editor-gizmo/src/3d/editor-3d.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-446
+plugin-packages/editor-gizmo/src/3d/gizmo/wireframe.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-93
+plugin-packages/editor-gizmo/src/2d/viewport/gizmo-viewport.ts
+  s_1959265e50472a::t_8d86013fad69b6 12,44-45,75,77,178-182,230,239,264-270
+web-packages/dev-tools/src/features/assets/preview/material-preview-renderer.ts
+  s_1959265e50472a::t_8d86013fad69b6 6,88,96,115,171,185-187,227-228,260-261
+packages/effects-core/src/composition.ts
+  s_1959265e50472a::t_8d86013fad69b6 327-334
+  s_1959265e50472a::t_44910f93839321 335
+plugin-packages/editor-gizmo/src/3d/gizmo/transform-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-1142
+web-packages/demo/html/ffd.html
+  s_1959265e50472a::t_8d86013fad69b6 1-22
+packages/effects-webgl/src/gpu-program-webgl.ts
+  s_1959265e50472a::t_8d86013fad69b6 37,52-56,79-81,131-162,177-198
+  s_1959265e50472a::t_aae8d34781e86d 199
+web-packages/test/unit/src/effects-webgl/render-pipeline.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 70-76,83,85-88,95,101,106-107,159-160,168,173-174,177,200,213,232-233,238,242,246,258,296,301,303,329,335,348,364-365,379,381-382,386-387,390,408,413,417,420,428,452,455,461,466-467
+web-packages/test/unit/src/plugin-editor-gizmo/2d/move-selection-gizmo.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 17
+web-packages/test/unit/src/plugin-editor-gizmo/2d/gesture-handler.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 1,7-8,22,48,58,62,70,75-77,93,173,177,181,185,189,210,214,220,271,348,410,414,433,445,460,464,531,656,841,1200,1302,1364,1393,1399,1408-1409,1424,1429,1434,1438,1462
+packages/effects-core/src/material/material.ts
+  s_1959265e50472a::t_8d86013fad69b6 2-3,64,77,102-104,108,122,124,388,390,449-451,538-548,609,612,654-668,836-839,850-851,864
+packages/effects-threejs/src/rendering-device-three.ts
+  s_1959265e50472a::t_8d86013fad69b6 46,53-54,60-62
+plugin-packages/editor-gizmo/src/3d/viewport/cameras/viewport-camera.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-387
+plugin-packages/ffd/src/ffd-component.ts
+  s_1959265e50472a::t_8d86013fad69b6 157
+web-packages/test/unit/src/plugin-editor-gizmo/2d/item-geometry.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 6
+packages/effects-webgl/src/gpu-renderbuffer-webgl.ts
+  s_1959265e50472a::t_8d86013fad69b6 1,9,14,25,79-85
+web-packages/test/unit/src/plugin-editor-gizmo/2d/item-create-gizmo.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 10
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline.ts
+  s_1959265e50472a::t_3f471f925cf904 52
+  s_1959265e50472a::t_8d86013fad69b6 1-51,53-208
+packages/effects-threejs/src/material/three-material.ts
+  s_1959265e50472a::t_8d86013fad69b6 2,4,44,47,60-61,67-68,373-377,523
+plugin-packages/editor-gizmo/src/2d/gizmos/ruler-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 1,10,23,33,118-158,186,190,195,197,199,202-203,206,224,229-230,238-242,244,262,282-290,294-299,335,349,369-374,378,445-447,453-456,481,505,512,525-528,532-534,604,619,694,790,880,908,1028,1042-1044,1065-1074,1078,1121,1124,1143,1145,1150-1156,1160-1177,1211,1213,1216-1235,1238-1244
+packages/effects-threejs/src/three-display-object.ts
+  s_1959265e50472a::t_8d86013fad69b6 212
+web-packages/test/unit/src/plugin-editor-gizmo/2d/snap-manager.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 6
+packages/effects-core/src/render/camera-data.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-11
+packages/effects-core/src/render/scene-rendering.ts
+  s_1959265e50472a::t_80969f41fa30d1 45
+  s_1959265e50472a::t_8d86013fad69b6 2,14-15,58
+plugin-packages/editor-gizmo/src/3d/gizmo/gizmo-3d.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-30
+plugin-packages/editor-gizmo/src/2d/gizmos/move-selection-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 12-13,22,52,88,98,144,168,177,332,368-369,371
+plugin-packages/editor-gizmo/src/3d/rendering/selection-depth.frag.glsl
+  s_1959265e50472a::t_8d86013fad69b6 1-7
+web-packages/test/unit/src/plugin-editor-gizmo/2d/projection-sync-gizmos.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 14-15
+plugin-packages/editor-gizmo/src/index.ts
+  s_1959265e50472a::t_8d86013fad69b6 3,7,10
+web-packages/test/unit/src/plugin-editor-gizmo/2d/sprite-text-edit-gizmo.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 4
+plugin-packages/editor-gizmo/src/2d/gizmos/leave-effects-edit-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 3
+plugin-packages/editor-gizmo/src/2d/gizmos/select-text-gizmo-base.ts
+  s_1959265e50472a::t_8d86013fad69b6 15
+plugin-packages/editor-gizmo/rollup.config.js
+  s_1959265e50472a::t_8d86013fad69b6 10
+plugin-packages/editor-gizmo/src/2d/gizmos/shape/geometry.ts
+  s_1959265e50472a::t_8d86013fad69b6 1,4,40-41,145-147,152-154,157-159,190-192,195-197,206-208,211-213,218-220,233-235,237-242
+plugin-packages/editor-gizmo/demo/src/editor.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-141
+plugin-packages/editor-gizmo/src/2d/viewport/types.ts
+  s_1959265e50472a::t_8d86013fad69b6 1
+plugin-packages/editor-gizmo/src/3d/gizmo/grid-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-60
+web-packages/test/unit/src/plugin-gui/graphics-clip.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 196
+web-packages/test/unit/src/plugin-editor-gizmo/2d/enter-edit-mode-gizmo.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 8
+plugin-packages/editor-gizmo/src/3d/gizmo/direction-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-170
+plugin-packages/editor-gizmo/src/math/utils.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-24
+plugin-packages/editor-gizmo/src/2d/configs/types.ts
+  s_1959265e50472a::t_8d86013fad69b6 657-668
+plugin-packages/editor-gizmo/src/2d/gizmo-action.ts
+  s_1959265e50472a::t_8d86013fad69b6 7,67-93,98-99,236-237
+plugin-packages/editor-gizmo/demo/src/particle.ts
+  s_1959265e50472a::t_8d86013fad69b6 2-3,6-8,10
+plugin-packages/editor-gizmo/src/2d/viewport/viewport-utils.ts
+  s_1959265e50472a::t_8d86013fad69b6 2
+web-packages/demo/vite.config.js
+  s_1959265e50472a::t_8d86013fad69b6 25
+web-packages/demo/index.html
+  s_1959265e50472a::t_8d86013fad69b6 22
+web-packages/test/unit/src/plugin-editor-gizmo/2d/frame-resize.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 3
+web-packages/test/unit/src/plugin-editor-gizmo/2d/resize-selection-gizmo.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 10,895
+plugin-packages/ffd/demo/src/index.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-2581
+plugin-packages/editor-gizmo/src/3d/geometry/primitives.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-408
+plugin-packages/editor-gizmo/src/editor.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-50
+plugin-packages/editor-gizmo/src/math/plane.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-11
+web-packages/test/unit/src/effects-webgl/gpu-program.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 124,126-139,143,160-161,168-171,173,176,178-179,184-185,195,207
+plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/resize-selection-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 1,9-10,296,576,578,1065,1087,1111-1119,1122-1123,1126,1148-1149,1151
+web-packages/test/unit/src/dev-tools/scene-resources.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 2,129-164,191-195
+web-packages/test/unit/src/plugin-editor-gizmo/2d/content-gizmos.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 4-5,14,20-23,42,47,50,58,75-76,78-83,102-103,116-117,129,1408-1577,1640-2026,2036-2038,2040-2053,2059-2069,2074-2081,2083,2087-2130,2149-2150,2199-2294,3388-3390,3409-3419,3421,3423-3431,3438-3442,3635-3636,3658,3876-3880,3987-3988,4010-4012,4014-4018,4062-4065,4071-4073,4096-4100,4107-4109,4230-4232
+web-packages/test/unit/src/plugin-editor-gizmo/2d/select-text-gizmo.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 10
+plugin-packages/editor-gizmo/src/3d/gizmo/gizmo-materials.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-310
+plugin-packages/editor-gizmo/src/2d/frame/frame-assisted-layout.ts
+  s_1959265e50472a::t_8d86013fad69b6 22
+plugin-packages/editor-gizmo/src/math/vector3.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-9
+web-packages/test/unit/src/plugin-editor-gizmo/2d/frame-manager.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 4
+plugin-packages/editor-gizmo/demo/src/assets.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-2,4,7-26,28-101,103-227,229-342,345-350,352-353,358-360,362-365,367,370-399,404-406,408-411,413,416-513,517-519,521,524-525,527,530-532,534-537,539-550,552-554,557-558,561,563,565-608,610-614,616-620,622-633,635-638,640-643,645-655,657-660,662-665,667-670,672-675,677-957,959-968,970,975,979,983-989,991-996,998-1013,1015-1020,1022-1034,1036-1037,1039-1043,1046-1059,1061-1071,1073-1133
+plugin-packages/editor-gizmo/src/2d/items/shape-editing.ts
+  s_1959265e50472a::t_8d86013fad69b6 13,16
+plugin-packages/editor-gizmo/src/2d/gizmos/shape/pen-edit-context.ts
+  s_1959265e50472a::t_8d86013fad69b6 1
+plugin-packages/gui/src/gui-renderer-feature.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-42
+plugin-packages/model/src/plugin/model-item.ts
+  s_1959265e50472a::t_8d86013fad69b6 5,276-277,296,298,301-305,308,310-313,317,319,321,323,327,332-340,344
+  s_1959265e50472a::t_80969f41fa30d1 322
+web-packages/dev-tools/src/features/scene/viewport/scene-toolbar.ts
+  s_1959265e50472a::t_8d86013fad69b6 6,16,71-73,88-91,106,110-112,123-126,129-132,134,146-149,154-157,166-167,219-250,262-269,287-288,290-291,301-302,307-308,315,320-322,325-328,333-338,342,351-361
+web-packages/test/unit/src/effects-webgl/gl-dispose.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 78,106,140,161,184,208,229
+plugin-packages/editor-gizmo/demo/src/bbox.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-4,7-13,15-16
+web-packages/test/unit/src/plugin-editor-gizmo/2d/pen-gizmo.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 5
+plugin-packages/editor-gizmo/src/math/types.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-3
+web-packages/dev-tools/src/features/assets/runtime/runtime-asset-source.ts
+  s_1959265e50472a::t_8d86013fad69b6 89-91
+plugin-packages/editor-gizmo/src/2d/gizmos/gradient-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-2,19,68-69,325-333,338,429-441,485-487,546-567,569-581,583
+plugin-packages/editor-gizmo/src/2d/gizmos/shape/shape-model-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 8
+web-packages/dev-tools/src/features/assets/editors/content-object-asset-editor.ts
+  s_1959265e50472a::t_8d86013fad69b6 150
+plugin-packages/editor-gizmo/src/2d/gizmos/enter-edit-mode-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 6
+plugin-packages/model/src/utility/ri-helper.ts
+  s_1959265e50472a::t_8d86013fad69b6 137,140,142-144
+packages/effects-core/src/render/shader.ts
+  s_1959265e50472a::t_8d86013fad69b6 29,54,59-60,65-68,70-71,108-110,127-131,140,146-205,207,209-210,216-217
+plugin-packages/editor-gizmo/src/2d/gizmos/box-selection-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 13
+plugin-packages/editor-gizmo/src/3d/viewport/item-bounds.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-34
+packages/effects-core/src/render/post-process-pass.ts
+  s_1959265e50472a::t_8d86013fad69b6 86,96,238,240,287
+plugin-packages/editor-gizmo/src/2d/text/text-edit-session.ts
+  s_1959265e50472a::t_8d86013fad69b6 4
+plugin-packages/editor-gizmo/src/2d/frame/frame-manager.ts
+  s_1959265e50472a::t_8d86013fad69b6 3
+plugin-packages/editor-gizmo/tsconfig.json
+  s_1959265e50472a::t_8d86013fad69b6 14-15
+  s_1959265e50472a::t_7377a033a63ad7 13
+plugin-packages/editor-gizmo/src/math/ray-caster.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-84
+web-packages/test/unit/src/plugin-gui/control-input.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 671
+plugin-packages/editor-gizmo/demo/src/gizmo-wireframe.ts
+  s_1959265e50472a::t_8d86013fad69b6 2-4,7-9,11-13
+plugin-packages/editor-gizmo/src/2d/frame/frame-resize.ts
+  s_1959265e50472a::t_8d86013fad69b6 2
+packages/effects-core/src/components/composition-component.ts
+  s_1959265e50472a::t_8d86013fad69b6 273
+plugin-packages/editor-gizmo/src/3d/index.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-16
+packages/effects-core/src/render/draw-objects-pass.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-23
+web-packages/dev-tools/src/features/scene/operations/scene-structure-edit.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-3,15-19,21-23,30,40-42,44-54,63-65,69-76,82-88,95-100,103-105,107,112-114,128-130,140-142
+plugin-packages/editor-gizmo/src/3d/viewport/cameras/viewport-camera-types.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-14
+plugin-packages/editor-gizmo/src/2d/index.ts
+  s_1959265e50472a::t_8d86013fad69b6 76
+plugin-packages/editor-gizmo/demo/src/simple.ts
+  s_1959265e50472a::t_8d86013fad69b6 3,6-8,10
+packages/effects-core/src/render/gpu-program.ts
+  s_1959265e50472a::t_8d86013fad69b6 5,9-10,15-16,28
+web-packages/dev-tools/src/features/scene/serialization/scene-serializer.ts
+  s_1959265e50472a::t_8d86013fad69b6 27-29,32-34,47,50,56-70,74-76,79,87-123,138-140,144-146,159-161,177-179,181-183,191-193,212-217,226-231,245-247,251-253,272-275,285-287,289-294,297-299,307-308,313-317,320-322,339-343,346-351,366-368,388-390,399-404,408-410,413-418,425-427,430-432,444-451,457-464,482-483,486-488,503-504,515-517,519-525,528-532,534,538-545,549-551,562-564,575-577,583-595,608-612,620-621,626-628,634-636,640-642,649-650,652-654,658-660,669-674,685-688,693-697,700-701,709-711,716-718,720-728,731-736,759-764,768,773-776,778-779,788-795,806-812,815-817,823-827
+plugin-packages/editor-gizmo/src/2d/viewport/coordinates.ts
+  s_1959265e50472a::t_8d86013fad69b6 2-3
+packages/effects-webgl/src/gl-shader-library.ts
+  s_1959265e50472a::t_8d86013fad69b6 9-23,26,32-35,38,42-45,47-49,51,53,55,57-62,64-65,67-71,73-74,77-78,80,83-84,86-89,91,93-115,117,120-121,123-126,128-138,140-149,152-153,155-166,168-202,205-208,210-211,216,222-223,225-231,233-245,249-250,252,254-255,257-260,263-264,272-282,284-285,287-291
+web-packages/test/unit/src/effects-webgl/gl-material.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 620
+plugin-packages/editor-gizmo/src/2d/viewport/viewport-navigation-controller.ts
+  s_1959265e50472a::t_8d86013fad69b6 8
+plugin-packages/editor-gizmo/src/math/geometry-2d.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-318
+plugin-packages/editor-gizmo/src/2d/selection/snap-manager.ts
+  s_1959265e50472a::t_8d86013fad69b6 2
+web-packages/test/unit/src/plugin-editor-gizmo/2d/ruler-gizmo.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-2,4,6,8,10,43,45-57,59-60,62,65-77,90-94,194-330
+packages/effects-core/src/render/index.ts
+  s_1959265e50472a::t_8d86013fad69b6 2,22
+plugin-packages/editor-gizmo/src/2d/modes/selection-content-edit-mode.ts
+  s_1959265e50472a::t_8d86013fad69b6 15,36-44,56-57
+web-packages/test/unit/src/effects-core/plugins/particle/particle.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 392
+plugin-packages/ffd/demo/index.html
+  s_1959265e50472a::t_8d86013fad69b6 2,4-16,19-20
+plugin-packages/model/src/runtime/shader-libs/standard/skybox.frag.glsl
+  s_1959265e50472a::t_8d86013fad69b6 2,5-6
+plugin-packages/editor-gizmo/src/2d/gizmos/hand-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 9,47-52,140
+plugin-packages/editor-gizmo/src/3d/gizmo/debug-draw.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-442
+plugin-packages/editor-gizmo/demo/src/model-scene.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-35
+web-packages/demo/src/common/video-replay-capture.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-2,19-43,45,194-196,198-200,214-215
+plugin-packages/editor-gizmo/src/2d/editor-2d.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-862,864-935
+  s_1959265e50472a::t_5bdd3e309ef98c 863
+packages/effects-core/src/render/render-target-pool.ts
+  s_1959265e50472a::t_8d86013fad69b6 51,54,99
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline.frag.glsl
+  s_1959265e50472a::t_8d86013fad69b6 1-63
+plugin-packages/editor-gizmo/src/3d/viewport/cameras/camera-operations.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-63
+plugin-packages/editor-gizmo/src/math/index.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-5
+plugin-packages/editor-gizmo/src/2d/gizmos/item-create-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 7
+plugin-packages/editor-gizmo/src/2d/gizmos/loading-manager.ts
+  s_1959265e50472a::t_8d86013fad69b6 2,4,6-8,12,16-19,22-36,59,71,80,85-87,90,109,119-123
+plugin-packages/editor-gizmo/src/math/core.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-30
+plugin-packages/editor-gizmo/src/3d/math/rotation.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-49
+plugin-packages/editor-gizmo/demo/src/basic.ts
+  s_1959265e50472a::t_8d86013fad69b6 2-3,6-8,10
+web-packages/test/unit/src/effects-core/engine-plugin.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 27
+plugin-packages/editor-gizmo/src/2d/configs/builtin-configs.ts
+  s_1959265e50472a::t_8d86013fad69b6 36-39
+plugin-packages/editor-gizmo/src/2d/gizmos/shape/pen-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-2,9,18,108-109,113-115,117-119,154-156,252-254,257-259,265-267,270-271,305-307,326-328,335-337,345-347,369-371,393-395,420-421,434-436,450-452,466-467,474-483,490-495,503-505,509-511,583-585,617-619,647-649,651-653,660-662,667,673-676,708-710,724-726,746-748,752-754,764-767,795-797,801-803,835-837,963-965,972-974,979-981,986-989,996-998,1003-1005,1008-1010,1073-1105,1107-1109,1161-1165,1169-1171,1174-1176,1180-1182,1187-1189,1201-1203,1208-1209,1224-1230,1238-1240,1282-1284,1288-1290
+plugin-packages/editor-gizmo/src/3d/gizmo/gizmo-picking.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-296
+plugin-packages/editor-gizmo/src/2d/gizmos/transform-handles-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 1,16,23,52,243-253,513-524
+plugin-packages/model/src/runtime/mesh.ts
+  s_1959265e50472a::t_8d86013fad69b6 899-901,905,908,918-921
+packages/effects-core/src/render/render-pass.ts
+  s_1959265e50472a::t_8d86013fad69b6 8-11,115-116,139,146
+plugin-packages/editor-gizmo/src/2d/gizmos/ffd-wireframe-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 6-7
+web-packages/demo/src/ffd.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-2581
+plugin-packages/model/demo/src/wireframe.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-73
+web-packages/test/unit/src/plugin-editor-gizmo/2d/selection.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 3
+web-packages/test/unit/src/plugin-editor-gizmo/2d/change-selection-gizmo.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 9
+web-packages/test/unit/src/plugin-editor-gizmo/2d/geometry.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 14
+plugin-packages/editor-gizmo/demo/src/gizmo-3d.ts
+  s_1959265e50472a::t_8d86013fad69b6 2-3,6-7,9
+plugin-packages/editor-gizmo/src/3d/gizmo/gizmo-drawing.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-151
+plugin-packages/editor-gizmo/src/2d/gizmos/curve-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 14-15,22,31,46,56-60,62-64,68-71,83,296-297
+web-packages/dev-tools/src/app/bootstrap.ts
+  s_1959265e50472a::t_8d86013fad69b6 2,39-41
+web-packages/test/unit/src/effects-webgl/gl-shader-library.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 78,85,87,218
+web-packages/test/unit/src/plugin-editor-gizmo/2d/coordinates.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 3
+plugin-packages/editor-gizmo/src/2d/gizmos/motion-path.ts
+  s_1959265e50472a::t_8d86013fad69b6 1,10,35-36,57-58,67-109,164-178
+web-packages/test/unit/src/plugin-editor-gizmo/2d/viewport-overlay-gizmo.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 5
+packages/effects-core/src/render/resource-data.ts
+  s_1959265e50472a::t_8d86013fad69b6 8,13
+plugin-packages/editor-gizmo/src/2d/gizmos/crystal-lattice-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 1,16-17,46,650,669-678,680
+plugin-packages/editor-gizmo/src/math/geometry-3d.ts
+  s_1959265e50472a::t_8d86013fad69b6 1-12
+web-packages/test/unit/src/plugin-editor-gizmo/2d/viewport-navigation-controller.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 4
+web-packages/dev-tools/src/features/scene/viewport/scene-tools.ts
+  s_1959265e50472a::t_8d86013fad69b6 1,23-29
+plugin-packages/editor-gizmo/src/2d/drawing.ts
+  s_1959265e50472a::t_8d86013fad69b6 5-6
+plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/transform-types.ts
+  s_1959265e50472a::t_8d86013fad69b6 1
+packages/effects-core/src/rendering-server.ts
+  s_1959265e50472a::t_8d86013fad69b6 3,7-9,49-59,61-67,71-77
+  s_1959265e50472a::t_8507c31451e41d 78-79
+plugin-packages/editor-gizmo/src/2d/gizmos/content-edit-utils.ts
+  s_1959265e50472a::t_8d86013fad69b6 2
+web-packages/test/unit/src/plugin-editor-gizmo/2d/box-selection-gizmo.spec.ts
+  s_1959265e50472a::t_8d86013fad69b6 11
+plugin-packages/model/src/runtime/scene.ts
+  s_1959265e50472a::t_8d86013fad69b6 322-324,334-338,344,354-357
+plugin-packages/editor-gizmo/src/2d/gizmos/sprite-text-edit-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 13
+plugin-packages/editor-gizmo/src/3d/rendering/model-selection.frag.glsl
+  s_1959265e50472a::t_8d86013fad69b6 1-43
+packages/effects-core/src/render/gpu-framebuffer.ts
+  s_1959265e50472a::t_8d86013fad69b6 13-14,40-48
+  s_1959265e50472a::t_c0fab189cbafb8 49
+packages/effects-core/src/render/renderer.ts
+  s_1959265e50472a::t_8d86013fad69b6 5,12,16,22-30,57-59,62,66,73-74,173,175,178-179,184-190,200,202,209-210,214-216,218,220,223-231,233-244,247-256,260,266-282,284-285,293,297-299,354,356,398,424,426,428,433,441,448
+packages/effects-core/src/render/create-copy-shader.ts
+  s_1959265e50472a::t_8d86013fad69b6 7,13-19,22-23,27,30
+packages/effects-core/README.md
+  s_1959265e50472a::t_8d86013fad69b6 235
+plugin-packages/editor-gizmo/src/2d/gizmos/mask-gizmo.ts
+  s_1959265e50472a::t_8d86013fad69b6 2
+web-packages/test/unit/src/effects-core/mask-rendering-regressions.spec.ts
+  s_1959265e50472a::t_eabdcc5564155c 57
+web-packages/test/unit/src/effects-core/owned-mask.spec.ts
+  s_1959265e50472a::t_ede24e5c87ee6d 230,258
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "38971311be7088a994bbdabaf5c7961bbe85b8d3",
+  "prompts": {},
+  "sessions": {
+    "s_1959265e50472a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a167e8-3a91-7343-a48b-562f2e9d9a2c",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "澄弈 <chengyi.zzm@gmail.com>"
+    }
+  }
+}

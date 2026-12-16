@@ -1,0 +1,19 @@
+packages/effects-core/src/render/renderer.ts
+  s_bbc8aa6e769fc1::t_261ae7139b4076 310
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "03912c2c490a61479a0ed05c04eb2945a596c190",
+  "prompts": {},
+  "sessions": {
+    "s_bbc8aa6e769fc1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1f1bf-dff2-7092-ac91-2c6d15ebd1c5",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}

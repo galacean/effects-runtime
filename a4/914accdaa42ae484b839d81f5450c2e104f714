@@ -1,0 +1,21 @@
+plugin-packages/editor-gizmo/src/2d/gizmos/loading-manager.ts
+  s_bb3f30c8bf708c::t_a874cead17c1dc 4
+web-packages/test/unit/src/plugin-editor-gizmo/2d/ruler-gizmo.spec.ts
+  s_bb3f30c8bf708c::t_a874cead17c1dc 6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a4914accdaa42ae484b839d81f5450c2e104f714",
+  "prompts": {},
+  "sessions": {
+    "s_bb3f30c8bf708c": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a21707-6d5c-7662-9c33-0b7879822073",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+packages/effects-core/src/components/shape-component.ts
+  s_b7f7b9926aec69::t_5e0002cf7f4953 200-201,564-565,569,570,573,792,837-838,846
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "93e0c349d26564bac21185b360417d55db4e8f5e",
+  "prompts": {},
+  "sessions": {
+    "s_b7f7b9926aec69": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1a54c-b3f4-7280-a196-f604ffdb00b4",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}

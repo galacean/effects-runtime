@@ -1,0 +1,36 @@
+web-packages/test/unit/src/effects-core/components/particle-clip-restart.spec.ts
+  s_8065bc4c5c5c01::t_733684a2a5250d 2,49
+  s_8065bc4c5c5c01::t_7ddb6731ea6728 23,29,186-200
+  s_8065bc4c5c5c01::t_a93f182687fb3c 34-46,50-179,209-214
+  s_8065bc4c5c5c01::t_cee8297f62f783 1,3-22,24-28,30-33,47-48,180-185,201-208,215-225
+packages/effects-core/src/components/animator.ts
+  s_8065bc4c5c5c01::t_af0ee1253585ab 156-157,159-183,187-188
+  s_8065bc4c5c5c01::t_8692770ffb93bd 158
+  s_8065bc4c5c5c01::t_45fe2677a1d1f2 6-7,14-17,184-186,189
+packages/effects-core/src/plugins/animation-graph/blender.ts
+  s_8065bc4c5c5c01::t_727198e0e705bc 152-166
+packages/effects-core/src/plugins/animation-graph/nodes/animation-clip-node.ts
+  s_8065bc4c5c5c01::t_9fd7fc2450d9da 62,151-156,193-194,223-225
+packages/effects-core/src/plugins/animation-graph/pose.ts
+  s_8065bc4c5c5c01::t_11e3cb57e98824 36-37,96-101
+packages/effects-core/src/plugins/particle/particle-system.ts
+  s_8065bc4c5c5c01::t_5022ae9b8e25fb 259-273
+web-packages/test/unit/src/effects-core/components/index.ts
+  s_8065bc4c5c5c01::t_4198446d05fc33 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "85d0eaf4c52a24e798ce27c1155d4ed7f4a8ecab",
+  "prompts": {},
+  "sessions": {
+    "s_8065bc4c5c5c01": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a24074-3c0d-70a2-9ea2-0a1f0baac299",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "liyincheng <liyincheng.lyc@antgroup.com>"
+    }
+  }
+}

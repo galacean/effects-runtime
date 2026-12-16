@@ -1,0 +1,29 @@
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline.ts
+  s_59a62657d34435::t_2cfa2b4112811e 139,146
+plugin-packages/editor-gizmo/src/3d/rendering/selection-depth.frag.glsl
+  s_59a62657d34435::t_c6bd778decc241 1-7
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline-material.ts
+  s_59a62657d34435::t_795e6796712508 26,73,76-77,79
+  s_59a62657d34435::t_c6bd778decc241 3,23
+  s_59a62657d34435::t_7b88d5735a1fd7 1,12
+  s_59a62657d34435::t_2cfa2b4112811e 4,7-10,14,18,40,72,74-75,78
+  s_59a62657d34435::t_bc2e7b329643f5 80
+plugin-packages/editor-gizmo/src/3d/rendering/model-selection.frag.glsl
+  s_59a62657d34435::t_2cfa2b4112811e 1-43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fe510bb773bb50b6990b88467810b4ad1a5d03f3",
+  "prompts": {},
+  "sessions": {
+    "s_59a62657d34435": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22b0e-b3cb-7a93-9df1-d9ca536ef5d8",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}

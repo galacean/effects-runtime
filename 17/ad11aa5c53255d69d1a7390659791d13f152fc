@@ -1,0 +1,43 @@
+plugin-packages/lightmap-baker/NOTICE
+  s_5a7c5e83dd0dca::t_0e38366e9eedf5 1
+  s_e9b98ae96fdbae::t_01780f1268ac15 2,115-116
+plugin-packages/lightmap-baker/src/filter.ts
+  s_5a7c5e83dd0dca::t_4fae76c37ce7ab 4,8-13,15-17,19-21,23-24,26-27,29-31,33-37,39-42,44-66,68,165,169-170,181-195,200-205,211,217-218,220-221,223
+  s_5a7c5e83dd0dca::t_ad3100f5f58582 226
+plugin-packages/lightmap-baker/src/compute.ts
+  s_5a7c5e83dd0dca::t_d9cfdde708f5b5 255-256,258,267-271,273-278,313-315,317-322,325,449,479-481,485,488
+plugin-packages/lightmap-baker/src/denoise.ts
+  s_5a7c5e83dd0dca::t_d9cfdde708f5b5 90
+plugin-packages/lightmap-baker/README.md
+  s_5a7c5e83dd0dca::t_0e38366e9eedf5 103,115
+  s_e9b98ae96fdbae::t_f555d4812e6e2a 86-87,97-98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "17ad11aa5c53255d69d1a7390659791d13f152fc",
+  "prompts": {},
+  "sessions": {
+    "s_5a7c5e83dd0dca": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2751c-7732-7ee3-9efa-a7f010709384",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_e9b98ae96fdbae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27482-b9ca-7c10-9ac4-6129cd3141ab",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0e38366e9eedf5": 5,
+    "t_4fae76c37ce7ab": 5,
+    "t_d9cfdde708f5b5": 5
+  }
+}

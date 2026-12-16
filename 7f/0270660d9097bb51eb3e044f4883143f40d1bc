@@ -1,0 +1,67 @@
+plugin-packages/model/src/runtime/lightmap.ts
+  s_e9b98ae96fdbae::t_2d80e1c8a15566 1,12
+packages/effects-core/src/asset-manager.ts
+  s_e9b98ae96fdbae::t_ebbcd0e02d0852 11
+  s_e9b98ae96fdbae::t_a0206d1c84a039 381,407-412
+plugin-packages/lightmap-baker/src/lighting.ts
+  s_e9b98ae96fdbae::t_0307806a906da4 1,65-82,86,139,161
+  s_e9b98ae96fdbae::t_2d80e1c8a15566 2,89
+web-packages/dev-tools/src/features/assets/preview/texture-preview.ts
+  s_e9b98ae96fdbae::t_ba814b353d3aec 162
+  s_e9b98ae96fdbae::t_fac04c3308714c 118-119,121-122
+  s_e9b98ae96fdbae::t_2d80e1c8a15566 2
+web-packages/dev-tools/src/features/assets/preview/lightmap-preview.ts
+  s_e9b98ae96fdbae::t_2d80e1c8a15566 1,19
+packages/effects-core/src/texture/utils.ts
+  s_e9b98ae96fdbae::t_8e4479795fc3ae 48
+  s_e9b98ae96fdbae::t_9097490a3f9359 49-63
+  s_e9b98ae96fdbae::t_18b637d13b3b2c 2-5,65,69-89
+web-packages/dev-tools/src/features/scene/serialization/scene-lighting.ts
+  s_e9b98ae96fdbae::t_1ad010ef6b8ef1 1,102,104,110,112,114-120,123,125-148
+packages/effects-core/src/texture/texture.ts
+  s_e9b98ae96fdbae::t_f9545f6cb13034 7,35-37,173-176,178-196,198-201,283,311-333,381-387,420,482-487
+  s_e9b98ae96fdbae::t_2f90a0ea27dee7 488-491
+  s_e9b98ae96fdbae::t_8e4479795fc3ae 172,177,197
+packages/effects-core/src/texture/types.ts
+  s_e9b98ae96fdbae::t_a57379625a98a3 32,37,39-40,42,45
+  s_e9b98ae96fdbae::t_8e4479795fc3ae 33-36
+plugin-packages/model/src/runtime/lightmap-gi-data.ts
+  s_e9b98ae96fdbae::t_debba7748021fa 1,111,113-124,127-128
+  s_e9b98ae96fdbae::t_2d80e1c8a15566 2,37,44,106,131,142,155,158
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "7f0270660d9097bb51eb3e044f4883143f40d1bc",
+  "prompts": {},
+  "sessions": {
+    "s_e9b98ae96fdbae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27482-b9ca-7c10-9ac4-6129cd3141ab",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0307806a906da4": 44,
+    "t_1009b18971d352": 44,
+    "t_18399851e53c7a": 44,
+    "t_18b637d13b3b2c": 44,
+    "t_1ad010ef6b8ef1": 44,
+    "t_2d80e1c8a15566": 45,
+    "t_2f90a0ea27dee7": 45,
+    "t_54f6a3344f9f52": 44,
+    "t_83981410a7ea1f": 45,
+    "t_8e4479795fc3ae": 46,
+    "t_9097490a3f9359": 45,
+    "t_a0206d1c84a039": 45,
+    "t_a57379625a98a3": 44,
+    "t_ba814b353d3aec": 45,
+    "t_debba7748021fa": 44,
+    "t_ebbcd0e02d0852": 44,
+    "t_f9545f6cb13034": 45,
+    "t_fac04c3308714c": 45
+  }
+}

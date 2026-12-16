@@ -1,0 +1,32 @@
+plugin-packages/model/src/runtime/brdf-lut.ts
+  s_a8f0cd75371e11::t_3510889c5d07a9 1-2
+packages/effects-webgl/src/gpu-framebuffer-webgl.ts
+  s_a8f0cd75371e11::t_71c2b8eb66944e 119-121,543
+packages/effects-core/src/texture/rgbd-texture.ts
+  s_a8f0cd75371e11::t_8b1cfb7d7061e1 8,10-11,16,29,63-78,81-83,85-87
+  s_a8f0cd75371e11::t_fec6c744a895e0 31,80
+packages/effects-core/src/texture/texture.ts
+  s_a8f0cd75371e11::t_8b1cfb7d7061e1 15,268-270
+plugin-packages/model/src/runtime/cache.ts
+  s_a8f0cd75371e11::t_8b1cfb7d7061e1 5,31,42
+plugin-packages/model/src/runtime/mesh.ts
+  s_a8f0cd75371e11::t_8b1cfb7d7061e1 899
+plugin-packages/model/src/runtime/shader-libs/standard/metallic-roughness.frag.glsl
+  s_a8f0cd75371e11::t_8b1cfb7d7061e1 183-188,200-203
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ea4654b87393ed41ac76185d8721e20e734723d1",
+  "prompts": {},
+  "sessions": {
+    "s_a8f0cd75371e11": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a236c6-a644-7ae0-8d5e-df7d4ad7b773",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}

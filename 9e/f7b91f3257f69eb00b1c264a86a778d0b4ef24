@@ -1,0 +1,18 @@
+packages/effects-core/src/fallback/rotation-axes.ts
+  h_f2571758b99ad7 149,157-171
+packages/effects-core/src/fallback/rotation.ts
+  h_f2571758b99ad7 3-4,25-35,37-45,54-57,60-68,70,72,74-76,78-93,98,168,172-216,229,231,238-248,265-272
+packages/effects-core/src/transform.ts
+  h_f2571758b99ad7 26,256,261-271,641-642,644,647,649,652-654
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9ef7b91f3257f69eb00b1c264a86a778d0b4ef24",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}

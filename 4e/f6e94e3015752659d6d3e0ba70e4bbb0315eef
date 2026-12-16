@@ -1,0 +1,16 @@
+packages/effects-core/package.json
+  h_46fe096e0c556c 54
+pnpm-lock.yaml
+  h_46fe096e0c556c 162-163,1473-1474,5347,5816,5833
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4ef6e94e3015752659d6d3e0ba70e4bbb0315eef",
+  "prompts": {},
+  "humans": {
+    "h_46fe096e0c556c": {
+      "author": "澄弈 <chengyi.zzm@gmail.com>"
+    }
+  }
+}

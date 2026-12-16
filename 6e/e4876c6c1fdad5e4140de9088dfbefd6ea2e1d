@@ -1,0 +1,119 @@
+plugin-packages/rich-text/src/strategies/rich-text-interfaces.ts
+  s_4d19e0305a7839::t_3b88d7c58be68d 112
+  s_4d19e0305a7839::t_970e486e3f7af2 126
+  s_0c8e8afd8a0117::t_1ee73bffc6cc84 42-46
+  s_4d19e0305a7839::t_1f919b60505880 41,47-48,57,59
+  s_4d19e0305a7839::t_7f9cc2f1b75f2d 119,141,168-169
+  s_4d19e0305a7839::t_aeca9113f9decc 106-107
+  s_4d19e0305a7839::t_40ea2a0a0b0517 115
+  s_4d19e0305a7839::t_b5469dd7fa24b1 60
+  s_4d19e0305a7839::t_1734bfc5659f8e 58,61-74,116
+  s_4d19e0305a7839::t_74818069ec4f80 75
+packages/effects-core/src/plugins/text/text-style.ts
+  s_0c8e8afd8a0117::t_d7ad4f4b371654 84-87,97-98
+  s_0c8e8afd8a0117::t_1707d4283c1857 13,15-17
+  s_0c8e8afd8a0117::t_c0ca34d7e3e284 99
+plugin-packages/rich-text/src/canvas-utils.ts
+  s_4d19e0305a7839::t_b5469dd7fa24b1 13,19,22,30,32-34
+  s_4d19e0305a7839::t_b4cabfa48d9dfc 3-5
+  s_4d19e0305a7839::t_1f919b60505880 25,35-36,42
+  s_0c8e8afd8a0117::t_5cc548a9c2153a 6-7,31,63
+  s_4d19e0305a7839::t_1734bfc5659f8e 1,27-29
+  s_4d19e0305a7839::t_64cb7bc362cc96 43-62
+  s_4d19e0305a7839::t_827b7344619858 8-12,14-18,20-21,23-24
+  s_4d19e0305a7839::t_c8d1e0d2cfdfd6 2,26,37-41
+web-packages/test/unit/src/plugin-editor-gizmo/2d/rich-text-edit.spec.ts
+  s_820d4e15506d7a::t_b8e56144e4d861 106-107,116,122,141
+  s_4d19e0305a7839::t_4f94666091608a 117-121,123-139
+  s_0c8e8afd8a0117::t_eb8188f51c13bd 109-115,140
+  s_0c8e8afd8a0117::t_be8246dd767c76 108
+  s_0c8e8afd8a0117::t_daf35b0721f732 95-105
+plugin-packages/rich-text/src/rich-text-layout-result.ts
+  s_4d19e0305a7839::t_1f919b60505880 4
+  s_4d19e0305a7839::t_c8d1e0d2cfdfd6 58,66-67,113-114,116
+  s_0c8e8afd8a0117::t_1ee73bffc6cc84 2,60
+  s_0c8e8afd8a0117::t_7e38d45e16330a 49
+plugin-packages/rich-text/src/rich-text-component.ts
+  s_4d19e0305a7839::t_3b88d7c58be68d 225,228-229,262-263,550-551
+  s_820d4e15506d7a::t_2449fea84f8c61 265-266,709-710,713
+  s_4d19e0305a7839::t_7f9cc2f1b75f2d 560
+  s_0c8e8afd8a0117::t_1707d4283c1857 226,711-712
+  s_4d19e0305a7839::t_1734bfc5659f8e 7,14,20,580-581,597,609,619-628
+  s_0c8e8afd8a0117::t_1ee73bffc6cc84 578,604
+  s_4d19e0305a7839::t_b4cabfa48d9dfc 639
+  s_4d19e0305a7839::t_82b19093db1ba4 704,706,708
+  s_4d19e0305a7839::t_aeca9113f9decc 36,705,707
+  s_4d19e0305a7839::t_c8d1e0d2cfdfd6 598,607,613
+  s_820d4e15506d7a::t_af603ba15c5561 223,227
+  s_0c8e8afd8a0117::t_76ca8ab637a8cb 610,612,637
+  s_820d4e15506d7a::t_37aaf77bd16284 37
+  s_4d19e0305a7839::t_970e486e3f7af2 554-555,577
+  s_0c8e8afd8a0117::t_59abf13ad5e10f 629-630,714
+  s_4d19e0305a7839::t_3d83a4b1d46d36 264,552,647,715
+plugin-packages/rich-text/src/rich-text-underline.ts
+  s_820d4e15506d7a::t_b68ce952f083a3 178,185,187,191-194,200-215,217-227,231-275,277-292,294-299,301-311
+  s_4d19e0305a7839::t_c8d1e0d2cfdfd6 86-87,89-90,92-93,95-96,99-112,119-123,135-136,157,183,190,216,230
+  s_0c8e8afd8a0117::t_2a52de1bf8f7b1 2,139,141-142,146,151-155,159-165,172-177
+  s_820d4e15506d7a::t_0b5045c9828ce1 8,128
+  s_4d19e0305a7839::t_aeca9113f9decc 55
+  s_4d19e0305a7839::t_b4cabfa48d9dfc 143,148,156,158,182,184,189,195-199
+  s_820d4e15506d7a::t_c0cea930b4d1ea 10-11,56,126-127,129-130,132
+  s_0c8e8afd8a0117::t_814364223110d4 67
+  s_4d19e0305a7839::t_1734bfc5659f8e 5
+  s_4d19e0305a7839::t_d594e9a001aebb 48,88,94,118,180,228,276,293,300
+  s_0c8e8afd8a0117::t_eb8188f51c13bd 58,85
+  s_820d4e15506d7a::t_26fadedab44eb4 1,6-7,9,12-18,59-60,70-71,73-74,79,81-84
+  s_4d19e0305a7839::t_64cb7bc362cc96 113-117
+  s_0c8e8afd8a0117::t_3125b539a7b61d 3,19-47,49-54,137-138,166-171,229
+  s_0c8e8afd8a0117::t_5cc548a9c2153a 133-134
+  s_820d4e15506d7a::t_64c79d894a07b7 68,124-125,131
+  s_0c8e8afd8a0117::t_0f19755475e499 188
+  s_4d19e0305a7839::t_b5469dd7fa24b1 61-66,72,75-78,80
+  s_4d19e0305a7839::t_970e486e3f7af2 57,69,91,97-98
+  s_4d19e0305a7839::t_1ec844a74f7dfc 4,140,144-145,147,149-150,179,181,186
+plugin-packages/rich-text/src/strategies/overflow/rich-clipped-overflow.ts
+  s_4d19e0305a7839::t_1734bfc5659f8e 2,10
+  s_4d19e0305a7839::t_3b88d7c58be68d 1,12-13
+plugin-packages/rich-text/src/strategies/overflow/rich-expanding-overflow.ts
+  s_4d19e0305a7839::t_40ea2a0a0b0517 24
+  s_4d19e0305a7839::t_1734bfc5659f8e 5,25
+  s_4d19e0305a7839::t_3b88d7c58be68d 1-2,21,26-27
+  s_4d19e0305a7839::t_b4cabfa48d9dfc 61,78
+  s_0c8e8afd8a0117::t_0bc886a63df9f7 82
+  s_4d19e0305a7839::t_1f919b60505880 86
+  s_4d19e0305a7839::t_aeca9113f9decc 11-12
+  s_4d19e0305a7839::t_827b7344619858 3,90
+  s_4d19e0305a7839::t_b5469dd7fa24b1 89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "6ee4876c6c1fdad5e4140de9088dfbefd6ea2e1d",
+  "prompts": {},
+  "sessions": {
+    "s_0c8e8afd8a0117": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22b20-6323-7fd3-946c-87e5826c13d6",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "linxi <guoshiquan.gsq@antgroup.com>"
+    },
+    "s_4d19e0305a7839": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22c9b-fab0-7041-acd7-f8c118782d84",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "linxi <guoshiquan.gsq@antgroup.com>"
+    },
+    "s_820d4e15506d7a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a215e7-420c-7890-96f8-b1fe7defbb92",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "linxi <guoshiquan.gsq@antgroup.com>"
+    }
+  }
+}

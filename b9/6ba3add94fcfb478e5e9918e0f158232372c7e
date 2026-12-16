@@ -1,0 +1,30 @@
+packages/effects-core/src/effects-object.ts
+  h_f2571758b99ad7 71
+web-packages/demo/src/gizmo-2d/editor.ts
+  h_f2571758b99ad7 260,269
+web-packages/demo/src/gizmo-2d/scene.ts
+  h_f2571758b99ad7 111
+web-packages/dev-tools/src/features/assets/runtime/asset-object-cache.ts
+  h_f2571758b99ad7 28,45,81-83,87,92,94-97,99,101,120
+web-packages/test/unit/src/dev-tools/asset-object-cache.spec.ts
+  h_f2571758b99ad7 1-51
+web-packages/test/unit/src/effects-core/components/lifecycle.spec.ts
+  h_f2571758b99ad7 71,77,82
+web-packages/test/unit/src/effects-core/mask-processor.spec.ts
+  h_f2571758b99ad7 46-47,56-57,341,345,354,375,377,390
+web-packages/test/unit/src/index.ts
+  h_f2571758b99ad7 7
+web-packages/test/unit/src/plugin-gui/gui-deserialization.spec.ts
+  h_f2571758b99ad7 578
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "b96ba3add94fcfb478e5e9918e0f158232372c7e",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}

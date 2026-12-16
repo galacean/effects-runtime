@@ -1,0 +1,31 @@
+packages/effects-core/src/material/material.ts
+  s_2fdb9e72db1dcc::t_b6ee0330ea3e79 85,126-128,132,864
+packages/effects-threejs/src/material/three-material.ts
+  s_2fdb9e72db1dcc::t_b6ee0330ea3e79 4,45,48,61-62,68-69,546
+packages/effects-webgl/src/gl-shader-library.ts
+  s_59a62657d34435::t_b57f597390d871 68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3f8624974725d5b537d01eb0603a3a9573cfae45",
+  "prompts": {},
+  "sessions": {
+    "s_2fdb9e72db1dcc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a234aa-1afb-70f3-aab9-b74216329ea3",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_59a62657d34435": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22b0e-b3cb-7a93-9df1-d9ca536ef5d8",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
