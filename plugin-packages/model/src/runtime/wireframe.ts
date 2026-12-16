@@ -1,12 +1,35 @@
-import { Geometry, glContext, type MaterialOverrides, type VertexBuffer } from '@galacean/effects';
+import {
+  ContextItem, Geometry, ViewMode, glContext, math,
+  type MaterialOverrides, type Renderer, type RendererComponent, type VertexBuffer,
+} from '@galacean/effects';
 
-export const wireframeOverrides: MaterialOverrides = {
+/** Per-camera wireframe colors keyed by the component, independent of shared materials. @hidden */
+export class WireframeData extends ContextItem {
+  readonly colors = new Map<RendererComponent, math.Vector3>();
+
+  override reset (): void {
+    this.colors.clear();
+  }
+}
+
+const defaultColor = new math.Vector3(0, 1, 1);
+const wireframeOverrides: MaterialOverrides = {
   macros: { PREVIEW_BORDER: true },
   depthTest: true,
   depthFunc: glContext.LEQUAL,
-  depthMask: false,
+  depthMask: true,
   blending: false,
 };
+const meshEdgesOverrides: MaterialOverrides = { ...wireframeOverrides, depthMask: false };
+
+export function setupWireframe (renderer: Renderer, component: RendererComponent): MaterialOverrides {
+  const { cameraData, frameData } = renderer.renderingData;
+  const color = frameData.contains(WireframeData) ? frameData.get(WireframeData).colors.get(component) : undefined;
+
+  renderer.setGlobalVector3('_WireframeColor', color ?? defaultColor);
+
+  return cameraData?.camera.renderMode === ViewMode.Wireframe ? wireframeOverrides : meshEdgesOverrides;
+}
 
 /** A submesh owns its edge indices and borrows the source vertex buffers. */
 export class WireframeGeometry {
@@ -40,7 +63,9 @@ export class WireframeGeometry {
     if (this.indexVersion === source.indexVersion && this.start === start && this.count === count) {
       return geometry;
     }
-    const lines = new Uint32Array(Math.floor(Math.max(0, count) / 3) * 6);
+    const triangleCount = Math.floor(Math.max(0, count) / 3);
+    const use16Bit = indices.length ? indices instanceof Uint16Array : start + triangleCount * 3 <= 65535;
+    const lines = use16Bit ? new Uint16Array(triangleCount * 6) : new Uint32Array(triangleCount * 6);
 
     for (let i = 0; i < lines.length; i += 6) {
       const base = start + i / 2;

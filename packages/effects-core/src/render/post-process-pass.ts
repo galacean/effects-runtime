@@ -232,11 +232,12 @@ export class ToneMappingPass extends RenderPass {
     });
   }
 
+  override onCameraSetup (renderer: Renderer, data: RenderingData): void {
+    this.configureTarget(data.cameraData!.targetTexture ?? null);
+  }
+
   override execute (renderer: Renderer, data: RenderingData): void {
     const resourceData = data.frameData.get(ResourceData);
-
-    renderer.setFramebuffer(data.cameraData?.targetTexture ?? null);
-
     const globalVolume = data.globalVolume;
 
     const bloom: spec.Bloom = {
@@ -289,6 +290,7 @@ export class ToneMappingPass extends RenderPass {
   }
 
   override onCameraCleanup (renderer: Renderer): void {
+    this.target = undefined;
     this.screenMesh.material.setTexture('_SceneTex', renderer.engine.assetServer.transparentTexture);
     this.screenMesh.material.setTexture('_GaussianTex', renderer.engine.assetServer.transparentTexture);
   }

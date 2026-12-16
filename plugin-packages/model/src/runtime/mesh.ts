@@ -14,7 +14,7 @@ import { BoxMesh } from '../utility/ri-helper';
 import { RayBoxTesting } from '../utility/hit-test-helper';
 import type { ModelMeshComponent } from '../plugin/model-item';
 import { getModelViewOverrides } from '../plugin/model-render-mode';
-import { WireframeGeometry, wireframeOverrides } from './wireframe';
+import { WireframeGeometry, setupWireframe } from './wireframe';
 
 type Box3 = math.Box3;
 const uvKinds = [
@@ -188,6 +188,7 @@ export class PMesh extends PEntity {
   override render (scene: PSceneManager, renderer: Renderer) {
     const { drawPass, cameraData } = renderer.renderingData;
     const camera = drawPass === DrawPass.Forward ? cameraData?.camera : undefined;
+    const wireframe = drawPass === DrawPass.Wireframe ? setupWireframe(renderer, this.owner!) : undefined;
 
     this.updateMaterial(scene);
     for (let index = 0; index < this.subMeshes.length; index++) {
@@ -197,8 +198,8 @@ export class PMesh extends PEntity {
 
       material.enableMacro('HAS_UV_SET1', geometry.getVertexBuffer(VertexElementType.TexCoord0) !== undefined);
       material.enableMacro('HAS_UV_SET2', geometry.getVertexBuffer(VertexElementType.TexCoord1) !== undefined);
-      if (drawPass === DrawPass.Wireframe) {
-        renderer.drawGeometry(subMesh.getWireframeGeometry(index), this.matrix, material, 0, wireframeOverrides);
+      if (wireframe) {
+        renderer.drawGeometry(subMesh.getWireframeGeometry(index), this.matrix, material, 0, wireframe);
       } else {
         const overrides = camera && getModelViewOverrides(camera.renderMode, geometry, material);
 
@@ -954,22 +955,22 @@ export class PGeometry {
    * @param hide - 隐藏值
    */
   setHide (hide: boolean) {
-    const geomExt = this.geometry as GeometryExt;
+    const { geometry } = this;
 
-    if (geomExt.getDrawCount() === 0) {
-      const indexArray = geomExt.getIndexData();
+    if (geometry.getDrawCount() === 0) {
+      const indexArray = geometry.getIndexData();
 
       if (indexArray !== undefined) {
-        geomExt.setDrawCount(indexArray.length);
+        geometry.setDrawCount(indexArray.length);
       }
     }
     if (hide) {
-      if (geomExt.getDrawCount() >= 0) {
-        geomExt.setDrawCount(-geomExt.getDrawCount());
+      if (geometry.getDrawCount() >= 0) {
+        geometry.setDrawCount(-geometry.getDrawCount());
       }
     } else {
-      if (geomExt.getDrawCount() < 0) {
-        geomExt.setDrawCount(-geomExt.getDrawCount());
+      if (geometry.getDrawCount() < 0) {
+        geometry.setDrawCount(-geometry.getDrawCount());
       }
     }
   }
@@ -1144,8 +1145,4 @@ class EffectsMeshProxy {
 export interface MacroInfo {
   name: string,
   value?: boolean | number,
-}
-
-interface GeometryExt extends Geometry {
-  newDrawCount?: number,
 }

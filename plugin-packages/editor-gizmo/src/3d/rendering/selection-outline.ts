@@ -1,11 +1,11 @@
 import {
-  ContextItem, DrawPass, FilterMode, RenderPass, RenderPassEvent, RendererFeature, glContext,
-  RenderTextureFormat, TextureLoadAction, math,
+  ContextItem, DrawPass, FilterMode, RenderPass, RenderPassEvent, RenderPassInput, RendererFeature, glContext,
+  RenderTextureFormat, ResourceData, TextureLoadAction, ViewMode, math,
   type GPUFramebuffer, type Material, type Renderer, type RendererComponent, type RenderingData, type Texture, type VFXItem,
 } from '@galacean/effects';
+import { WireframeData } from '@galacean/effects-plugin-model';
 import type { Editor3D } from '../editor-3d';
-import { EditorSceneDepth } from './scene-depth-pass';
-import { createSelectionOutlineMaterial, SelectionShaders } from './selection-outline-material';
+import { createSelectionOutlineMaterial, selectionColor, SelectionShaders } from './selection-outline-material';
 
 type SelectionDraw = { component: RendererComponent, id: math.Vector3 };
 type SelectionMaterialState = Pick<Material,
@@ -44,25 +44,40 @@ export class SelectionOutlineRendererFeature extends RendererFeature {
   }
 
   override addRenderPasses (renderer: Renderer, data: RenderingData): void {
-    if (!this.editor.enabled || !this.editor.visible || data.cameraData?.camera !== this.editor.composition?.camera) { return; }
-    const selected = new Map(this.editor.selectedItems.map((item, index) => [item, index + 1]));
+    const camera = data.cameraData!.camera;
+
+    if (!this.editor.enabled || !this.editor.visible || camera !== this.editor.composition?.camera) { return; }
+    const items = this.editor.selectedItems;
+
+    if (!items.length) {
+      return;
+    }
+    const selected = new Map<VFXItem, number>();
+
+    for (let index = 0; index < items.length; index++) {
+      selected.set(items[index], index + 1);
+    }
+    const wireframe = camera.renderMode === ViewMode.Wireframe ? data.frameData.create(WireframeData) : undefined;
     const draws: SelectionDraw[] = [];
 
-    if (selected.size) {
-      for (const component of data.renderList.objects) {
-        if (!component.materials.length || component.maskProcessor.isTrackMatteSourceOnly) { continue; }
-        let id = 0;
+    for (const component of data.renderList.objects) {
+      if (!component.materials.length || component.maskProcessor.isTrackMatteSourceOnly) {
+        continue;
+      }
+      let id: number | undefined;
 
-        for (let item: VFXItem | undefined = component.item; item; item = item.parent) {
-          const selectedId = selected.get(item);
-
-          if (selectedId !== undefined) {
-            id = selectedId;
-
-            break;
-          }
+      for (let item: VFXItem | undefined = component.item; item; item = item.parent) {
+        id = selected.get(item);
+        if (id !== undefined) {
+          break;
         }
-        if (id === 0) { continue; }
+      }
+      if (id === undefined) {
+        continue;
+      }
+      if (wireframe) {
+        wireframe.colors.set(component, selectionColor);
+      } else {
         draws.push({ component, id: new math.Vector3((id & 255) / 255, (id >> 8 & 255) / 255, (id >> 16 & 255) / 255) });
       }
     }
@@ -70,7 +85,6 @@ export class SelectionOutlineRendererFeature extends RendererFeature {
     const outline = data.frameData.create(SelectionOutlineData);
 
     outline.draws = draws;
-    data.frameData.getOrCreate(EditorSceneDepth).needsTexture = true;
     renderer.enqueuePass(this.depthPass);
     renderer.enqueuePass(this.compositePass);
   }
@@ -88,25 +102,30 @@ class SelectionDepthPass extends RenderPass {
     super(renderer);
     this.name = 'SelectionDepthPass';
     this.renderPassEvent = RenderPassEvent.AfterRenderingPostProcessing;
+    this.configureClear({
+      colorAction: TextureLoadAction.clear, clearColor: [0, 0, 0, 0],
+      depthAction: TextureLoadAction.clear, clearDepth: 1, stencilAction: TextureLoadAction.clear,
+    });
   }
 
-  override execute (renderer: Renderer, data: RenderingData): void {
+  override onCameraSetup (renderer: Renderer, data: RenderingData): void {
     const outline = data.frameData.get(SelectionOutlineData);
-    const target = renderer.getFramebuffer();
-    const viewport = renderer.getViewport();
-    const width = data.cameraData?.targetTexture?.viewport[2] ?? renderer.getWidth();
-    const height = data.cameraData?.targetTexture?.viewport[3] ?? renderer.getHeight();
+    const [, , width, height] = renderer.getViewport();
     const capabilities = renderer.engine.displayServer.renderingDevice.gpuCapability.detail;
     const halfFloat = capabilities.halfFloatTexture && capabilities.halfFloatColorAttachment;
     const samples = halfFloat ? renderer.msaaSamples : 1;
-
-    const previousId = data.globalUniforms.vector3s._SelectionId;
 
     // Half-float retains object identifiers when MSAA resolves fractional coverage.
     const format = halfFloat ? RenderTextureFormat.RGBAHalf : RenderTextureFormat.RGBA32;
 
     outline.selection = renderer.getTemporaryRT('EditorSelection', width, height, 24, FilterMode.Nearest, format, samples);
-    this.beginTarget(renderer, outline.selection);
+    this.configureTarget(outline.selection);
+  }
+
+  override execute (renderer: Renderer, data: RenderingData): void {
+    const outline = data.frameData.get(SelectionOutlineData);
+    const previousId = data.globalUniforms.vector3s._SelectionId;
+
     data.drawPass = DrawPass.Depth;
     for (const { component, id } of outline.draws) {
       const savedMaterials: SavedMaterial[] = [];
@@ -140,28 +159,19 @@ class SelectionDepthPass extends RenderPass {
         Object.assign(material, state);
       }
     }
-    outline.selection.resolve(glContext.COLOR_BUFFER_BIT | glContext.DEPTH_BUFFER_BIT);
+    outline.selection!.resolve(glContext.COLOR_BUFFER_BIT | glContext.DEPTH_BUFFER_BIT);
     if (previousId === undefined) {
       delete data.globalUniforms.vector3s._SelectionId;
     } else {
       data.globalUniforms.vector3s._SelectionId = previousId;
     }
-    renderer.setFramebuffer(target);
-    renderer.setViewport(...viewport);
-  }
-
-  private beginTarget (renderer: Renderer, target: GPUFramebuffer): void {
-    renderer.setFramebuffer(target);
-    renderer.clear({
-      colorAction: TextureLoadAction.clear, clearColor: [0, 0, 0, 0],
-      depthAction: TextureLoadAction.clear, clearDepth: 1, stencilAction: TextureLoadAction.clear,
-    });
   }
 
   override onCameraCleanup (renderer: Renderer, data: RenderingData): void {
     const outline = data.frameData.get(SelectionOutlineData);
 
-    if (outline.selection) { renderer.releaseTemporaryRT(outline.selection); }
+    this.target = undefined;
+    renderer.releaseTemporaryRT(outline.selection!);
   }
 }
 
@@ -171,6 +181,7 @@ class SelectionOutlinePass extends RenderPass {
   constructor (renderer: Renderer) {
     super(renderer);
     this.name = 'SelectionOutlinePass';
+    this.input = RenderPassInput.Depth;
     this.renderPassEvent = RenderPassEvent.AfterRenderingPostProcessing;
     this.material = createSelectionOutlineMaterial(renderer.engine);
   }
@@ -180,7 +191,7 @@ class SelectionOutlinePass extends RenderPass {
     const selection = outline.selection!;
     const selectionTexture = selection.getColorTextures()[0];
     const { width, height } = selectionTexture;
-    const target = data.cameraData?.targetTexture ?? null;
+    const target = renderer.getFramebuffer();
     const format = target?.getColorTextures()[0].source.type === glContext.HALF_FLOAT
       ? RenderTextureFormat.RGBAHalf : RenderTextureFormat.RGBA32;
     let sceneColor: Texture;
@@ -197,7 +208,7 @@ class SelectionOutlinePass extends RenderPass {
     outline.output = renderer.getTemporaryRT('EditorOutlineColor', width, height, 0, FilterMode.Nearest, format);
 
     this.material.setTexture('_SelectionDepth', selection.getDepthTexture()!);
-    this.material.setTexture('_SceneDepth', data.frameData.get(EditorSceneDepth).texture!);
+    this.material.setTexture('_SceneDepth', data.frameData.get(ResourceData).cameraDepth!);
     this.material.setTexture('_SceneColor', sceneColor);
     this.material.setVector2('_PixelSize', new math.Vector2(1 / width, 1 / height));
     renderer.blit(selectionTexture, outline.output, this.material);

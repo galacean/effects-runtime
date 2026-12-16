@@ -28,6 +28,10 @@ export function getModelViewOverrides (mode: ViewMode, geometry: Geometry, mater
     return;
   }
 
+  if (mode === ViewMode.Unlit && material.isMacroEnabled('MATERIAL_UNLIT')) {
+    return;
+  }
+
   const id = material.shader.shaderData.id;
   const requiresPBR = mode === ViewMode.Metallic || mode === ViewMode.Roughness || mode === ViewMode.Emissive || mode === ViewMode.Clay;
   const supportsMode = id === spec.BuiltinObjectGUID.PBRShader || id === spec.BuiltinObjectGUID.UnlitShader && !requiresPBR;

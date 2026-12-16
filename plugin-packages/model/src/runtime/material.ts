@@ -87,12 +87,6 @@ export abstract class PMaterialBase extends PObject {
   }
 
   /**
-   * 根据材质状态，更新 GE 材质状态
-   * @param material - GE 材质
-   */
-  updateUniforms (material: Material): void {}
-
-  /**
    * 生成顶点和片段着色器代码
    * 先获取着色器特性，再根据材质和全局状态，生成着色器代码
    * @param inFeatureList - 外部特性列表
@@ -342,7 +336,7 @@ export class PMaterialUnlit extends PMaterialBase {
    * 更新对应的 GE 材质中着色器的 Uniform 数据
    * @param material - GE 材质
    */
-  override updateUniforms (material: Material) {
+  updateUniforms (material: Material) {
     if (this.baseColorTexture !== undefined) {
       material.setInt('_BaseColorUVSet', material.getInt('_BaseColorUVSet') ?? 0);
       material.setMatrix3('_BaseColorUVTransform', this.baseColorTextureTrans);
@@ -627,7 +621,7 @@ export class PMaterialPBR extends PMaterialBase {
    * 更新关联的 GE 材质中着色器的 Uniform 数据
    * @param material - GE 材质
    */
-  override updateUniforms (material: Material) {
+  updateUniforms (material: Material) {
     if (this.baseColorTexture !== undefined) {
       material.setInt('_BaseColorUVSet', material.getInt('_BaseColorUVSet') ?? 0);
       material.setMatrix3('_BaseColorUVTransform', this.baseColorTextureTrans);

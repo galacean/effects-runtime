@@ -3,7 +3,15 @@ import type { Renderer } from '../render';
 import type { Texture, TextureLoadAction } from '../texture';
 import type { Disposable } from '../utils';
 import type { GPUResource } from '../gpu-resource';
+import type { GPUFramebuffer } from './gpu-framebuffer';
 import type { RenderingData } from './rendering-data';
+
+/** Pass 需要采样的相机资源，可按位组合。 */
+export enum RenderPassInput {
+  None = 0,
+  /** 相机深度纹理，从 BeforeRenderingPostProcessing 阶段开始可采样。 */
+  Depth = 1 << 0,
+}
 
 /**
  * Custom pass insertion points. Offsets stay within the preceding point's range.
@@ -115,6 +123,11 @@ let seed = 1;
  * RenderPass 抽象类
  */
 export class RenderPass implements Disposable {
+  /** 在 Pass 入队时声明所需的相机资源。 */
+  input: RenderPassInput = RenderPassInput.None;
+  /** undefined 使用当前阶段的默认目标，null 表示屏幕。 */
+  target?: GPUFramebuffer | null;
+  clearAction?: RenderPassClearAction;
   /**
    * 自定义 Pass 的插入阶段及阶段内排序；相同值按入队顺序执行。
    * 内置 Pass 的执行位置由 Renderer 固定编排。
@@ -139,9 +152,22 @@ export class RenderPass implements Disposable {
     return this.getViewport();
   }
 
-  /**
-   * 准备当前阶段的目标和参数并绘制，每次相机渲染调用一次
-   */
+  /** 指定此 Pass 开始绘制时绑定的渲染目标。 */
+  configureTarget (target: GPUFramebuffer | null): void {
+    this.target = target;
+  }
+
+  /** 配置此 Pass 绘制前对渲染目标的清除行为。 */
+  configureClear (action: RenderPassClearAction): void {
+    this.clearAction = action;
+  }
+
+  /** 在相机的所有 Pass 执行前准备资源并配置绘制目标。 */
+  onCameraSetup (renderer: Renderer, data: RenderingData): void {
+    // OVERRIDE
+  }
+
+  /** 在已绑定的目标上绘制。 */
   execute (renderer: Renderer, data: RenderingData) {
     // OVERRIDE
   }

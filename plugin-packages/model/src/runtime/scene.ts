@@ -33,10 +33,6 @@ export interface PSceneOptions {
    */
   sceneCache: CompositionCache,
   /**
-   * 是否只渲染线框
-   */
-  wireframeOnly?: boolean,
-  /**
    * 运行时环境
    */
   runtimeEnv?: string,

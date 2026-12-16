@@ -56,6 +56,7 @@ describe('plugin-model/render-mode', () => {
     expect(Array.from(lines.geometry.getIndexData())).deep.equals([0, 1, 1, 2, 2, 0]);
     expect(lines.material).equals(material);
     expect(lines.overrides?.macros.PREVIEW_BORDER).equals(true);
+    expect(lines.overrides?.depthMask).equals(true);
     expect(material.isMacroEnabled('PREVIEW_BORDER')).equals(false);
     const normal = render(other.camera);
 
@@ -71,6 +72,7 @@ describe('plugin-model/render-mode', () => {
     expect(overlay[0]).deep.equals(normal[0]);
     expect(overlay[1].geometry).equals(second.geometry);
     expect(overlay[2].geometry).equals(lines.geometry);
+    expect(overlay[2].overrides?.depthMask).equals(false);
     expect(overlay[3].overrides?.macros.PREVIEW_BORDER).equals(true);
     second.component.enabled = false;
     const sprite = second.item.addComponent(SpriteComponent);
@@ -80,14 +82,14 @@ describe('plugin-model/render-mode', () => {
     camera.renderFlags |= ViewFlags.MeshEdges;
     expect(render()).deep.equals([lines]);
     camera.renderMode = ViewMode.Lit;
-    expect(render()).deep.equals([normal[0], { geometry: sprite.geometry, material: sprite.material, overrides: undefined }, lines]);
+    expect(render()).deep.equals([normal[0], { geometry: sprite.geometry, material: sprite.material, overrides: undefined }, overlay[2]]);
     sprite.enabled = false;
     component.drawModes = DrawPass.Default;
     expect(render()).deep.equals(normal);
     component.drawModes = DrawPass.None;
     expect(render()).length(0);
     component.drawModes = DrawPass.Default | DrawPass.Wireframe;
-    expect(render()).deep.equals([normal[0], lines]);
+    expect(render()).deep.equals([normal[0], overlay[2]]);
     camera.renderFlags &= ~ViewFlags.MeshEdges;
     expect(lines.geometry.isDisposed()).equals(false);
     expect(render()).deep.equals(normal);

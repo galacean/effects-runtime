@@ -34,6 +34,10 @@
 #include <shadow-common.vert.glsl>
 #include <shadow.frag.glsl>
 
+#ifdef PREVIEW_BORDER
+uniform vec3 _WireframeColor;
+#endif
+
 // KHR_lights_punctual extension.
 // see https://github.com/KhronosGroup/glTF/tree/master/extensions/2.0/Khronos/KHR_lights_punctual
 
@@ -345,8 +349,7 @@ void main()
     vec3 f0 = vec3(0.04);
 
 #ifdef PREVIEW_BORDER
-    const vec3 wireframeColor = vec3(0.0, 1.0, 1.0);
-    gl_FragColor = vec4(sRGBToOutput(wireframeColor), 1.0);
+    gl_FragColor = vec4(linearToOutput(_WireframeColor), 1.0);
     return;
 #endif
 
@@ -468,13 +471,16 @@ void main()
     return;
 #endif
 
+    vec3 normal = getNormal();
+
+#ifdef DEBUG_DIFFUSE
+    MaterialInfo materialInfo = MaterialInfo(1.0, f0, 1.0, vec3(0.35), f0, f0);
+#else
     metallic = clamp(metallic, 0.0, 1.0);
 
     // Roughness is authored as perceptual roughness; as is convention,
     // convert to material roughness by squaring the perceptual roughness [2].
     float alphaRoughness = perceptualRoughness * perceptualRoughness;
-
-    vec3 normal = getNormal();
 
     #ifdef USE_SPECULAR_AA
         // 法线变化非常剧烈时，AARoughnessFactor 值很大，法线变化平缓时，AARoughnessFactor 趋于 0
@@ -502,6 +508,7 @@ void main()
         specularEnvironmentR90,
         specularColor
     );
+#endif
 
     // LIGHTING
 
@@ -539,6 +546,11 @@ void main()
     // Calculate lighting contribution from image based lighting source (IBL)
 #ifdef USE_IBL
     color += getIBLContribution(materialInfo, normal, view);
+#endif
+
+#ifdef DEBUG_DIFFUSE
+    gl_FragColor = vec4(linearToOutput(color), 1.0);
+    return;
 #endif
 
     float ao = 1.0;
@@ -613,44 +625,6 @@ void main()
 
     #ifdef DEBUG_ALPHA
         gl_FragColor.rgb = vec3(baseColor.a);
-    #endif
-
-    #ifdef DEBUG_DIFFUSE
-        vec3 debugDiffuse = vec3(0.0);
-        #ifdef USE_PUNCTUAL
-            MaterialInfo diffuseMaterialInfo = MaterialInfo(
-                1.0,
-                f0,
-                1.0,
-                vec3(0.35),
-                f0,
-                f0
-            );
-            for (int i = 0; i < LIGHT_COUNT; ++i)
-            {
-                Light light = _Lights[i];
-                if (light.type == LightType_Directional)
-                {
-                    debugDiffuse += applyDirectionalLight(light, diffuseMaterialInfo, normal, view, shadow);
-                }
-                else if (light.type == LightType_Point)
-                {
-                    debugDiffuse += applyPointLight(light, diffuseMaterialInfo, normal, view);
-                }
-                else if (light.type == LightType_Spot)
-                {
-                    debugDiffuse += applySpotLight(light, diffuseMaterialInfo, normal, view, shadow);
-                }
-                else if (light.type == LightType_Ambient)
-                {
-                    debugDiffuse += applyAmbientLight(light, diffuseMaterialInfo);
-                }
-            }
-            #ifdef USE_IBL
-                debugDiffuse += getIBLContribution(diffuseMaterialInfo, normal, view);
-            #endif
-        #endif
-        gl_FragColor.rgb = linearToSRGB(debugDiffuse);
     #endif
 
     gl_FragColor.rgb = sRGBToOutput(gl_FragColor.rgb);
