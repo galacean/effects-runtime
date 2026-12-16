@@ -4,7 +4,7 @@ import type { Point3 } from '../../../math/types';
 import { add3, sub3, mul3, length3, unit3 } from '../../../math/vector3';
 import { cameraOrientation, interpolateCamera, orbitEditorCamera, dollyEditorCamera, lookEditorCamera, flyEditorCamera } from './camera-operations';
 import { cameraNavigation3DConfig, type CameraNavigation3DConfig } from '../../configs';
-import type { NavigationState, ViewportCameraState, ViewportCameraEvent } from './viewport-camera-types';
+import type { NavigationAction, NavigationState, ViewportCameraState, ViewportCameraEvent } from './viewport-camera-types';
 import { getItemWorldBoundsCorners } from '../../../items/item-bounds';
 
 const vector = (point: Point3) => new math.Vector3(point.x, point.y, point.z);
@@ -38,7 +38,7 @@ export class ViewportCamera {
   private alignment?: { to: ViewportCameraState, elapsed: number };
   private smoothing = false;
   private start?: math.Vector2;
-  private action: NavigationState['action'];
+  private action?: NavigationAction;
   private zoomUsesY = true;
   private flyKeys = new Set<string>();
   private flyTime = 0;
@@ -276,7 +276,7 @@ export class ViewportCamera {
   onMouseDown (event: InputEventMouseButton): void {
     if (!this.viewport.composition) { return; }
     const actionKey = event.ctrlPressed || event.metaPressed;
-    let action: typeof this.action;
+    let action: NavigationAction | undefined;
 
     const { flyEnabled, flyButton, flyModifiers, boostKey } = this.config;
     const boost = normalizeNavigationKey(boostKey);
