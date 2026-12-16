@@ -56,7 +56,6 @@ function createSurface (item: VFXItem, primitive: PrimitiveType) {
   }
   material.enableMacro('MATERIAL_UNLIT');
   material.setColor('_BaseColorFactor', new math.Color(1, 1, 1, 1));
-  item.addSceneAssets([geometry, material]);
 
   return { geometry: { id: geometry.getInstanceId() }, materials: [{ id: material.getInstanceId() }] };
 }
@@ -241,7 +240,6 @@ export class DefaultVFXItems {
     const timeline = new TimelineAsset(item.engine);
 
     item.duration = composition.getDuration() || 5;
-    item.addSceneAssets([timeline]);
     component.fromData({
       ...componentData(component, spec.DataType.CompositionComponent),
       timelineAsset: { id: timeline.getInstanceId() }, sceneBindings: [],
