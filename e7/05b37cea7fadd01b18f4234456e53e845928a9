@@ -1,0 +1,152 @@
+packages/effects-core/src/render/renderer.ts
+  s_9e866496e9b1f9::t_cc033ba571797f 232-237,327-329
+  s_9e866496e9b1f9::t_90ac7ecba80710 19
+  s_9e866496e9b1f9::t_a120c89b1a1bd9 54-55,191,215,219-222,229-231,238-247,258,267,270,293,322-326
+  s_a0249d28ed43f3::t_639e17381c580d 214
+  s_a0249d28ed43f3::t_66e19d6e6f83b1 223,225
+  s_a0249d28ed43f3::t_5f48003f6a3ece 212,216
+  s_a0249d28ed43f3::t_ec09e6a0afec60 17,210-211,213
+  s_9e866496e9b1f9::t_9e9fd8e904d305 109-110
+  s_9e866496e9b1f9::t_3c268f359b40c4 266
+web-packages/dev-tools/src/features/scene/viewport/scene-tools.ts
+  s_16ae416a57923d::t_62addb117b8d9a 1,31-34,36-37,44,48-56
+  s_16ae416a57923d::t_72d8554d03269c 35,38-43,45-47
+  s_a0249d28ed43f3::t_3c14ef54494c89 57
+plugin-packages/model/src/runtime/wireframe.ts
+  s_a0249d28ed43f3::t_2ac613aaf7cab9 1-4,6-16,20,23-30,32
+  s_a0249d28ed43f3::t_b729e937916ce1 31
+  s_a0249d28ed43f3::t_302dd5607ba973 66-68
+plugin-packages/editor-gizmo/src/3d/gizmo/editor-primitives.ts
+  s_a0249d28ed43f3::t_b2dcb75b334e34 4,72
+  s_a0249d28ed43f3::t_88e35b33ea08ce 11,20,25,27-28,34
+  s_9e866496e9b1f9::t_9e9fd8e904d305 73,88-91
+plugin-packages/model/src/runtime/index.ts
+  s_a0249d28ed43f3::t_3fb528eafad3bc 14
+web-packages/dev-tools/src/ui/icons/editor-icon-paths.ts
+  s_16ae416a57923d::t_f2e282abbdd598 2-5
+web-packages/test/unit/src/plugin-editor-gizmo/3d/viewport-render.spec.ts
+  s_a0249d28ed43f3::t_ff381d94b458e9 59,74,82-86,90,96,142,149,152-155,161-162
+  s_a0249d28ed43f3::t_e9eaab21efa471 39,62,68-71,93-94,116-117,127-128,134
+web-packages/dev-tools/src/features/scene/viewport/scene-toolbar.ts
+  s_16ae416a57923d::t_ceca411bb6003e 2,24-25,60,87,107,124-128,135,151,155,168,316-318,331-333,336-341,384-386
+  s_16ae416a57923d::t_72d8554d03269c 15,319-330,334-335
+packages/effects-core/src/render/render-pass.ts
+  s_9e866496e9b1f9::t_d1c91e3c175288 6,128-129,155-160,163,165-170
+  s_9e866496e9b1f9::t_cc033ba571797f 130,161-162
+  s_a0249d28ed43f3::t_f114792f6039a5 12
+  s_a0249d28ed43f3::t_ec09e6a0afec60 9-11,13-15,126-127
+  s_9e866496e9b1f9::t_7fcb2f49940681 164
+plugin-packages/model/src/runtime/mesh.ts
+  s_a0249d28ed43f3::t_7b421728cace72 958,960-961,964,968-969,972-973
+  s_a0249d28ed43f3::t_2ac613aaf7cab9 17,191,201-202
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline.ts
+  s_a0249d28ed43f3::t_88e35b33ea08ce 2,47,49
+  s_a0249d28ed43f3::t_76dec855c88191 3,6,8,50,55,57-61,63,68,184,211
+  s_9e866496e9b1f9::t_83cbb1da7055b4 111,113,122-128,162,173-174
+  s_a0249d28ed43f3::t_3ac532b91b9122 67,69-72,77-80
+  s_9e866496e9b1f9::t_9e9fd8e904d305 105-108,194
+  s_a0249d28ed43f3::t_b729e937916ce1 52-54,64-66,74-76
+plugin-packages/model/src/runtime/material.ts
+  s_a0249d28ed43f3::t_7b421728cace72 339,624
+plugin-packages/model/src/runtime/shader-libs/standard/metallic-roughness.frag.glsl
+  s_a0249d28ed43f3::t_2ac613aaf7cab9 37-40,352
+  s_a0249d28ed43f3::t_3cd748b89758ea 474-478,511,551-555
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline-material.ts
+  s_a0249d28ed43f3::t_b2dcb75b334e34 51-52,58
+plugin-packages/model/src/plugin/model-render-mode.ts
+  s_a0249d28ed43f3::t_b905aea5a6f08d 31-34
+web-packages/dev-tools/src/features/scene/viewport/scene-gizmo.ts
+  s_16ae416a57923d::t_410e26d9d9bfb4 1,45-49,70-71,81-83,213-222,339
+plugin-packages/gui/src/gui-renderer-feature.ts
+  s_9e866496e9b1f9::t_83cbb1da7055b4 38
+packages/effects-core/src/render/post-process-pass.ts
+  s_9e866496e9b1f9::t_83cbb1da7055b4 235-238,293
+web-packages/dev-tools/src/features/scene/viewport/scene-viewport-panel.ts
+  s_16ae416a57923d::t_9736b0b38ca432 3,66,412-425,436-437,446,455-457
+  s_16ae416a57923d::t_72d8554d03269c 19,411,426-434,438-442,444-445,447-449,453-454
+  s_16ae416a57923d::t_e3716f100e88b8 61-65,443
+  s_a0249d28ed43f3::t_d7e16634f1e610 435
+web-packages/test/unit/src/plugin-model/render-mode.spec.ts
+  s_a0249d28ed43f3::t_e9eaab21efa471 59,75,85,92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "e705b37cea7fadd01b18f4234456e53e845928a9",
+  "prompts": {},
+  "sessions": {
+    "s_16ae416a57923d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27e98-3f3a-7f81-b285-bf1d7ba5e635",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_9e866496e9b1f9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27f15-1be4-7df0-8db5-f27e0a1d55be",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_a0249d28ed43f3": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27e31-c03f-7a91-b201-717665850149",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0bcc5ad5660565": 58,
+    "t_158a9a828df486": 46,
+    "t_19f4f2c48c0014": 3,
+    "t_2467f2cd4986d0": 5,
+    "t_2ac613aaf7cab9": 51,
+    "t_2ec525b15e4f23": 33,
+    "t_302dd5607ba973": 65,
+    "t_3ac532b91b9122": 51,
+    "t_3cd748b89758ea": 62,
+    "t_3fb528eafad3bc": 52,
+    "t_410e26d9d9bfb4": 1,
+    "t_5f48003f6a3ece": 46,
+    "t_60be5a7960f7b3": 50,
+    "t_62addb117b8d9a": 1,
+    "t_639e17381c580d": 31,
+    "t_66e19d6e6f83b1": 55,
+    "t_68b8d7a439a97f": 70,
+    "t_72d8554d03269c": 1,
+    "t_74476b83bb21a0": 40,
+    "t_76dec855c88191": 51,
+    "t_7b421728cace72": 64,
+    "t_80e5b4e5f539a4": 31,
+    "t_81448ae6f483e0": 31,
+    "t_83cbb1da7055b4": 11,
+    "t_88e35b33ea08ce": 29,
+    "t_90ac7ecba80710": 7,
+    "t_9736b0b38ca432": 1,
+    "t_9e9fd8e904d305": 18,
+    "t_a120c89b1a1bd9": 11,
+    "t_a1291b1743d810": 31,
+    "t_a5b735d6367840": 31,
+    "t_b2dcb75b334e34": 51,
+    "t_b729e937916ce1": 51,
+    "t_b905aea5a6f08d": 68,
+    "t_cc033ba571797f": 9,
+    "t_cd1c4973081882": 40,
+    "t_ceca411bb6003e": 1,
+    "t_d1c91e3c175288": 11,
+    "t_d8d9b2edd11db3": 5,
+    "t_e3716f100e88b8": 1,
+    "t_e932dc35f4897a": 46,
+    "t_e9eaab21efa471": 51,
+    "t_ec09e6a0afec60": 29,
+    "t_f114792f6039a5": 29,
+    "t_f2e282abbdd598": 1,
+    "t_faae974e159248": 40,
+    "t_ff381d94b458e9": 29
+  }
+}
