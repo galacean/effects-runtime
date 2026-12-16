@@ -194,7 +194,7 @@ async function render (gpu: BakeGPU, scene: BakeScene, atlas: Atlas, options: Sa
   const cacheUsage = GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT;
   let cache = gpu.texture('bounceCache', bounces ? cacheExtent : 1, 'rgba16float', cacheUsage, bounces ? pages.length : 1);
   const setup = device.createCommandEncoder();
-  const sky = prepareSky(gpu, setup, images, !!scene.sky?.source.isRGBD);
+  const sky = prepareSky(gpu, setup, images, scene.sky);
   const activePages = preview ? pages.length : 1;
   const pageLayers = layersPerPage(directional);
   const visibility = gpu.target('visibility', preview ? layout : 1, 'r8unorm', activePages);

@@ -1,4 +1,4 @@
-import type { TextureSourceCubeData } from '@galacean/effects';
+import type { Texture, TextureSourceCubeData } from '@galacean/effects';
 import type { BakeScene } from './scene';
 import { type BakeGPU, bind, dispatch } from './gpu';
 import code from './sky.wgsl?raw';
@@ -20,11 +20,13 @@ export function readSky (scene: BakeScene): TextureSourceCubeData | [] {
 }
 
 export function prepareSky (
-  gpu: BakeGPU, encoder: GPUCommandEncoder, images: TextureSourceCubeData | [], rgbd: boolean,
+  gpu: BakeGPU, encoder: GPUCommandEncoder, images: TextureSourceCubeData | [], texture?: Texture,
 ) {
   const { device, sampler } = gpu;
   const size = images.length ? images[0].width : 1;
-  const source = gpu.texture('skySource', size, rgbd ? 'rgba8unorm' : 'rgba8unorm-srgb',
+  // These faces are the original source, even if the renderer already expanded RGBD.
+  const rgbd = texture?.source.isRGBD;
+  const source = gpu.texture('skySource', size, !rgbd && texture?.useSRGBBuffer ? 'rgba8unorm-srgb' : 'rgba8unorm',
     GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.RENDER_ATTACHMENT, 6);
   const buffer = gpu.buffer('skyDistribution', images.length ? (8192 + 64) * 16 : 16, GPUBufferUsage.STORAGE);
 
@@ -58,7 +60,7 @@ export function prepareSky (
   const baseSize = Math.max(256, 2 ** Math.floor(Math.log2(size)));
 
   if (size !== baseSize || !rgbd) {
-    const resample = program.compute('resample');
+    const resample = program.compute(texture?.gammaSpace ? 'resampleGamma' : 'resample');
     const mirror = gpu.texture('skyResampled', baseSize, 'rgba16float', GPUTextureUsage.STORAGE_BINDING | GPUTextureUsage.TEXTURE_BINDING, 6);
     const resources = [cube.createView({ dimension: 'cube' }), sampler, undefined, undefined, mirror.createView()];
 

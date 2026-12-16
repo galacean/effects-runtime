@@ -69,6 +69,7 @@ export class SkyboxComponent extends RendererComponent {
     this.maskProcessor.applyMasks(renderer, this);
     this.inverseViewProjection.copyFrom(projectionMatrix).multiply(this.viewRotation.extractRotation(viewMatrix)).invert();
     this.material.enableMacro('SKY_RGBD', texture.isRGBD);
+    this.material.enableMacro('SKY_GAMMA', texture.gammaSpace);
     this.material.setMatrix('_InvViewProjectionMatrix', this.inverseViewProjection);
     this.material.setTexture('_SkyCubemap', texture);
     this.material.setFloat('_BackgroundIntensity', this.backgroundIntensity);

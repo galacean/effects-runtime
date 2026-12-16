@@ -68,8 +68,7 @@ fn decodeRGBD(@builtin(global_invocation_id) id: vec3u) {
 }
 
 // Only the mirror level of the environment map is sampled by the baker.
-@compute @workgroup_size(8, 8)
-fn resample(@builtin(global_invocation_id) id: vec3u) {
+fn sampleMirror(id: vec3u) -> vec4f {
   let uv = (vec2f(id.xy) + 0.5) * (2.0 / vec2f(textureDimensions(cube))) - 1.0;
   var d: vec3f;
   switch id.z {
@@ -92,5 +91,16 @@ fn resample(@builtin(global_invocation_id) id: vec3u) {
       d = vec3f(-uv.x, -uv.y, -1.0);
     }
   }
-  textureStore(cube, id.xy, id.z, textureSampleLevel(environment, linearSampler, d, 0.0));
+  return textureSampleLevel(environment, linearSampler, d, 0.0);
+}
+
+@compute @workgroup_size(8, 8)
+fn resample(@builtin(global_invocation_id) id: vec3u) {
+  textureStore(cube, id.xy, id.z, sampleMirror(id));
+}
+
+@compute @workgroup_size(8, 8)
+fn resampleGamma(@builtin(global_invocation_id) id: vec3u) {
+  let color = sampleMirror(id);
+  textureStore(cube, id.xy, id.z, vec4f(pow(color.rgb, vec3f(2.2)), color.a));
 }

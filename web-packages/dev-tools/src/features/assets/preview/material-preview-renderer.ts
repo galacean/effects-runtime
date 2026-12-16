@@ -89,7 +89,7 @@ function configurePBRPreview (material: Material, lit: boolean, source?: Materia
     return;
   }
   if (source?.enabledMacros.USE_IBL) {
-    for (const name of ['USE_IBL', 'USE_TEX_LOD', 'ENVIRONMENT_LOD_FALLBACK', 'REFLECTION_RGBD']) {
+    for (const name of ['USE_IBL', 'USE_TEX_LOD', 'ENVIRONMENT_LOD_FALLBACK', 'REFLECTION_RGBD', 'REFLECTION_GAMMA']) {
       if (source.enabledMacros[name]) { material.enableMacro(name); }
     }
   }

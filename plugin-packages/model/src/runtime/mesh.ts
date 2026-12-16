@@ -416,6 +416,7 @@ export class PSubMesh {
         material.enableMacro('USE_TEX_LOD', !environment.lodTextureMid);
         material.enableMacro('ENVIRONMENT_LOD_FALLBACK', !!environment.lodTextureMid);
         material.enableMacro('REFLECTION_RGBD', environment.isRGBD);
+        material.enableMacro('REFLECTION_GAMMA', environment.gammaSpace);
         material.setVector2('_IblIntensity', new Vector2(skybox.intensity, skybox.reflectionsIntensity));
         for (const key of Object.keys(polynomial) as (keyof SphericalPolynomial)[]) {
           material.setVector3(`_SphericalPolynomial.${key}`, Vector3.fromArray(polynomial[key]));

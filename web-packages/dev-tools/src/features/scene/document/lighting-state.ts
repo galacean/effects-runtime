@@ -81,7 +81,11 @@ function captureInputs (document: SceneDocument): Map<string, string> {
           inputs.set(serializer.id(component), meshInputs(component, document));
         }
       } else if (component instanceof SkyboxComponent && component.environmentTexture) {
-        inputs.set(serializer.id(component), JSON.stringify([serializer.id(component.environmentTexture), component.intensity]));
+        const texture = component.environmentTexture;
+
+        inputs.set(serializer.id(component), JSON.stringify([
+          serializer.id(texture), component.intensity, texture.gammaSpace, texture.useSRGBBuffer, !!texture.source.isRGBD,
+        ]));
       }
     }
     for (const child of item.children) {

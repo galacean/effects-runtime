@@ -200,6 +200,8 @@ vec3 getIndirectLighting(MaterialInfo material, vec3 normal, vec3 view)
     vec4 reflection = sampleEnvironment(reflect(-view, normal), material.perceptualRoughness);
 #ifdef REFLECTION_RGBD
     reflection.rgb = pow(reflection.rgb, vec3(2.2)) / reflection.a;
+#elif defined(REFLECTION_GAMMA)
+    reflection.rgb = sRGBToLinear(reflection.rgb);
 #endif
     float fresnel = 1.0 - clamp(dot(normal, view), 0.0, 1.0);
     fresnel *= fresnel;

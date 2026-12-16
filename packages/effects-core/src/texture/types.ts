@@ -23,9 +23,14 @@ export interface EnvironmentTextureData {
   lodGenerationOffset: number,
 }
 
-// TODO: spec.SerializedTextureCube 补齐 isRGBD 和 environment 后移除此接口。
-export interface TextureCubeJSONOptions extends spec.SerializedTextureCube {
+interface TextureEncoding {
   isRGBD?: boolean,
+  /** @hidden Whether the environment texels are gamma encoded. */
+  gammaSpace?: boolean,
+}
+
+// TODO: spec.SerializedTextureCube 补齐 isRGBD、gammaSpace 和 environment 后移除此接口。
+export interface TextureCubeJSONOptions extends spec.SerializedTextureCube, TextureEncoding {
   environment?: EnvironmentTextureData,
 }
 
@@ -144,8 +149,7 @@ export type TextureFactorySourceFrom =
   | TextureFactorySource2DMipmapsFrom
   | TextureFactorySourceFromCompressed;
 
-export interface TextureConfigOptions extends spec.TextureConfigOptionsBase {
-  isRGBD?: boolean,
+export interface TextureConfigOptions extends spec.TextureConfigOptionsBase, TextureEncoding {
   sourceFrom?: TextureFactorySourceFrom,
 }
 

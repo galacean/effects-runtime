@@ -150,6 +150,21 @@ export class Texture extends Asset {
     return this.rgbd;
   }
 
+  /** @hidden Whether sampling the texture performs hardware sRGB decoding. */
+  get useSRGBBuffer (): boolean {
+    const { internalFormat } = this.source;
+
+    return internalFormat === glContext.SRGB8_ALPHA8 || internalFormat === glContext.SRGB8;
+  }
+
+  /** @hidden Whether environment samples require shader gamma decoding. */
+  get gammaSpace (): boolean {
+    const { isRGBD, gammaSpace, type } = this.source;
+
+    // RGBD decoding already returns linear radiance, including after GPU expansion.
+    return !isRGBD && !this.useSRGBBuffer && (gammaSpace ?? (type === glContext.UNSIGNED_BYTE && !this.environment));
+  }
+
   get environment (): EnvironmentTextureData | undefined {
     return this.source.target === glContext.TEXTURE_CUBE_MAP && 'environment' in this.source
       ? this.source.environment : undefined;
@@ -350,6 +365,7 @@ export class Texture extends Asset {
         ...source,
         id: generateGUID(),
         sourceFrom: undefined,
+        gammaSpace: this.gammaSpace,
         environment: undefined,
         mipmaps: [source.mipmaps[lod]],
         minFilter: glContext.LINEAR,

@@ -13,6 +13,8 @@ void main()
 
 #ifdef SKY_RGBD
     vec3 color = pow(sampleColor.rgb, vec3(2.2)) / sampleColor.a;
+#elif defined(SKY_GAMMA)
+    vec3 color = sRGBToLinear(sampleColor.rgb);
 #else
     vec3 color = sampleColor.rgb;
 #endif
