@@ -3,7 +3,7 @@ import type { Editor3D } from '../../editor-3d';
 import type { Point3 } from '../../../math/types';
 import { add3, sub3, mul3, length3, unit3 } from '../../../math/vector3';
 import { cameraOrientation, interpolateCamera, orbitEditorCamera, dollyEditorCamera, lookEditorCamera, flyEditorCamera } from './camera-operations';
-import { cameraNavigation3DConfig, type CameraNavigation3DConfig } from '../../configs';
+import { cameraNavigation3DConfig } from '../../configs';
 import type { NavigationAction, NavigationState, ViewportCameraState, ViewportCameraEvent } from './viewport-camera-types';
 import { getItemWorldBoundsCorners } from '../../../items/item-bounds';
 
@@ -67,8 +67,7 @@ export class ViewportCamera {
     this.viewport.emit('navigationchange', this.navigationState);
   }
 
-  onConfigChange (partial: Partial<CameraNavigation3DConfig>): void {
-    if (partial.flyKeys || partial.boostKey !== undefined || !Object.keys(partial).length) { this.flyKeys.clear(); }
+  onConfigChange (): void {
     this.notifyNavigation();
   }
 
