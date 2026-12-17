@@ -1,0 +1,25 @@
+plugin-packages/editor-gizmo/src/3d/gizmo/gizmo-picking.ts
+  s_51894843dc7198::t_1526ac69b61eda 4,20,28,39,41-47,49-54,57,60-62,126,147
+plugin-packages/editor-gizmo/src/3d/gizmo/transform-gizmo.ts
+  s_51894843dc7198::t_bc48cf9a8b121c 761,909
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "484512b8500235b24a017200f391a4e48f5d6d43",
+  "prompts": {},
+  "sessions": {
+    "s_51894843dc7198": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2823f-eb72-7121-ba27-9143bf517c6c",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1526ac69b61eda": 17,
+    "t_bc48cf9a8b121c": 17
+  }
+}
