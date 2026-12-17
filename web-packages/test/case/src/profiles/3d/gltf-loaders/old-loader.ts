@@ -24,6 +24,7 @@ interface LoadSceneOptions {
 
 interface LoadSceneResult {
   source: string,
+  items: any[],
   sceneAABB: {
     min: spec.vec3,
     max: spec.vec3,
@@ -85,6 +86,7 @@ export async function oldLoadGLTFScene (options: LoadGLTFSceneOptions) {
       playAllAnimation: options.playAllAnimation,
     },
   }).then(result => {
+    const items = result.items;
     const sceneMin = math.Vector3.fromArray(result.sceneAABB.min);
     const sceneMax = math.Vector3.fromArray(result.sceneAABB.max);
     const sceneAABB = new math.Box3(sceneMin, sceneMax);
@@ -94,14 +96,17 @@ export async function oldLoadGLTFScene (options: LoadGLTFSceneOptions) {
     const cameraPosition = options.camera?.position ?? position.toArray();
     const cameraRotation = options.camera?.rotation ?? [0, 0, 0];
 
-    loader.loaderImpl.composition.camera = {
+    loader.loaderImpl.addCamera({
       near: 0.2,
       far: 500,
       fov: 60,
       clipMode: 0,
+      name: 'extra-camera',
+      endBehavior: 5,
+      duration: duration,
       position: cameraPosition,
       rotation: cameraRotation,
-    };
+    });
 
     loader.loaderImpl.addLight({
       lightType: 'ambient',

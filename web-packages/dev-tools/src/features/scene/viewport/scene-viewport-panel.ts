@@ -1,6 +1,6 @@
 import type { GizmoActionLifecycleEvent, GizmoDataChange, TransformActionEvent } from '@galacean/effects-plugin-editor-gizmo';
 import type { Engine, VFXItem } from '@galacean/effects';
-import { InputEventKey, InputEventMouseButton, InputEventMouseMotion, MouseButton, math } from '@galacean/effects';
+import { InputEventKey, InputEventMouseButton, InputEventMouseMotion, MouseButton, ViewFlags, ViewMode, math } from '@galacean/effects';
 import { Control, FocusMode } from '@galacean/effects-plugin-gui';
 import { GizmoViewportUtils } from '@galacean/effects-plugin-editor-gizmo';
 import { editorPanel, menuItem } from '../../../framework/registry/editor-registry';
@@ -16,7 +16,7 @@ import { sceneWorkspace } from '../scene-workspace';
 import { sceneEditCommands } from '../operations/scene-edit-commands';
 import { createItemActions } from '../ui/create-item-menu';
 import { SceneGizmo } from './scene-gizmo';
-import { SCENE_DRAWING_TOOLS } from './scene-tools';
+import { PRIMARY_VIEW_MODES, SCENE_DRAWING_TOOLS, SCENE_VIEW_MODES } from './scene-tools';
 import { SceneToolbar } from './scene-toolbar';
 import { SceneViewportInput } from './scene-viewport-input';
 import { createBrushSettings, SceneBrushSettingsBar } from './scene-brush-settings';
@@ -58,7 +58,12 @@ export class SceneViewportPanel extends EditorWindow {
     const root = column(engine);
     const toolbar = new SceneToolbar(engine, () => ({
       gizmo: this.gizmo, is2DMode: this.is2DMode, showGrid: this.showGrid, showFPS: this.showFPS,
-      set2DMode: value => this.is2DMode = value, setShowGrid: value => this.showGrid = value, setShowFPS: value => this.showFPS = value,
+      set2DMode: value => {
+        this.is2DMode = value;
+        this.viewport?.grabFocus();
+      },
+      setShowGrid: value => this.showGrid = value, setShowFPS: value => this.showFPS = value,
+      setViewMode: mode => this.setViewMode(mode), toggleMeshEdges: () => this.toggleMeshEdges(),
       resetView: () => this.gizmo?.resetView(),
     }));
 
@@ -403,9 +408,53 @@ export class SceneViewportPanel extends EditorWindow {
       control.drawText(control.width - control.measureText(text, EDITOR_FONT_SIZE, EDITOR_FONT).width - 16, 12 + index * 18, text, EDITOR_FONT_SIZE, tint, EDITOR_FONT);
     });
   }
+
+  private setViewMode (mode: ViewMode): void {
+    this.gizmo!.composition.camera.renderMode = mode;
+    this.viewport?.grabFocus();
+  }
+
+  private toggleMeshEdges (): void {
+    const camera = this.gizmo!.composition.camera;
+
+    if (camera.renderMode !== ViewMode.Wireframe) {
+      camera.renderFlags ^= ViewFlags.MeshEdges;
+      this.viewport?.grabFocus();
+    }
+  }
+
+  private handleViewShortcut (event: InputEventKey): void {
+    if (event.ctrlPressed || event.metaPressed || event.shiftPressed) {
+      return;
+    }
+    if (event.physicalKeycode === 'Digit9') {
+      if (!event.echo) {
+        this.toggleMeshEdges();
+      }
+      event.accept();
+
+      return;
+    }
+    for (const mode of PRIMARY_VIEW_MODES) {
+      const { altDigit } = SCENE_VIEW_MODES[mode];
+
+      if (altDigit && event.physicalKeycode === 'Digit' + altDigit) {
+        this.setViewMode(mode);
+        event.accept();
+
+        return;
+      }
+    }
+  }
+
   private handleShortcut (event: InputEventKey): void {
     const gizmo = this.gizmo;
 
+    if (gizmo && !this.is2DMode && event.altPressed) {
+      this.handleViewShortcut(event);
+
+      return;
+    }
     if (!gizmo || event.echo || event.altPressed) {
       return;
     }

@@ -2,7 +2,7 @@ import type {
   Engine, HitTestBoxParams, HitTestCustomParams, HitTestSphereParams, Renderer,
 } from '@galacean/effects';
 import {
-  HitTestType, Behaviour, RendererComponent, Texture, VFXItem, effectsClass, spec, AnimationClip, math,
+  DrawPass, HitTestType, Behaviour, RendererComponent, Texture, VFXItem, effectsClass, spec, AnimationClip, math,
   ArrowComponent, BillboardComponent, PLAYER_OPTIONS_ENV_EDITOR,
 } from '@galacean/effects';
 import type {
@@ -21,6 +21,8 @@ import { getSceneManager } from './model-plugin';
  */
 @effectsClass(spec.DataType.MeshComponent)
 export class ModelMeshComponent extends RendererComponent {
+  /** @hidden */
+  drawModes: DrawPass = DrawPass.Default | DrawPass.Wireframe;
   /**
    * 内部 Mesh 对象
    */
@@ -102,13 +104,21 @@ export class ModelMeshComponent extends RendererComponent {
    * @returns
    */
   override render (renderer: Renderer) {
-    if (!this.getVisible() || !this.sceneManager) {
+    if ((renderer.renderingData.drawPass & this.drawModes) === 0 || !this.getVisible() || !this.sceneManager) {
       return;
     }
 
     this.maskProcessor.applyMasks(renderer, this);
-
     this.content.render(this.sceneManager, renderer);
+  }
+
+  override onDisable (): void {
+    super.onDisable();
+    if (this.content) {
+      for (const subMesh of this.content.subMeshes) {
+        subMesh.releaseWireframe();
+      }
+    }
   }
 
   /**

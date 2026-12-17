@@ -1,5 +1,6 @@
 import { glContext } from '../gl';
 import type { Engine } from '../engine';
+import type { MaterialOverrides } from './types';
 
 export class MaterialState {
   // Blend相关设置
@@ -276,12 +277,14 @@ export class MaterialState {
     this.cullFace = glContext.FRONT;
   }
 
-  apply (engine: Engine) {
+  apply (engine: Engine, overrides?: MaterialOverrides) {
     const device = engine.displayServer.renderingDevice;
+    const blending = overrides?.blending ?? this.blending;
+    const depthTest = overrides?.depthTest ?? this.depthTest;
 
     device.setSampleAlphaToCoverage(this.sampleAlphaToCoverage);
-    device.setBlending(this.blending);
-    device.setDepthTest(this.depthTest);
+    device.setBlending(blending);
+    device.setDepthTest(depthTest);
     device.setStencilTest(this.stencilTest);
     device.setCulling(this.culling);
     device.setPolygonOffsetFill(this.polygonOffsetFill);
@@ -295,7 +298,7 @@ export class MaterialState {
       device.stencilOpSeparate(glContext.FRONT, this.stencilOpFail[1], this.stencilOpZFail[1], this.stencilOpZPass[1]);
     }
 
-    if (this.blending) {
+    if (blending) {
       const {
         blendColor,
         blendEquationParameters,
@@ -309,9 +312,9 @@ export class MaterialState {
 
     device.colorMask(this.colorMask[0], this.colorMask[1], this.colorMask[2], this.colorMask[3]);
 
-    if (this.depthTest) {
-      device.depthMask(this.depthMask);
-      device.depthFunc(this.depthFunc);
+    if (depthTest) {
+      device.depthMask(overrides?.depthMask ?? this.depthMask);
+      device.depthFunc(overrides?.depthFunc ?? this.depthFunc);
       device.depthRange(this.depthRange[0], this.depthRange[1]);
     }
 

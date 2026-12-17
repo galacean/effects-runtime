@@ -3,7 +3,7 @@ import type { Matrix4, Vector3, Vector4 } from '@galacean/effects-math/es/core/i
 import type { RendererComponent } from '../components';
 import type { Engine } from '../engine';
 import type { Camera } from '../camera';
-import { Material } from '../material';
+import { Material, type MaterialOverrides } from '../material';
 import { FilterMode, RenderTextureFormat } from './gpu-framebuffer';
 import type { GPUFramebuffer } from './gpu-framebuffer';
 import { Geometry } from './geometry';
@@ -14,9 +14,9 @@ import { DrawTransparentPass } from './draw-transparent-pass';
 import { BloomPass, ToneMappingPass } from './post-process-pass';
 import type { RendererFeature } from './renderer-feature';
 import type { RenderPass, RenderPassClearAction } from './render-pass';
-import { RenderPassEvent } from './render-pass';
+import { RenderPassEvent, RenderPassInput } from './render-pass';
 import type { ShaderLibrary } from './shader';
-import type { Texture } from '../texture';
+import { TextureLoadAction, type Texture } from '../texture';
 import { math } from '..';
 import { glContext } from '../gl';
 
@@ -51,6 +51,8 @@ export class Renderer {
 
   protected currentFramebuffer: GPUFramebuffer | null = null;
   protected disposed = false;
+  /** Default target for passes that do not specify their own framebuffer. */
+  private cameraTarget: GPUFramebuffer | null = null;
   private readonly drawOpaquePass: DrawOpaquePass;
   private readonly drawTransparentPass: DrawTransparentPass;
   private readonly bloomPass: BloomPass;
@@ -104,8 +106,8 @@ export class Renderer {
     globalUniforms.textures[name] = texture;
   }
 
-  getFramebuffer (): GPUFramebuffer {
-    return this.currentFramebuffer as GPUFramebuffer;
+  getFramebuffer (): GPUFramebuffer | null {
+    return this.currentFramebuffer;
   }
 
   setFramebuffer (framebuffer: GPUFramebuffer | null) {
@@ -186,6 +188,7 @@ export class Renderer {
     }
 
     const previousTarget = this.getFramebuffer();
+    const previousCameraTarget = this.cameraTarget;
     const previousViewport = this.getViewport();
 
     const previousData = this.renderingData;
@@ -204,19 +207,44 @@ export class Renderer {
 
     this.customRenderPassQueue.sort((a, b) => a.renderPassEvent - b.renderPassEvent);
     this.getShaderLibrary()?.compileAllShaders();
-    const cameraTarget = cameraData.targetTexture ?? null;
+    let passInputs = RenderPassInput.None;
+
+    for (const pass of this.customRenderPassQueue) {
+      passInputs |= pass.input;
+    }
+    const outputTarget = cameraData.targetTexture ?? null;
+    const requiresDepthTexture = (passInputs & RenderPassInput.Depth) !== 0;
     let sceneTarget: GPUFramebuffer | undefined;
 
-    if (cameraData.postProcessEnabled) {
-      const width = cameraData.targetTexture?.viewport[2] ?? this.getWidth();
-      const height = cameraData.targetTexture?.viewport[3] ?? this.getHeight();
+    if (cameraData.postProcessEnabled || (requiresDepthTexture && !outputTarget?.getDepthTexture())) {
+      const width = outputTarget?.viewport[2] ?? this.getWidth();
+      const height = outputTarget?.viewport[3] ?? this.getHeight();
+      const format = cameraData.postProcessEnabled || outputTarget?.getColorTextures()[0].source.type === glContext.HALF_FLOAT
+        ? RenderTextureFormat.RGBAHalf : RenderTextureFormat.RGBA32;
 
-      sceneTarget = this.getTemporaryRT('_CameraColor', width, height, 24, FilterMode.Linear, RenderTextureFormat.RGBAHalf, this.msaaSamples);
+      sceneTarget = this.getTemporaryRT('_CameraColor', width, height, 24, FilterMode.Linear, format, this.msaaSamples);
       resourceData.cameraColor = sceneTarget.getColorTextures()[0];
     }
 
-    resourceData.cameraDepth = (sceneTarget ?? cameraTarget)?.getDepthTexture();
-    this.setFramebuffer(sceneTarget ?? cameraTarget);
+    this.cameraTarget = sceneTarget ?? outputTarget;
+    resourceData.cameraDepth = this.cameraTarget?.getDepthTexture();
+    this.setFramebuffer(this.cameraTarget);
+    this.drawOpaquePass.configureClear({
+      colorAction: sceneTarget ? TextureLoadAction.clear : undefined,
+      clearColor: [0, 0, 0, 0],
+      depthAction: TextureLoadAction.clear,
+      stencilAction: TextureLoadAction.clear,
+    });
+
+    for (const pass of this.customRenderPassQueue) {
+      pass.onCameraSetup(this, data);
+    }
+    this.drawOpaquePass.onCameraSetup(this, data);
+    this.drawTransparentPass.onCameraSetup(this, data);
+    if (cameraData.postProcessEnabled) {
+      this.bloomPass.onCameraSetup(this, data);
+      this.toneMappingPass.onCameraSetup(this, data);
+    }
 
     this.executeCustomPasses(RenderPassEvent.BeforeRendering, RenderPassEvent.AfterRenderingOpaques);
     this.executeRenderPass(this.drawOpaquePass);
@@ -227,7 +255,7 @@ export class Renderer {
     if (sceneTarget) {
       this.resolveSceneTarget(sceneTarget);
     } else if (resourceData.cameraDepth) {
-      cameraTarget!.resolve(glContext.DEPTH_BUFFER_BIT);
+      outputTarget!.resolve(glContext.DEPTH_BUFFER_BIT);
     }
 
     this.executeCustomPasses(RenderPassEvent.BeforeRenderingPostProcessing, RenderPassEvent.AfterRenderingPostProcessing);
@@ -235,8 +263,11 @@ export class Renderer {
     if (cameraData.postProcessEnabled) {
       this.executeRenderPass(this.bloomPass);
       this.executeRenderPass(this.toneMappingPass);
+    } else if (sceneTarget) {
+      this.blit(resourceData.cameraColor!, outputTarget);
     }
 
+    this.cameraTarget = outputTarget;
     data.outputLinearSpace = false;
     this.executeCustomPasses(RenderPassEvent.AfterRenderingPostProcessing);
 
@@ -259,6 +290,7 @@ export class Renderer {
     }
 
     this.renderingData = previousData;
+    this.cameraTarget = previousCameraTarget;
     this.setFramebuffer(previousTarget);
     this.setViewport(...previousViewport);
   }
@@ -287,28 +319,37 @@ export class Renderer {
   }
 
   executeRenderPass (pass: RenderPass): void {
+    const target = pass.target === undefined ? this.cameraTarget : pass.target;
+
+    if (target !== this.currentFramebuffer) {
+      this.setFramebuffer(target);
+    }
+    if (pass.clearAction) {
+      this.clear(pass.clearAction);
+    }
     pass.execute(this, this.renderingData);
   }
 
   drawRenderers (renderers: RendererComponent[]) {
-    for (const renderer of renderers) {
-      renderer.render(this);
+    for (const component of renderers) {
+      component.render(this);
     }
   }
 
-  drawGeometry (geometry: Geometry, matrix: Matrix4, material: Material, subMeshIndex = 0) {
+  drawGeometry (geometry: Geometry, matrix: Matrix4, material: Material, subMeshIndex = 0, overrides?: MaterialOverrides) {
     if (!geometry || !material) {
       return;
     }
 
     material.enableMacro('OUTPUT_LINEAR_SPACE', this.renderingData.outputLinearSpace);
-    material.initialize();
+    const variant = material.initialize(overrides);
+
     geometry.initialize();
     geometry.flush();
     material.setMatrix('effects_ObjectToWorld', matrix);
 
     try {
-      material.use(this, this.renderingData.globalUniforms);
+      material.use(this, this.renderingData.globalUniforms, variant, overrides);
     } catch (e) {
       console.error(e);
       this.engine.renderErrors.add(e as Error);
@@ -331,7 +372,7 @@ export class Renderer {
       return;
     }
 
-    geometry.bind(material.shaderVariant);
+    geometry.bind(variant);
     const instanceCount = geometry.instanceCount || undefined;
 
     if (indexBuffer) {

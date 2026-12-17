@@ -4,8 +4,8 @@ import type {
   BinaryAsset, Engine, HitTestTriangleParams, Maskable, Renderer, Texture,
 } from '@galacean/effects';
 import {
-  decimalEqual, effectsClass, HitTestType, math, PLAYER_OPTIONS_ENV_EDITOR, RendererComponent,
-  spec, UpdateModes,
+  decimalEqual, DrawPass, effectsClass, HitTestType, math, PLAYER_OPTIONS_ENV_EDITOR,
+  RendererComponent, spec, UpdateModes,
 } from '@galacean/effects';
 import { SlotGroup } from './slot-group';
 import {
@@ -289,7 +289,7 @@ export class SpineComponent extends RendererComponent implements Maskable {
   }
 
   override render (renderer: Renderer) {
-    if (!this.content) {
+    if ((renderer.renderingData.drawPass & DrawPass.Default) === 0 || !this.content) {
       return;
     }
 

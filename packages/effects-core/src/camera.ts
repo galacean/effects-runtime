@@ -7,6 +7,31 @@ import * as spec from '@galacean/effects-specification';
 import { Transform } from './transform';
 import type { Engine } from './engine';
 
+/** 相机的主视图模式，同一时间只使用一种。 */
+export enum ViewMode {
+  Lit = 0,
+  Unlit = 1,
+  /** 仅绘制模型线框。 */
+  Wireframe = 2,
+  /** 用统一的灰色材质显示光照。 */
+  Clay = 3,
+  BaseColor = 4,
+  WorldNormal = 5,
+  Metallic = 6,
+  Roughness = 7,
+  MaterialAO = 8,
+  Opacity = 9,
+  Emissive = 10,
+  UV = 11,
+}
+
+/** 可与主视图模式组合的渲染开关。 */
+export enum ViewFlags {
+  None = 0,
+  /** 在模型表面叠加线框，纯线框模式下跳过叠加。 */
+  MeshEdges = 1 << 0,
+}
+
 interface CameraOptionsBase {
   /**
    * 相机近平面
@@ -34,6 +59,10 @@ interface CameraOptionsBase {
  * 运行时相机配置。
  */
 export interface CameraOptions extends CameraOptionsBase {
+  /** @hidden */
+  renderMode?: ViewMode,
+  /** @hidden */
+  renderFlags?: ViewFlags,
   /**
    * 相机的位置
    */
@@ -49,6 +78,10 @@ export interface CameraOptions extends CameraOptionsBase {
 }
 
 export interface CameraOptionsEx extends CameraOptionsBase {
+  /** @hidden */
+  renderMode: ViewMode,
+  /** @hidden */
+  renderFlags: ViewFlags,
   /**
    * 相机的位置
    */
@@ -69,6 +102,10 @@ const tmpScale = new Vector3(1, 1, 1);
  * 合成的相机对象，采用透视投影
  */
 export class Camera {
+  /** @hidden */
+  renderMode: ViewMode;
+  /** @hidden */
+  renderFlags: ViewFlags;
   engine: Engine;
   /**
    * @internal
@@ -102,6 +139,8 @@ export class Camera {
       fov = 60,
       aspect = 1,
       clipMode = spec.CameraClipMode.portrait,
+      renderMode = ViewMode.Lit,
+      renderFlags = ViewFlags.None,
       position = [0, 0, 8],
       rotation = [0, 0, 0],
     } = options;
@@ -110,6 +149,8 @@ export class Camera {
     const quat = new Quaternion().setFromEuler(euler);
 
     this.options = { near, far, fov, aspect, clipMode };
+    this.renderMode = renderMode;
+    this.renderFlags = renderFlags;
 
     this.transform.setPosition(position[0], position[1], position[2]);
     this.transform.setQuaternion(quat.x, quat.y, quat.z, quat.w);
@@ -367,6 +408,8 @@ export class Camera {
   getOptions (): CameraOptionsEx {
     return {
       ...this.options,
+      renderMode: this.renderMode,
+      renderFlags: this.renderFlags,
       position: this.position.clone(),
       rotation: this.rotation.clone(),
     };
@@ -392,6 +435,8 @@ export class Camera {
     this.fov = fov;
     this.clipMode = clipMode;
     this.aspect = aspect;
+    this.renderMode = camera.renderMode;
+    this.renderFlags = camera.renderFlags;
     this.position = position;
     this.rotation = rotation;
     this.updateMatrix();

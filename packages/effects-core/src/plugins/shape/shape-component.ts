@@ -9,7 +9,7 @@ import { effectsClass } from '../../decorators';
 import type { Engine } from '../../engine';
 import type { Maskable, Material } from '../../material';
 import type { Renderer } from '../../render';
-import { BufferUsage, Geometry, VertexElementType, getWorldTriangles } from '../../render';
+import { BufferUsage, DrawPass, Geometry, VertexElementType, getWorldTriangles } from '../../render';
 import type { StrokeAttributes } from '../../math';
 import { StarType } from '../../math';
 import type { ItemRenderer } from '../../components';
@@ -368,6 +368,9 @@ export class ShapeComponent extends RendererComponent implements Maskable {
   }
 
   override render (renderer: Renderer) {
+    if ((renderer.renderingData.drawPass & DrawPass.Default) === 0) {
+      return;
+    }
     this.maskProcessor.applyMasks(renderer, this);
 
     this.draw(renderer);
