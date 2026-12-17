@@ -8,6 +8,15 @@
 
 ---
 
+## 2.11.1
+
+`2026-12-17`
+
+- Fix: correct UV sampling, skinning variants, and solid colors. [#1635](https://github.com/galacean/effects-runtime/pull/1635) @wumaolinmaoan
+- Fix: keep Spine and Effect components paused after gotoAndStop. [#1638](https://github.com/galacean/effects-runtime/pull/1638) @Fzc09
+- Fix(editor-gizmo): add render modes for the 3D viewport. [#1639](https://github.com/galacean/effects-runtime/pull/1639) @Fzc09
+- Fix(editor-gizmo): share viewport configuration and improve item creation and transforms. [#1640](https://github.com/galacean/effects-runtime/pull/1640) @Fzc09
+
 ## 2.11.0
 
 `2026-12-04`
