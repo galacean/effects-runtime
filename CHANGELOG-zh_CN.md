@@ -16,6 +16,7 @@
 - Fix: keep Spine and Effect components paused after gotoAndStop. [#1638](https://github.com/galacean/effects-runtime/pull/1638) @Fzc09
 - Fix(editor-gizmo): add render modes for the 3D viewport. [#1639](https://github.com/galacean/effects-runtime/pull/1639) @Fzc09
 - Fix(editor-gizmo): share viewport configuration and improve item creation and transforms. [#1640](https://github.com/galacean/effects-runtime/pull/1640) @Fzc09
+- Test: fix geometry material stub and canvas focus trigger in unit tests. [#1644](https://github.com/galacean/effects-runtime/pull/1644) @wumaolinmaoan
 
 ## 2.11.0
 
