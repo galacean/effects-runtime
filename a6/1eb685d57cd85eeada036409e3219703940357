@@ -1,0 +1,26 @@
+web-packages/test/unit/src/effects-webgl/geometry.spec.ts
+  s_f23b81e96818ec::t_087ac9b1547d27 513
+  s_f23b81e96818ec::t_5db37a5d356da1 514-515
+web-packages/test/unit/src/plugin-gui/control-input.spec.ts
+  s_f23b81e96818ec::t_5db37a5d356da1 534
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "a61eb685d57cd85eeada036409e3219703940357",
+  "prompts": {},
+  "sessions": {
+    "s_f23b81e96818ec": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27f49-7f80-7ee1-a34e-b6c2e68b292b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_087ac9b1547d27": 14,
+    "t_5db37a5d356da1": 14
+  }
+}
