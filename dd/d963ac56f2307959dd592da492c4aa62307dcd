@@ -1,0 +1,25 @@
+web-packages/test/case/src/profiles/3d/gltf-loaders/old-loader.ts
+  s_7584864e402bab::t_60d828e4a76d7b 97,104-116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "ddd963ac56f2307959dd592da492c4aa62307dcd",
+  "prompts": {},
+  "sessions": {
+    "s_7584864e402bab": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282c0-1dab-7650-9863-78b267dab3fd",
+        "model": "gpt-6.1-sol"
+      },
+      "human_author": "yiiqii <yfj5tzl2005@sina.com>"
+    }
+  },
+  "trace_turns": {
+    "t_2bbe932e13c7cb": 1,
+    "t_3083d8cdb53bee": 1,
+    "t_60d828e4a76d7b": 1,
+    "t_7ba2acd030ba36": 1
+  }
+}
