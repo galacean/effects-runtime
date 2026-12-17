@@ -121,8 +121,8 @@ export class RichWrapEnabledStrategy implements RichWrapStrategy {
         const spacing = chunkChars.length > 0 ? letterSpace : 0;
         const willWidth = currentLine.width + spacing + charWidth;
 
-        // 自动换行判断
-        if (willWidth > wrapWidth) {
+        // 等比缩放时，忽略字宽累加与帧宽计算之间的浮点误差。
+        if (willWidth - wrapWidth > 1e-6) {
           flushChunk();
           finishCurrentLine();
         }
