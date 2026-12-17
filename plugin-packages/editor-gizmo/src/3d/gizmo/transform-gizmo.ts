@@ -545,7 +545,6 @@ export class TransformGizmo extends Gizmo3D {
 }
 
 type vec3 = spec.vec3;
-type TriangleLike = math.TriangleLike;
 
 function createTransformGizmoDrawing (engine: Engine, mode: TransformMode): GizmoDrawing {
   const bounds = new Map<string, GizmoBounds[]>();
@@ -554,7 +553,7 @@ function createTransformGizmoDrawing (engine: Engine, mode: TransformMode): Gizm
 
   const drawing = createGizmoDrawing(meshes, bounds);
 
-  drawing.picking = mode === 'translate' ? 'depth' : 'screen';
+  drawing.picking = 'screen';
 
   return drawing;
 }
@@ -629,38 +628,15 @@ function createRotationSector (engine: Engine, name: string): GizmoMesh {
   return { name, kind: 'mesh', geometry, material };
 }
 
-/**
- * 获取几何体的三角面数组
- * @internal
- * @param geometry - 几何体
- * @param transform - 变换式
- * @returns 三角面数组
- */
-function getTriangle (geometry: Geometry, transform: Transform): TriangleLike[] {
-  const result: TriangleLike[] = [];
-  const indices = geometry.getIndexData();
-  const points = geometry.getAttributeData('a_Position');
-  const mat4 = transform.getWorldMatrix();
+function createHullBounds (vertices: readonly Vector3[], transform: Transform): GizmoBounds {
+  const points: Vector3[] = [];
+  const matrix = transform.getMatrix();
 
-  if (points && indices && indices.length > 0) {
-    for (let i = 0; i < indices.length; i += 3) {
-      const i0 = indices[i] * 3;
-      const i1 = indices[i + 1] * 3;
-      const i2 = indices[i + 2] * 3;
-      const p0 = new Vector3(points[i0], points[i0 + 1], points[i0 + 2]);
-      const p1 = new Vector3(points[i1], points[i1 + 1], points[i1 + 2]);
-      const p2 = new Vector3(points[i2], points[i2 + 1], points[i2 + 2]);
-
-      result.push({
-        p0: mat4.projectPoint(p0),
-        p1: mat4.projectPoint(p1),
-        p2: mat4.projectPoint(p2),
-      });
-
-    }
+  for (const vertex of vertices) {
+    points.push(vertex.clone().applyMatrix(matrix));
   }
 
-  return result;
+  return { type: GizmoBoundsType.convexHull, points };
 }
 
 /**
@@ -672,7 +648,8 @@ function getTriangle (geometry: Geometry, transform: Transform): TriangleLike[] 
 function createTranslationMeshes (engine: Engine, boundingMap: Map<string, GizmoBounds[]>, scale = 2): Map<GizmoMesh, Transform> {
   const result: Map<GizmoMesh, Transform> = new Map();
   const axisLength = transformGizmoStyle.axisLength * scale;
-  const axisMesh = createAxisMeshes(engine, axisLength * 0.9);
+  const shaftLength = axisLength * 0.9;
+  const axisMesh = createAxisMeshes(engine, shaftLength);
 
   for (const [mesh, transform] of axisMesh) {
     result.set(mesh, transform);
@@ -716,9 +693,12 @@ function createTranslationMeshes (engine: Engine, boundingMap: Map<string, Gizmo
   xArrowTransform.setRotation(0, 0, 90);
   yArrowTransform.setRotation(0, 0, 0);
   zArrowTransform.setRotation(-90, 0, 0);
-  xArrowTransform.translate(axisLength * 1.02, 0, 0);
-  yArrowTransform.translate(0, axisLength * 1.02, 0);
-  zArrowTransform.translate(0, 0, axisLength * 1.02);
+  const halfHeight = arrowSize.height / 2;
+  const arrowCenter = shaftLength + halfHeight;
+
+  xArrowTransform.translate(arrowCenter, 0, 0);
+  yArrowTransform.translate(0, arrowCenter, 0);
+  zArrowTransform.translate(0, 0, arrowCenter);
 
   const planeSize = {
     width: 0.25 * axisLength,
@@ -763,24 +743,29 @@ function createTranslationMeshes (engine: Engine, boundingMap: Map<string, Gizmo
   result.set(yzPlane, yzPlaneTransform);
   result.set(zxPlane, zxPlaneTransform);
 
-  createAxisPickBounds({ width: arrowSize.radius * 2.4, length: axisLength * 1.14 }, boundingMap);
-  boundingMap.set('xyPlane', [{
-    type: GizmoBoundsType.triangle,
-    triangles: xyPlane.geometry ? getTriangle(xyPlane.geometry, xyPlaneTransform) : [],
-    backfaceCulling: false,
-  }]);
+  // Register planes first so that axes win equal screen distances.
+  const planeCorners: Vector3[] = [];
 
-  // FIXME: getTriangle 函数调用 getWorldMatrix 后 worldMatrix被修改
-  boundingMap.set('yzPlane', [{
-    type: GizmoBoundsType.triangle,
-    triangles: yzPlane.geometry ? getTriangle(yzPlane.geometry, yzPlaneTransform) : [],
-    backfaceCulling: false,
-  }]);
-  boundingMap.set('zxPlane', [{
-    type: GizmoBoundsType.triangle,
-    triangles: zxPlane.geometry ? getTriangle(zxPlane.geometry, zxPlaneTransform) : [],
-    backfaceCulling: false,
-  }]);
+  for (const x of [-0.5, 0.5]) {
+    for (const y of [-0.5, 0.5]) {
+      planeCorners.push(new Vector3(x * planeSize.width, y * planeSize.height, 0));
+    }
+  }
+  for (const [i, transform] of [xyPlaneTransform, yzPlaneTransform, zxPlaneTransform].entries()) {
+    boundingMap.set(planeHandles[i], [createHullBounds(planeCorners, transform)]);
+  }
+
+  const arrowPoints = [new Vector3(0, halfHeight, 0)];
+
+  for (let i = 0; i < 6; i++) {
+    const angle = i * Math.PI / 3;
+
+    arrowPoints.push(new Vector3(Math.cos(angle) * arrowSize.radius, -halfHeight, Math.sin(angle) * arrowSize.radius));
+  }
+  createAxisPickBounds(shaftLength, boundingMap);
+  for (const [i, transform] of [xArrowTransform, yArrowTransform, zArrowTransform].entries()) {
+    boundingMap.get(axisHandles[i])!.push(createHullBounds(arrowPoints, transform));
+  }
 
   return result;
 }
@@ -846,8 +831,8 @@ function createScaleMeshes (engine: Engine, boundingMap: Map<string, GizmoBounds
   result.set(yCube, yCubeTransform);
   result.set(zCube, zCubeTransform);
 
-  createAxisPickBounds({ width: boxSize.width * 1.2, length: axisLength }, boundingMap);
-  for (const [index, name] of ['xAxis', 'yAxis', 'zAxis'].entries()) {
+  createAxisPickBounds(axisLength, boundingMap);
+  for (const [index, name] of axisHandles.entries()) {
     const center = new Vector3().setElement(index, axisLength);
 
     boundingMap.get(name)!.push({ type: GizmoBoundsType.box, center, size: new Vector3(boxSize.width, boxSize.height, boxSize.depth) });
@@ -893,28 +878,13 @@ function createAxisMeshes (engine: Engine, length: number): Map<GizmoMesh, Trans
   return result;
 }
 
-/**
- * 创建坐标轴包围盒
- * @internal
- * @param size 包围盒尺寸
- * @param boundingMap 包围盒 Map
- */
-function createAxisPickBounds (size: { width: number, length: number }, boundingMap: Map<string, GizmoBounds[]>) {
-  boundingMap.set('xAxis', [{
-    type: GizmoBoundsType.line,
-    points: [new Vector3(0, 0, 0), new Vector3(size.length, 0, 0)],
-    width: size.width,
-  }]);
-  boundingMap.set('yAxis', [{
-    type: GizmoBoundsType.line,
-    points: [new Vector3(0, 0, 0), new Vector3(0, size.length, 0)],
-    width: size.width,
-  }]);
-  boundingMap.set('zAxis', [{
-    type: GizmoBoundsType.line,
-    points: [new Vector3(0, 0, 0), new Vector3(0, 0, size.length)],
-    width: size.width,
-  }]);
+function createAxisPickBounds (length: number, boundingMap: Map<string, GizmoBounds[]>) {
+  for (const [index, name] of axisHandles.entries()) {
+    boundingMap.set(name, [{
+      type: GizmoBoundsType.line,
+      points: [new Vector3(), new Vector3().setElement(index, length)],
+    }]);
+  }
 }
 
 function highlightTransformGizmo (drawing: GizmoDrawing, key?: string, highlightAllAxes = false, dragging = false): void {
