@@ -1,0 +1,53 @@
+packages/effects-core/package.json
+  s_88b8ea9394186a::t_1d25fc1a6314a8 3
+packages/effects-helper/package.json
+  s_88b8ea9394186a::t_035b8187876567 3
+packages/effects-threejs/package.json
+  s_88b8ea9394186a::t_47eabc8d81ebcc 3
+packages/effects-webgl/package.json
+  s_88b8ea9394186a::t_7cc5191d4c94a0 3
+packages/effects/package.json
+  s_88b8ea9394186a::t_774505f0a036d5 3
+plugin-packages/alipay-downgrade/package.json
+  s_88b8ea9394186a::t_7fc4b89ee3aec0 3
+plugin-packages/dom-content/package.json
+  s_88b8ea9394186a::t_5161c79ae45cf9 3
+plugin-packages/downgrade/package.json
+  s_88b8ea9394186a::t_a33e970272a176 3
+plugin-packages/editor-gizmo/package.json
+  s_88b8ea9394186a::t_aedbb628c5f765 3
+plugin-packages/ffd/package.json
+  s_88b8ea9394186a::t_4e92b530ee8d11 3
+plugin-packages/gui/package.json
+  s_88b8ea9394186a::t_c06973752f285a 3
+plugin-packages/ktx2/package.json
+  s_88b8ea9394186a::t_ceb14a837512ce 3
+plugin-packages/model/package.json
+  s_88b8ea9394186a::t_df46937614c402 3
+plugin-packages/multimedia/package.json
+  s_88b8ea9394186a::t_6b4cecc255ef61 3
+plugin-packages/orientation-transformer/package.json
+  s_88b8ea9394186a::t_d1eeed1505bd1a 3
+plugin-packages/rich-text/package.json
+  s_88b8ea9394186a::t_96b20bcfb08209 3
+plugin-packages/spine/package.json
+  s_88b8ea9394186a::t_3467d6baa6818b 3
+plugin-packages/stats/package.json
+  s_88b8ea9394186a::t_df7f9c41701c64 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "1804a78bc1f5e661aad9ad9574b958b672dc021c",
+  "prompts": {},
+  "sessions": {
+    "s_88b8ea9394186a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28298-f283-7700-adee-a7f0dd97c74d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "yiiqii <yfj5tzl2005@sina.com>"
+    }
+  }
+}
