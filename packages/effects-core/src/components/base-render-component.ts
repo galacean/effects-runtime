@@ -10,7 +10,7 @@ import { Material, getPreMultiAlpha, setBlendMode, setSideMode } from '../materi
 import type { HitTestTriangleParams } from '../plugins/interact/click-handler';
 import { HitTestType } from '../plugins/interact/click-handler';
 import type { Renderer } from '../render';
-import { Geometry, VertexElementType, getWorldTriangles } from '../render';
+import { DrawPass, Geometry, VertexElementType, getWorldTriangles } from '../render';
 import { itemFrag, itemVert } from '../shader';
 import { Texture } from '../texture';
 import { RendererComponent } from './renderer-component';
@@ -186,13 +186,11 @@ export class MaskableGraphic extends RendererComponent implements Maskable {
   }
 
   override render (renderer: Renderer) {
-    if (!this.getVisible()) {
+    if ((renderer.renderingData.drawPass & DrawPass.Default) === 0 || !this.getVisible()) {
       return;
     }
     this.maskProcessor.applyMasks(renderer, this);
-
     this.draw(renderer);
-
   }
 
   /**

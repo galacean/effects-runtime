@@ -29,6 +29,8 @@ export type LoadingTextTipOptions = LoadingItemCommonOptions & {
 export type LoadingTextureTipOptions = LoadingItemCommonOptions & {
   type: LoadingTextTipType.TEXTURE,
   texture: Texture,
+  /** 图标的显示宽高（视图像素）。空间不足时等比缩小，未设置时按纹理原比例适配加载区域。 */
+  size?: Vector2,
 };
 
 /** 单个元素的加载提示配置，文本与纹理互斥。 */
@@ -81,11 +83,7 @@ export class LoadingManager extends EventEmitter<LoadingManagerEvents> {
     if (this.items.has(id)) {
       return;
     }
-    this.items.set(id, {
-      ...options,
-      position: options.position?.clone(),
-      loadingBox: options.loadingBox?.clone(),
-    });
+    this.items.set(id, this.resolveOptions(options));
     this.emitChange({ addedIds: [id], removedIds: [], updatedIds: [] });
     if (options.clearSelected) {
       this.emit('removeselecteditems', [id]);
@@ -116,12 +114,23 @@ export class LoadingManager extends EventEmitter<LoadingManagerEvents> {
 
       return;
     }
-    this.items.set(id, {
-      ...options,
-      position: options.position?.clone() ?? item.position,
-      loadingBox: options.loadingBox?.clone() ?? item.loadingBox,
-    });
+    this.items.set(id, this.resolveOptions(options, item));
     this.emitChange({ addedIds: [], removedIds: [], updatedIds: [id] });
+  }
+
+  /** 复制传入的布局参数，连续更新纹理时保留已设置的图标尺寸。 */
+  private resolveOptions (options: LoadingItemOptions, previous?: LoadingItemOptions): LoadingItemOptions {
+    const next = {
+      ...options,
+      position: options.position?.clone() ?? previous?.position,
+      loadingBox: options.loadingBox?.clone() ?? previous?.loadingBox,
+    };
+
+    if (next.type === LoadingTextTipType.TEXTURE) {
+      next.size = next.size?.clone() ?? (previous?.type === LoadingTextTipType.TEXTURE ? previous.size : undefined);
+    }
+
+    return next;
   }
 
   /**

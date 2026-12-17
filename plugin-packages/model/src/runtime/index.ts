@@ -11,3 +11,4 @@ export * from './scene';
 export * from './shader';
 export * from './skybox';
 export * from './math';
+export * from './wireframe';

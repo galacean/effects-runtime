@@ -146,12 +146,10 @@ float getAARoughnessFactor(vec3 normal)
 
 #ifdef DEBUG_UV
 
-uniform float _DebugUVGridSize;
-//const float _DebugUVGridSize = 1.0 / 12.0;
-
 float getDebugUVColor(vec2 uv, vec3 n) {
+    const float gridSize = 1.0 / 32.0;
     float s = dot(abs(n), vec3(1,1,1)) * 0.6;
-    uv = uv / (_DebugUVGridSize * 2.0);
+    uv = uv / (gridSize * 2.0);
     uv = uv - floor(uv);
     uv = uv * 2.0 - vec2(1.0);
     return s * (uv.x * uv.y >= 0.0 ? 0.2: 1.0);

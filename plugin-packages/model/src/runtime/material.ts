@@ -87,21 +87,6 @@ export abstract class PMaterialBase extends PObject {
   }
 
   /**
-   * 根据材质状态，更新 GE 材质状态
-   * @param material - GE 材质
-   */
-  updateUniforms (material: Material) {
-    // 渲染 UV 结果输出时，设置 uv 大小
-    const renderMode = PGlobalState.getInstance().renderMode3D;
-
-    if (renderMode === spec.RenderMode3D.uv) {
-      const debugUVGridSize = PGlobalState.getInstance().renderMode3DUVGridSize;
-
-      material.setFloat('_DebugUVGridSize', debugUVGridSize);
-    }
-  }
-
-  /**
    * 生成顶点和片段着色器代码
    * 先获取着色器特性，再根据材质和全局状态，生成着色器代码
    * @param inFeatureList - 外部特性列表
@@ -351,11 +336,9 @@ export class PMaterialUnlit extends PMaterialBase {
    * 更新对应的 GE 材质中着色器的 Uniform 数据
    * @param material - GE 材质
    */
-  override updateUniforms (material: Material) {
-    super.updateUniforms(material);
-
+  updateUniforms (material: Material) {
     if (this.baseColorTexture !== undefined) {
-      material.setInt('_BaseColorUVSet', 0);
+      material.setInt('_BaseColorUVSet', material.getInt('_BaseColorUVSet') ?? 0);
       material.setMatrix3('_BaseColorUVTransform', this.baseColorTextureTrans);
     }
 
@@ -638,31 +621,29 @@ export class PMaterialPBR extends PMaterialBase {
    * 更新关联的 GE 材质中着色器的 Uniform 数据
    * @param material - GE 材质
    */
-  override updateUniforms (material: Material) {
-    super.updateUniforms(material);
-
+  updateUniforms (material: Material) {
     if (this.baseColorTexture !== undefined) {
-      material.setInt('_BaseColorUVSet', 0);
+      material.setInt('_BaseColorUVSet', material.getInt('_BaseColorUVSet') ?? 0);
       material.setMatrix3('_BaseColorUVTransform', this.baseColorTextureTrans);
     }
     //
     if (this.metallicRoughnessTexture !== undefined) {
-      material.setInt('_MetallicRoughnessUVSet', 0);
+      material.setInt('_MetallicRoughnessUVSet', material.getInt('_MetallicRoughnessUVSet') ?? 0);
       material.setMatrix3('_MetallicRoughnessUVTransform', this.metallicRoughnessTextureTrans);
     }
     //
     if (this.normalTexture !== undefined) {
-      material.setInt('_NormalUVSet', 0);
+      material.setInt('_NormalUVSet', material.getInt('_NormalUVSet') ?? 0);
       material.setMatrix3('_NormalUVTransform', this.normalTextureTrans);
     }
     //
     if (this.occlusionTexture !== undefined) {
-      material.setInt('_OcclusionUVSet', 0);
+      material.setInt('_OcclusionUVSet', material.getInt('_OcclusionUVSet') ?? 0);
       material.setMatrix3('_OcclusionUVTransform', this.occlusionTextureTrans);
     }
     //
     if (this.emissiveTexture !== undefined) {
-      material.setInt('_EmissiveUVSet', 0);
+      material.setInt('_EmissiveUVSet', material.getInt('_EmissiveUVSet') ?? 0);
       material.setMatrix3('_EmissiveUVTransform', this.emissiveTextureTrans);
     }
   }

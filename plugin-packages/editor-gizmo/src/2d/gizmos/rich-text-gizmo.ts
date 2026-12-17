@@ -1,11 +1,12 @@
-import { spec, type InputEventMouseButton } from '@galacean/effects';
+import { spec, type InputEventMouseButton, type InputEventMouseMotion } from '@galacean/effects';
 import { RichTextComponent } from '@galacean/effects-plugin-rich-text';
 import type { Control } from '@galacean/effects-plugin-gui';
+import { GestureCursorType } from '../cursor';
 import { Gizmo } from '../gizmo';
 import type { GizmoOwner } from '../gizmo-owner';
 import { GizmoType } from '../gizmo-type';
 import { getItemViewTransform } from '../items';
-import { getTransformedBoxCorners, type Matrix3 } from '../../math';
+import { getTransformedBoxCorners, transformedBoxContainsPoint, type Matrix3 } from '../../math';
 import { drawCorners, toColor } from '../drawing';
 import type { RichTextEditSession } from '../rich-text/rich-text-edit-session';
 import type { RichTextViewport } from '../rich-text/rich-text-geometry';
@@ -65,6 +66,19 @@ export class RichTextGizmo extends Gizmo {
       drawCorners(control, getTransformedBoxCorners(this.transform), toColor(0x3b82f6ff), 2);
     }
     this.session.syncViewport(this.viewport);
+  }
+
+  override onMouseMove (event: InputEventMouseMotion): void {
+    const item = this.session.editingItem;
+
+    if (!item) { return; }
+    const containerSize = GizmoViewportUtils.getContainerSize(this._owner.getEngine().canvas.parentElement!);
+    const transform = getItemViewTransform(item, containerSize);
+
+    if (transform && transformedBoxContainsPoint(transform, event.position)) {
+      this._owner.setCursor({ type: GestureCursorType.TEXT, angle: 0 });
+      event.accept();
+    }
   }
 
   override onMouseUp (event: InputEventMouseButton): void {

@@ -11,7 +11,7 @@ import { BoxSelectionGizmo } from '../../../../../../plugin-packages/editor-gizm
 import { getBoxTransform, getBoxTransformFromBox, Vector2 } from '../../../../../../plugin-packages/editor-gizmo/src/math';
 import { FrameManager } from '../../../../../../plugin-packages/editor-gizmo/src/2d/frame/frame-manager';
 import { SnapManager } from '../../../../../../plugin-packages/editor-gizmo/src/2d/selection/snap-manager';
-import { ConfigManager } from '../../../../../../plugin-packages/editor-gizmo/src/2d/configs/config-manager';
+import { ConfigManager } from '../../../../../../plugin-packages/editor-gizmo/src/configs/config-manager';
 import { selectionPreviewConfig } from '../../../../../../plugin-packages/editor-gizmo/src/2d/configs/builtin-configs';
 import type { GizmoSelectionActionEvent } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmo-action';
 import * as items from '../../../../../../plugin-packages/editor-gizmo/src/2d/items';

@@ -35,8 +35,7 @@ class DrawScreenSpaceUIPass extends RenderPass {
     this.renderPassEvent = RenderPassEvent.AfterRendering + 100;
   }
 
-  override execute (renderer: Renderer, data: RenderingData): void {
-    renderer.setFramebuffer(data.cameraData?.targetTexture ?? null);
+  override execute (): void {
     this.windowRoot.render();
   }
 }

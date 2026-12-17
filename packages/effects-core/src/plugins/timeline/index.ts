@@ -8,3 +8,4 @@ export * from './timeline-asset';
 export * from './timeline-instance';
 export * from './playables';
 export * from './playable';
+export * from './activation-behaviours';

@@ -10,7 +10,7 @@ import { Vector2 } from '../../math';
 import { VideoComponent } from '@galacean/effects-plugin-multimedia';
 import type { IconConfig } from '../configs/types';
 import { iconConfig } from '../configs/builtin-configs';
-import type { ConfigChange } from '../configs/config-definition';
+import type { ConfigChange } from '../../configs/config-definition';
 import { getPlayerItemById, getItemViewBox, isGeneratorPlayerItem, isVideoGeneratorPlayerItem } from '../items';
 
 /** 辅助渲染 Icon 类型。 */

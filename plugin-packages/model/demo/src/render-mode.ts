@@ -1,22 +1,16 @@
 import type { Player } from '@galacean/effects';
-import { math, spec } from '@galacean/effects';
+import { ViewMode, math, spec } from '@galacean/effects';
 import { LoaderImplEx } from '../../src/helper';
+import { createViewControls } from './utility';
 
 const { Sphere, Vector3, Box3 } = math;
+const url = 'https://gw.alipayobjects.com/os/gltf-asset/89748482160728/DamagedHelmet.glb';
 
-let player: Player;
-
-let playScene: spec.JSONScene;
-
-let url = 'https://gw.alipayobjects.com/os/gltf-asset/89748482160728/fish_test.glb';
-
-url = 'https://gw.alipayobjects.com/os/gltf-asset/89748482160728/DamagedHelmet.glb';
-
-let renderMode3D = spec.RenderMode3D.diffuse;
-
-async function getCurrentScene () {
+async function getCurrentScene (player: Player) {
   const duration = 99999;
   const loader = new LoaderImplEx();
+
+  loader.initial(player.engine);
   const loadResult = await loader.loadScene({
     gltf: {
       resource: url,
@@ -79,85 +73,26 @@ async function getCurrentScene () {
   return jsonScene;
 }
 
-export async function loadScene (inPlayer: Player) {
-  player = inPlayer;
-  //
-  if (!playScene) {
-    playScene = await getCurrentScene();
-  }
+export async function loadScene (player: Player) {
+  const scene = await getCurrentScene(player);
 
   player.destroyCurrentCompositions();
-  const loadOptions = {
-    pluginData: {
-      renderMode3D: renderMode3D,
-      renderMode3DUVGridSize: 1 / 12,
-    },
-  };
+  const { camera } = await player.loadScene(scene);
+  const modes: Record<string, ViewMode> = {};
 
-  await player.loadScene(playScene, loadOptions);
+  for (const mode of Object.values(ViewMode)) {
+    if (typeof mode === 'number') {
+      modes[ViewMode[mode]] = mode;
+    }
+  }
+  camera.renderMode = ViewMode.Clay;
+  createViewControls(camera, modes);
 
   return true;
 }
 
 export function createUI () {
   const container = document.getElementsByClassName('container')[0] as HTMLElement;
-  const uiDom = document.createElement('div');
-  const select = document.createElement('select');
 
   container.style.background = 'rgba(182,217,241)';
-  uiDom.className = 'my_ui';
-  select.innerHTML = `
-    <option value="none">none</option>
-    <option value="diffuse">diffuse</option>
-    <option value="uv">uv</option>
-    <option value="normal">normal</option>
-    <option value="basecolor">basecolor</option>
-    <option value="alpha">alpha</option>
-    <option value="metallic">metallic</option>
-    <option value="roughness">roughness</option>
-    <option value="ao">ao</option>
-    <option value="emissive">emissive</option>
-  `;
-  for (let i = 0; i < select.options.length; i++) {
-    const option = select.options[i];
-
-    if (option.value === renderMode3D) {
-      select.selectedIndex = i;
-
-      break;
-    }
-  }
-
-  select.onchange = async function (e) {
-    const element = e.target as HTMLSelectElement;
-
-    if (element.value === 'none') {
-      renderMode3D = spec.RenderMode3D.none;
-    } else if (element.value === 'diffuse') {
-      renderMode3D = spec.RenderMode3D.diffuse;
-    } else if (element.value === 'uv') {
-      renderMode3D = spec.RenderMode3D.uv;
-    } else if (element.value === 'normal') {
-      renderMode3D = spec.RenderMode3D.normal;
-    } else if (element.value === 'basecolor') {
-      renderMode3D = spec.RenderMode3D.basecolor;
-    } else if (element.value === 'alpha') {
-      renderMode3D = spec.RenderMode3D.alpha;
-    } else if (element.value === 'metallic') {
-      renderMode3D = spec.RenderMode3D.metallic;
-    } else if (element.value === 'roughness') {
-      renderMode3D = spec.RenderMode3D.roughness;
-    } else if (element.value === 'ao') {
-      renderMode3D = spec.RenderMode3D.ao;
-    } else if (element.value === 'emissive') {
-      renderMode3D = spec.RenderMode3D.emissive;
-    }
-
-    await loadScene(player);
-  };
-  uiDom.appendChild(select);
-
-  const demoInfo = document.getElementsByClassName('demo-info')[0];
-
-  demoInfo.appendChild(uiDom);
 }

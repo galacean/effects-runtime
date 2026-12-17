@@ -8,7 +8,7 @@ import type { PenConfig } from '../../configs/types';
 import { GestureCursorType } from '../../cursor';
 import { Vector2 } from '../../../math';
 import { toColor } from '../../drawing';
-import { appendPenHandle, cloneGeometry, deletePenPoint, disconnectPenSegment, hitPenCurve, nextGeometrySession, openClosedShapeAt, penEditOperations, splitPenSegment,
+import { drawShapePreview, shapeProperties, appendPenHandle, cloneGeometry, deletePenPoint, disconnectPenSegment, hitPenCurve, nextGeometrySession, openClosedShapeAt, penEditOperations, splitPenSegment,
   type GeometryGizmoHost, type HandleMirrorMode,
   type PenNodeSelection, type PenPathData, type PenToolState, type PathIndex, type PathPoint, type ShapeDrawingActionEvent } from './geometry';
 import { createPenEditContext, type PenEditContext, type PenHit } from './pen-edit-context';
@@ -530,6 +530,10 @@ export class PenGizmo extends Gizmo {
 
   override draw (control: Control): void {
     const config = this.config;
+
+    if (this.editContext.drawing && !this.editContext.target && this.editContext.path.points.length > 1) {
+      drawShapePreview(control, this.create(), this.host);
+    }
     const pathColor = toColor(config.lineColor);
     const previewColor = toColor(config.previewLineColor);
     const selectedColor = toColor(config.selectedLineColor);
@@ -1121,11 +1125,15 @@ export class PenGizmo extends Gizmo {
       }
       action.finish = false;
     } else {
-      action.create = { kind: 'pen', path: cloneGeometry(this.editContext.path) };
+      action.create = this.create(cloneGeometry(this.editContext.path));
     }
 
     return action;
   }
+  private create (path = this.editContext.path) {
+    return { kind: 'pen' as const, path, properties: shapeProperties(this.config, path.shapes.some(shape => shape.close)) };
+  }
+
   private emit (phase: 'start' | 'update' | 'commit'): void { this._owner.emit(`action${phase}`, this.action(phase)); }
   private cancel (finish: boolean): void {
     const active = this.editContext.sessionId !== 0 || (!!this.editContext.target && finish);
