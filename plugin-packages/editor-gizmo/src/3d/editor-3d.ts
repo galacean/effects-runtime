@@ -1,5 +1,6 @@
 import { BillboardComponent, EventEmitter, PluginSystem, math, type Renderer, type VFXItem, type Composition, type EventEmitterListener, type InputEventKey, type InputEventMouse, type InputEventMouseButton, type InputEventMouseMotion, type MouseButton } from '@galacean/effects';
 import { Control, FocusMode, MouseFilter, type ControlEvent } from '@galacean/effects-plugin-gui';
+import type { Selection } from '../2d/selection/selection';
 import type { Editor } from '../editor';
 import type { Point2, Point3, Ray3 } from '../math/types';
 import { rayPlanePoint } from '../math/plane';
@@ -126,7 +127,7 @@ export class Editor3D extends Control {
   /** Both viewports share this editor's configuration and subscriptions. */
   getConfigManager () { return this.editor.configs; }
 
-  get selection (): Editor['selection'] { return this.editor.selection; }
+  get selection (): Selection { return this.editor.selection; }
 
   /** Optional document roots used for picking and selection. */
   selectableItems?: ReadonlySet<VFXItem>;
