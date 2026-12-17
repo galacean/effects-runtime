@@ -23,6 +23,7 @@ function cameraTransform (camera: Camera): Transform {
 
 /** Owns the viewport camera pose, navigation and temporary scene-camera binding. */
 export class ViewportCamera {
+  private readonly configOff: () => void;
   private pose?: ViewportCameraState;
   private sceneId?: string;
   // An identity parent keeps the editor pose in world space and makes a scene camera's
@@ -44,7 +45,21 @@ export class ViewportCamera {
   private flyKeys = new Set<string>();
   private flyTime = 0;
 
-  constructor (private readonly viewport: Editor3D) {}
+  constructor (private readonly viewport: Editor3D) {
+    this.configOff = viewport.getConfigManager().onChange(cameraNavigation3DConfig, ({ current, previous }) => {
+      if (this.isFlying && (!current.flyEnabled || current.flyButton !== previous.flyButton
+        || current.flyModifiers.join() !== previous.flyModifiers.join())) {
+        viewport.cancel('navigation-config');
+      } else {
+        this.notifyNavigation();
+      }
+    });
+  }
+
+  dispose (): void {
+    this.configOff();
+    this.restoreSceneCamera();
+  }
 
   private get config () { return this.viewport.getConfigManager().get(cameraNavigation3DConfig); }
 
@@ -66,10 +81,6 @@ export class ViewportCamera {
 
   private notifyNavigation (): void {
     this.viewport.emit('navigationchange', this.navigationState);
-  }
-
-  onConfigChange (): void {
-    this.notifyNavigation();
   }
 
   get isNavigating (): boolean { return !!this.navigation; }

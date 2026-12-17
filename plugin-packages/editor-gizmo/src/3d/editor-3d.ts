@@ -10,7 +10,6 @@ import { GridGizmo } from './gizmo/grid-gizmo';
 import { BoxSelection3D } from './gizmo/box-selection-3d';
 import { TransformGizmo, type PivotType, type TransformSpace, type TransformActionEvent, type TransformMode } from './gizmo/transform-gizmo';
 import { ViewportCamera } from './viewport/cameras/viewport-camera';
-import { cameraNavigation3DConfig, transform3DConfig } from './configs';
 import type { NavigationState, ViewportCameraEvent } from './viewport/cameras/viewport-camera-types';
 import { DirectionGizmo } from './gizmo/direction-gizmo';
 import { color, transformGizmoStyle } from './gizmo/gizmo-settings';
@@ -70,7 +69,6 @@ export class Editor3D extends Control {
   private _activeGizmo?: Gizmo3D;
   private editorPrimitivesFeature?: EditorPrimitivesRendererFeature;
   private selectionOutlineFeature?: SelectionOutlineRendererFeature;
-  private readonly offConfig: (() => void)[];
   private readonly offSelectionChange: () => void;
   private offCameraUpdate?: () => void;
   private capture?: PointerCapture;
@@ -86,20 +84,7 @@ export class Editor3D extends Control {
     this.focusMode = FocusMode.Click;
     this.viewportCamera = new ViewportCamera(this);
     this.directionGizmo = this.addChild(new DirectionGizmo(this));
-    const configs = this.getConfigManager();
-
-    this.transformGizmo = new TransformGizmo(this, configs.get(transform3DConfig));
-    this.offConfig = [
-      configs.onChange(transform3DConfig, ({ current }) => this.setTool(this.tool, current.space)),
-      configs.onChange(cameraNavigation3DConfig, ({ current, previous }) => {
-        if (this.viewportCamera.isFlying && (!current.flyEnabled || current.flyButton !== previous.flyButton
-          || current.flyModifiers.join() !== previous.flyModifiers.join())) {
-          this.cancel('navigation-config');
-        } else {
-          this.viewportCamera.onConfigChange();
-        }
-      }),
-    ];
+    this.transformGizmo = new TransformGizmo(this);
     this.boxSelection = new BoxSelection3D(this);
     this.grid = new GridGizmo(this);
     this.activeGizmo = this.transformGizmo;
@@ -395,14 +380,26 @@ export class Editor3D extends Control {
   }
 
   setTool (tool: ViewportTool, space: TransformSpace = this.space): void {
-    if (tool === this.tool && space === this.space) { return; }
+    const toolChanged = tool !== this.tool;
+
+    if (toolChanged) {
+      this.activeGizmo = tool === 'camera' ? undefined : this.transformGizmo;
+      if (tool !== 'camera') {
+        this.transformGizmo.mode = tool;
+      }
+    }
+    if (space !== this.space) {
+      this.transformGizmo.setSpace(space);
+    } else if (toolChanged) {
+      this.onToolChange();
+    }
+  }
+
+  /** @internal */
+  onToolChange (): void {
     this.cancel('tool-change');
-    this.activeGizmo = tool === 'camera' ? undefined : this.transformGizmo;
-    if (tool !== 'camera') { this.transformGizmo.setMode(tool); }
-    this.transformGizmo.setSpace(space);
-    this.getConfigManager().set(transform3DConfig, { space });
     this.updateGizmos();
-    this.emit('toolchange', tool, space);
+    this.emit('toolchange', this.tool, this.space);
   }
 
   override onMouseDown (event: InputEventMouseButton): void {
@@ -547,9 +544,8 @@ export class Editor3D extends Control {
   override onDestroy (): void {
     this.offCameraUpdate?.();
     this.offSelectionChange();
-    this.offConfig.forEach(off => off());
     this.cancel('viewport-exit');
-    this.viewportCamera.restoreSceneCamera();
+    this.viewportCamera.dispose();
     this.editorPrimitivesFeature?.dispose();
     this.selectionOutlineFeature?.dispose();
     this.activeGizmo = undefined;

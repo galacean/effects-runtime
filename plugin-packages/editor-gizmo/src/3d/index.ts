@@ -6,7 +6,7 @@ export type { NavigationAction, NavigationState, ViewportCameraState, ViewportCa
 export { Gizmo3D } from './gizmo/gizmo-3d';
 export { TransformGizmo } from './gizmo/transform-gizmo';
 export { getTransformRotation } from './math/rotation';
-export type { TransformGizmoOptions, TransformActionEvent, TransformMode, TransformSpace, PivotType } from './gizmo/transform-gizmo';
+export type { TransformActionEvent, TransformMode, TransformSpace, PivotType } from './gizmo/transform-gizmo';
 export { DirectionGizmo } from './gizmo/direction-gizmo';
 export { GridGizmo } from './gizmo/grid-gizmo';
 export { BoxSelection3D } from './gizmo/box-selection-3d';

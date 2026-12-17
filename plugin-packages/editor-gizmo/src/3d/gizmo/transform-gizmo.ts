@@ -4,6 +4,7 @@ import { createGizmoDrawing, createGizmoMesh, updateGizmoMatrices, drawGizmo, di
 import { createTransparentGizmoMaterial, createGizmoLineMaterial } from './gizmo-materials';
 import { math, MouseButton, BufferUsage, Geometry, Transform, CameraController, glContext, type Engine, type spec, type Composition, type InputEventMouseButton, type InputEventMouseMotion, type Renderer, type VFXItem } from '@galacean/effects';
 import type { Editor3D } from '../editor-3d';
+import { transform3DConfig } from '../configs';
 import { rayPlanePoint } from '../../math/plane';
 import type { Point2, Point3 } from '../../math/types';
 import { sub3, mul3, cross3, unit3, dot3 } from '../../math/vector3';
@@ -16,12 +17,6 @@ import { getTransformRotation, getContinuousRotation } from '../math/rotation';
 export type TransformMode = 'translate' | 'rotate' | 'scale';
 export type TransformSpace = 'local' | 'world';
 export type PivotType = 'object-center' | 'selection-center' | 'world-origin';
-
-export interface TransformGizmoOptions {
-  mode?: TransformMode,
-  space?: TransformSpace,
-  pivotType?: PivotType,
-}
 
 /** IDs identify the selected parents whose live transforms the gizmo edits. */
 export interface TransformActionEvent {
@@ -83,18 +78,24 @@ const transformKeys = ['position', 'quat', 'scale'] as const;
 
 /** Perspective ray-based axes, planes, rotation rings and scale handles. */
 export class TransformGizmo extends Gizmo3D {
-  mode: TransformMode;
+  mode: TransformMode = 'translate';
   space: TransformSpace;
-  pivotType: PivotType;
+  pivotType: PivotType = 'selection-center';
+  private readonly configOff: () => void;
   private drag?: TransformDrag;
   private hoveredHandle?: Handle;
   private readonly drawings = new Map<TransformMode, GizmoDrawing>();
   private drawing?: GizmoDrawing;
-  constructor (owner: Editor3D, options: TransformGizmoOptions = {}) {
+
+  constructor (owner: Editor3D) {
     super(owner);
-    this.mode = options.mode ?? 'translate';
-    this.space = options.space ?? 'world';
-    this.pivotType = options.pivotType ?? 'selection-center';
+    const configs = owner.getConfigManager();
+
+    this.space = configs.get(transform3DConfig).space;
+    this.configOff = configs.onChange(transform3DConfig, ({ current }) => {
+      this.space = current.space;
+      owner.onToolChange();
+    });
   }
 
   get selection (): readonly VFXItem[] { return this.owner.selectedItems; }
@@ -172,7 +173,9 @@ export class TransformGizmo extends Gizmo3D {
       updateRotationHandles(drawing, viewRotation, active, feedback, !!drag);
     }
     updateGizmoMatrices(drawing, new Matrix4().compose(center, rotation, new Vector3(size, size, size)));
-    if (this.mode === 'rotate') {
+    if (this.mode === 'translate') {
+      sortTranslationPlanes(drawing, cameraPosition);
+    } else if (this.mode === 'rotate') {
       const viewDirection = composition.camera.getInverseViewMatrix().transformNormal(new Vector3(0, 0, 1));
 
       for (const { data: { material } } of drawing.meshes) {
@@ -189,6 +192,7 @@ export class TransformGizmo extends Gizmo3D {
   }
 
   override dispose (): void {
+    this.configOff();
     this.cancel('disposed');
     this.drawings.forEach(disposeGizmoDrawing);
     this.drawings.clear();
@@ -242,8 +246,11 @@ export class TransformGizmo extends Gizmo3D {
     this.owner.updateGizmos();
     this.owner.emit('actioncommit', { ...drag.action, canceled: true, reason });
   }
-  setMode (mode: TransformMode): void { this.cancel('mode'); this.mode = mode; }
-  setSpace (space: TransformSpace): void { this.cancel('space'); this.space = space; }
+
+  setSpace (space: TransformSpace): void {
+    this.owner.getConfigManager().set(transform3DConfig, { space });
+  }
+
   private planeAxes (handle: string): [number, number] { return handle === 'xy' ? [0, 1] : handle === 'xz' ? [0, 2] : [1, 2]; }
   private handleFromKey (key: string): Handle | undefined {
     if (key === 'screenRing') { return 'view'; }
@@ -646,15 +653,9 @@ function createHullBounds (vertices: readonly Vector3[], transform: Transform): 
  * @returns 绘制数据和对应的局部变换
  */
 function createTranslationMeshes (engine: Engine, boundingMap: Map<string, GizmoBounds[]>, scale = 2): Map<GizmoMesh, Transform> {
-  const result: Map<GizmoMesh, Transform> = new Map();
   const axisLength = transformGizmoStyle.axisLength * scale;
   const shaftLength = axisLength * 0.9;
-  const axisMesh = createAxisMeshes(engine, shaftLength);
-
-  for (const [mesh, transform] of axisMesh) {
-    result.set(mesh, transform);
-  }
-
+  const result = createAxisMeshes(engine, shaftLength, false);
   const arrowSize = {
     radius: 0.08 * axisLength,
     height: 0.24 * axisLength,
@@ -663,14 +664,12 @@ function createTranslationMeshes (engine: Engine, boundingMap: Map<string, Gizmo
     size: arrowSize,
     color: color.xAxisColor as vec3,
     renderMode,
-    depthTest: true,
     name: 'xAxis', handleId: 'xAxis',
   }, 'blend');
   const yArrow = createGizmoMesh(engine, PrimitiveType.Cone, {
     size: arrowSize,
     color: color.yAxisColor as vec3,
     renderMode,
-    depthTest: true,
     name: 'yAxis', handleId: 'yAxis',
   }, 'blend');
   const zArrow = createGizmoMesh(engine, PrimitiveType.Cone, {
@@ -678,7 +677,6 @@ function createTranslationMeshes (engine: Engine, boundingMap: Map<string, Gizmo
     color: color.zAxisColor as vec3,
     renderMode,
     name: 'zAxis', handleId: 'zAxis',
-    depthTest: true,
   }, 'blend');
   const xArrowTransform = new Transform({
     valid: true,
@@ -717,7 +715,6 @@ function createTranslationMeshes (engine: Engine, boundingMap: Map<string, Gizmo
 
   for (const { material } of [xyPlane, yzPlane, zxPlane]) {
     material.culling = false;
-    material.depthMask = false;
     material.blendFunction = [glContext.SRC_ALPHA, glContext.ONE_MINUS_SRC_ALPHA, glContext.ONE, glContext.ONE_MINUS_SRC_ALPHA];
   }
   const xyPlaneTransform = new Transform({
@@ -743,7 +740,8 @@ function createTranslationMeshes (engine: Engine, boundingMap: Map<string, Gizmo
   result.set(yzPlane, yzPlaneTransform);
   result.set(zxPlane, zxPlaneTransform);
 
-  // Register planes first so that axes win equal screen distances.
+  // A later handle wins equal screen distances, so planes take priority over axes.
+  createAxisPickBounds(shaftLength, boundingMap);
   const planeCorners: Vector3[] = [];
 
   for (const x of [-0.5, 0.5]) {
@@ -762,7 +760,6 @@ function createTranslationMeshes (engine: Engine, boundingMap: Map<string, Gizmo
 
     arrowPoints.push(new Vector3(Math.cos(angle) * arrowSize.radius, -halfHeight, Math.sin(angle) * arrowSize.radius));
   }
-  createAxisPickBounds(shaftLength, boundingMap);
   for (const [i, transform] of [xArrowTransform, yArrowTransform, zArrowTransform].entries()) {
     boundingMap.get(axisHandles[i])!.push(createHullBounds(arrowPoints, transform));
   }
@@ -779,7 +776,7 @@ function createTranslationMeshes (engine: Engine, boundingMap: Map<string, Gizmo
 function createScaleMeshes (engine: Engine, boundingMap: Map<string, GizmoBounds[]>, scale = 2): Map<GizmoMesh, Transform> {
   const result: Map<GizmoMesh, Transform> = new Map();
   const axisLength = transformGizmoStyle.axisLength * scale;
-  const axisMesh = createAxisMeshes(engine, axisLength * 0.95);
+  const axisMesh = createAxisMeshes(engine, axisLength * 0.95, true);
 
   for (const [mesh, transform] of axisMesh) {
     result.set(mesh, transform);
@@ -850,14 +847,15 @@ function createScaleMeshes (engine: Engine, boundingMap: Map<string, GizmoBounds
  * 创建坐标轴的几何体和材质
  * @internal
  * @param length - 轴杆长度
+ * @param depthTest - 是否启用深度测试
  * @returns 绘制数据和对应的局部变换
  */
-function createAxisMeshes (engine: Engine, length: number): Map<GizmoMesh, Transform> {
+function createAxisMeshes (engine: Engine, length: number, depthTest: boolean): Map<GizmoMesh, Transform> {
   const result: Map<GizmoMesh, Transform> = new Map();
   const points = [new Vector3(), new Vector3(length, 0, 0)];
-  const xAxis = createLineMesh(engine, 'xAxisLine', points, color.xAxisColor as vec3, { depthTest: true, handleId: 'xAxis' });
-  const yAxis = createLineMesh(engine, 'yAxisLine', points, color.yAxisColor as vec3, { depthTest: true, handleId: 'yAxis' });
-  const zAxis = createLineMesh(engine, 'zAxisLine', points, color.zAxisColor as vec3, { depthTest: true, handleId: 'zAxis' });
+  const xAxis = createLineMesh(engine, 'xAxisLine', points, color.xAxisColor as vec3, { depthTest, handleId: 'xAxis' });
+  const yAxis = createLineMesh(engine, 'yAxisLine', points, color.yAxisColor as vec3, { depthTest, handleId: 'yAxis' });
+  const zAxis = createLineMesh(engine, 'zAxisLine', points, color.zAxisColor as vec3, { depthTest, handleId: 'zAxis' });
 
   const xAxisTransform = new Transform({
     valid: true,
@@ -904,6 +902,33 @@ function highlightTransformGizmo (drawing: GizmoDrawing, key?: string, highlight
     } else {
       data.material.setFloat('u_highlight', selected ? 1 : 0);
     }
+  }
+}
+
+/** Blend the planes from far to near over the axes. */
+function sortTranslationPlanes (drawing: GizmoDrawing, cameraPosition: Vector3): void {
+  const { meshes, handles } = drawing;
+  const firstPlane = meshes.length - planeHandles.length;
+  const center = new Vector3();
+  const distance = (matrix: Matrix4) => cameraPosition.distanceSquared(matrix.getTranslation(center));
+
+  for (let i = firstPlane + 1; i < meshes.length; i++) {
+    if (distance(meshes[i - 1].matrix) >= distance(meshes[i].matrix)) {
+      continue;
+    }
+    const planes = meshes.splice(firstPlane);
+
+    planes.sort((a, b) => distance(b.matrix) - distance(a.matrix));
+    meshes.push(...planes);
+
+    for (const part of planes) {
+      const handle = part.handle!;
+
+      handles.delete(handle.id);
+      handles.set(handle.id, handle);
+    }
+
+    break;
   }
 }
 
