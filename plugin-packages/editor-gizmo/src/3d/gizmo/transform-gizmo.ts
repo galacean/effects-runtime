@@ -76,6 +76,7 @@ function matchesLocal (item: VFXItem, value: LocalTransform): boolean {
 const vector = (p: Point3): Vector3 => new Vector3(p.x, p.y, p.z);
 const identity = new Matrix4();
 const axes: Point3[] = [{ x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }];
+const scalePermutations = [[2, 1, 0], [2, 0, 1], [0, 2, 1], [1, 2, 0], [1, 0, 2], [0, 1, 2]];
 const axisHandles: readonly string[] = ['xAxis', 'yAxis', 'zAxis'];
 const planeHandles: readonly string[] = ['xyPlane', 'yzPlane', 'zxPlane'];
 const transformKeys = ['position', 'quat', 'scale'] as const;
@@ -128,7 +129,9 @@ export class TransformGizmo extends Gizmo3D {
   }
 
   private getPose (items: readonly VFXItem[]) {
-    return getTransformGizmoPose(items, this.space, this.pivotType, this.activeItem);
+    const space = this.mode === 'scale' && items.length === 1 ? 'local' : this.space;
+
+    return getTransformGizmoPose(items, space, this.pivotType, this.activeItem);
   }
 
   updateDrawing (): void {
@@ -145,7 +148,7 @@ export class TransformGizmo extends Gizmo3D {
     }
     const pose = this.drag?.frame ?? this.getPose(items);
     const pivot = this.drag ? vector(pose.pivot).add(vector(this.drag.translation)) : pose.pivot;
-    const rotation = this.drag && this.mode === 'rotate' && this.space === 'local' ? this.drag.rotationDelta.clone().multiply(pose.rotation) : pose.rotation;
+    const rotation = this.drag && this.mode === 'rotate' ? this.drag.rotationDelta.clone().multiply(pose.rotation) : pose.rotation;
     const cameraPosition = composition.camera.worldPosition;
     const center = getHandleRenderPosition(cameraPosition, vector(pivot));
     const size = this.owner.getHandleSize(center) / (transformGizmoStyle.axisLength * 2);
@@ -291,7 +294,7 @@ export class TransformGizmo extends Gizmo3D {
     if (!ray) { return; }
     this.cancel('restart');
     const { pivot, rotation } = this.getPose(selected);
-    const frame = { pivot, rotation, axes: axes.map(axis => vector(axis).applyQuaternion(rotation)) };
+    const frame = { pivot, rotation, axes: getRotatedAxes(rotation) };
     const viewNormal = this.owner.composition!.camera.getInverseViewMatrix().transformNormal(new Vector3(0, 0, 1));
     const axisTranslation = typeof handle === 'number' && this.mode === 'translate';
     let planeNormal: Point3 = viewNormal;
@@ -449,43 +452,17 @@ export class TransformGizmo extends Gizmo3D {
     const after: LocalTransform[] = [];
 
     for (const initial of drag.items) {
-      const { before, anchor, inverseParent, world } = initial;
-
-      if (this.mode === 'rotate') {
+      if (this.mode === 'scale') {
+        after.push(this.scaleItem(initial, drag));
+      } else if (this.mode === 'rotate') {
         after.push(this.rotateItem(initial, drag));
-
-        continue;
-      }
-      if (this.mode === 'translate') {
+      } else {
+        const { before, anchor, inverseParent, world } = initial;
         const position = anchor.clone().applyMatrix(world).add(vector(drag.translation)).applyMatrix(inverseParent).subtract(anchor);
 
         after.push({ ...before, position });
-
-        continue;
       }
-      if (this.space === 'local' && this.pivotType === 'object-center') {
-        after.push({ ...before, scale: before.scale.clone().multiply(drag.scale) });
-
-        continue;
-      }
-      // Only shared-axis scaling can introduce shear. Keep the signed local axes.
-      const pivot = this.pivotType === 'object-center' ? anchor.clone().applyMatrix(world) : vector(frame.pivot);
-      const operation = new Matrix4().compose(new Vector3(), frame.rotation, drag.scale, pivot)
-        .multiply(new Matrix4().compose(new Vector3(), frame.rotation.clone().conjugate(), Vector3.ONE, pivot));
-      const local = inverseParent.clone().multiply(operation).multiply(world);
-      const p = local.getTranslation(new Vector3()), q = before.quat;
-      const axes = new Matrix4().compose(new Vector3(), q.clone().conjugate(), Vector3.ONE).multiply(local).elements;
-      const s = new Vector3(axes[0], axes[5], axes[10]);
-      const rebuilt = new Matrix4().compose(p, q, s);
-
-      if (local.elements.some((value, i) => !Number.isFinite(value - rebuilt.elements[i]) || Math.abs(value - rebuilt.elements[i]) > 1e-5)) {
-        this.cancel('unrepresentable-shear');
-
-        return;
-      }
-      after.push({ position: anchor.clone().applyMatrix(local).subtract(anchor), quat: q, scale: s });
     }
-    // Validate the whole selection before publishing any preview.
     for (const [index, entry] of drag.items.entries()) {
       entry.preview ??= { ...entry.before };
       for (const key of transformKeys) {
@@ -530,6 +507,24 @@ export class TransformGizmo extends Gizmo3D {
     position.applyMatrix(initial.inverseParent).subtract(initial.anchor);
 
     return { position, quat, scale: initial.before.scale };
+  }
+
+  private scaleItem (initial: DragItem, drag: TransformDrag): LocalTransform {
+    const individual = drag.items.length === 1 || this.pivotType === 'object-center' && this.space === 'local';
+    const factor = individual ? drag.scale : alignScale(drag.scale, drag.frame.axes, initial.rotation);
+    const scale = initial.before.scale.clone().multiply(factor);
+
+    if (this.pivotType === 'object-center') {
+      return { ...initial.before, scale };
+    }
+    const rotation = individual ? initial.rotation : drag.frame.rotation;
+    const pivot = vector(drag.frame.pivot);
+    const position = initial.anchor.clone().applyMatrix(initial.world);
+
+    position.subtract(pivot).applyQuaternion(rotation.clone().conjugate()).multiply(drag.scale)
+      .applyQuaternion(rotation).add(pivot).applyMatrix(initial.inverseParent).subtract(initial.anchor);
+
+    return { position, quat: initial.before.quat, scale };
   }
 
   override onMouseUp (event: InputEventMouseButton): void {
@@ -1096,6 +1091,36 @@ function getTransformGizmoPose (
   if (space === 'local') { rotation.copyFrom(getWorldRotation(active)); }
 
   return { pivot, rotation };
+}
+
+function getRotatedAxes (rotation: Quaternion): Vector3[] {
+  const rotated: Vector3[] = [];
+
+  for (const axis of axes) {
+    rotated.push(vector(axis).applyQuaternion(rotation));
+  }
+
+  return rotated;
+}
+
+/** Match each local scale axis to the closest orthogonal handle orientation. */
+function alignScale (scale: Vector3, frameAxes: readonly Point3[], itemRotation: Quaternion): Vector3 {
+  const itemAxes = getRotatedAxes(itemRotation);
+  let best = scalePermutations[0], score = -1;
+
+  for (const permutation of scalePermutations) {
+    let match = Infinity;
+
+    for (let i = 0; i < permutation.length; i++) {
+      match = Math.min(match, Math.abs(dot3(itemAxes[i], frameAxes[permutation[i]])));
+    }
+    if (match > score) {
+      best = permutation;
+      score = match;
+    }
+  }
+
+  return new Vector3(scale.getElement(best[0]), scale.getElement(best[1]), scale.getElement(best[2]));
 }
 
 function snapIncrement (value: number, increment: number): number {

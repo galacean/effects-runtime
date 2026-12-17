@@ -3,12 +3,13 @@ import type { Editor3D } from '../../editor-3d';
 import type { Point3 } from '../../../math/types';
 import { add3, sub3, mul3, length3, unit3 } from '../../../math/vector3';
 import { cameraOrientation, interpolateCamera, orbitEditorCamera, dollyEditorCamera, lookEditorCamera, flyEditorCamera } from './camera-operations';
-import { cameraNavigation3DConfig, type CameraNavigation3DConfig } from '../../configs';
+import { cameraNavigation3DConfig } from '../../configs';
 import type { NavigationAction, NavigationState, ViewportCameraState, ViewportCameraEvent } from './viewport-camera-types';
 import { getItemWorldBoundsCorners } from '../../../items/item-bounds';
 
 const vector = (point: Point3) => new math.Vector3(point.x, point.y, point.z);
 const flyModifierKeys = ['alt', 'ctrl', 'meta', 'shift'] as const;
+const defaultFocusRadius = 10;
 
 function normalizeNavigationKey (key: string): string {
   const name = key.toLowerCase();
@@ -67,8 +68,7 @@ export class ViewportCamera {
     this.viewport.emit('navigationchange', this.navigationState);
   }
 
-  onConfigChange (partial: Partial<CameraNavigation3DConfig>): void {
-    if (partial.flyKeys || partial.boostKey !== undefined || !Object.keys(partial).length) { this.flyKeys.clear(); }
+  onConfigChange (): void {
     this.notifyNavigation();
   }
 
@@ -428,15 +428,27 @@ export class ViewportCamera {
     if (!camera) { return false; }
     const points = getItemWorldBoundsCorners(items);
 
-    if (!points.length || points.some(p => ![p.x, p.y, p.z].every(Number.isFinite))) { return false; }
+    if (!points.length) {
+      for (const { transform } of items) {
+        points.push(transform.anchor.clone().applyMatrix(transform.getWorldMatrix()));
+      }
+    }
     const min = { x: Infinity, y: Infinity, z: Infinity }, max = { x: -Infinity, y: -Infinity, z: -Infinity };
 
     for (const p of points) {
+      if (!Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.z)) {
+        return false;
+      }
       min.x = Math.min(min.x, p.x); min.y = Math.min(min.y, p.y); min.z = Math.min(min.z, p.z);
       max.x = Math.max(max.x, p.x); max.y = Math.max(max.y, p.y); max.z = Math.max(max.z, p.z);
     }
     const center = mul3(add3(min, max), 0.5);
-    const radius = points.reduce((r, p) => Math.max(r, length3(sub3(p, center))), 0.01);
+    let extent = 0;
+
+    for (const p of points) {
+      extent = Math.max(extent, length3(sub3(p, center)));
+    }
+    const radius = extent === 0 ? defaultFocusRadius : Math.max(extent, 0.01);
     const projection = composition.camera.getProjectionMatrix().elements;
     const { x, y, z, w } = composition.editorTransform;
     const tanHalfX = (1 - Math.abs(z - x * projection[8])) / Math.abs(x * projection[0]);

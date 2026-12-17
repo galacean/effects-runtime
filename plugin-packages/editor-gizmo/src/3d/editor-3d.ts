@@ -91,12 +91,12 @@ export class Editor3D extends Control {
     this.transformGizmo = new TransformGizmo(this, configs.get(transform3DConfig));
     this.offConfig = [
       configs.onChange(transform3DConfig, ({ current }) => this.setTool(this.tool, current.space)),
-      configs.onChange(cameraNavigation3DConfig, ({ current, previous, partial }) => {
+      configs.onChange(cameraNavigation3DConfig, ({ current, previous }) => {
         if (this.viewportCamera.isFlying && (!current.flyEnabled || current.flyButton !== previous.flyButton
           || current.flyModifiers.join() !== previous.flyModifiers.join())) {
           this.cancel('navigation-config');
         } else {
-          this.viewportCamera.onConfigChange(partial);
+          this.viewportCamera.onConfigChange();
         }
       }),
     ];
