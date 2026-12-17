@@ -1,0 +1,24 @@
+plugin-packages/editor-gizmo/src/3d/viewport/cameras/viewport-camera.ts
+  s_2b0f84a5fb0a5f::t_4fef878feec92d 6,70
+plugin-packages/editor-gizmo/src/3d/editor-3d.ts
+  s_2b0f84a5fb0a5f::t_4fef878feec92d 93,98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "9065e45d130085befe4cb54ba1243169c7a8be0d",
+  "prompts": {},
+  "sessions": {
+    "s_2b0f84a5fb0a5f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a281f0-8b23-74a3-8cee-d735bb2e35fe",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_4fef878feec92d": 10
+  }
+}
