@@ -4,6 +4,7 @@ import {
   createSkeletonData, getAnimationDuration, getAnimationList, getAtlasFromBuffer,
   getSkeletonFromBuffer, getSkinList, getSpineVersion, getTextureOptions,
 } from './utils';
+import './spine-activation-track';
 
 export * from './spine-component';
 export * from '@esotericsoftware/spine-core';

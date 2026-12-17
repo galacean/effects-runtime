@@ -10,7 +10,9 @@ export class TimelineAsset extends Asset {
 
   private cacheFlattenedTracks: TrackAsset[] | null = null;
 
-  /** Invalidates asset caches and notifies timeline instances after an edit. */
+  /**
+   * Invalidates asset caches and schedules recompilation on the next evaluation or binding lookup.
+   */
   markAsChanged (): void {
     this.cacheFlattenedTracks = null;
     this.eventEmitter.emit('changed', this);
