@@ -2,7 +2,6 @@ export * from './activation-mixer-playable';
 export * from './activation-playable';
 export * from './color-property-mixer-playable';
 export * from './float-property-mixer-playable';
-export * from './particle-mixer-playable';
 export * from './property-clip-playable';
 export * from './sprite-color-mixer-playable';
 export * from './object-reference-property-mixer-playable';
