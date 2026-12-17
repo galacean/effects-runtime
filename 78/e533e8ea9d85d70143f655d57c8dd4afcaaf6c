@@ -1,0 +1,22 @@
+plugin-packages/spine/src/spine-component.ts
+  s_f23b81e96818ec::t_992bddcf0e90bb 1,7-8,71-77,84-85,120,197-198,203-211,214-275,277,279-281,453,463-466,478-483,486-489,491-510,512-513
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "78e533e8ea9d85d70143f655d57c8dd4afcaaf6c",
+  "prompts": {},
+  "sessions": {
+    "s_f23b81e96818ec": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27f49-7f80-7ee1-a34e-b6c2e68b292b",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_992bddcf0e90bb": 11
+  }
+}
