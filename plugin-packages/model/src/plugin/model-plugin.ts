@@ -12,6 +12,19 @@ import { fetchPBRShaderCode, fetchUnlitShaderCode, PluginHelper } from '../utili
 import { ModelRenderModeFeature } from './model-render-mode';
 import { SkyboxRendererFeature } from '../runtime/skybox-renderer-feature';
 
+/** Built-in shader definition for loaded scenes and standalone model items. */
+export function createUnlitShaderData (): spec.ShaderData {
+  const code = fetchUnlitShaderCode();
+
+  return {
+    id: UnlitShaderGUID,
+    name: 'Unlit Shader',
+    dataType: spec.DataType.Shader,
+    fragment: code.fragmentShaderCode,
+    vertex: code.vertexShaderCode,
+  };
+}
+
 /**
  * Model 插件类，负责支持播放器中的 3D 功能
  */
@@ -43,7 +56,6 @@ export class ModelPlugin extends Plugin {
     PluginHelper.preprocessScene(scene, runtimeEnv, compatibleMode);
     // Add PBR and Unlit shader data
     const pbrShaderCode = fetchPBRShaderCode();
-    const unlitShaderCode = fetchUnlitShaderCode();
     const pbrShaderData: spec.ShaderData = {
       id: PBRShaderGUID,
       name: 'PBR Shader',
@@ -51,14 +63,7 @@ export class ModelPlugin extends Plugin {
       fragment: pbrShaderCode.fragmentShaderCode,
       vertex: pbrShaderCode.vertexShaderCode,
     };
-    const unlitShaderData: spec.ShaderData = {
-      id: UnlitShaderGUID,
-      name: 'Unlit Shader',
-      dataType: spec.DataType.Shader,
-      fragment: unlitShaderCode.fragmentShaderCode,
-      vertex: unlitShaderCode.vertexShaderCode,
-    };
-
+    const unlitShaderData = createUnlitShaderData();
     const objectsDataCache = scene.objectsDataCache ??= new Map();
 
     objectsDataCache.set(pbrShaderData.id, pbrShaderData);

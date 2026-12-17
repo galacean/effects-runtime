@@ -19,6 +19,7 @@ import {
   isEditableTextItem,
   resizeSelectionConfig,
   rulerConfig,
+  penConfig,
   shapeConfig,
   selectionPreviewConfig,
   selectionSnapConfig,
@@ -120,6 +121,7 @@ export class SceneGizmo {
     const rgba = (color: math.Color): number => parseInt(color.toHexString().slice(1), 16);
 
     configs.set(viewportNavigationConfig, { scrollWheelZoom: true });
+    configs.set(penConfig, { initialStrokeColor: rgba(editorColors.primaryHover) });
     configs.set(shapeConfig, { initialStrokeColor: rgba(editorColors.primaryHover) });
     configs.set(resizeSelectionConfig, { nameTextColor: 0xC8C8C8FF, sizeTextColor: 0xC8C8C8FF });
     configs.set(rulerConfig, {

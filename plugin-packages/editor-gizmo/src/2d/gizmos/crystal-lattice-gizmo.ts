@@ -805,7 +805,7 @@ export class CrystalLatticeGizmo extends Gizmo {
         control.fillRect(x, y, width, height, fill);
       }
       control.drawRect(x, y, width, height, toColor(config.marqueeLineColor), config.marqueeLineWidth);
-    } else if (session?.active) {
+    } else if (session?.active && (config.showMoveLabel || session.kind === 'scale' || session.kind === 'rotate')) {
       const label = session.kind === 'scale' ? `${Math.round(session.scale * 100)}%`
         : session.kind === 'rotate' ? `${Math.round(this.rotation(session) * 180 / Math.PI)}°`
           : `${session.axis?.toUpperCase() ?? 'XY'}  ${Math.round(session.delta.x)}, ${Math.round(session.delta.y)} px`;

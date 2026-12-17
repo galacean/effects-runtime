@@ -25,12 +25,12 @@ export function interpolateCamera (from: ViewportCameraState, to: ViewportCamera
 }
 
 /** Camera calculations are independent of the scene document and its animated cameras. */
-export function orbitEditorCamera (camera: ViewportCameraState, dx: number, dy: number): ViewportCameraState {
-  if (!dx && !dy) { return camera; }
+export function orbitEditorCamera (camera: ViewportCameraState, yaw: number, pitch: number): ViewportCameraState {
+  if (!yaw && !pitch) { return camera; }
   const offset = new math.Vector3().copyFrom(sub3(camera.position, camera.target));
   const right = new math.Vector3().copyFrom(unit3(cross3(camera.up, offset)));
-  const rotation = new math.Quaternion().setFromAxisAngle(new math.Vector3(0, 1, 0), -dx * 0.003)
-    .multiply(new math.Quaternion().setFromAxisAngle(right, -dy * 0.003));
+  const rotation = new math.Quaternion().setFromAxisAngle(new math.Vector3(0, 1, 0), yaw)
+    .multiply(new math.Quaternion().setFromAxisAngle(right, pitch));
 
   offset.applyQuaternion(rotation);
 
@@ -47,8 +47,8 @@ export function dollyEditorCamera (camera: ViewportCameraState, factor: number):
 }
 
 /** Rotate the viewing direction around a stationary eye. */
-export function lookEditorCamera (camera: ViewportCameraState, dx: number, dy: number): ViewportCameraState {
-  const rotated = orbitEditorCamera(camera, dx, dy);
+export function lookEditorCamera (camera: ViewportCameraState, yaw: number, pitch: number): ViewportCameraState {
+  const rotated = orbitEditorCamera(camera, yaw, pitch);
 
   return { ...camera, target: sub3(camera.position, sub3(rotated.position, camera.target)), up: rotated.up };
 }

@@ -73,7 +73,7 @@ export function createPrimitiveGeometry (engine: Engine, type: PrimitiveType, si
   return result;
 }
 
-function createBoxData (width = 1, height = 1, depth = 1): GeometryData {
+export function createBoxData (width = 1, height = 1, depth = 1): GeometryData {
   const data: GeometryData = { points: [], normals: [], uvs: [], indices: [] };
 
   let numberOfVertices = 0;
@@ -319,7 +319,7 @@ function createCylinderData (radiusTop = 1, radiusBottom = 1, height = 1, radial
   return data;
 }
 
-function createPlaneData (width = 1, height = 1, widthSegments = 1, heightSegments = 1): GeometryData {
+export function createPlaneData (width = 1, height = 1, widthSegments = 1, heightSegments = 1): GeometryData {
   const data: GeometryData = { points: [], normals: [], uvs: [], indices: [] };
 
   const widthHalf = width / 2;

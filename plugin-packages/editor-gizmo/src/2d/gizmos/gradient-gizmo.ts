@@ -1,5 +1,5 @@
 import { beginDataEdit, pauseDataEdit, updateDataEdit, type DataEditState } from '../data-editing';
-import { cloneConfigValue } from '../configs/config-definition';
+import { cloneConfigValue } from '../../configs/config-definition';
 import {
   MouseButton,
   ShapeComponent,

@@ -1,6 +1,5 @@
 import type { math } from '@galacean/effects';
 
-type TriangleLike = math.TriangleLike;
 type Vector3 = math.Vector3;
 
 /**
@@ -9,7 +8,7 @@ type Vector3 = math.Vector3;
 export enum GizmoBoundsType {
   box,
   sphere,
-  triangle,
+  convexHull,
   line,
   circle,
 }
@@ -28,8 +27,6 @@ export interface GizmoLineBounds {
   type: GizmoBoundsType.line,
   // 线条包围盒两端点
   points: [Vector3, Vector3],
-  // 射线与线条距离阈值
-  width: number,
 }
 
 /**
@@ -55,18 +52,17 @@ export interface GizmoSphereBounds {
 }
 
 /**
- * 三角数组包围盒类型
+ * 箭头和平面手柄的局部顶点，投影后取凸包。
  */
-export interface GizmoTriangleBounds {
-  type: GizmoBoundsType.triangle,
-  triangles: TriangleLike[],
-  backfaceCulling?: boolean,
+export interface GizmoConvexHullBounds {
+  type: GizmoBoundsType.convexHull,
+  points: readonly Vector3[],
 }
 
 export type GizmoBounds =
   | GizmoBoxBounds
   | GizmoSphereBounds
-  | GizmoTriangleBounds
+  | GizmoConvexHullBounds
   | GizmoLineBounds
   | GizmoCircleBounds
   ;

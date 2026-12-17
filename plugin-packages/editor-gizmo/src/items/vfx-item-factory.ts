@@ -13,21 +13,37 @@ export class VFXItemFactory {
    */
   static createVFXItem (
     composition: Composition,
-    parent = null,
+    parent: VFXItem | null = null,
     name = 'NewVFXItem',
     ...types: Constructor<Component>[]
+  ): VFXItem {
+    return VFXItemFactory.createWithInitializer(composition, parent, name, item => {
+      for (const type of types) {
+        item.addComponent(type);
+      }
+    });
+  }
+
+  /** @internal 挂载到正在播放的合成会立即触发组件生命周期，需先完成初始化。 */
+  static createWithInitializer (
+    composition: Composition,
+    parent: VFXItem | null,
+    name: string,
+    initialize: (item: VFXItem) => void,
   ): VFXItem {
     const vfxItem = new VFXItem(composition.engine);
 
     vfxItem.name = name;
-    for (const type of types) {
-      vfxItem.addComponent(type);
-    }
-
-    composition.addItem(vfxItem);
-
-    if (parent) {
-      vfxItem.setParent(parent);
+    try {
+      initialize(vfxItem);
+      if (parent) {
+        vfxItem.setParent(parent);
+      } else {
+        composition.addItem(vfxItem);
+      }
+    } catch (error) {
+      vfxItem.dispose();
+      throw error;
     }
 
     return vfxItem;

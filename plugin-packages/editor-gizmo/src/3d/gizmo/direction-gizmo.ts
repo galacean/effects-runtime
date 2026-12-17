@@ -5,7 +5,7 @@ import { directionGizmoStyle } from './gizmo-settings';
 import type { EditorGizmoPlugin } from '../editor-gizmo-plugin';
 import { Control, MouseFilter } from '@galacean/effects-plugin-gui';
 import type { Editor3D } from '../editor-3d';
-import { PrimitiveType } from '../geometry/primitives';
+import { PrimitiveType } from '../../geometry/primitives';
 import { GizmoBoundsType, type GizmoBounds } from './gizmo-bounds';
 import { color, renderMode } from './gizmo-settings';
 import { createGizmoDrawing, createGizmoMesh, createGizmoIcon, updateGizmoMatrices, highlightGizmo, drawGizmo, disposeGizmoDrawing, type GizmoDrawing, type GizmoMesh } from './gizmo-drawing';
