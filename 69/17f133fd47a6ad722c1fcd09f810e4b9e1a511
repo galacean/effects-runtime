@@ -1,0 +1,16 @@
+plugin-packages/multimedia/src/utils.ts
+  h_46fe096e0c556c 2,21,201-229
+plugin-packages/multimedia/test/src/video-component.spec.ts
+  h_46fe096e0c556c 1449-1599
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "6917f133fd47a6ad722c1fcd09f810e4b9e1a511",
+  "prompts": {},
+  "humans": {
+    "h_46fe096e0c556c": {
+      "author": "澄弈 <chengyi.zzm@gmail.com>"
+    }
+  }
+}
