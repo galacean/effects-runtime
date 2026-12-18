@@ -2,6 +2,7 @@
   "extends": "../../tsconfig.base.json",
   "include": [
     "src",
+    "../../plugin-packages/lightmap-baker/src/env.d.ts",
     "../../types"
   ]
 }

@@ -23,6 +23,7 @@ export class EditorMainToolbar extends EditorToolbar {
     browse.on('pressed', () => EditorWindow.getWindow(ContentBrowserPanel).open());
     this.separator();
     this.command('settings', 'Project Settings', 'project.settings');
+    this.command('light', 'Build Lighting Only (Ctrl+Shift+;)', 'scene.build-lighting');
     this.separator();
     const scene = this.button('scene', 'Scene');
 

@@ -1,6 +1,6 @@
 import { EditorSearchField } from '../../../ui/controls/search-field';
 import type { Engine } from '@galacean/effects';
-import type { Button, Control, LineEdit } from '@galacean/effects-plugin-gui';
+import type { Button, LineEdit } from '@galacean/effects-plugin-gui';
 import { Label, VBoxContainer, TextOverflow, VerticalAlignment, Container, MouseFilter, FocusMode } from '@galacean/effects-plugin-gui';
 import { append, column, expand, margin, place } from '../../../ui/controls/layout';
 import { EditorMenuBar, EditorMenuButton } from '../../../ui/controls/menu';
@@ -29,13 +29,13 @@ class AssetPanelHeader extends Container {
 
 export interface AssetEditorActions {
   save?: () => void, revert?: () => void, browse?: () => void, reimport?: () => void, compile?: () => void,
-  close?: () => void, dirty?: boolean, busy?: boolean,
+  close?: () => void, dirty?: boolean, busy?: boolean, readOnly?: boolean,
 }
 
 export class AssetEditorLayout extends VBoxContainer {
   readonly inspector: PropertySheet;
   readonly viewport: VBoxContainer;
-  readonly toolbar: Control;
+  readonly toolbar: EditorToolbar;
   readonly search: LineEdit;
   readonly footer: Label;
   private readonly split: EditorSplitContainer;
@@ -49,8 +49,13 @@ export class AssetEditorLayout extends VBoxContainer {
     const windowMenu = append(menus, new EditorMenuButton(engine, 'Window'));
 
     file.menuBar = asset.menuBar = windowMenu.menuBar = true;
+    asset.visible = !actions().readOnly;
     file.actions = () => {
       const a = this.actions();
+
+      if (a.readOnly) {
+        return [{ label: 'Close', action: a.close }];
+      }
 
       return [{ label: 'Save', heading: true }, { label: 'Save', icon: 'save', shortcut: 'Ctrl+S', enabled: !!a.save && !!a.dirty && !a.busy, action: a.save },
         { label: 'Revert', icon: 'reset', enabled: !!a.revert && !!a.dirty && !a.busy, action: a.revert }, { label: 'Close', enabled: !a.busy, action: a.close }];
@@ -96,7 +101,7 @@ export class AssetEditorLayout extends VBoxContainer {
     const actions = this.actions();
 
     for (const { control, key } of this.actionButtons) {
-      control.visible = key === 'save' || key === 'browse' || !!actions[key];
+      control.visible = !actions.readOnly && (key === 'save' || key === 'browse' || !!actions[key]);
       control.disabled = !actions[key] || !!actions.busy || (key === 'save' || key === 'revert') && !actions.dirty;
     }
     super.update(dt);

@@ -13,10 +13,13 @@ import type { MenuAction } from '../../ui/controls/menu';
 import { EditorIconButton } from '../../ui/icons/control-icons';
 import { ListSelection } from '../../ui/list-view/list-selection';
 import { editorColors, editorBox } from '../../ui/theme/control-theme';
+import { assetLibrary } from '../assets/asset-library';
+import { openContentAsset, revealContentAsset } from '../assets/editors/asset-editor-registry';
 import { projectWorkspace } from '../projects/project-workspace';
 import type { SceneDocument } from '../scene/document/scene-document';
 import { sceneWorkspace } from '../scene/scene-workspace';
 import { createItemActions } from '../scene/ui/create-item-menu';
+import { draggedModels, placeModels } from '../scene/operations/place-models';
 import { sceneEditCommands } from '../scene/operations/scene-edit-commands';
 import { SceneViewportPanel } from '../scene/viewport/scene-viewport-panel';
 import { HierarchyActions } from './hierarchy-actions';
@@ -243,12 +246,25 @@ export class HierarchyPanel extends EditorWindow {
     const target = node ?? this.model?.level;
     const rows = this.payloadRows(data);
 
+    if (target && draggedModels(data).length) {
+      return zone === 'inside' && (target.kind === 'level' || target.editable);
+    }
+
     return !!target && !!rows.length && !!(zone === 'inside' ? this.actions?.canMove(rows, target) : this.actions?.canReorder(rows, target));
   }
   private drop (node: HierarchyNode | undefined, data: unknown, zone: DropZone): void {
     const target = node ?? this.model?.level, rows = this.payloadRows(data);
 
     if (!target || !this.model || !this.canDrop(target, data, zone)) { return; }
+    const models = draggedModels(data);
+
+    if (models.length) {
+      this.expanded.add(target.id);
+      this.saveExpanded();
+      void placeModels(models, { parent: target.item, folderId: target.folder?.id });
+
+      return;
+    }
     if (zone === 'inside') { this.actions?.move(this.model, rows, target); this.expanded.add(target.id); this.saveExpanded(); } else { this.actions?.reorder(this.model, rows, target, zone); this.options.sort = 'hierarchy'; this.options.descending = false; this.saveOptions(); }
     this.refresh(); if (rows[0]) { this.tree?.reveal(rows[0].id); }
   }
@@ -295,9 +311,23 @@ export class HierarchyPanel extends EditorWindow {
     const model = this.model, actions = this.actions!, document = this.document!;
     const items = model.elements(rows);
     const path = (node: HierarchyNode): string => node.parent?.folder ? path(node.parent) + '/' + node.label : node.label;
+    const assetId = node?.item && document.serializer.modelAssets.get(node.item);
+    const modelActions: MenuAction[] = [];
+
+    if (assetId) {
+      const entry = assetLibrary.entry(assetId);
+
+      if (entry && !entry.deletedAt) {
+        modelActions.push(
+          { label: 'Open Model', icon: 'mesh', action: () => openContentAsset(assetId) },
+          { label: 'Find in Content Browser', action: () => revealContentAsset(assetId) },
+        );
+      }
+    }
 
     this.context.setActions([
       { label: 'Outliner', heading: true },
+      ...modelActions,
       { label: 'Create', children: createItemActions(node?.kind === 'folder' ? { folderId: node.folder!.id } : { parent: node?.item }) },
       { label: 'Rename', shortcut: 'F2', enabled: editable.length === 1, action: () => this.tree?.rename(editable[0].id) },
       ...sceneEditCommands.actions().slice(0, 3).map(action => ({ ...action, enabled: action.enabled && (action.label === 'Paste' || editable.some(node => !!node.item)) })),

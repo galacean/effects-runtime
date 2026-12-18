@@ -6,7 +6,6 @@ import { clearControlIcons, loadControlIcons } from '../ui/icons/control-icons';
 import { texturePreviewCache } from '../features/assets/preview/texture-preview-cache';
 import { editorApp } from './editor-application';
 import { initializeEditorRuntime } from './initialize-runtime';
-import { registerEditorCommands } from './register-commands';
 import './register-editors';
 import { registerPropertyEditors } from './register-property-editors';
 import './register-runtime-plugins';
@@ -20,10 +19,13 @@ async function initialize (): Promise<void> {
   canvas.addEventListener('dragover', ContentImportController.preventNavigation); canvas.addEventListener('drop', ContentImportController.preventNavigation);
   await editorSurface.initialize(canvas);
   await Promise.all([initializeEditorRuntime(canvas), loadControlIcons(editorSurface.engine)]);
-  registerPropertyEditors(); registerEditorCommands(); editorApp.initialize(editorSurface.engine, editorSurface.root);
+  registerPropertyEditors(); editorApp.initialize(editorSurface.engine, editorSurface.root);
   EditorRuntimeSession.player.engine.on('contextlost', () => { texturePreviewCache.clear(); clearControlIcons(); });
   EditorRuntimeSession.player.engine.on('contextrestored', () => { void loadControlIcons(editorSurface.engine).catch(console.error); });
-  window.addEventListener('pagehide', () => editorApp.shutdown(), { once: true });
+  window.addEventListener('pagehide', () => {
+    editorApp.shutdown();
+    EditorRuntimeSession.disposePreviewEngine();
+  }, { once: true });
   window.requestAnimationFrame(frame);
 }
 function frame (time: number): void {
@@ -36,6 +38,8 @@ function frame (time: number): void {
   const delta = editorApp.tick(time);
 
   editorSurface.update(delta);
+  // Visible controls request their previews during the surface update.
+  texturePreviewCache.prune();
   // Fit the camera to the completed dock layout before drawing the scene texture.
   editorApp.getWindow(SceneViewportPanel).prepareViewport();
   EditorRuntimeSession.render(time);

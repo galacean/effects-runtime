@@ -43,8 +43,7 @@ export type ModelMeshSkinData = spec.SkinData;
 export type ModelMeshMorphData = spec.MorphData;
 export type ModelMeshPrimitiveData = spec.PrimitiveData;
 export type MeshComponentData = spec.ModelMeshComponentData;
-export type ModelLightType = spec.LightType;
-export type LightComponentData = spec.ModelLightComponentData;
+// TODO: spec.SkyboxComponentData 支持 environmentTexture 和 backgroundIntensity 后移除此接口。
 export interface SkyboxComponentData extends spec.ComponentData {
   renderable: boolean,
   intensity: number,

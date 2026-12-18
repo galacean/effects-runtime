@@ -27,6 +27,12 @@ import { Transform } from './transform';
 import type { Constructor, Disposable } from './utils';
 import { removeItem } from './utils';
 
+export enum StaticFlags {
+  None = 0,
+  /** 元素参与静态光照贴图烘焙。 */
+  Lightmap = 1 << 1,
+}
+
 /**
  * VFX 元素，包含元素的变换、组件、子元素等信息。
  */
@@ -73,6 +79,7 @@ export class VFXItem extends EffectsObject implements Disposable {
    * 元素类型
    */
   type: spec.ItemType = spec.ItemType.base;
+  staticFlags: StaticFlags = StaticFlags.Lightmap;
   /**
    * @deprecated 2.9.0 Please use `definition` instead
    */
@@ -977,6 +984,8 @@ export class VFXItem extends EffectsObject implements Disposable {
     this.name = name;
     this.duration = duration;
     this.endBehavior = endBehavior;
+    // @ts-expect-error TODO: 协议补齐 VFXItemData.staticFlags 后移除此注释。
+    this.staticFlags = data.staticFlags ?? StaticFlags.Lightmap;
 
     if (transform) {
       this.transform.fromData(transform);
@@ -1010,6 +1019,7 @@ export class VFXItem extends EffectsObject implements Disposable {
 
   override toData (): void {
     this.definition.id ??= this.id ?? this.guid;
+    this.definition.staticFlags = this.staticFlags;
     this.definition.transform = this.transform.toData();
     this.definition.dataType = spec.DataType.VFXItemData;
     if (this.parent?.name !== 'sceneRoot') {

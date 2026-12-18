@@ -8,6 +8,7 @@ import { Matrix4, Vector3, Box3, Vector2 } from './math';
 import type { PSkin, PMorph } from './animation';
 import { PAnimTexture, TextureDataMode } from './animation';
 import type { PSceneStates } from './scene';
+import { bindLightmap } from './lightmap-bindings';
 import { GeometryBoxProxy, HitTestingProxy } from '../utility/plugin-helper';
 import { RayBoxTesting } from '../utility/hit-test-helper';
 import type { MeshComponent } from '../plugin/mesh-component';
@@ -121,6 +122,9 @@ export class PSubMesh {
 
     if (this.material.effectMaterial) {
       material = this.material.effectMaterial;
+      if (!this.geometry.hasUVCoords(2)) {
+        material.disableMacro('HAS_UV_SET2');
+      }
 
       materialMacroList.forEach(macro => {
         const { name, value } = macro;
@@ -278,8 +282,11 @@ export class PSubMesh {
    * @returns
    */
   computeBoundingBox (inverseWorldMatrix: Matrix4): Box3 {
-    if (this.skin === undefined && !this.boundingBox.isEmpty()) {
-      // 包围盒缓存了，直接返回计算的结果
+    if (this.skin === undefined) {
+      if (this.boundingBox.isEmpty()) {
+        this.geometry.geometry.getBoundingBox(this.boundingBox);
+      }
+
       return this.boundingBox;
     }
 
@@ -376,15 +383,18 @@ export class PSubMesh {
     //
     if (!this.isUnlitMaterial()) {
       const { maxLightCount, lighting } = sceneStates;
-      const { mainDirection, mainColor, ambientColor, additionalLights } = lighting;
+      const useLightmap = this.parent && bindLightmap(
+        material, this.parent.getLightmapBinding(), this.getEffectsGeometry(), this.parent.item.composition,
+      );
+      const additionalLights = useLightmap ? lighting.lightmapAdditionalLights : lighting.additionalLights;
       const lights = maxLightCount > 0 && additionalLights.length > maxLightCount
         ? selectAdditionalLights(additionalLights, this.getWorldBoundingBox(), maxLightCount)
         : additionalLights;
       const count = Math.min(lights.length, maxLightCount);
 
-      material.setVector3('_MainLightDirection', mainDirection);
-      material.setVector3('_MainLightColor', mainColor);
-      material.setVector3('_AmbientColor', ambientColor);
+      material.setVector3('_MainLightDirection', lighting.mainDirection);
+      material.setVector3('_MainLightColor', useLightmap && lighting.mainLightBaked ? Vector3.ZERO : lighting.mainColor);
+      material.setVector3('_AmbientColor', lighting.ambientColor);
       material.setInt('_AdditionalLightsCount', count);
       for (let i = 0; i < count; i++) {
         const light = lights[i];
@@ -406,6 +416,7 @@ export class PSubMesh {
         material.enableMacro('USE_TEX_LOD', !environment.lodTextureMid);
         material.enableMacro('ENVIRONMENT_LOD_FALLBACK', !!environment.lodTextureMid);
         material.enableMacro('REFLECTION_RGBD', environment.isRGBD);
+        material.enableMacro('REFLECTION_GAMMA', environment.gammaSpace);
         material.setVector2('_IblIntensity', new Vector2(skybox.intensity, skybox.reflectionsIntensity));
         for (const key of Object.keys(polynomial) as (keyof SphericalPolynomial)[]) {
           material.setVector3(`_SphericalPolynomial.${key}`, Vector3.fromArray(polynomial[key]));

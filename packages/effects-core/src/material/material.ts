@@ -588,6 +588,11 @@ export class Material extends Asset implements Disposable {
     this.textures[name] = texture;
   }
 
+  /** 移除指定采样器的纹理绑定，保留采样器声明。 */
+  removeTexture (name: string): void {
+    delete this.textures[name];
+  }
+
   hasUniform (name: string): boolean {
     return this.uniforms.includes(name) || this.samplers.includes(name);
   }

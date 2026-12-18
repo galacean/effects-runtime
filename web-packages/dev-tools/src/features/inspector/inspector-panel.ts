@@ -1,5 +1,5 @@
 import { EditorSearchField } from '../../ui/controls/search-field';
-import { Component, Composition, EffectsObject, MaskableGraphic, Material, RendererComponent, Sprite, SpriteRotation, Texture, VFXItem, spec, math } from '@galacean/effects';
+import { Component, Composition, EffectsObject, MaskableGraphic, Material, RendererComponent, Sprite, SpriteRotation, StaticFlags, Texture, VFXItem, spec, math } from '@galacean/effects';
 import type { Engine } from '@galacean/effects';
 import type { InputEventKey } from '@galacean/effects';
 import type { Label, Control, LineEdit } from '@galacean/effects-plugin-gui';
@@ -18,10 +18,12 @@ import type { PropertyGroup } from '../../ui/property-editor/property-sheet';
 import { editorBox, editorColors as C } from '../../ui/theme/control-theme';
 import { buildMaterialProperties } from '../assets/editors/material-details';
 import { AssetPreviewControl } from '../assets/preview/asset-preview-control';
+import { LightmapAtlas, LightmapThumbnail } from '../assets/preview/lightmap-preview';
 import { applyMaterialSlot } from '../assets/runtime/apply-material-data';
 import { getEditorRotation } from '../scene/operations/editor-transform';
 import { sceneWorkspace } from '../scene/scene-workspace';
 import type { SceneDocument } from '../scene/document/scene-document';
+import { captureLightmapUsers } from '../scene/serialization/scene-lighting';
 import { inspectedObjectIcon } from './inspected-object-icons';
 import { DebugInspector } from './debug-inspector';
 import { buildControlLayout } from './layout-details';
@@ -43,6 +45,7 @@ export class InspectorPanel extends EditorWindow {
   private lockedObject?: object;
   private activeObject?: object;
   private activeStructure = '';
+  private lightmapTexture?: Texture | null;
   private document?: SceneDocument;
   private sheet?: PropertySheet;
   private name?: ObjectNameEdit;
@@ -145,10 +148,36 @@ export class InspectorPanel extends EditorWindow {
     const object = this.activeObject as { name?: string } | undefined, name = this.name?.text.trim();
 
     if (!object || !name || typeof object.name !== 'string' || name === object.name) { return; }
-    sceneWorkspace.observe('Rename object', () => object.name = name, [object]); sceneWorkspace.current?.commit();
+    const document = sceneWorkspace.current;
+    const updateLightmapUsers = object instanceof VFXItem && document ? captureLightmapUsers(document) : undefined;
+
+    const changed = sceneWorkspace.observe('Rename object', () => {
+      object.name = name;
+      if (object instanceof VFXItem) {
+        object.transform.name = name;
+      }
+    }, [object]);
+
+    if (changed && updateLightmapUsers) {
+      updateLightmapUsers();
+      document?.refreshRenderSettings(true);
+    }
+    document?.commit();
   }
   override flushEdits (): void {
     this.commitName(); for (const owner of this.editing) { sceneWorkspace.current?.setScopeActive(owner, false); } this.editing.clear();
+  }
+  override update (): void {
+    const texture = this.document?.displayedLightmap?.lightData?.lightmap.lightTexture;
+
+    if (this.lightmapTexture !== texture) {
+      this.lightmapTexture = texture;
+      const object = this.activeObject;
+
+      if (object instanceof Composition || object instanceof MeshComponent || object instanceof VFXItem && object.getComponent(MeshComponent)) {
+        this.rebuild();
+      }
+    }
   }
   override onSelectionChange (): void { if (this.sheet) { this.refreshSelection(); } }
   override onUndoRedo (): void { if (this.sheet) { this.bindDocument(sceneWorkspace.current); this.rebuild(); } }
@@ -226,6 +255,16 @@ export class InspectorPanel extends EditorWindow {
     const group = this.sheet!.section('VFXItem', 'VFXItem', true, inspectedObjectIcon(item));
 
     group.boolean('Active', propertyBinding(item, 'isActive'));
+    const mesh = item.getComponent(MeshComponent);
+
+    if (mesh && !mesh.rootBone && !mesh.morph) {
+      group.boolean('Receive Lightmap', {
+        read: () => !!(item.staticFlags & StaticFlags.Lightmap),
+        write: enabled => {
+          item.staticFlags = enabled ? item.staticFlags | StaticFlags.Lightmap : item.staticFlags & ~StaticFlags.Lightmap;
+        },
+      }, { tooltip: 'Include this mesh in the next lighting build. Unchecked meshes can still cast shadows.' });
+    }
     group.readOnly('Item Type', () => propertyLabel(Object.entries(spec.ItemType).find(([, value]) => String(value) === String(item.type))?.[0] ?? String(item.type)));
     group.reference('Parent', propertyBinding(item, 'parent'), undefined, true);
     group.number('Duration', propertyBinding(item, 'duration'), { min: 0, max: 1e8, suffix: ' s' });
@@ -260,6 +299,16 @@ export class InspectorPanel extends EditorWindow {
         read: () => !!document.scene.renderSettings?.postProcessingEnabled,
         write: enabled => document.setPostProcessingEnabled(enabled),
       });
+      const data = document.displayedLightmap?.lightData;
+
+      if (data?.lightmap.lightTexture) {
+        const atlas = new LightmapAtlas(data);
+        const group = this.sheet!.section('lightmaps', `Lightmaps (${atlas.pages})`, false, 'light');
+
+        for (let page = 0; page < atlas.pages; page++) {
+          group.add(`Lightmap_${page}`, engine => new LightmapThumbnail(engine, atlas, page), { height: LightmapThumbnail.size + 5 });
+        }
+      }
     }
     if (object instanceof Material) { buildMaterialProperties(this.sheet!.section('Material', 'Material', true, 'material'), object, false, document?.composition.sceneRoot.sourceScene); } else if (object instanceof Texture || object instanceof Sprite) {
       const group = this.sheet!.section('Image', object instanceof Sprite ? 'Sprite' : 'Texture', true, inspectedObjectIcon(object));

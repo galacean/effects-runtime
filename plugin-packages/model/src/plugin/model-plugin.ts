@@ -191,7 +191,7 @@ export class ModelPluginComponent extends Component {
     let maxJointCount = 0;
 
     for (const item of composition.items) {
-      const geometry = item.getComponent(MeshComponent)?.data?.geometry;
+      const geometry = item.getComponent(MeshComponent)?.geometry;
 
       if (geometry instanceof Geometry) {
         const { boneNames } = geometry.getSkinProps();

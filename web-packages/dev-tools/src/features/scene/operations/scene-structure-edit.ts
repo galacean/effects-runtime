@@ -3,6 +3,7 @@ import { Component, CompositionComponent, PostProcessVolume, TransformPlayableAs
 import { rebaseMotionPaths } from '@galacean/effects-plugin-editor-gizmo';
 import type { SceneDocument } from '../document/scene-document';
 import { sceneWorkspace } from '../scene-workspace';
+import { captureLightmapUsers } from '../serialization/scene-lighting';
 import type { ObjectState } from '../serialization/scene-serializer';
 
 interface Placement { parent: VFXItem | undefined, index: number, transform: any }
@@ -99,11 +100,12 @@ export function editSceneStructure (document: SceneDocument, label: string, acti
     },
     valid: () => [...Array.from(before.placements.keys()), ...Array.from(after?.placements.keys() ?? [])].every(item => item.isRegistered), bytes: before.placements.size * 256 });
     try {
+      const updateLightmapUsers = captureLightmapUsers(document);
+
       action(); document.serializer.stabilizeRenderOrder(document.scene); after = capture(document);
       if (Array.from(after.states.keys()).some(object => object instanceof PostProcessVolume && !before.states.has(object))) {
         document.setPostProcessingEnabled(true);
       }
-      document.refreshRenderSettings();
       const removed = new Set(Array.from(before.states).filter(([object]) => !after!.states.has(object) && (object instanceof VFXItem || object instanceof Component)).map(([, state]) => state.data.id));
 
       for (const [object, state] of after.states) {
@@ -132,6 +134,8 @@ export function editSceneStructure (document: SceneDocument, label: string, acti
       const root = document.scene.compositions.find(entry => entry.id === document.scene.compositionId)!;
 
       root.children = document.composition.sceneRoot.children.filter(item => item.definition.id).map(item => document.serializer.reference(item));
+      updateLightmapUsers();
+      document.refreshRenderSettings(true);
       document.validate(); document.commit(); success = true;
     } catch (error) {
       document.cancel(); sceneWorkspace.report(error);

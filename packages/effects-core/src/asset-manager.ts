@@ -8,7 +8,7 @@ import { Downloader, loadWebPOptional, loadImage, loadVideo, loadMedia, loadAVIF
 import type { ImageLike, SceneLoadOptions } from './scene';
 import { Scene } from './scene';
 import { isObject, isString, logger, isValidFontFamily, isCanvas, base64ToFile } from './utils';
-import type { TextureSourceOptions, Texture2DSourceOptionsCompressed } from './texture';
+import type { SerializedTexture2DArray, TextureSourceOptions, Texture2DSourceOptionsCompressed } from './texture';
 import { deserializeMipmapTexture, TextureSourceType, Texture } from './texture';
 import type { Renderer } from './render';
 import { combineImageTemplate, getBackgroundImage } from './template-image';
@@ -378,7 +378,7 @@ export class AssetManager {
     for (let i = 0; i < images.length; i++) {
       imageSources[imageDefinitions[i].id] = images[i];
     }
-    const jobs = textures.map(async (textureOptions, idx) => {
+    const loadTexture = async (textureOptions: spec.TextureDefine | SerializedTexture2DArray, idx: number) => {
       if ('mipmaps' in textureOptions) {
         try {
           return await deserializeMipmapTexture(textureOptions, bins, imageSources, jsonScene.bins);
@@ -404,7 +404,12 @@ export class AssetManager {
         return texture.sourceType === TextureSourceType.compressed ? texture : { ...texture, ...textureOptions };
       }
       throw new Error(`Invalid texture source: ${source}.`);
-    });
+    };
+    const jobs = [];
+
+    for (let i = 0; i < textures.length; i++) {
+      jobs.push(loadTexture(textures[i], i));
+    }
 
     return Promise.all(jobs);
   }

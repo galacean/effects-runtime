@@ -43,14 +43,26 @@ export class AnimationComponent extends Component {
     //
     this.name = data.name ?? '<empty>';
     this.animation = data.animation ?? -1;
-    this.clips = [];
-    data.animationClips.forEach(clipData => {
+    this.disposeClips();
+    for (const clipData of data.animationClips) {
       const clipObj = new LoopingAnimationClip(this.engine);
       const animationClip = this.findObject<AnimationClip>(clipData);
 
       clipObj.setFromAnimationClip(animationClip);
       this.clips.push(clipObj);
-    });
+    }
+  }
+
+  override dispose (): void {
+    this.disposeClips();
+    super.dispose();
+  }
+
+  private disposeClips (): void {
+    for (const clip of this.clips) {
+      clip.dispose();
+    }
+    this.clips.length = 0;
   }
 }
 

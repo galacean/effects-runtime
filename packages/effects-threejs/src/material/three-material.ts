@@ -370,6 +370,13 @@ export class ThreeMaterial extends Material {
     this.textures[name] = texture;
   }
 
+  override removeTexture (name: string): void {
+    if (this.textures[name]) {
+      super.removeTexture(name);
+      this.threeUniforms[name].value = null;
+    }
+  }
+
   override setVector3Array (name: string, array: Vector3[]): void {
     super.setVector3Array(name, array);
     this.setUniform(name, this.getVector3Array(name));

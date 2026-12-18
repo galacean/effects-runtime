@@ -135,6 +135,7 @@ function createSphereData (radius = 1, widthSegments = 8, heightSegments = 6, ph
   widthSegments = Math.max(3, Math.floor(widthSegments));
   heightSegments = Math.max(2, Math.floor(heightSegments));
 
+  const fullCircle = phiLength === Math.PI * 2;
   const thetaEnd = Math.min(thetaStart + thetaLength, Math.PI);
   const grid = [];
   let index = 0;
@@ -142,6 +143,10 @@ function createSphereData (radius = 1, widthSegments = 8, heightSegments = 6, ph
   for (let iy = 0; iy <= heightSegments; iy++) {
     const verticesRow = [];
     const v = iy / heightSegments;
+    const theta = thetaStart + v * thetaLength;
+    // 极点和首尾经线的位置与法线必须精确重合，UV 仍按原分段计算。
+    const sinTheta = theta === Math.PI ? 0 : Math.sin(theta);
+    const y = radius * Math.cos(theta);
 
     let uOffset = 0;
 
@@ -153,11 +158,11 @@ function createSphereData (radius = 1, widthSegments = 8, heightSegments = 6, ph
 
     for (let ix = 0; ix <= widthSegments; ix++) {
       const u = ix / widthSegments;
+      const phi = fullCircle && ix === widthSegments ? phiStart : phiStart + u * phiLength;
 
       // point
-      const x = - radius * Math.cos(phiStart + u * phiLength) * Math.sin(thetaStart + v * thetaLength);
-      const y = radius * Math.cos(thetaStart + v * thetaLength);
-      const z = radius * Math.sin(phiStart + u * phiLength) * Math.sin(thetaStart + v * thetaLength);
+      const x = - radius * Math.cos(phi) * sinTheta;
+      const z = radius * Math.sin(phi) * sinTheta;
 
       data.points.push(x, y, z);
 

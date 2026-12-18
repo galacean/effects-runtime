@@ -27,6 +27,10 @@ addComponentIcon('light-spot', `
   <path d="M8.5 11.7V6.8a3.5 3.5 0 0 1 7 0v4.9Z" fill="currentColor" stroke="none"/>
   <path d="M12 16v5M7.5 14.5 4 18.5M16.5 14.5l3.5 4"/>
 `);
+addComponentIcon('light-rectangle', `
+  <rect x="3" y="4" width="18" height="9" rx="1.5"/>
+  <path d="M7 16l-2 3M12 16v4M17 16l2 3"/>
+`);
 addComponentIcon('light-ambient', `
   <path d="M3 13a9 9 0 0 1 18 0"/>
   <circle cx="12" cy="12.3" r="2.3" fill="currentColor" stroke="none"/>

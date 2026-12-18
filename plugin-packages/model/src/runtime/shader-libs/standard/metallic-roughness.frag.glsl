@@ -165,29 +165,7 @@ vec4 sampleEnvironment(vec3 direction, float perceptualRoughness)
 }
 #endif
 
-vec3 getIndirectLighting(MaterialInfo material, vec3 normal, vec3 view)
-{
-    vec3 irradiance = vec3(0.0);
-    vec3 specular = vec3(0.0);
-#ifdef USE_PUNCTUAL
-    irradiance += _AmbientColor;
-#endif
-#ifdef USE_IBL
-    irradiance += max(getEnvironmentIrradiance(normal), vec3(0.0)) * _IblIntensity.x;
-    vec4 reflection = sampleEnvironment(reflect(-view, normal), material.perceptualRoughness);
-#ifdef REFLECTION_RGBD
-    reflection.rgb = pow(reflection.rgb, vec3(2.2)) / reflection.a;
-#endif
-    float fresnel = 1.0 - clamp(dot(normal, view), 0.0, 1.0);
-    fresnel *= fresnel;
-    fresnel *= fresnel;
-    vec3 reflectance = mix(material.specularColor, vec3(material.grazingTerm), fresnel);
-    specular = reflection.rgb * _IblIntensity.y * (reflectance / (1.0 + material.roughness2));
-#endif
-    return irradiance * material.diffuseColor + specular;
-}
-
-#ifdef USE_PUNCTUAL
+#if defined(USE_PUNCTUAL) || defined(USE_SH_LIGHTMAP)
 float directBRDFSpecular(MaterialInfo material, vec3 normal, vec3 lightDir, vec3 view)
 {
     vec3 halfDir = safeNormalize(lightDir + view);
@@ -200,7 +178,41 @@ float directBRDFSpecular(MaterialInfo material, vec3 normal, vec3 lightDir, vec3
 #endif
     return specular;
 }
+#endif
 
+#include <lightmap.frag.glsl>
+
+vec3 getIndirectLighting(MaterialInfo material, vec3 normal, vec3 view)
+{
+#ifdef USE_LIGHTMAP
+    vec3 color = lightmapLight(material, normal, view);
+#else
+    vec3 irradiance = vec3(0.0);
+#ifdef USE_PUNCTUAL
+    irradiance += _AmbientColor;
+#endif
+#ifdef USE_IBL
+    irradiance += max(getEnvironmentIrradiance(normal), vec3(0.0)) * _IblIntensity.x;
+#endif
+    vec3 color = irradiance * material.diffuseColor;
+#endif
+#ifdef USE_IBL
+    vec4 reflection = sampleEnvironment(reflect(-view, normal), material.perceptualRoughness);
+#ifdef REFLECTION_RGBD
+    reflection.rgb = pow(reflection.rgb, vec3(2.2)) / reflection.a;
+#elif defined(REFLECTION_GAMMA)
+    reflection.rgb = sRGBToLinear(reflection.rgb);
+#endif
+    float fresnel = 1.0 - clamp(dot(normal, view), 0.0, 1.0);
+    fresnel *= fresnel;
+    fresnel *= fresnel;
+    vec3 reflectance = mix(material.specularColor, vec3(material.grazingTerm), fresnel);
+    color += reflection.rgb * _IblIntensity.y * (reflectance / (1.0 + material.roughness2));
+#endif
+    return color;
+}
+
+#ifdef USE_PUNCTUAL
 vec3 getDirectLighting(MaterialInfo material, vec3 normal, vec3 view, vec3 lightDir, vec3 lightColor, float attenuation)
 {
     float NdotL = clamp(dot(normal, lightDir), 0.0, 1.0);

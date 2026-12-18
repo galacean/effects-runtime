@@ -10,9 +10,11 @@ import { EditorRuntimeSession } from '../../../platform/effects-runtime/editor-r
 import { append, column, expand, screenPosition } from '../../../ui/controls/layout';
 import { EditorMenu } from '../../../ui/controls/menu';
 import { EditorPointerInteraction } from '../../../ui/controls/pointer-interaction';
-import { editorColors, EDITOR_FONT, EDITOR_FONT_SIZE } from '../../../ui/theme/control-theme';
+import { editorColors, EDITOR_COMPACT_FONT_SIZE, EDITOR_FONT, EDITOR_FONT_SIZE, getEditorFont } from '../../../ui/theme/control-theme';
 import { TexturePresentation, imageTexturePreview } from '../../assets/preview/texture-preview';
+import { isModelFile } from '../../assets/importers/model-files';
 import { sceneWorkspace } from '../scene-workspace';
+import { draggedModels, placeModels } from '../operations/place-models';
 import { sceneEditCommands } from '../operations/scene-edit-commands';
 import { createItemActions } from '../ui/create-item-menu';
 import { SceneGizmo } from './scene-gizmo';
@@ -21,6 +23,21 @@ import { SceneToolbar } from './scene-toolbar';
 import { SceneViewportInput } from './scene-viewport-input';
 import { createBrushSettings, SceneBrushSettingsBar } from './scene-brush-settings';
 import { SceneToolSettingsBar } from './scene-tool-settings-bar';
+
+const lightingWarningColor = new math.Color(1, 0, 0, 1);
+
+function drawLightingWarning (control: Control, count: number): void {
+  const x = 40;
+  const size = EDITOR_COMPACT_FONT_SIZE;
+  const font = getEditorFont(control.engine, size);
+  const drawLine = (y: number, text: string, color: math.Color) => {
+    control.drawText(x + 1, y + 1, text, size, math.Color.BLACK, font);
+    control.drawText(x, y, text, size, color, font);
+  };
+
+  drawLine(45, `LIGHTING NEEDS TO BE REBUILT (${count} unbuilt ${count === 1 ? 'object' : 'objects'})`, lightingWarningColor);
+  drawLine(65, 'Choose Build > Build Lighting Only, then click Apply Now', math.Color.WHITE);
+}
 
 @editorPanel()
 export class SceneViewportPanel extends EditorWindow {
@@ -88,6 +105,11 @@ export class SceneViewportPanel extends EditorWindow {
       this.input = undefined;
       this.gizmo = undefined;
       if (composition) {
+        const source = sceneWorkspace.sourceURL;
+
+        if (source && isModelFile(new URL(source, location.href).pathname)) {
+          this.is2DMode = false;
+        }
         this.gizmo = new SceneGizmo(composition, this.brushSettings);
         this.gizmo.set2DMode(this.is2DMode);
         const onCanceledAction = (event: { canceled?: boolean }): void => {
@@ -191,6 +213,41 @@ export class SceneViewportPanel extends EditorWindow {
     }
     container.style.setProperty('--scene-text-edit-visibility', viewport.hasFocus() ? 'visible' : 'hidden');
   }
+  dropModels (point: math.Vector2, data: unknown): void {
+    const models = draggedModels(data);
+    const gizmo = this.gizmo;
+    const viewport = this.viewport;
+
+    if (!gizmo || !viewport || !models.length) {
+      return;
+    }
+    viewport.grabFocus();
+    const { origin, direction } = gizmo.composition.getHitTestRay(point.x * 2 / viewport.width - 1, 1 - point.y * 2 / viewport.height);
+
+    if (this.is2DMode) {
+      const position = origin.clone().add(direction.clone().multiply(-origin.z / direction.z));
+
+      void placeModels(models, { position });
+
+      return;
+    }
+    const hit = gizmo.handler3D.hitTestItem(point);
+
+    if (hit) {
+      void placeModels(models, { position: hit.position, onSurface: true });
+
+      return;
+    }
+    const camera = gizmo.handler3D.viewportCamera.state!;
+    const target = new math.Vector3().copyFrom(camera.target);
+    const distance = -origin.y / direction.y;
+    // Near the horizon the ground intersection can be behind the camera or outside the view volume.
+    const ground = distance > 0 && distance < gizmo.composition.camera.far;
+    const depth = ground ? distance : origin.distance(target);
+
+    void placeModels(models, { position: origin.clone().add(direction.clone().multiply(depth)), onSurface: ground });
+  }
+
   mouse (event: InputEventMouseButton | InputEventMouseMotion): void {
     if (!this.gizmo) {
       return;
@@ -391,6 +448,11 @@ export class SceneViewportPanel extends EditorWindow {
     control.drawLine(cx, 0, cx, control.height, new math.Color(.31, .59, .39, .35));
   }
   drawOverlay (control: Control): void {
+    const unbuilt = sceneWorkspace.current?.unbuiltLightingCount;
+
+    if (unbuilt) {
+      drawLightingWarning(control, unbuilt);
+    }
     if (this.is2DMode && this.gizmo?.tool === 'brush') {
       control.drawText(12, control.height - 26, 'Drag to draw · Space to pan · Esc to cancel · V to select', EDITOR_FONT_SIZE, editorColors.muted, EDITOR_FONT);
     }
@@ -517,6 +579,12 @@ class SceneViewport extends Control {
     graphics.pushClipRect(0, 0, this.width, this.height);
     this.panel.drawBackground(this); this.presentation.draw(this, 0, 0, this.width, this.height); this.panel.drawOverlay(this);
     graphics.popClipRect();
+  }
+  protected override canDropData (position: math.Vector2, data: unknown): boolean {
+    return draggedModels(data).length > 0;
+  }
+  protected override dropData (position: math.Vector2, data: unknown): void {
+    this.panel.dropModels(position, data);
   }
   override onMouseDown (event: InputEventMouseButton): void {
     this.grabFocus(); this.pointerInteraction.begin(event); this.pressedAt = event.position.clone(); this.dragDistance = 0; this.panel.mouse(event);

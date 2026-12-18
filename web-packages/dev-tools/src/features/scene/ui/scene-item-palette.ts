@@ -1,5 +1,6 @@
 import { spec } from '@galacean/effects';
 import { PrimitiveType } from '@galacean/effects-plugin-editor-gizmo';
+import { AreaLightType } from '@galacean/effects-plugin-model';
 import type { EditorIcon } from '../../../ui/icons/control-icons';
 import type { SceneItemOptions } from '../factories/scene-item-factory';
 
@@ -36,6 +37,7 @@ export const SCENE_ITEM_DESCRIPTORS: SceneItemDescriptor[] = [
     { type: spec.ItemType.light, lightType: spec.LightType.directional, label: 'Directional Light' },
     { type: spec.ItemType.light, lightType: spec.LightType.point, label: 'Point Light' },
     { type: spec.ItemType.light, lightType: spec.LightType.spot, label: 'Spot Light' },
+    { type: spec.ItemType.light, lightType: AreaLightType.Rectangle, label: 'Area Light' },
     { type: spec.ItemType.light, lightType: spec.LightType.ambient, label: 'Ambient Light' },
   ] } },
   { type: spec.ItemType.camera, label: 'Camera', icon: 'cameraActor', group: '3D' },

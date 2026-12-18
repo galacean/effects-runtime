@@ -257,6 +257,22 @@ importers:
         specifier: workspace:*
         version: link:../../packages/effects
 
+  plugin-packages/lightmap-baker:
+    dependencies:
+      xatlas-wasm:
+        specifier: 0.2.0
+        version: 0.2.0
+    devDependencies:
+      '@galacean/effects':
+        specifier: workspace:*
+        version: link:../../packages/effects
+      '@galacean/effects-plugin-model':
+        specifier: workspace:*
+        version: link:../model
+      '@webgpu/types':
+        specifier: 0.1.52
+        version: 0.1.52
+
   plugin-packages/model:
     dependencies:
       '@galacean/effects-helper':
@@ -373,6 +389,9 @@ importers:
       '@galacean/effects-plugin-gui':
         specifier: workspace:*
         version: link:../../plugin-packages/gui
+      '@galacean/effects-plugin-lightmap-baker':
+        specifier: workspace:*
+        version: link:../../plugin-packages/lightmap-baker
       '@galacean/effects-plugin-model':
         specifier: workspace:*
         version: link:../../plugin-packages/model
@@ -383,9 +402,15 @@ importers:
         specifier: workspace:*
         version: link:../../plugin-packages/spine
       '@vvfx/resource-detection':
-        specifier: ^0.10.0
-        version: 0.10.0
+        specifier: ^0.12.0
+        version: 0.12.0
+      three:
+        specifier: ^0.149.0
+        version: 0.149.0
     devDependencies:
+      '@types/three':
+        specifier: ^0.149.0
+        version: 0.149.0
       vite:
         specifier: '5'
         version: 5.4.21(@types/node@26.6.6)(terser@5.51.2)
@@ -2025,13 +2050,12 @@ packages:
       terser: ^5.4.0
       vite: ^4.0.0
 
-  '@vvfx/resource-detection@0.10.0':
-    resolution: {integrity: sha512-gzBDmLIM6FQOyU3D8smJent+SGfoGlenka1gbwXy+/hrIN+2ZRsvdL9blYXKLwH0gx+FxSTDjELJiM0JRl2oFg==}
-    engines: {node: '>=10.0.0'}
-
   '@vvfx/resource-detection@0.12.0':
     resolution: {integrity: sha512-dNqfD/muJRy1TgX3SweAalmVdkpveM7c80YnyyThqoHQifZteAD79Qije/eyc6hgSvqRcGpbsvPaaziEbWK/8w==}
     engines: {node: '>=10.0.0'}
+
+  '@webgpu/types@0.1.52':
+    resolution: {integrity: sha512-eI883Nlag2hGIkhXxAnq8s4APpqXWuPL3Gbn2ghiU12UjLvfCbVqHK4XfXl3eLRTatqcMmeK7jws7IwWsGfbzw==}
 
   JSONStream@1.3.5:
     resolution: {integrity: sha512-E+iruNOY8VV9s4JEbe1aNEm6MiszPRr/UfcHMz0TQh1BXSxHK+ASV1R6W4HpjBhSeS+54PIsAMCBmwD06LLsqQ==}
@@ -4415,6 +4439,10 @@ packages:
       utf-8-validate:
         optional: true
 
+  xatlas-wasm@0.2.0:
+    resolution: {integrity: sha512-0hiBM8Onf+LrLX6JvOMfJfYw03HKx3D0ZRsfUeITZIvnLgpNN9iGbPQdM53nzmfev/H+T81R0ur/A1IxeNvO6Q==}
+    engines: {node: '>=16.0.0'}
+
   xml-name-validator@4.0.0:
     resolution: {integrity: sha512-ICP2e+jsHvAj2E2lIHxa5tjXRlKDJo4IdvPvCXbXQGdzSfmSpNVyIKMvoZHjDY9DP0zV17iI85o90vRFXNccRw==}
     engines: {node: '>=12'}
@@ -5990,23 +6018,6 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@vvfx/resource-detection@0.10.0':
-    dependencies:
-      '@galacean/effects-math': 1.2.1
-      '@galacean/effects-specification': 2.11.0
-      '@types/draco3dgltf': 1.4.3
-      '@types/ndarray': 1.0.11
-      '@types/sharp': 0.31.1
-      fflate: 0.7.5
-      gl-matrix: 3.4.4
-      ktx-parse: 0.4.5
-      maxrects-packer: 2.7.3
-      meshoptimizer: 0.18.1
-      ndarray: 1.1.1
-      ndarray-lanczos: 0.1.2
-      ndarray-pixels: 1.0.0
-      node-fetch: 3.3.2
-
   '@vvfx/resource-detection@0.12.0':
     dependencies:
       '@galacean/effects-math': 1.2.1
@@ -6023,6 +6034,8 @@ snapshots:
       ndarray-lanczos: 0.1.2
       ndarray-pixels: 1.0.0
       node-fetch: 3.3.2
+
+  '@webgpu/types@0.1.52': {}
 
   JSONStream@1.3.5:
     dependencies:
@@ -8498,6 +8511,8 @@ snapshots:
   wrappy@1.0.2: {}
 
   ws@8.22.1: {}
+
+  xatlas-wasm@0.2.0: {}
 
   xml-name-validator@4.0.0: {}
 

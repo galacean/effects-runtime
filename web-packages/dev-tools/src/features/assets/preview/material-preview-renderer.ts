@@ -1,12 +1,12 @@
-import type { Engine, GPUFramebuffer, Geometry, Renderer } from '@galacean/effects';
-import { Material, RenderPassAttachmentStorageType, RenderingData, SerializationHelper, Shader, ShaderCompileResultStatus,
-  Texture, TextureLoadAction, TextureSourceType, TextureStoreAction, glContext, math, spec } from '@galacean/effects';
+import type { Engine, Geometry } from '@galacean/effects';
+import { Material, RenderingData, SerializationHelper, Shader, ShaderCompileResultStatus,
+  Texture, glContext, math, spec } from '@galacean/effects';
 import { PMaterialPBR } from '@galacean/effects-plugin-model';
 import { GLShaderLibrary } from '@galacean/effects-webgl';
 import type { GPUProgramWebGL } from '@galacean/effects-webgl';
 import { createPrimitiveGeometry, PrimitiveType } from '@galacean/effects-plugin-editor-gizmo';
 import type { EditorRenderingDevice } from '../../../platform/effects-runtime/editor-rendering-device';
-import type { RenderedPreview } from './texture-preview-cache';
+import { AssetPreviewRenderer } from './asset-preview-renderer';
 import { materialPreviewCamera, thumbnailMaterialView, type MaterialPreviewSettings, type PreviewPrimitive } from './material-preview-settings';
 
 export interface MaterialPreviewInput {
@@ -89,7 +89,7 @@ function configurePBRPreview (material: Material, lit: boolean, source?: Materia
     return;
   }
   if (source?.enabledMacros.USE_IBL) {
-    for (const name of ['USE_IBL', 'USE_TEX_LOD', 'ENVIRONMENT_LOD_FALLBACK', 'REFLECTION_RGBD']) {
+    for (const name of ['USE_IBL', 'USE_TEX_LOD', 'ENVIRONMENT_LOD_FALLBACK', 'REFLECTION_RGBD', 'REFLECTION_GAMMA']) {
       if (source.enabledMacros[name]) { material.enableMacro(name); }
     }
   }
@@ -99,82 +99,53 @@ function configurePBRPreview (material: Material, lit: boolean, source?: Materia
   material.setVector3('_AmbientColor', new math.Vector3(.25, .25, .25));
 }
 
-/** Renders an isolated material preview using the editor's existing graphics device. */
-export class MaterialPreviewRenderer implements RenderedPreview {
-  get texture (): Texture | (() => Texture | undefined) { return () => this.ready && !this.disposed ? this.color : undefined; }
-  readonly flipY = true;
-  error?: string;
-  private readonly renderer: Renderer;
+export class MaterialPreviewRenderer extends AssetPreviewRenderer {
   private readonly renderingData = new RenderingData();
   private geometry?: Geometry;
   private primitive?: PreviewPrimitive;
-  private readonly target: GPUFramebuffer;
-  private readonly color: Texture;
   private material?: Material;
   private shader?: Shader;
   private library?: GLShaderLibrary;
   private shaderVersion = '';
   private version = '';
   private validatedProgram?: WebGLProgram | null;
-  private ready = false;
-  private disposed = false;
 
-  get byteSize (): number { return this.width * this.height * 8 * (this.target.samples > 1 ? this.target.samples + 1 : 1); }
+  constructor (engine: Engine, width: number, height: number, private readonly source: () => MaterialPreviewInput) {
+    super(engine, width, height);
+  }
 
-  get statistics (): string {
+  override get statistics (): string {
     const vertices = this.geometry?.getAttributeData('a_Position')?.length ?? 0;
 
     return Math.floor((this.geometry?.getDrawCount() ?? 0) / 3) + ' triangles  |  ' + Math.floor(vertices / 3) + ' vertices';
   }
 
-  constructor (private readonly engine: Engine, public width: number, public height: number, private readonly source: () => MaterialPreviewInput) {
-    const device = engine.displayServer.renderingDevice;
-
-    this.renderer = engine.renderer;
-    this.color = Texture.create(engine, {
-      name: 'MaterialPreviewColor', sourceType: TextureSourceType.framebuffer, data: { width, height },
-      minFilter: glContext.LINEAR, magFilter: glContext.LINEAR, wrapS: glContext.CLAMP_TO_EDGE, wrapT: glContext.CLAMP_TO_EDGE,
-    });
-    this.color.unregisterObject();
-    this.target = device.createFramebuffer({
-      name: 'MaterialPreview', attachments: [this.color], viewport: [0, 0, width, height],
-      samples: this.renderer.msaaSamples,
-      depthStencilAttachment: { storageType: RenderPassAttachmentStorageType.depth_stencil_opaque },
-      storeAction: { colorAction: TextureStoreAction.store },
-    });
-  }
-
-  resize (width: number, height: number): void {
-    this.width = width; this.height = height;
-  }
-
-  render (time: number): void {
-    const device = this.engine.displayServer.renderingDevice as EditorRenderingDevice;
-
-    if (this.disposed || device.contextWasLost || device.gl.isContextLost()) { return; }
+  protected override draw (time: number): void {
     const previousData = this.renderer.renderingData;
 
-    this.ready = false;
     this.renderer.renderingData = this.renderingData;
-    try { this.renderPreview(time, device); } finally { this.renderer.renderingData = previousData; }
+    try {
+      this.drawMaterial(time);
+    } finally {
+      this.renderer.renderingData = previousData;
+    }
   }
 
-  private renderPreview (time: number, device: EditorRenderingDevice): void {
-    device.prepareFrame();
+  private drawMaterial (time: number): void {
     const input = this.source(), view = input.view ?? thumbnailMaterialView;
-    const material = this.sync(input, view);
-
-    this.prepareGeometry(view.primitive);
-    const camera = materialPreviewCamera(view), model = math.Matrix4.IDENTITY;
+    const camera = materialPreviewCamera(view);
     const world = camera.world.elements;
     const position = new math.Vector3(world[12], world[13], world[14]);
     const light = new math.Vector3(Math.sin(view.lightYaw) * Math.cos(view.lightPitch), Math.sin(view.lightPitch), Math.cos(view.lightYaw) * Math.cos(view.lightPitch));
+    const material = this.sync(input, view);
+    const model = math.Matrix4.IDENTITY;
 
     this.renderer.setGlobalMatrix('effects_MatrixVP', camera.viewProjection);
     this.renderer.setGlobalMatrix('effects_MatrixV', camera.view);
     this.renderer.setGlobalMatrix('effects_MatrixInvV', camera.world);
     this.renderer.setGlobalMatrix('_MatrixP', camera.projection);
     this.renderer.setGlobalVector3('effects_WorldSpaceCameraPos', position);
+    this.prepareGeometry(view.primitive);
     if (input.shader.id === spec.BuiltinObjectGUID.PBRShader) {
       material.setMatrix('_NormalMatrix', model);
       material.setVector3('_Camera', position);
@@ -188,11 +159,6 @@ export class MaterialPreviewRenderer implements RenderedPreview {
     this.validateShader(material);
     material.setVector4('_Time', new math.Vector4(time / 20, time, time * 2, time * 3));
     material.setFloat('uTime', time);
-    this.target.initialize();
-    this.target.resize(0, 0, this.width, this.height);
-    this.renderer.setFramebuffer(this.target);
-    this.renderer.clear({ colorAction: TextureLoadAction.clear, clearColor: [0, 0, 0, 0],
-      depthAction: TextureLoadAction.clear, clearDepth: 1, stencilAction: TextureLoadAction.clear, clearStencil: 0 });
     const doubleSided = !material.culling && view.primitive !== 'plane';
 
     if (doubleSided) {
@@ -202,8 +168,6 @@ export class MaterialPreviewRenderer implements RenderedPreview {
     }
     this.renderer.drawGeometry(this.geometry!, model, material);
     if (doubleSided) { material.culling = false; }
-    this.target.resolve(glContext.COLOR_BUFFER_BIT);
-    this.ready = true;
   }
 
   private sync (input: MaterialPreviewInput, view: MaterialPreviewSettings): Material {
@@ -314,9 +278,8 @@ export class MaterialPreviewRenderer implements RenderedPreview {
     this.validatedProgram = undefined;
   }
 
-  dispose (): void {
-    if (this.disposed) { return; }
-    this.disposed = true; this.ready = false;
-    this.disposeMaterial(); this.geometry?.dispose(); this.target.dispose();
+  protected override release (): void {
+    this.disposeMaterial();
+    this.geometry?.dispose();
   }
 }

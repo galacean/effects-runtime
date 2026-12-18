@@ -1,4 +1,4 @@
-import type { Engine, Geometry, HitTestCustomParams, Material, Renderer } from '@galacean/effects';
+import type { Engine, Geometry, HitTestCustomParams, Renderer } from '@galacean/effects';
 import { effectsClass, HitTestType, math, RendererComponent, spec, VFXItem } from '@galacean/effects';
 import type { ModelItemBounding, MeshComponentData } from '../index';
 import { PMorph, PSkin } from '../runtime/animation';
@@ -7,17 +7,26 @@ import { PSubMesh } from '../runtime/mesh';
 import type { PSceneManager } from '../runtime/scene';
 import { RayBoxTesting } from '../utility/hit-test-helper';
 import { BoxMesh } from '../utility/ri-helper';
+import type { LightmapGI } from './lightmap-gi';
 import { getSceneManager } from './model-plugin';
 
-type MeshData = Omit<MeshComponentData, 'geometry' | 'materials' | 'rootBone'> & {
-  geometry: Geometry,
-  materials: Material[],
-  rootBone?: VFXItem,
-};
+export interface LightmapBinding {
+  lightmap: LightmapGI | null,
+  lightmapUvScale: math.Vector4,
+  lightmapSliceIndex: number,
+}
 
 @effectsClass(spec.DataType.MeshComponent)
 export class MeshComponent extends RendererComponent {
-  data?: MeshData;
+  static readonly defaultLightmapTexelSize = 0.2;
+
+  /** World units per texel used when unwrapping this model. */
+  lightmapTexelSize = MeshComponent.defaultLightmapTexelSize;
+  /** Per-instance density multiplier applied when packing the lightmap. */
+  lightmapTexelScale = 1;
+  rootBone?: VFXItem;
+  hide?: boolean;
+  defaultMorphWeights?: number[];
   sceneManager?: PSceneManager;
   skin?: PSkin;
   morph?: PMorph;
@@ -27,25 +36,56 @@ export class MeshComponent extends RendererComponent {
   visBoundingBox = false;
   isBuilt = false;
 
+  private readonly lightmapBinding: LightmapBinding = {
+    lightmap: null,
+    lightmapUvScale: new math.Vector4(0, 0, 0, 0),
+    lightmapSliceIndex: 0,
+  };
+  private _geometry?: Geometry;
+  private _interaction?: ModelItemBounding;
   private visible = false;
   private boundingBoxMesh?: BoxMesh;
   private readonly renderWorldMatrix = new math.Matrix4();
 
   constructor (engine: Engine, data?: MeshComponentData) {
     super(engine);
-    if (data) { this.fromData(data); }
+    if (data) {
+      this.fromData(data);
+    }
+  }
+
+  getLightmapBinding (): LightmapBinding {
+    return this.lightmapBinding;
+  }
+
+  get geometry (): Geometry | undefined {
+    return this._geometry;
+  }
+
+  set geometry (value: Geometry | undefined) {
+    this._geometry = value;
+    if (this.sceneManager) {
+      this.rebuildMesh();
+    }
+  }
+
+  get interaction (): ModelItemBounding | undefined {
+    return this._interaction;
+  }
+
+  set interaction (value: ModelItemBounding | undefined) {
+    this._interaction = value;
+    this.bounding = value;
   }
 
   override fromData (data: MeshComponentData): void {
     super.fromData(data);
-    this.data = {
-      ...data,
-      geometry: this.findObject<Geometry>(data.geometry),
-      materials: this.materials,
-      rootBone: data.rootBone ? this.findObject(data.rootBone, VFXItem) : undefined,
-    };
-    this.bounding = data.interaction;
-    if (this.sceneManager) { this.rebuildMesh(); }
+    this.name = data.name ?? '';
+    this.rootBone = data.rootBone ? this.findObject(data.rootBone, VFXItem) : undefined;
+    this.hide = data.hide;
+    this.defaultMorphWeights = data.morph?.weights;
+    this.interaction = data.interaction;
+    this.geometry = this.findObject<Geometry>(data.geometry);
   }
 
   override onAwake (): void {
@@ -73,8 +113,11 @@ export class MeshComponent extends RendererComponent {
 
   private rebuildMesh (): void {
     this.releaseMesh();
-    if (!this.data) { return; }
-    const { geometry, rootBone } = this.data;
+    const { geometry, rootBone } = this;
+
+    if (!geometry) {
+      return;
+    }
     const skin = geometry.getSkinProps();
 
     if (rootBone && skin.rootBoneName && skin.boneNames && skin.inverseBindMatrices) {
@@ -88,7 +131,9 @@ export class MeshComponent extends RendererComponent {
     const morph = new PMorph();
 
     if (morph.create(geometry) && morph.hasMorph()) {
-      if (this.data.morph?.weights) { morph.initWeights(this.data.morph.weights); }
+      if (this.defaultMorphWeights) {
+        morph.initWeights(this.defaultMorphWeights);
+      }
       this.morph = morph;
     }
 
@@ -125,16 +170,20 @@ export class MeshComponent extends RendererComponent {
   }
 
   override render (renderer: Renderer): void {
-    if (!this.visible || this.data?.hide || !this.sceneManager) { return; }
+    if (!this.visible || this.hide || !this.sceneManager) {
+      return;
+    }
     const worldMatrix = this.renderWorldMatrix;
     const normalMatrix = worldMatrix.clone().invert().transpose();
     const states = this.sceneManager.sceneStates;
 
     this.maskProcessor.applyMasks(renderer, this);
-    this.subMeshes.forEach((subMesh, index) => {
+    for (let index = 0; index < this.subMeshes.length; index++) {
+      const subMesh = this.subMeshes[index];
+
       subMesh.updateMaterial(worldMatrix, normalMatrix, states);
       renderer.drawGeometry(subMesh.getEffectsGeometry(), worldMatrix, subMesh.getEffectsMaterial(), index);
-    });
+    }
 
     if (this.visBoundingBox && this.boundingBoxMesh) {
       const { min, max } = this.getLocalBoundingBox(worldMatrix.clone().invert());
@@ -160,7 +209,9 @@ export class MeshComponent extends RendererComponent {
   }
 
   private releaseMesh (): void {
-    for (const subMesh of this.subMeshes) { subMesh.dispose(); }
+    for (const subMesh of this.subMeshes) {
+      subMesh.dispose();
+    }
     this.subMeshes.length = 0;
     this.skin?.dispose();
     this.skin = undefined;
@@ -179,7 +230,9 @@ export class MeshComponent extends RendererComponent {
   }
 
   override getBoundingBox (out = new math.Box3()): math.Box3 {
-    if (!this.subMeshes.length) { return out.makeEmpty(); }
+    if (!this.subMeshes.length) {
+      return out.makeEmpty();
+    }
 
     return this.getLocalBoundingBox(this.transform.getWorldMatrix().clone().invert(), out);
   }
@@ -194,7 +247,9 @@ export class MeshComponent extends RendererComponent {
   }
 
   computeBoundingBox (): ModelItemBounding | undefined {
-    if (!this.subMeshes.length) { return; }
+    if (!this.subMeshes.length) {
+      return;
+    }
     const box = this.getBoundingBox();
     const center = box.getCenter(new math.Vector3());
     const size = box.getSize(new math.Vector3());
@@ -230,13 +285,17 @@ export class MeshComponent extends RendererComponent {
     const box = this.getLocalBoundingBox(inverse);
     let distance = RayBoxTesting(origin, direction, box.min, box.max);
 
-    if (distance === undefined) { return []; }
+    if (distance === undefined) {
+      return [];
+    }
     if (PGlobalState.getInstance().isEditorEnv) {
       distance = undefined;
       for (const subMesh of this.subMeshes) {
         const hit = subMesh.hitTesting(origin, direction, world, inverse);
 
-        if (hit !== undefined && (distance === undefined || hit < distance)) { distance = hit; }
+        if (hit !== undefined && (distance === undefined || hit < distance)) {
+          distance = hit;
+        }
       }
     }
 

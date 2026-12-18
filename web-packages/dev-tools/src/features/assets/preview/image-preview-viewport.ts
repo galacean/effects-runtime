@@ -1,8 +1,8 @@
 import { math, MouseButton, MouseButtonMask } from '@galacean/effects';
 import type { Engine, InputEventKey, InputEventMouseButton, InputEventMouseMotion } from '@galacean/effects';
-import { Button, ButtonDrawMode, Control, FocusMode, VBoxContainer } from '@galacean/effects-plugin-gui';
+import { Button, ButtonDrawMode, Control, FocusMode, HSlider, VBoxContainer } from '@galacean/effects-plugin-gui';
 import { append, expand } from '../../../ui/controls/layout';
-import { EditorMenuButton } from '../../../ui/controls/menu';
+import { EditorMenuButton, type MenuAction } from '../../../ui/controls/menu';
 import { EditorToolbar } from '../../../ui/controls/toolbar';
 import { checkerboard } from '../../../ui/controls/checkerboard';
 import { editorBox, editorColors as C, EDITOR_FONT_SIZE, setEditorFont, getEditorFont } from '../../../ui/theme/control-theme';
@@ -42,8 +42,19 @@ class TextureChannelButton extends Button {
   }
 }
 
+enum ZoomMode {
+  Manual,
+  Fit,
+  Fill,
+}
+
+const minZoom = 1 / 64;
+const maxZoom = 16;
+const zoomSteps = 8;
+
 export class ImagePreviewViewport extends VBoxContainer {
-  fit = true;
+  private zoomMode = ZoomMode.Fit;
+  private readonly zoomSlider?: HSlider;
   zoom = 1;
   offset = new math.Vector2();
   readonly display: TextureDisplay = { channels: [1, 1, 1, 1], desaturate: false };
@@ -54,31 +65,133 @@ export class ImagePreviewViewport extends VBoxContainer {
   readonly canvas: ImageCanvas;
   private readonly zoomButton: EditorMenuButton;
 
-  constructor (engine: Engine) {
-    super(engine); this.setThemeConstantOverride('separation', 0);
-    const toolbar = append(this, new EditorToolbar(engine, 28));
+  constructor (engine: Engine, lightmapToolbar?: Control) {
+    super(engine);
+    this.setThemeConstantOverride('separation', 0);
+    const toolbar = new EditorToolbar(engine, 28);
+    const channels = lightmapToolbar ?? toolbar;
 
-    for (let channel = 0; channel < 4; channel++) {
-      append(toolbar, new TextureChannelButton(engine, channel, this.display));
+    for (let channel = 0; channel < (lightmapToolbar ? 3 : 4); channel++) {
+      append(channels, new TextureChannelButton(engine, channel, this.display));
     }
-    this.zoomButton = append(toolbar, new EditorMenuButton(engine, 'Fit')); this.zoomButton.showArrow = true;
-    this.zoomButton.iconName = 'viewportZoom'; this.zoomButton.themeTypeVariation = 'EditorViewportMenu'; setTooltip(this.zoomButton, 'Image zoom');
-    this.zoomButton.actions = () => [{ label: 'Fit', shortcut: 'F', checked: this.fit, action: () => this.reset() },
-      ...[25, 50, 100, 200, 400].map(percent => ({ label: percent + '%', checked: !this.fit && Math.abs(this.zoom * 100 - percent) < .1,
-        action: () => { this.fit = false; this.zoom = percent / 100; this.offset.set(0, 0); } }))];
-    const options = append(toolbar, new EditorMenuButton(engine, ''));
+    if (lightmapToolbar) {
+      this.display.channels[3] = 0;
+      this.background = 'dark';
+      this.canvas = append(this, expand(new ImageCanvas(engine, this)));
+      toolbar.label('Zoom');
+      const slider = this.zoomSlider = append(toolbar, expand(new HSlider(engine), true, false));
 
-    options.iconName = 'view'; options.showArrow = true; options.themeTypeVariation = 'EditorViewportMenu'; setTooltip(options, 'View options');
-    options.actions = () => [
+      slider.minValue = Math.log2(minZoom);
+      slider.maxValue = Math.log2(maxZoom);
+      slider.step = 1 / (zoomSteps * 2);
+      slider.scrollable = false;
+      slider.on('valueChanged', value => this.setZoom(2 ** value));
+      setTooltip(slider, 'Zoom');
+    }
+    append(this, toolbar);
+    this.zoomButton = append(toolbar, new EditorMenuButton(engine, 'Fit', () => this.zoomActions()));
+    this.zoomButton.showArrow = true;
+    this.zoomButton.iconName = 'viewportZoom';
+    this.zoomButton.themeTypeVariation = 'EditorViewportMenu';
+    setTooltip(this.zoomButton, 'Image zoom');
+    const options = append(toolbar, new EditorMenuButton(engine, '', () => this.viewActions()));
+
+    options.iconName = 'view';
+    options.showArrow = true;
+    options.themeTypeVariation = 'EditorViewportMenu';
+    setTooltip(options, 'View options');
+    if (!lightmapToolbar) {
+      this.canvas = append(this, expand(new ImageCanvas(engine, this)));
+    }
+  }
+
+  private zoomActions (): MenuAction[] {
+    const actions: MenuAction[] = [];
+
+    for (const percent of [25, 50, 100, 200, 400]) {
+      actions.push({
+        label: percent + '%', checked: this.zoomMode === ZoomMode.Manual && Math.abs(this.zoom * 100 - percent) < .1,
+        action: () => this.setZoom(percent / 100),
+      });
+    }
+    const fit = { label: this.zoomSlider ? 'Scale To Fit' : 'Fit', shortcut: 'F', checked: this.zoomMode === ZoomMode.Fit, action: () => this.reset() };
+
+    if (this.zoomSlider) {
+      actions.push({ label: '', separator: true }, fit, {
+        label: 'Scale To Fill', checked: this.zoomMode === ZoomMode.Fill, action: () => this.zoomMode = ZoomMode.Fill,
+      });
+    } else {
+      actions.unshift(fit);
+    }
+
+    return actions;
+  }
+
+  private viewActions (): MenuAction[] {
+    const actions: MenuAction[] = [
       { label: 'Desaturate', checked: this.display.desaturate, action: () => this.display.desaturate = !this.display.desaturate },
       { label: 'Draw Border', checked: this.border, action: () => this.border = !this.border },
-      ...(['checker', 'dark', 'light'] as const).map(value => ({ label: value === 'checker' ? 'Checkered' : value === 'dark' ? 'Dark' : 'Light',
-        checked: this.background === value, action: () => this.background = value })),
     ];
-    this.canvas = append(this, expand(new ImageCanvas(engine, this)));
+
+    if (this.zoomSlider) {
+      actions.push({ label: 'Sampling Mode', children: [
+        { label: 'Default', checked: !this.display.nearest, action: () => this.display.nearest = false },
+        { label: 'Nearest-Point Sampling', checked: this.display.nearest, action: () => this.display.nearest = true },
+      ] });
+    } else {
+      for (const value of ['checker', 'dark', 'light'] as const) {
+        actions.push({ label: value === 'checker' ? 'Checkered' : value === 'dark' ? 'Dark' : 'Light',
+          checked: this.background === value, action: () => this.background = value });
+      }
+    }
+
+    return actions;
   }
-  reset (): void { this.fit = true; this.offset.set(0, 0); }
-  override update (dt: number): void { this.zoomButton.text = this.fit ? 'Fit' : Math.round(this.zoom * 100) + '%'; super.update(dt); }
+
+  reset (): void {
+    this.zoomMode = ZoomMode.Fit;
+    this.offset.set(0, 0);
+  }
+
+  setZoom (zoom: number, x = 0, y = 0): void {
+    this.zoomMode = ZoomMode.Manual;
+    this.offset.set(x, y);
+    this.zoom = zoom;
+  }
+
+  zoomAt (steps: number, x: number, y: number): void {
+    let zoom: number;
+
+    if (this.zoomSlider) {
+      const log = Math.log2(this.zoom) + steps / zoomSteps;
+      const step = this.zoomSlider.step;
+
+      zoom = Math.max(minZoom, Math.min(maxZoom, 2 ** (Math.round(log / step) * step)));
+    } else {
+      zoom = Math.max(.01, Math.min(32, this.zoom * Math.pow(1.18, steps)));
+    }
+    this.setZoom(zoom, x - (x - this.offset.x) * zoom / this.zoom, y - (y - this.offset.y) * zoom / this.zoom);
+  }
+
+  fitImage (image: PreviewImage): void {
+    if (this.zoomMode === ZoomMode.Manual) {
+      return;
+    }
+    const padding = this.zoomSlider ? 2 : 48;
+    const max = this.zoomSlider && this.zoomMode === ZoomMode.Fit ? 1 : Infinity;
+
+    this.zoom = Math.max(.01, Math.min(max, (this.canvas.width - padding) / image.width, (this.canvas.height - padding) / image.height));
+    this.offset.set(0, 0);
+  }
+
+  override update (dt: number): void {
+    const percent = Math.round(this.zoom * 100) + '%';
+    const mode = this.zoomMode === ZoomMode.Fill ? 'Fill' : 'Fit';
+
+    this.zoomButton.text = this.zoomMode === ZoomMode.Manual ? percent : this.zoomSlider ? `${mode} (${percent})` : mode;
+    this.zoomSlider?.setValueNoSignal(Math.log2(this.zoom));
+    super.update(dt);
+  }
 }
 
 class ImageCanvas extends Control {
@@ -90,10 +203,11 @@ class ImageCanvas extends Control {
   override update (dt: number): void {
     if (this.visibleInHierarchy) {
       this.image = this.viewport.source();
-      this.presentation.update(this.image?.preview, this.viewport.display);
-      if (this.image && this.viewport.fit) {
-        this.viewport.zoom = Math.max(.01, Math.min((this.width - 48) / this.image.width, (this.height - 48) / this.image.height));
-        this.viewport.offset.set(0, 0);
+      const image = this.image;
+
+      this.presentation.update(image?.preview, this.viewport.display, image?.preview.layer === undefined ? undefined : Math.max(image.width, image.height));
+      if (image) {
+        this.viewport.fitImage(image);
       }
     }
     super.update(dt);
@@ -123,15 +237,19 @@ class ImageCanvas extends Control {
     event.accept();
   }
   override onMouseMove (event: InputEventMouseMotion): void {
-    if (event.buttonMask & (MouseButtonMask.Middle | MouseButtonMask.Right)) { this.viewport.fit = false; this.viewport.offset.add(event.relative); event.accept(); }
+    if (event.buttonMask & (MouseButtonMask.Middle | MouseButtonMask.Right)) {
+      const { zoom, offset } = this.viewport;
+
+      this.viewport.setZoom(zoom, offset.x + event.relative.x, offset.y + event.relative.y);
+      event.accept();
+    }
   }
   override onMouseWheel (event: InputEventMouseButton): void {
     if (event.buttonIndex !== MouseButton.WheelUp && event.buttonIndex !== MouseButton.WheelDown) { return; }
-    const v = this.viewport, zoom = Math.max(.01, Math.min(32, v.zoom * Math.pow(1.18, event.factor * (event.buttonIndex === MouseButton.WheelUp ? 1 : -1))));
-    const x = event.position.x - this.width / 2, y = event.position.y - this.height / 2;
+    const steps = event.buttonIndex === MouseButton.WheelUp ? event.factor : -event.factor;
 
-    v.offset.x = x - (x - v.offset.x) * zoom / v.zoom; v.offset.y = y - (y - v.offset.y) * zoom / v.zoom;
-    v.zoom = zoom; v.fit = false; event.accept();
+    this.viewport.zoomAt(steps, event.position.x - this.width / 2, event.position.y - this.height / 2);
+    event.accept();
   }
   override onKeyDown (event: InputEventKey): void { if (event.physicalKeycode === 'KeyF') { this.viewport.reset(); event.accept(); } }
   override onDestroy (): void { this.presentation.dispose(); super.onDestroy(); }

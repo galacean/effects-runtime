@@ -1,7 +1,7 @@
 import { spec, type math } from '@galacean/effects';
 import type { LightComponent } from '../plugin/light-component';
-import type { Matrix4 } from './math';
-import { Sphere, Vector3, Vector4 } from './math';
+import type { Matrix4, Vector4 } from './math';
+import { Sphere, Vector3 } from './math';
 
 interface AdditionalLight {
   position: Vector3,
@@ -14,8 +14,10 @@ interface AdditionalLight {
 export interface SceneLighting {
   mainDirection: Vector3,
   mainColor: Vector3,
+  mainLightBaked: boolean,
   ambientColor: Vector3,
   additionalLights: AdditionalLight[],
+  lightmapAdditionalLights: AdditionalLight[],
 }
 
 /** Cull lights outside this renderer before applying the per-object limit. */
@@ -68,6 +70,7 @@ export function collectLights (lights: LightComponent[], inverseViewMatrix: Matr
   let main: LightComponent | undefined;
   const ambientColor = new Vector3();
   const additionalLights: AdditionalLight[] = [];
+  const lightmapAdditionalLights: AdditionalLight[] = [];
 
   for (const light of lights) {
     if (light.lightType === spec.LightType.directional && light.getVisible() && light.intensity > (main?.intensity ?? 0)) {
@@ -76,7 +79,7 @@ export function collectLights (lights: LightComponent[], inverseViewMatrix: Matr
   }
 
   for (const light of lights) {
-    if (light === main || !light.getVisible() || light.intensity <= 0) {
+    if (light === main || light.isAreaLight || !light.getVisible() || light.intensity <= 0) {
       continue;
     }
 
@@ -88,40 +91,29 @@ export function collectLights (lights: LightComponent[], inverseViewMatrix: Matr
       continue;
     }
 
-    if (light.lightType === spec.LightType.directional) {
-      additionalLights.push({
-        position: directionToLight(light, inverseViewMatrix), color,
-        spotDirection: Vector3.ZERO, attenuation: new Vector4(0, 0, 0, 1),
-      });
-      continue;
-    }
+    const directional = light.lightType === spec.LightType.directional;
+    const position = directional ? directionToLight(light, inverseViewMatrix) : light.getWorldPosition();
 
-    const position = light.getWorldPosition();
-
-    if (light.followCamera) {
+    if (!directional && light.followCamera) {
       inverseViewMatrix.transformPoint(position);
     }
 
-    const range = light.range;
-    const inverseRangeSqr = range < 0 ? 0 : 1 / Math.max(0.0001, range * range);
-    const attenuation = new Vector4(inverseRangeSqr, 1, 0, 1);
-    let spotDirection = Vector3.ZERO;
+    const spotDirection = light.lightType === spec.LightType.spot ? directionToLight(light, inverseViewMatrix) : Vector3.ZERO;
+    const data: AdditionalLight = { position, color, spotDirection, attenuation: light.getAttenuation() };
 
-    if (light.lightType === spec.LightType.spot) {
-      spotDirection = directionToLight(light, inverseViewMatrix);
-      const cosOuter = Math.cos(light.outerHalfAngle);
-      const cosInner = Math.cos(light.innerHalfAngle);
-
-      attenuation.z = 1 / Math.max(0.001, cosInner - cosOuter);
-      attenuation.w = -cosOuter * attenuation.z;
+    additionalLights.push(data);
+    // Exclude baked lights before applying the per-mesh light limit.
+    if (!light.isDirectLightBaked) {
+      lightmapAdditionalLights.push(data);
     }
-    additionalLights.push({ position, color, spotDirection, attenuation });
   }
 
   return {
     mainDirection: main ? directionToLight(main, inverseViewMatrix) : Vector3.ZERO,
     mainColor: main ? new Vector3(main.color.r, main.color.g, main.color.b).multiply(main.intensity) : Vector3.ZERO,
+    mainLightBaked: main?.isDirectLightBaked === true,
     ambientColor,
     additionalLights,
+    lightmapAdditionalLights,
   };
 }

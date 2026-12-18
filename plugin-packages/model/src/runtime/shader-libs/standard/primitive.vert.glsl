@@ -26,13 +26,13 @@ varying vec4 v_Tangent;
 attribute vec2 aUV;
 #endif
 
-#ifdef HAS_UV_SET2
+#if defined(HAS_UV_SET2) || defined(USE_LIGHTMAP)
 attribute vec2 aUV2;
 #endif
 
 varying vec2 v_UVCoord1;
 
-#ifdef HAS_UV_SET2
+#if defined(HAS_UV_SET2) || defined(USE_LIGHTMAP)
 varying vec2 v_UVCoord2;
 #endif
 
@@ -127,7 +127,7 @@ void main()
     v_UVCoord1 = aUV;
     #endif
 
-    #ifdef HAS_UV_SET2
+    #if defined(HAS_UV_SET2) || defined(USE_LIGHTMAP)
     v_UVCoord2 = aUV2;
     #endif
 

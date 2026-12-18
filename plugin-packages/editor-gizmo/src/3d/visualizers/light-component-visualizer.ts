@@ -34,7 +34,15 @@ export class LightComponentVisualizer implements ComponentVisualizer<LightCompon
 
     this.matrix.compose(translation, rotation, math.Vector3.ONE);
     this.material.setVector4('_EditorTransform', component.item.composition!.editorTransform);
-    if (lightType === spec.LightType.point) {
+    if (component.isAreaLight) {
+      const x = component.areaSize.x / 2;
+      const y = component.areaSize.y / 2;
+
+      this.draw(renderer, {
+        points: [-x, -y, 0, x, -y, 0, x, y, 0, -x, y, 0, 0, 0, 0, 0, 0, -component.range],
+        indices: [0, 1, 1, 2, 2, 3, 3, 0, 4, 5],
+      }, component.enabled ? radiusColor : disabledColor);
+    } else if (lightType === spec.LightType.point) {
       const segments = Math.min(maxSphereSegments, Math.max(16, Math.floor(range / 0.04)));
 
       this.draw(renderer, getWirePointLightData(range, segments), component.enabled ? radiusColor : disabledColor);

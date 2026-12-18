@@ -1,5 +1,5 @@
 import type { vec2 } from '@galacean/effects-specification';
-import type { TextureConfigOptions, TextureCubeSourceURLMap, TextureFactorySource2DFrom, TextureFactorySource2DMipmapsFrom, TextureFactorySourceCubeBinaryMipmapsFrom, TextureFactorySourceCubeFrom, TextureFactorySourceCubeMipmapsFrom, TextureFactorySourceFrom, TextureSourceOptions, TextureSourceCubeData, Texture2DSourceOptionsImageMipmaps } from './types';
+import type { TextureConfigOptions, TextureCubeSourceURLMap, TextureFactorySource2DFrom, TextureFactorySource2DMipmapsFrom, TextureFactorySourceCubeBinaryMipmapsFrom, TextureFactorySourceCubeFrom, TextureFactorySourceCubeMipmapsFrom, TextureFactorySourceFrom, Texture2DSourceOptions, TextureCubeSourceOptions, TextureSourceCubeData, Texture2DSourceOptionsImageMipmaps } from './types';
 import { TextureSourceType } from './types';
 import { glContext } from '../gl';
 import { isString } from '../utils';
@@ -67,7 +67,7 @@ export class TextureFactory {
     return false;
   }
 
-  async loadSource (sourceFrom: TextureFactorySourceFrom, config?: TextureConfigOptions): Promise<TextureSourceOptions> {
+  async loadSource (sourceFrom: TextureFactorySourceFrom, config?: TextureConfigOptions): Promise<Texture2DSourceOptions | TextureCubeSourceOptions> {
     const { type, target } = sourceFrom;
     const { map } = sourceFrom as TextureFactorySourceCubeFrom;
     const { url } = sourceFrom as TextureFactorySource2DFrom;

@@ -4,7 +4,7 @@ import * as spec from '@galacean/effects-specification';
 import { Asset } from '../asset';
 import { effectsClass } from '../decorators';
 import { TextureSourceType } from './types';
-import { getTextureSourceSize } from './utils';
+import { getTextureLayerSource, getTextureSourceSize } from './utils';
 import type { TextureFactorySourceFrom, TextureSourceOptions, TextureDataType, TextureOptionsBase, EnvironmentTextureData } from './types';
 import { glContext } from '../gl';
 import type { Engine } from '../engine';
@@ -32,6 +32,9 @@ export class Texture extends Asset {
   lodTextureHigh?: Texture;
   lodTextureMid?: Texture;
   lodTextureLow?: Texture;
+  private layerCount = 0;
+  /** Individual layers requested by renderers without array texture support. */
+  private layerTextures?: Texture[];
 
   /**
    * Texture 源数据宽度，不随 GPU 缩放或卸载改变。
@@ -147,6 +150,21 @@ export class Texture extends Asset {
     return this.rgbd;
   }
 
+  /** @hidden Whether sampling the texture performs hardware sRGB decoding. */
+  get useSRGBBuffer (): boolean {
+    const { internalFormat } = this.source;
+
+    return internalFormat === glContext.SRGB8_ALPHA8 || internalFormat === glContext.SRGB8;
+  }
+
+  /** @hidden Whether environment samples require shader gamma decoding. */
+  get gammaSpace (): boolean {
+    const { isRGBD, gammaSpace, type } = this.source;
+
+    // RGBD decoding already returns linear radiance, including after GPU expansion.
+    return !isRGBD && !this.useSRGBBuffer && (gammaSpace ?? (type === glContext.UNSIGNED_BYTE && !this.environment));
+  }
+
   get environment (): EnvironmentTextureData | undefined {
     return this.source.target === glContext.TEXTURE_CUBE_MAP && 'environment' in this.source
       ? this.source.environment : undefined;
@@ -164,6 +182,36 @@ export class Texture extends Asset {
    */
   getHeight () {
     return this.height || 0;
+  }
+
+  /** @hidden */
+  getLayers (): number {
+    return this.layerCount;
+  }
+
+  /** @hidden */
+  getLayerData (layer: number): Texture | null {
+    const existing = this.layerTextures?.[layer];
+
+    if (existing) {
+      return existing;
+    }
+    const source = this.source;
+
+    if (source.sourceType !== TextureSourceType.layers || !source.layers?.[0][layer]) {
+      return null;
+    }
+    const texture = new Texture(this.engine, getTextureLayerSource(source, layer));
+
+    this.layerTextures ??= [];
+    this.layerTextures[layer] = texture;
+
+    return texture;
+  }
+
+  /** @hidden */
+  hasLayerTexture (texture: Texture): boolean {
+    return this.layerTextures?.includes(texture) ?? false;
   }
 
   /**
@@ -247,6 +295,7 @@ export class Texture extends Asset {
     this.sourceType = this.source.sourceType;
     this.sourceFrom = this.source.sourceFrom;
     [this.width, this.height] = getTextureSourceSize(this.source);
+    this.updateLayerTextures();
     this.updateLodTextures();
     this.update(this.source);
   }
@@ -274,6 +323,29 @@ export class Texture extends Asset {
     return expanded;
   }
 
+  private updateLayerTextures (): void {
+    const source = this.source;
+
+    // Keep the depth available after release() drops the CPU pixels.
+    this.layerCount = source.sourceType === TextureSourceType.layers ? source.layers[0].length : 0;
+    if (!this.layerTextures) {
+      return;
+    }
+    for (let i = 0; i < this.layerTextures.length; i++) {
+      const texture = this.layerTextures[i];
+
+      if (!texture) {
+        continue;
+      }
+      if (source.sourceType === TextureSourceType.layers && i < this.layerCount) {
+        texture.updateSource(getTextureLayerSource(source, i));
+      } else {
+        texture.dispose();
+      }
+    }
+    this.layerTextures.length = Math.min(this.layerTextures.length, this.layerCount);
+  }
+
   private updateLodTextures (): void {
     this.disposeLodTextures();
     const source = this.source;
@@ -293,6 +365,7 @@ export class Texture extends Asset {
         ...source,
         id: generateGUID(),
         sourceFrom: undefined,
+        gammaSpace: this.gammaSpace,
         environment: undefined,
         mipmaps: [source.mipmaps[lod]],
         minFilter: glContext.LINEAR,
@@ -319,6 +392,13 @@ export class Texture extends Asset {
    */
   initialize (): void {
     if (this.gpuTexture?.isInitialized) {
+      return;
+    }
+    if (this.source.sourceType === TextureSourceType.layers && this.engine.displayServer.renderingDevice.gpuCapability.level !== 2) {
+      for (let i = 0; i < this.layerCount; i++) {
+        this.getLayerData(i)!.initialize();
+      }
+
       return;
     }
     this.engine.effectsObjectServer.addTexture(this);
@@ -353,6 +433,7 @@ export class Texture extends Asset {
     this.sourceFrom = this.source.sourceFrom;
     this.name = this.source.name ?? '';
     [this.width, this.height] = getTextureSourceSize(this.source);
+    this.updateLayerTextures();
     this.updateLodTextures();
   }
 
@@ -404,12 +485,26 @@ export class Texture extends Asset {
         delete source.mipmaps;
 
         break;
+      case TextureSourceType.layers:
+        delete source.layers;
+
+        break;
     }
   }
 
   override dispose (): void {
     this.disposeVideoFrameTracker();
     this.disposeLodTextures();
+    if (this.layerTextures) {
+      for (const texture of this.layerTextures) {
+        texture?.dispose();
+      }
+      this.layerTextures = undefined;
+    }
+    if (this.layerCount) {
+      this.source = { sourceType: TextureSourceType.none };
+      this.layerCount = 0;
+    }
     this.gpuTexture?.dispose();
     this.disposeOwnedVideo();
     this.width = this.height = 0;

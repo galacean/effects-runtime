@@ -3,6 +3,7 @@ import type * as spec from '@galacean/effects-specification';
 type DataRange = [start: number, length: number];
 type ImageSource = HTMLImageElement | HTMLCanvasElement;
 
+// TODO: 将环境贴图的球多项式系数 SphericalPolynomial 移入 spec。
 export interface SphericalPolynomial {
   x: spec.vec3,
   y: spec.vec3,
@@ -15,15 +16,38 @@ export interface SphericalPolynomial {
   xy: spec.vec3,
 }
 
+// TODO: 将环境贴图数据 EnvironmentTextureData 移入 spec。
 export interface EnvironmentTextureData {
   sphericalPolynomial: SphericalPolynomial,
   lodGenerationScale: number,
   lodGenerationOffset: number,
 }
 
-export interface TextureCubeJSONOptions extends spec.SerializedTextureCube {
+interface TextureEncoding {
   isRGBD?: boolean,
+  /** @hidden Whether the environment texels are gamma encoded. */
+  gammaSpace?: boolean,
+}
+
+// TODO: spec.SerializedTextureCube 补齐 isRGBD、gammaSpace 和 environment 后移除此接口。
+export interface TextureCubeJSONOptions extends spec.SerializedTextureCube, TextureEncoding {
   environment?: EnvironmentTextureData,
+}
+
+// TODO: 将 SerializedTexture2DArray 纳入 spec.TextureDefine。
+/**
+ * Raw half-float layers indexed by mip level, then array layer.
+ * @hidden
+ */
+export interface SerializedTexture2DArray extends spec.TextureConfigOptionsBase, spec.TextureFormatOptions {
+  id: string,
+  dataType: spec.DataType.Texture,
+  target: WebGL2RenderingContext['TEXTURE_2D_ARRAY'],
+  type: WebGL2RenderingContext['HALF_FLOAT'],
+  format: GLenum,
+  width: number,
+  height: number,
+  mipmaps: spec.BinaryPointer[][],
 }
 
 export enum TextureLoadAction {
@@ -42,7 +66,8 @@ export enum TextureSourceType {
   video = 4,
   canvas = 5,
   framebuffer = 6,
-  mipmaps = 7
+  mipmaps = 7,
+  layers = 8,
 }
 
 export type TextureSourceCubeData = [
@@ -124,8 +149,7 @@ export type TextureFactorySourceFrom =
   | TextureFactorySource2DMipmapsFrom
   | TextureFactorySourceFromCompressed;
 
-export interface TextureConfigOptions extends spec.TextureConfigOptionsBase {
-  isRGBD?: boolean,
+export interface TextureConfigOptions extends spec.TextureConfigOptionsBase, TextureEncoding {
   sourceFrom?: TextureFactorySourceFrom,
 }
 
@@ -216,4 +240,12 @@ export type Texture2DSourceOptions =
   | Texture2DSourceOptionsNone;
 
 // TODO texture的options太复杂，需要精简，构造函数很多参数传进去后没有给对象赋值，导致获取不到真实值（比如width和height）
-export type TextureSourceOptions = Texture2DSourceOptions | TextureCubeSourceOptions;
+export interface Texture2DArraySourceOptions extends TextureOptionsBase {
+  target: WebGL2RenderingContext['TEXTURE_2D_ARRAY'],
+  sourceType: TextureSourceType.layers,
+  /** Images in mip level, then array layer order. */
+  layers: (ImageSource | TextureDataType)[][],
+  compressed: boolean,
+}
+
+export type TextureSourceOptions = Texture2DSourceOptions | TextureCubeSourceOptions | Texture2DArraySourceOptions;

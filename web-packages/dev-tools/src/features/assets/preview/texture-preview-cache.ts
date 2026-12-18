@@ -6,7 +6,14 @@ import type { EditorRenderingDevice } from '../../../platform/effects-runtime/ed
 
 export interface CachedImagePreview { texture: PreviewTextureSource, width: number, height: number, flipY: boolean, readonly byteSize?: number }
 export type PreviewTextureSource = Texture | (() => Texture | undefined);
-export interface RenderedPreview extends CachedImagePreview { render(time: number): void, dispose(): void, error?: string, readonly statistics?: string }
+export interface RenderedPreview extends CachedImagePreview {
+  render(time: number): void,
+  dispose(): void,
+  error?: string,
+  readonly statistics?: string,
+  readonly supportsRealtime?: boolean,
+  isStale?(): boolean,
+}
 export interface PreviewRequest { realtime?: boolean, priority?: number }
 
 interface RenderedEntry {
@@ -54,10 +61,18 @@ export class TexturePreviewCache {
     if (entry.lastUsed !== this.frame) { entry.realtime = false; entry.priority = 0; }
     if (entry.version !== version) { entry.version = version; entry.dirty = true; }
     entry.lastUsed = this.frame;
-    entry.realtime ||= !!request.realtime;
+    entry.realtime ||= !!request.realtime && entry.preview.supportsRealtime !== false;
     entry.priority = Math.max(entry.priority, request.priority ?? 0);
 
     return entry.preview;
+  }
+
+  invalidate (preview: RenderedPreview): void {
+    const entry = this.rendered.find(entry => entry.preview === preview);
+
+    if (entry) {
+      entry.dirty = true;
+    }
   }
 
   renderPending (time: number): void {
@@ -140,7 +155,12 @@ export class TexturePreviewCache {
     let bytes = entries.reduce((sum, entry) => sum + byteSize(entry), 0);
 
     for (const entry of entries) {
-      if (entry.lastUsed < this.frame && (entry.lastUsed + this.maxUnusedFrames < this.frame || bytes > this.maxBytes || 'texture' in entry && entry.texture?.isDestroyed)) {
+      if (entry.lastUsed === this.frame) {
+        continue;
+      }
+      const stale = 'lastRendered' in entry ? entry.preview.isStale?.() : entry.texture?.isDestroyed;
+
+      if (stale || entry.lastUsed + this.maxUnusedFrames < this.frame || bytes > this.maxBytes) {
         bytes -= byteSize(entry);
         if ('lastRendered' in entry) { this.removeRendered(entry); } else { this.remove(entry); }
       }

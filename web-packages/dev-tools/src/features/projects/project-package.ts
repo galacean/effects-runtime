@@ -1,6 +1,6 @@
 import { generateGUID, spec } from '@galacean/effects';
 import { blobDataURL } from '../../platform/browser-files/blob-data-url';
-import type { AssetBrowserPreferences, AssetEntry, AssetObject, AssetPayload, AssetScene } from '../assets/model/asset-types';
+import type { AssetBrowserPreferences, AssetEntry, AssetModel, AssetObject, AssetPayload, AssetScene } from '../assets/model/asset-types';
 import { ASSET_KINDS, ASSET_ROOT, isObjectAsset } from '../assets/model/asset-types';
 import { validateObjectAsset, validateObjectAssetReferences } from '../assets/model/object-asset-data';
 import type { ProjectRecord } from './project-types';
@@ -11,7 +11,7 @@ interface ProjectPackage {
   version: 1,
   project: ProjectRecord,
   entries: AssetEntry[],
-  payloads: (AssetScene | AssetObject | PackageImage)[],
+  payloads: (AssetScene | AssetModel | AssetObject | PackageImage)[],
   preferences?: AssetBrowserPreferences,
   lastSceneId?: string,
 }
@@ -73,6 +73,16 @@ export async function decodeProject (file: File, existingNames: string[]): Promi
     if (!entry || entry.kind === 'folder' || entry.kind !== payload.kind || payloads.has(payload.id)) { throw new Error('The project contains invalid asset data.'); }
     if (payload.kind === 'texture') {
       payloads.set(payload.id, { id: payload.id, kind: 'texture', blob: imageBlob(payload.source), thumbnail: imageBlob(payload.thumbnail) });
+    } else if (payload.kind === 'model') {
+      const { scene, bounds, settings } = payload;
+
+      if (!scene?.items?.length || scene.compositions?.[0]?.children?.[0]?.id !== scene.items[0].id ||
+        !scene.geometries?.length || !scene.components?.some(component => component.dataType === spec.DataType.MeshComponent) ||
+        !Number.isFinite(settings?.scale) || settings.scale <= 0 || !bounds || ![bounds.min, bounds.max].every(point =>
+        Array.isArray(point) && point.length === 3 && point.every(Number.isFinite))) {
+        throw new Error('The project contains an invalid model: ' + entry.name);
+      }
+      payloads.set(payload.id, payload);
     } else if (payload.kind === 'scene') {
       if (!payload.scene?.compositions || !Array.isArray(payload.scene.components) || !payload.editor?.objects) { throw new Error('A project scene is invalid.'); }
       for (const textureId of Object.keys(payload.textureReferences ?? {})) {
@@ -110,7 +120,13 @@ export async function decodeProject (file: File, existingNames: string[]): Promi
     Object.values(object).forEach(collect);
   };
 
-  for (const payload of payloads.values()) { if (payload.kind === 'scene') { collect(payload.scene); } else if (isObjectAsset(payload)) { collect(payload.objects); } }
+  for (const payload of payloads.values()) {
+    if (payload.kind === 'scene' || payload.kind === 'model') {
+      collect(payload.scene);
+    } else if (isObjectAsset(payload)) {
+      collect(payload.objects);
+    }
+  }
   const textFields = new Set(['name', 'text', 'description', 'source', 'vertex', 'fragment']);
   const remap = (value: any, field = ''): any => {
     if (typeof value === 'string') { return textFields.has(field) ? value : mappedId(value); }
@@ -142,11 +158,16 @@ export async function decodeProject (file: File, existingNames: string[]): Promi
       collections: saved.collections.map(collection => ({ id: generateGUID(), name: collection.name, assets: collection.assets.map(id => mapping.get(id)!) })) };
   }
   const lastScene = entries.get(archive.lastSceneId ?? '');
+  const importedPayloads: AssetPayload[] = [];
+
+  for (const payload of payloads.values()) {
+    importedPayloads.push(payload.kind === 'texture' ? { ...payload, id: mapping.get(payload.id)! } : remap(payload));
+  }
 
   return {
     project, preferences, lastSceneId: lastScene?.kind === 'scene' && !lastScene.deletedAt ? mapping.get(lastScene.id) : undefined,
     entries: [...entries.values()].map(entry => ({ ...entry, id: mapping.get(entry.id)!, projectId,
       parentId: entry.parentId === ASSET_ROOT ? ASSET_ROOT : mapping.get(entry.parentId)!, createdAt: Number.isFinite(entry.createdAt) ? entry.createdAt : now, updatedAt: now })),
-    payloads: [...payloads.values()].map(payload => payload.kind !== 'texture' ? remap(payload) as AssetScene | AssetObject : { ...payload, id: mapping.get(payload.id)! }),
+    payloads: importedPayloads,
   };
 }

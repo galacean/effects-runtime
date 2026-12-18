@@ -74,7 +74,7 @@ function addItem (scene: spec.JSONScene, name: string, type: spec.ItemType, sibl
 /** Keep the 3D samples outside the initial 2D view. */
 export function addMaterialShowcase (scene: spec.JSONScene, engine: Engine): void {
   const composition = scene.compositions[0];
-  const gallery = addItem(scene, 'Metallic / Roughness', spec.ItemType.null, composition.children!);
+  const gallery = addItem(scene, 'Metallic & Roughness', spec.ItemType.null, composition.children!);
   const geometry = createSphereGeometryData(engine);
   const center = (gridSize - 1) / 2;
 
@@ -95,7 +95,7 @@ export function addMaterialShowcase (scene: spec.JSONScene, engine: Engine): voi
     for (let columnIndex = 0; columnIndex < gridSize; columnIndex++) {
       const roughness = 0.05 + 0.95 * (columnIndex / (gridSize - 1));
       const material = createMaterialData(metallic, roughness);
-      const item = addItem(scene, 'Sphere - ' + material.name, spec.ItemType.mesh, row.children!);
+      const item = addItem(scene, 'Sphere - Roughness ' + roughness.toFixed(2), spec.ItemType.mesh, row.children!);
       const component: spec.ModelMeshComponentData = {
         id: generateGUID(), dataType: spec.DataType.MeshComponent, item: { id: item.id },
         geometry: { id: geometry.id }, materials: [{ id: material.id }],
