@@ -8,6 +8,7 @@ export * from './math';
 export * from './2d';
 export * from './3d';
 export * from './editor';
+export * from './items/scene-item-data';
 
 /**
  * 插件版本号

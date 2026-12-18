@@ -1,5 +1,5 @@
 import type { Engine, math, Geometry, SphericalPolynomial } from '@galacean/effects';
-import { spec, Material, GLSLVersion, VertexElementType } from '@galacean/effects';
+import { DrawPass, Material, GLSLVersion, VertexElementType } from '@galacean/effects';
 import { PMaterialType, PGlobalState } from './common';
 import { selectAdditionalLights } from './lighting';
 import type { PMaterial } from './material';
@@ -13,6 +13,7 @@ import { GeometryBoxProxy, HitTestingProxy } from '../utility/plugin-helper';
 import { RayBoxTesting } from '../utility/hit-test-helper';
 import type { MeshComponent } from '../plugin/mesh-component';
 import type { SkyboxComponent } from '../plugin/skybox-component';
+import { WireframeGeometry } from './wireframe';
 
 type Box3 = math.Box3;
 const uvKinds = [
@@ -38,6 +39,7 @@ export class PSubMesh {
    */
   private morph?: PMorph;
   private geometry: PGeometry;
+  private wireframe?: WireframeGeometry;
   private material: PMaterial;
   //
   private jointMatrixList?: Float32Array;
@@ -157,12 +159,6 @@ export class PSubMesh {
     if (this.geometry.hasTangents()) {
       macroList.push({ name: 'HAS_TANGENTS' });
     }
-    if (this.geometry.hasUVCoords(1)) {
-      macroList.push({ name: 'HAS_UV_SET1' });
-    }
-    if (this.geometry.hasUVCoords(2)) {
-      macroList.push({ name: 'HAS_UV_SET2' });
-    }
 
     if (this.morph !== undefined && this.morph.hasMorph()) {
       // 存在 Morph 动画，需要配置 Morph 动画相关的 Shader 宏定义
@@ -182,16 +178,6 @@ export class PSubMesh {
       }
     }
 
-    if (this.skin !== undefined) {
-      macroList.push({ name: 'USE_SKINNING' });
-      macroList.push({ name: 'JOINT_COUNT', value: this.skin.maxJointCount });
-      macroList.push({ name: 'HAS_JOINT_SET1' });
-      macroList.push({ name: 'HAS_WEIGHT_SET1' });
-      if (this.skin.textureDataMode) {
-        macroList.push({ name: 'USE_SKINNING_TEXTURE' });
-      }
-    }
-
     if (this.material.materialType !== PMaterialType.unlit) {
       if (this.geometry.hasNormals()) {
         macroList.push({ name: 'USE_PUNCTUAL' });
@@ -202,19 +188,6 @@ export class PSubMesh {
         macroList.push({ name: 'USE_IBL' });
         macroList.push({ name: 'USE_TEX_LOD' });
       }
-
-      // if(!hasLight){
-      //   featureList.push('MATERIAL_UNLIT 1');
-      // }
-    }
-
-    // 渲染中间结果输出，用于渲染效果调试，支持 pbr 和 unlit
-    const renderMode = PGlobalState.getInstance().renderMode3D;
-    const outputDefine = this.getRenderMode3DDefine(renderMode);
-
-    if (outputDefine !== undefined) {
-      macroList.push({ name: 'DEBUG_OUTPUT' });
-      macroList.push({ name: outputDefine });
     }
 
     return macroList;
@@ -229,6 +202,7 @@ export class PSubMesh {
     this.parent = undefined;
     this.skin = undefined;
     this.morph = undefined;
+    this.releaseWireframe();
     this.geometry.dispose();
     this.material.dispose();
     //
@@ -243,13 +217,15 @@ export class PSubMesh {
   /**
    * 更新内部 GE 材质着色器 Uniform 数据，根据场景状态
    * @param worldMatrix - 世界矩阵
-   * @param nomralMatrix - 法线矩阵
+   * @param normalMatrix - 法线矩阵
    * @param sceneStates - 场景状态
    */
-  updateMaterial (worldMatrix: Matrix4, nomralMatrix: Matrix4, sceneStates: PSceneStates) {
-    this.updateUniformsByAnimation(worldMatrix, nomralMatrix);
-    this.updateUniformsByScene(sceneStates);
-    this.material.updateUniforms(this.getEffectsMaterial());
+  updateMaterial (worldMatrix: Matrix4, normalMatrix: Matrix4, sceneStates: PSceneStates) {
+    this.updateUniformsByAnimation(worldMatrix, normalMatrix);
+    if (this.engine.renderer.renderingData.drawPass !== DrawPass.Wireframe) {
+      this.updateUniformsByScene(sceneStates);
+      this.material.updateUniforms(this.getEffectsMaterial());
+    }
   }
 
   /**
@@ -307,42 +283,20 @@ export class PSubMesh {
     return matrices;
   }
 
-  /**
-   * 渲染输出模式转成着色器中的宏定义
-   * @param mode - 渲染输出模式
-   * @returns 返回相应的宏定义
-   */
-  getRenderMode3DDefine (mode: spec.RenderMode3D): string | undefined {
-    switch (mode) {
-      case spec.RenderMode3D.uv:
-        return 'DEBUG_UV';
-      case spec.RenderMode3D.normal:
-        return 'DEBUG_NORMAL';
-      case spec.RenderMode3D.basecolor:
-        return 'DEBUG_BASECOLOR';
-      case spec.RenderMode3D.alpha:
-        return 'DEBUG_ALPHA';
-      case spec.RenderMode3D.metallic:
-        return 'DEBUG_METALLIC';
-      case spec.RenderMode3D.roughness:
-        return 'DEBUG_ROUGHNESS';
-      case spec.RenderMode3D.ao:
-        return 'DEBUG_OCCLUSION';
-      case spec.RenderMode3D.emissive:
-        return 'DEBUG_EMISSIVE';
-      case spec.RenderMode3D.diffuse:
-        return 'DEBUG_DIFFUSE';
-    }
-  }
-
   private updateUniformsByAnimation (worldMatrix: Matrix4, normalMatrix: Matrix4) {
     const material = this.getEffectsMaterial();
+    const skin = this.skin;
+    const hasSkin = skin !== undefined;
 
     material.setMatrix('_NormalMatrix', normalMatrix);
-    //
-    const skin = this.skin;
+    // 静态网格与蒙皮网格可以共用材质，绘制时按当前网格选择蒙皮变体。
+    material.enableMacro('USE_SKINNING', hasSkin);
+    material.enableMacro('HAS_JOINT_SET1', hasSkin);
+    material.enableMacro('HAS_WEIGHT_SET1', hasSkin);
+    material.enableMacro('JOINT_COUNT', hasSkin && skin.maxJointCount);
+    material.enableMacro('USE_SKINNING_TEXTURE', hasSkin && skin.isTextureDataMode());
 
-    if (skin !== undefined) {
+    if (hasSkin) {
       const jointMatrixList = this.jointMatrixList as Float32Array;
       const jointNormalMatList = this.jointNormalMatList as Float32Array;
 
@@ -458,11 +412,23 @@ export class PSubMesh {
    * @param val - 插件或 GE 几何体
    */
   setGeometry (val: PGeometry | Geometry) {
+    this.releaseWireframe();
     if (val instanceof PGeometry) {
       this.geometry = val;
     } else {
       this.geometry = new PGeometry(val);
     }
+  }
+
+  getWireframeGeometry (index: number): Geometry {
+    this.wireframe ??= new WireframeGeometry(this.getEffectsGeometry());
+
+    return this.wireframe.update(index);
+  }
+
+  releaseWireframe (): void {
+    this.wireframe?.geometry.dispose();
+    this.wireframe = undefined;
   }
 
   /**
@@ -575,22 +541,22 @@ export class PGeometry {
    * @param hide - 隐藏值
    */
   setHide (hide: boolean) {
-    const geomExt = this.geometry as GeometryExt;
+    const { geometry } = this;
 
-    if (geomExt.getDrawCount() === 0) {
-      const indexArray = geomExt.getIndexData();
+    if (geometry.getDrawCount() === 0) {
+      const indexArray = geometry.getIndexData();
 
       if (indexArray !== undefined) {
-        geomExt.setDrawCount(indexArray.length);
+        geometry.setDrawCount(indexArray.length);
       }
     }
     if (hide) {
-      if (geomExt.getDrawCount() >= 0) {
-        geomExt.setDrawCount(-geomExt.getDrawCount());
+      if (geometry.getDrawCount() >= 0) {
+        geometry.setDrawCount(-geometry.getDrawCount());
       }
     } else {
-      if (geomExt.getDrawCount() < 0) {
-        geomExt.setDrawCount(-geomExt.getDrawCount());
+      if (geometry.getDrawCount() < 0) {
+        geometry.setDrawCount(-geometry.getDrawCount());
       }
     }
   }
@@ -674,8 +640,4 @@ export class PGeometry {
 export interface MacroInfo {
   name: string,
   value?: boolean | number,
-}
-
-interface GeometryExt extends Geometry {
-  newDrawCount?: number,
 }

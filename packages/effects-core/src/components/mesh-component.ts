@@ -6,6 +6,7 @@ import type { HitTestTriangleParams } from '../plugins/interact/click-handler';
 import { HitTestType } from '../plugins/interact/click-handler';
 import type { Geometry, Renderer } from '../render';
 import { getWorldTriangles } from '../render/geometry-triangles';
+import { DrawPass } from '../render/rendering-data';
 import { RendererComponent } from './renderer-component';
 
 interface MeshComponentData extends Omit<spec.MaskableGraphicData, 'renderer'> {
@@ -26,6 +27,9 @@ export class MeshComponent extends RendererComponent implements Maskable {
   }
 
   override render (renderer: Renderer) {
+    if ((renderer.renderingData.drawPass & DrawPass.Default) === 0) {
+      return;
+    }
     this.maskProcessor.applyMasks(renderer, this);
 
     for (let i = 0; i < this.materials.length; i++) {

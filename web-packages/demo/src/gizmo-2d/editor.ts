@@ -20,7 +20,6 @@ import {
   type GradientGizmo,
   type CrystalLatticeGizmo,
   type SelectionContentEdit,
-  shapeConfig,
   captureMotionPaths,
   getGradientPaint,
   updateMotionPathTranslation,
@@ -129,7 +128,6 @@ export class DemoEditor extends EventEmitter<EditorEvents> {
   private shapePrimitive: ShapePrimitive = 'rect';
   private geometryMode?: PenEditMode | ShapeEditMode;
   private readonly geometryHost: GeometryGizmoHost;
-  private draftGeometry?: DemoItem;
   private readonly vectorEditSnapshots = new Map<string, ShapeComponent['shape']>();
   private settingTool = false;
 
@@ -638,31 +636,14 @@ export class DemoEditor extends EventEmitter<EditorEvents> {
       return;
     }
     if (event.create) {
-      if (phase === 'actionstart') {
-        const creationConfig = this.handler.getConfigManager().get(shapeConfig);
-
-        this.draftGeometry = event.create.kind === 'pen'
-          ? this.scene.createCustomShape(event.create.path, undefined, creationConfig)
-          : this.scene.createVectorShape(event.create.geometry, undefined, creationConfig);
-      } else if (this.draftGeometry) {
-        if (event.create.kind === 'pen' && this.draftGeometry.kind === 'CustomShape') {
-          this.scene.updateCustomShape(this.draftGeometry, event.create.path);
-        } else if (event.create.kind === 'shape' && this.draftGeometry.kind === 'Vector') {
-          this.scene.updateVectorShape(this.draftGeometry, event.create.geometry);
-        }
-      }
-      if (phase === 'actioncommit' && this.draftGeometry) {
-        const draft = this.draftGeometry;
+      if (phase === 'actioncommit') {
+        const created = this.scene.createShape(event.create);
         const remainInPenEdit = event.finish === false && event.create.kind === 'pen' && this.geometryMode instanceof PenEditMode;
 
-        if (event.create.kind === 'pen' && draft.kind === 'CustomShape') {
-          this.scene.fitCustomShape(draft, event.create.path);
-        }
-        this.draftGeometry = undefined;
         if (event.finish !== false) {
           this.setTool('move');
         }
-        this.setSelection([draft.item.getInstanceId()]);
+        this.setSelection([created.item.getInstanceId()]);
         this.emit('scenechange');
         if (event.continueCreate && remainInPenEdit && this.geometryMode instanceof PenEditMode) {
           this.geometryMode.restartCreate();
@@ -705,12 +686,6 @@ export class DemoEditor extends EventEmitter<EditorEvents> {
       this.setSelection([]);
       this.scene.removeItem(this.draftText);
       this.draftText = undefined;
-      this.emit('scenechange');
-    }
-    if (this.draftGeometry) {
-      this.setSelection([]);
-      this.scene.removeItem(this.draftGeometry);
-      this.draftGeometry = undefined;
       this.emit('scenechange');
     }
   }
@@ -880,7 +855,7 @@ export class DemoEditor extends EventEmitter<EditorEvents> {
         const size = GizmoViewportUtils.getContainerSize(this.viewport);
 
         return this.scene.getItems()
-          .filter(data => data.item !== this.selectedItem && data !== this.draftGeometry)
+          .filter(data => data.item !== this.selectedItem)
           .flatMap(data => {
             const box = getItemViewBox(data.item, size);
 

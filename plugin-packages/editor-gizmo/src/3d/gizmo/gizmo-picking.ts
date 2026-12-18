@@ -2,7 +2,6 @@ import { math, type Camera } from '@galacean/effects';
 import type { Point2 } from '../../math/types';
 import { GizmoBoundsType, type GizmoBounds } from './gizmo-bounds';
 import type { GizmoHandle } from './gizmo-drawing';
-import { distanceOfPointAndLine, projectionOfPointAndLine } from '../../math/projected-line';
 
 const { Vector3, Ray } = math;
 const pickDistance = 5;
@@ -74,6 +73,15 @@ function pickScreenBounds (
     }
     case GizmoBoundsType.box:
       return { distance: distanceToScreenBox(mouse, bound.center ?? Vector3.ZERO, bound.size, matrix, project) };
+    case GizmoBoundsType.convexHull: {
+      const corners: math.Vector2[] = [];
+
+      for (const point of bound.points) {
+        corners.push(project(point.clone().applyMatrix(matrix)));
+      }
+
+      return { distance: distanceToScreenHull(mouse, corners) };
+    }
     case GizmoBoundsType.circle: {
       const normal = bound.normal.clone().normalize();
       const u = new Vector3().crossVectors(normal, Math.abs(normal.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0)).normalize();
@@ -135,22 +143,6 @@ function pickDepthBounds (
   let viewDepth: number | undefined;
 
   switch (bound.type) {
-    case GizmoBoundsType.line:
-      position = intersectRayLine(new Vector3(), point, bound.points, bound.width / 2, geometry.matrix, camera);
-
-      break;
-    case GizmoBoundsType.triangle:
-      for (const triangle of bound.triangles) {
-        const hit = ray.intersectTriangle({
-          p0: new Vector3().copyFrom(triangle.p0).applyMatrix(geometry.matrix),
-          p1: new Vector3().copyFrom(triangle.p1).applyMatrix(geometry.matrix),
-          p2: new Vector3().copyFrom(triangle.p2).applyMatrix(geometry.matrix),
-        }, new Vector3(), bound.backfaceCulling);
-
-        if (hit && (!position || ray.origin.distanceSquared(hit) < ray.origin.distanceSquared(position))) { position = hit; }
-      }
-
-      break;
     case GizmoBoundsType.sphere: {
       const center = geometry.matrix.projectPoint(bound.center ?? Vector3.ZERO, new Vector3());
 
@@ -200,7 +192,6 @@ function closestPointOnSegment (point: math.Vector2, from: math.Vector2, to: mat
   return { point: from.clone().add(delta.multiply(t)), t };
 }
 
-/** Distance to the projected silhouette, including the interior of the box. */
 function distanceToScreenBox (
   point: math.Vector2, center: math.Vector3, size: math.Vector3, matrix: math.Matrix4,
   project: (point: math.Vector3) => math.Vector2,
@@ -214,23 +205,37 @@ function distanceToScreenBox (
       }
     }
   }
+
+  return distanceToScreenHull(point, corners);
+}
+
+/** Projected handles have zero distance inside their silhouette. */
+function distanceToScreenHull (point: math.Vector2, corners: math.Vector2[]): number {
   corners.sort((a, b) => a.x - b.x || a.y - b.y);
   const cross = (a: math.Vector2, b: math.Vector2, c: math.Vector2) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
   const hull: math.Vector2[] = [];
 
   for (const corner of corners) {
-    while (hull.length > 1 && cross(hull[hull.length - 2], hull[hull.length - 1], corner) <= 0) { hull.pop(); }
+    while (hull.length > 1 && cross(hull[hull.length - 2], hull[hull.length - 1], corner) <= math.NumberEpsilon) {
+      hull.pop();
+    }
     hull.push(corner);
   }
   const lower = hull.length;
 
   for (let i = corners.length - 2; i >= 0; i--) {
-    while (hull.length > lower && cross(hull[hull.length - 2], hull[hull.length - 1], corners[i]) <= 0) { hull.pop(); }
+    while (hull.length > lower && cross(hull[hull.length - 2], hull[hull.length - 1], corners[i]) <= math.NumberEpsilon) {
+      hull.pop();
+    }
     hull.push(corners[i]);
   }
   hull.pop();
+  // An edge-on plane must not intercept clicks along the axis it projects onto.
+  if (hull.length < 3) {
+    return Infinity;
+  }
   let distance = Infinity;
-  let inside = hull.length > 2;
+  let inside = true;
 
   for (let i = 0; i < hull.length; i++) {
     const a = hull[i], b = hull[(i + 1) % hull.length];
@@ -240,57 +245,4 @@ function distanceToScreenBox (
   }
 
   return inside ? 0 : distance;
-}
-
-/**
- * 线条包围盒射线检测算法
- * @param out - 射线与包围盒交点位置
- * @param pointInCanvas - 归一化的画布交互点坐标
- * @param points - 线条包围盒两端点位置
- * @param radius - 线条包围盒辐射半径
- * @param camera - 相机对象
- * @returns 射线与包围盒交点位置 | undefined
- */
-function intersectRayLine (
-  out: math.Vector3,
-  pointInCanvas: math.Vector2,
-  points: [p0: math.Vector3, p1: math.Vector3],
-  radius: number,
-  worldMat4: math.Matrix4,
-  camera: Camera,
-): math.Vector3 | undefined {
-  // 构造一个辐射半径边缘的点 radiusPoint
-  const up = new Vector3(
-    worldMat4.elements[1],
-    worldMat4.elements[5],
-    worldMat4.elements[9],
-  ).normalize();
-
-  const radiusPoint = up.clone().multiply(radius);
-
-  radiusPoint.add(points[0]);
-
-  // 计算 start、end、radius 在屏幕空间上的投影
-  const mvpMat4 = camera.getModelViewProjection(new math.Matrix4(), worldMat4);
-
-  const screenStart = mvpMat4.projectPoint(points[0], new Vector3());
-  const screenEnd = mvpMat4.projectPoint(points[1], new Vector3());
-  const screenRadiusPoint = mvpMat4.projectPoint(radiusPoint, new Vector3());
-
-  const screenRadiusVector = screenRadiusPoint.clone().subtract(screenStart);
-
-  const screenRadius = screenRadiusVector.length();
-
-  // 计算屏幕交互点与线条的距离
-  const { distance, isInLine } = distanceOfPointAndLine(pointInCanvas, [screenStart.toVector2(), screenEnd.toVector2()]);
-
-  if (distance <= screenRadius && isInLine) { // 距离小于阈值且交互点在线条上的投影位于线段内
-    // 计算交互点在线条上的投影并转换为世界坐标
-    const screenPosition = projectionOfPointAndLine(pointInCanvas, [screenStart, screenEnd]);
-    const inverseViewProjection = camera.getInverseViewProjectionMatrix();
-
-    inverseViewProjection.projectPoint(screenPosition, out);
-
-    return out;
-  }
 }

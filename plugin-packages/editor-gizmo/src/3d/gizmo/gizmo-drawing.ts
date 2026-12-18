@@ -1,5 +1,5 @@
 import { Transform, math, type Engine, type Geometry, type GeometryDrawMode, type Material, type Renderer, type Texture, type spec } from '@galacean/effects';
-import { createPrimitiveGeometry, PrimitiveType, type PrimitiveGeometryOptions } from '../geometry/primitives';
+import { createPrimitiveGeometry, PrimitiveType, type PrimitiveGeometryOptions } from '../../geometry/primitives';
 import { type GizmoBounds } from './gizmo-bounds';
 import { color as palette, renderMode } from './gizmo-settings';
 import { createGizmoMaterial, createRotationRingMaterial, createTransparentGizmoMaterial, createGizmoIconMaterial } from './gizmo-materials';

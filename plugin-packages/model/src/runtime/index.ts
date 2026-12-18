@@ -9,3 +9,4 @@ export * from './skybox';
 export * from './math';
 export * from './lightmap';
 export * from './lightmap-gi-data';
+export * from './wireframe';

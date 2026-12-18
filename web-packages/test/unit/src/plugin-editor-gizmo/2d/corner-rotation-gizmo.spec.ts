@@ -82,6 +82,7 @@ describe('plugin-editor-gizmo/corner-rotation-gizmo', () => {
     const commitHoverTarget = chai.spy();
     const selection = {
       getSelectedPlayerItems: () => selectionItems ?? [item],
+      getTransformTargets: () => (selectionItems ?? [item]).map(item => ({ item })),
       clearHover,
       commitHoverTarget,
     };

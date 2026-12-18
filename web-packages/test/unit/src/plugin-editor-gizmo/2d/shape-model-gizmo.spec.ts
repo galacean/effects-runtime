@@ -3,7 +3,7 @@ import type { GizmoOwner } from '../../../../../../plugin-packages/editor-gizmo/
 import type { ShapeDrawingActionEvent } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/shape/geometry';
 import { ShapeModelGizmo } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/shape/shape-model-gizmo';
 import { Vector2 } from '../../../../../../plugin-packages/editor-gizmo/src/math';
-import { ConfigManager } from '../../../../../../plugin-packages/editor-gizmo/src/2d/configs/config-manager';
+import { ConfigManager } from '../../../../../../plugin-packages/editor-gizmo/src/configs/config-manager';
 import { shapeConfig } from '../../../../../../plugin-packages/editor-gizmo/src/2d/configs/builtin-configs';
 
 const { expect } = chai;
@@ -32,7 +32,7 @@ describe('plugin-editor-gizmo/shape-model-gizmo', () => {
     return event;
   }
 
-  function createHarness (minimums = { minWidth: 0.1, minHeight: 0.1 }): { gizmo: ShapeModelGizmo, events: Array<{ name: string, event: ShapeDrawingActionEvent }> } {
+  function createHarness (minimums = { minWidth: 0.1, minHeight: 0.1 }) {
     const events: Array<{ name: string, event: ShapeDrawingActionEvent }> = [];
     const context = {};
     const snap = {
@@ -64,7 +64,7 @@ describe('plugin-editor-gizmo/shape-model-gizmo', () => {
     } as unknown as GizmoOwner;
     const gizmo = new ShapeModelGizmo(owner, host);
 
-    return { gizmo, events };
+    return { gizmo, events, configs };
   }
 
   it('defers click creation until mouseup', () => {
@@ -85,8 +85,9 @@ describe('plugin-editor-gizmo/shape-model-gizmo', () => {
   });
 
   it('starts a draft on the first drag and updates it afterwards', () => {
-    const { gizmo, events } = createHarness();
+    const { gizmo, events, configs } = createHarness();
 
+    configs.set(shapeConfig, { rectInitProperty: { fillColor: 0x00ff00ff, strokeWidth: 4 } });
     gizmo.onMouseDown(mouseButton(10, 20, true));
     gizmo.onMouseDrag(mouseMotion(30, 50));
     gizmo.onMouseDrag(mouseMotion(40, 70));
@@ -95,6 +96,8 @@ describe('plugin-editor-gizmo/shape-model-gizmo', () => {
 
     gizmo.onMouseUp(mouseButton(40, 70, false));
     expect(events.map(({ name }) => name)).to.deep.equal(['actionstart', 'actionupdate', 'actioncommit']);
+    expect(events[0].event.create?.properties).to.include({ fillColor: 0x00ff00ff, strokeWidth: 4 });
+    expect(events[2].event.create?.properties).to.deep.equal(events[0].event.create?.properties);
   });
 
   for (const minimums of [{ minWidth: 1, minHeight: 10 }, { minWidth: 10, minHeight: 1 }]) {

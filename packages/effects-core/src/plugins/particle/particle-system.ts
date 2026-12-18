@@ -304,6 +304,7 @@ export class ParticleSystem extends Component implements Maskable {
     }
   }
 
+  /** @internal */
   simulate (time: number) {
     this.update(time * 1000);
     this.frozen = true;

@@ -15,7 +15,7 @@ import type { ChangeSelectionGizmo } from './gizmos/change-selection-gizmo';
 import type { MoveSelectionGizmo } from './gizmos/move-selection-gizmo';
 import type { BoxSelectionGizmo } from './gizmos/box-selection-gizmo';
 import type { ClickDragMultiplexGizmo } from './gizmos/click-drag-multiplex-gizmo';
-import { ConfigManager } from './configs/config-manager';
+import { ConfigManager } from '../configs/config-manager';
 import type { LeaveTextEditGizmo } from './gizmos/leave-text-edit-gizmo';
 import type { EnterEditModeGizmo } from './gizmos/enter-edit-mode-gizmo';
 import type { LeaveEffectsEditGizmo } from './gizmos/leave-effects-edit-gizmo';
@@ -101,10 +101,9 @@ export type GizmoDispatchErrorHandler = (
 
 /** 管理当前交互图中的 Gizmo 实例和配置。 */
 export class GizmoManager {
-  /** Gizmo 配置管理器。 */
-  readonly configs = new ConfigManager();
-
   private _activeGizmos: Gizmo[] = [];
+
+  constructor (readonly configs = new ConfigManager()) {}
 
   /** 当前交互图的顶层 Gizmo。 */
   get activeGizmos (): Gizmo[] {

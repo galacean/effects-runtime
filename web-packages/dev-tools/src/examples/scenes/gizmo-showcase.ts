@@ -1,4 +1,5 @@
 import { generateGUID, spec } from '@galacean/effects';
+import type { LightComponentOptions } from '@galacean/effects-plugin-model';
 import { createSceneItemData, type SceneItemOptions } from '../../features/scene/factories/scene-item-factory';
 
 /** Scene components for inspecting editor markers, directions and selected bounds. */
@@ -20,13 +21,13 @@ export function addGizmoShowcase (scene: spec.JSONScene): void {
     item.parentId = root.id;
     item.transform.position = { x: position[0], y: position[1], z: position[2] };
     item.transform.eulerHint = { x: rotation[0], y: rotation[1], z: rotation[2] };
-    scene.items.push(item as spec.VFXItemData);
+    scene.items.push(item);
     scene.components.push(...objects as spec.ComponentData[]);
     root.children!.push({ id: item.id });
 
     return objects[0];
   };
-  const light = (name: string, position: spec.vec3, rotation: spec.vec3, data: Omit<spec.ModelLightComponentData, 'id' | 'dataType' | 'item'>) => {
+  const light = (name: string, position: spec.vec3, rotation: spec.vec3, data: LightComponentOptions) => {
     Object.assign(add({ label: name, type: spec.ItemType.light, lightType: data.lightType }, position, rotation), data);
   };
 
@@ -45,7 +46,7 @@ export function addGizmoShowcase (scene: spec.JSONScene): void {
     lightType: spec.LightType.ambient, color: { r: 0.6, g: 0.75, b: 1, a: 1 }, intensity: 0.05,
   });
   // Authored cameras remain disabled so they do not take over the scene view.
-  const camera = add({ label: 'Scene Camera', type: spec.ItemType.camera }, [8, 8, -9], [-35, -60, 0]);
+  const camera = add({ label: 'Scene Camera', type: spec.ItemType.camera }, [8, 8, -9], [-35, -60, 0]) as spec.CameraControllerData;
 
   camera.options.fov = 35;
   add({ label: 'Skybox', type: spec.ItemType.skybox }, [-6, 4.5, -9]);
@@ -59,11 +60,11 @@ export function addGizmoShowcase (scene: spec.JSONScene): void {
   ];
 
   for (const row of rows) {
-    row.names.forEach((name, index) => {
-      const label = add({ label: name, type: spec.ItemType.text }, [row.startX + index * 4, row.y, -9], [20, 0, 0]);
+    for (const [index, name] of row.names.entries()) {
+      const label = add({ label: name, type: spec.ItemType.text }, [row.startX + index * 4, row.y, -9], [20, 0, 0]) as spec.TextComponentData;
 
       label.options.fontSize = 32;
       label.options.lineHeight = 40;
-    });
+    }
   }
 }

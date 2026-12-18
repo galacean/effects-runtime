@@ -58,7 +58,7 @@ export function applyRichTextResize (snapshot: RichTextResizeSnapshot, scalarX: 
     component.setLayoutProperties({
       ...properties,
       maxTextWidth: Math.max(1, snapshot.frameWidth * Math.abs(scalarX)),
-      autoResize: properties.autoResize === spec.TextSizeMode.fixed ? spec.TextSizeMode.fixed : spec.TextSizeMode.autoHeight,
+      autoResize: spec.TextSizeMode.autoHeight,
       wrapEnabled: true,
     });
   } else {
@@ -75,6 +75,10 @@ export function applyRichTextResize (snapshot: RichTextResizeSnapshot, scalarX: 
     });
   }
   component.ensureLayout();
+  // 调宽时按新行数更新高度，固定尺寸模式继续使用更新后的帧尺寸。
+  if (mode === 'width' && properties.autoResize === spec.TextSizeMode.fixed) {
+    component.textLayout.autoResize = spec.TextSizeMode.fixed;
+  }
 }
 
 /** 属性面板显示布局帧宽；溢出画布仍由 item.size 表达。 */

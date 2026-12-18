@@ -1,14 +1,16 @@
 import type { Engine, Geometry, HitTestCustomParams, Renderer } from '@galacean/effects';
-import { effectsClass, HitTestType, math, RendererComponent, spec, VFXItem } from '@galacean/effects';
+import { DrawPass, effectsClass, HitTestType, math, RendererComponent, spec, VertexElementType, VFXItem } from '@galacean/effects';
 import type { ModelItemBounding, MeshComponentData } from '../index';
 import { PMorph, PSkin } from '../runtime/animation';
 import { PGlobalState } from '../runtime/common';
 import { PSubMesh } from '../runtime/mesh';
 import type { PSceneManager } from '../runtime/scene';
+import { setupWireframe } from '../runtime/wireframe';
 import { RayBoxTesting } from '../utility/hit-test-helper';
 import { BoxMesh } from '../utility/ri-helper';
 import type { LightmapGI } from './lightmap-gi';
 import { getSceneManager } from './model-plugin';
+import { getModelViewOverrides } from './model-render-mode';
 
 export interface LightmapBinding {
   lightmap: LightmapGI | null,
@@ -20,6 +22,8 @@ export interface LightmapBinding {
 export class MeshComponent extends RendererComponent {
   static readonly defaultLightmapTexelSize = 0.2;
 
+  /** @hidden */
+  drawModes: DrawPass = DrawPass.Default | DrawPass.Wireframe;
   /** World units per texel used when unwrapping this model. */
   lightmapTexelSize = MeshComponent.defaultLightmapTexelSize;
   /** Per-instance density multiplier applied when packing the lightmap. */
@@ -108,6 +112,9 @@ export class MeshComponent extends RendererComponent {
 
   override onDisable (): void {
     this.sceneManager?.removeMesh(this);
+    for (const subMesh of this.subMeshes) {
+      subMesh.releaseWireframe();
+    }
     super.onDisable();
   }
 
@@ -170,9 +177,13 @@ export class MeshComponent extends RendererComponent {
   }
 
   override render (renderer: Renderer): void {
-    if (!this.visible || this.hide || !this.sceneManager) {
+    const { drawPass, cameraData } = renderer.renderingData;
+
+    if ((drawPass & this.drawModes) === 0 || !this.visible || this.hide || !this.sceneManager) {
       return;
     }
+    const camera = drawPass === DrawPass.Forward ? cameraData?.camera : undefined;
+    const wireframe = drawPass === DrawPass.Wireframe ? setupWireframe(renderer, this) : undefined;
     const worldMatrix = this.renderWorldMatrix;
     const normalMatrix = worldMatrix.clone().invert().transpose();
     const states = this.sceneManager.sceneStates;
@@ -180,12 +191,22 @@ export class MeshComponent extends RendererComponent {
     this.maskProcessor.applyMasks(renderer, this);
     for (let index = 0; index < this.subMeshes.length; index++) {
       const subMesh = this.subMeshes[index];
+      const material = subMesh.getEffectsMaterial();
+      const geometry = subMesh.getEffectsGeometry();
 
       subMesh.updateMaterial(worldMatrix, normalMatrix, states);
-      renderer.drawGeometry(subMesh.getEffectsGeometry(), worldMatrix, subMesh.getEffectsMaterial(), index);
+      material.enableMacro('HAS_UV_SET1', geometry.getVertexBuffer(VertexElementType.TexCoord0) !== undefined);
+      material.enableMacro('HAS_UV_SET2', geometry.getVertexBuffer(VertexElementType.TexCoord1) !== undefined);
+      if (wireframe) {
+        renderer.drawGeometry(subMesh.getWireframeGeometry(index), worldMatrix, material, 0, wireframe);
+      } else {
+        const overrides = camera && getModelViewOverrides(camera.renderMode, geometry, material);
+
+        renderer.drawGeometry(geometry, worldMatrix, material, index, overrides);
+      }
     }
 
-    if (this.visBoundingBox && this.boundingBoxMesh) {
+    if (drawPass === DrawPass.Forward && this.visBoundingBox && this.boundingBoxMesh) {
       const { min, max } = this.getLocalBoundingBox(worldMatrix.clone().invert());
       const positions = new Float32Array([
         min.x, min.y, min.z, max.x, min.y, min.z, max.x, max.y, min.z, min.x, max.y, min.z,

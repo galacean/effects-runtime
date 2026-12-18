@@ -1,5 +1,5 @@
 import { restoreTestState } from '../helpers/spies';
-import { ConfigManager } from '../../../../../../plugin-packages/editor-gizmo/src/2d/configs/config-manager';
+import { ConfigManager } from '../../../../../../plugin-packages/editor-gizmo/src/configs/config-manager';
 import { maskConfig } from '../../../../../../plugin-packages/editor-gizmo/src/2d/configs/builtin-configs';
 import { MaskGizmo } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/mask-gizmo';
 import type { GizmoOwner } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmo-owner';

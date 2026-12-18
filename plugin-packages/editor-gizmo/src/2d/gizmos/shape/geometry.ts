@@ -1,4 +1,7 @@
-import type { ShapeComponent } from '@galacean/effects';
+import { ShapeComponent, VFXItem, spec, type Engine } from '@galacean/effects';
+import type { Control } from '@galacean/effects-plugin-gui';
+import type { PenConfig, ShapeConfig, ShapeCreationProperties } from '../../configs/types';
+import { toColor } from '../../drawing';
 import { Line2 } from '@galacean/effects-math/es/extension/index';
 import type { GizmoActionEvent } from '../../gizmo-action';
 import { lerp, Vector2, type Vector2Like } from '../../../math';
@@ -18,6 +21,13 @@ export interface ShapeGeometry {
   center: PathPoint,
   width: number,
   height: number,
+  roundness?: number,
+  pointCount?: number,
+  radius?: number,
+  innerRadius?: number,
+  outerRadius?: number,
+  innerRoundness?: number,
+  outerRoundness?: number,
 }
 
 export type GeometryEditKind = 'custom' | 'vector';
@@ -61,11 +71,98 @@ export interface GeometryGizmoHost {
 export interface ShapeDrawingActionEvent extends GizmoActionEvent {
   sessionId: number,
   phase: 'start' | 'update' | 'commit' | 'cancel',
-  create?: { kind: 'pen', path: PenPathData } | { kind: 'shape', geometry: ShapeGeometry },
+  create?: ShapeCreation,
   edit?: { itemId: string, before: PenPathData, path: PenPathData, operations: PenEditOperation[], kind?: GeometryEditKind, selection?: PenNodeSelection[] },
   canceled?: boolean,
   finish?: boolean,
   continueCreate?: boolean,
+}
+
+export type ShapeCreation = ({ kind: 'pen', path: PenPathData } | { kind: 'shape', geometry: ShapeGeometry })
+& { properties: ShapeCreationProperties };
+
+export function shapeProperties (config: ShapeConfig | PenConfig, closed = true, overrides?: Partial<ShapeCreationProperties>): ShapeCreationProperties {
+  return {
+    fillEnabled: config.initialFillEnabled ?? closed, fillColor: config.initialFillColor,
+    strokeEnabled: config.initialStrokeEnabled, strokeColor: config.initialStrokeColor,
+    strokeWidth: config.initialStrokeWidth, strokeCap: config.initialStrokeCap, strokeJoin: config.initialStrokeJoin,
+    strokeAlignment: config.initialStrokeAlignment, strokeMiterLimit: config.initialStrokeMiterLimit,
+    opacity: config.initialOpacity, ...overrides,
+  };
+}
+
+/** 将事件样式转换成 ShapeComponent 可直接使用的基础属性。 */
+export function shapePaint (style: ShapeCreationProperties) {
+  const { fillEnabled, strokeEnabled, fillColor, strokeColor, opacity, ...stroke } = style;
+  const paint = (value: number) => {
+    const color = toColor(value).clone();
+
+    color.a *= opacity;
+
+    return { type: spec.FillType.Solid as const, color };
+  };
+
+  return {
+    fills: fillEnabled ? [paint(fillColor)] : [],
+    strokes: strokeEnabled ? [paint(strokeColor)] : [],
+    ...stroke,
+  };
+}
+
+export function creationShape (create: ShapeCreation) {
+  if (create.kind === 'pen') {
+    return { type: spec.ShapePrimitiveType.Custom, ...create.path };
+  }
+  const { shapeType, center: _center, ...geometry } = create.geometry;
+  const types = { rect: spec.ShapePrimitiveType.Rectangle, ellipse: spec.ShapePrimitiveType.Ellipse,
+    polygon: spec.ShapePrimitiveType.Polygon, star: spec.ShapePrimitiveType.Star };
+
+  return { type: types[shapeType], ...geometry, xRadius: geometry.width / 2, yRadius: geometry.height / 2 };
+}
+
+// 每个引擎复用一个未加入场景树的组件，只取几何，不创建预览材质。
+const previews = new WeakMap<Engine, ShapeComponent>();
+
+export function drawShapePreview (control: Control, create: ShapeCreation, host: GeometryGizmoHost): void {
+  const { fillEnabled, strokeEnabled, strokeWidth, opacity } = create.properties;
+
+  if (!opacity || !fillEnabled && (!strokeEnabled || !strokeWidth)) { return; }
+  const { engine } = control;
+  let preview = previews.get(engine);
+
+  if (!preview) {
+    const item = new VFXItem(engine);
+
+    item.setActive(false);
+    preview = item.addComponent(ShapeComponent);
+    previews.set(engine, preview);
+  }
+
+  const { fills, strokes, ...stroke } = shapePaint(create.properties);
+  const center = create.kind === 'shape' ? create.geometry.center : { x: 0, y: 0 };
+
+  Object.assign(preview.shape, creationShape(create));
+  preview.transform.setPosition(center.x, center.y, 0);
+  Object.assign(preview, stroke, { strokeWidth: strokes.length ? stroke.strokeWidth : 0 });
+  preview.onApplyAnimationProperties();
+  // 使用当前相机的像素密度细分曲线。
+  preview.item.composition = engine.sceneServer.compositions[0] ?? null;
+  try {
+    preview.getRenderBounds();
+  } finally {
+    preview.item.composition = null;
+  }
+
+  for (const paints of [fills, strokes]) {
+    if (!paints.length) { continue; }
+    preview.fills = paints === fills ? fills : [];
+    preview.strokes = paints === strokes ? strokes : [];
+    for (const { p0, p1, p2 } of preview.getHitTestParams(true)?.triangles ?? []) {
+      const a = host.localToView(p0), b = host.localToView(p1), c = host.localToView(p2);
+
+      control.fillTriangle(a.x, a.y, b.x, b.y, c.x, c.y, paints[0].color);
+    }
+  }
 }
 
 let sessionSequence = 0;

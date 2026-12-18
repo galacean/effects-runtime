@@ -8,7 +8,7 @@ import { ItemCreateGizmo, ItemCreateType } from '../../../../../../plugin-packag
 
 import { Box2 } from '@galacean/effects-math/es/extension/index';
 import { Vector2, getBoxTransformFromBox } from '../../../../../../plugin-packages/editor-gizmo/src/math';
-import { ConfigManager } from '../../../../../../plugin-packages/editor-gizmo/src/2d/configs/config-manager';
+import { ConfigManager } from '../../../../../../plugin-packages/editor-gizmo/src/configs/config-manager';
 import { setItemViewTransform, TEST_VIEW_SIZE } from '../helpers/items';
 
 const { expect } = chai;

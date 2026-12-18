@@ -4,7 +4,7 @@ import { RendererComponent } from './renderer-component';
 import type { VFXItem } from '../vfx-item';
 import { Material, type Maskable } from '../material';
 import type { Renderer } from '../render';
-import { BufferUsage, Geometry, VertexElementType } from '../render';
+import { BufferUsage, DrawPass, Geometry, VertexElementType } from '../render';
 import { glContext } from '../gl';
 import { Matrix4 } from '@galacean/effects-math/es/core/matrix4';
 import { Color } from '@galacean/effects-math/es/core/color';
@@ -183,6 +183,9 @@ export class FrameComponent extends RendererComponent implements Maskable {
   }
 
   override render (renderer: Renderer): void {
+    if ((renderer.renderingData.drawPass & DrawPass.Default) === 0) {
+      return;
+    }
     this.maskProcessor.applyMasks(renderer, this);
 
     // 直接按列缩放矩阵元素以实现右乘 size 矩阵（column-major）

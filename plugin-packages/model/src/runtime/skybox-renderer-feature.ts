@@ -1,5 +1,5 @@
 import type { Renderer, RenderingData } from '@galacean/effects';
-import { RenderPass, RenderPassEvent, RendererFeature } from '@galacean/effects';
+import { DrawPass, RenderPass, RenderPassEvent, RendererFeature } from '@galacean/effects';
 
 export const SKYBOX_RENDER_GROUP = 'model-skybox';
 
@@ -30,6 +30,7 @@ class SkyboxPass extends RenderPass {
   }
 
   override execute (renderer: Renderer, data: RenderingData): void {
+    data.drawPass = DrawPass.Forward;
     renderer.drawRenderers(data.renderList.groups.get(SKYBOX_RENDER_GROUP)!);
   }
 }

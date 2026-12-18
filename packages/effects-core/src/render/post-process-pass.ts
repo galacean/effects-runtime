@@ -8,7 +8,7 @@ import { Material } from '../material';
 import { Geometry } from './geometry';
 import { VertexElementType } from './vertex-element-type';
 import { Mesh } from './mesh';
-import { getTextureSize } from './rendering-data';
+import { DrawPass, getTextureSize } from './rendering-data';
 import type { RenderingData } from './rendering-data';
 import type { RenderPassDestroyOptions } from './render-pass';
 import { RenderPass, RenderPassEvent } from './render-pass';
@@ -232,11 +232,12 @@ export class ToneMappingPass extends RenderPass {
     });
   }
 
+  override onCameraSetup (renderer: Renderer, data: RenderingData): void {
+    this.configureTarget(data.cameraData!.targetTexture ?? null);
+  }
+
   override execute (renderer: Renderer, data: RenderingData): void {
     const resourceData = data.frameData.get(ResourceData);
-
-    renderer.setFramebuffer(data.cameraData?.targetTexture ?? null);
-
     const globalVolume = data.globalVolume;
 
     const bloom: spec.Bloom = {
@@ -284,10 +285,12 @@ export class ToneMappingPass extends RenderPass {
       this.screenMesh.material.setVector3('_VignetteColor', new Vector3(0.0, 0.0, 0.0));
     }
     this.screenMesh.material.setInt('_UseToneMapping', Number(tonemapping.active));
+    data.drawPass = DrawPass.Forward;
     renderer.drawRenderers([this.screenMesh]);
   }
 
   override onCameraCleanup (renderer: Renderer): void {
+    this.target = undefined;
     this.screenMesh.material.setTexture('_SceneTex', renderer.engine.assetServer.transparentTexture);
     this.screenMesh.material.setTexture('_GaussianTex', renderer.engine.assetServer.transparentTexture);
   }
