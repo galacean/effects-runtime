@@ -3,7 +3,7 @@ import { InputEventMouseButton, MouseButton, MouseButtonMask, type Engine } from
 
 import { Matrix4, Vector2 } from '../../../../../../plugin-packages/editor-gizmo/src/math';
 import { Box2 } from '@galacean/effects-math/es/extension/index';
-import { ConfigManager } from '../../../../../../plugin-packages/editor-gizmo/src/2d/configs/config-manager';
+import { ConfigManager } from '../../../../../../plugin-packages/editor-gizmo/src/configs/config-manager';
 import { viewportNavigationConfig } from '../../../../../../plugin-packages/editor-gizmo/src/2d/configs/builtin-configs';
 import { ViewportNavigationController } from '../../../../../../plugin-packages/editor-gizmo/src/2d/viewport';
 import type { GizmoOwner } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmo-owner';

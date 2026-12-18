@@ -97,5 +97,5 @@ export function getEditableTextComponent (item: VFXItem | undefined): TextCompon
 export function isEditableTextItem (item: VFXItem | undefined): boolean {
   const component = getEditableTextComponent(item);
 
-  return !!component && (!(component instanceof RichTextComponent) || !component.textLayout.useLegacyRichText);
+  return !!component && (!(component instanceof RichTextComponent) || !!component.textLayout && !component.textLayout.useLegacyRichText);
 }

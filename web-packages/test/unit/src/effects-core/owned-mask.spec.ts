@@ -1,5 +1,5 @@
 import {
-  CacheDataManager, Composition, CompositionComponent, Engine, FloatPropertyMixerPlayable, FloatPropertyPlayableAsset,
+  CacheDataManager, Composition, CompositionComponent, DrawPass, Engine, FloatPropertyMixerPlayable, FloatPropertyPlayableAsset,
   Geometry, RendererComponent, MaskComponent, Material, Player, ShapeComponent, SerializationHelper, TextureLoadAction,
   ParticleSystem, ParticleSystemRenderer,
   TrackAsset, VFXItem, glContext, math, spec,
@@ -226,6 +226,7 @@ for (const glType of ['webgl', 'webgl2'] as const) {
       resources.push(composition, shapeItem);
       SerializationHelper.deserialize(JSON.parse(JSON.stringify(data)), shape);
       shape.onUpdate(0);
+      engine.renderer.renderingData.drawPass = DrawPass.Forward;
       engine.renderer.clear({ colorAction: TextureLoadAction.clear, clearColor: [0, 0, 0, 0] });
       engine.renderer.drawRenderers([shape]);
       const gl = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;

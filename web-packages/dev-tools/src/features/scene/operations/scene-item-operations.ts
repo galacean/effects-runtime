@@ -142,10 +142,21 @@ export class SceneItemOperations {
         for (const component of item.getComponents(CompositionComponent)) {
           const timeline = component.timelineAsset;
 
-          for (const track of timeline?.flattenedTracks ?? []) {
+          if (!timeline) {
+            continue;
+          }
+          let bindingsChanged = false;
+
+          for (const track of timeline.flattenedTracks) {
             const binding = component.getBinding(track);
 
-            if (binding && deletedObjects.has(binding)) { component.clearBinding(track); }
+            if (binding && deletedObjects.has(binding)) {
+              component.clearBinding(track);
+              bindingsChanged = true;
+            }
+          }
+          if (bindingsChanged) {
+            timeline.markAsChanged();
           }
         }
       }

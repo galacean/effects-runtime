@@ -11,6 +11,7 @@ import type { Engine } from '../engine';
 import { Asset } from '../asset';
 import { effectsClass } from '../decorators';
 import { MaterialState } from './material-state';
+import type { MaterialOverrides } from './types';
 import { glContext } from '../gl';
 
 /**
@@ -344,14 +345,16 @@ export class Material extends Asset implements Disposable {
 
   /* GPU 资源初始化 */
 
-  /** 初始化材质的 shader 变体与纹理资源。 */
-  initialize (): void {
+  /** 初始化本次绘制使用的变体和材质纹理，临时宏不改变材质的默认变体。 */
+  initialize (overrides?: MaterialOverrides): ShaderVariant {
     const engine = this.engine;
+    const variant = overrides
+      ? this._shader.createVariant({ ...this.enabledMacros, ...overrides.macros })
+      : this.createShaderVariant();
 
-    this.createShaderVariant();
-    this.shaderVariant.initialize();
+    variant.initialize();
     if (this.initialized) {
-      return;
+      return variant;
     }
     engine.effectsObjectServer.addMaterial(this);
     Object.keys(this.textures).forEach(key => {
@@ -365,26 +368,29 @@ export class Material extends Asset implements Disposable {
       texture.initialize();
     });
     this.initialized = true;
+
+    return variant;
   }
 
-  createShaderVariant () {
+  createShaderVariant (): ShaderVariant {
     if (this.shaderDirty || this.macrosDirty) {
       this.shaderVariant = this._shader.createVariant(this.enabledMacros);
       this.macrosDirty = false;
       this.shaderDirty = false;
     }
+
+    return this.shaderVariant;
   }
 
-  setupStates (engine: Engine) {
-    this.materialState.apply(engine);
+  setupStates (engine: Engine, overrides?: MaterialOverrides) {
+    this.materialState.apply(engine, overrides);
   }
 
-  use (renderer: Renderer, globalUniforms?: GlobalUniforms) {
+  use (renderer: Renderer, globalUniforms?: GlobalUniforms, shaderVariant = this.shaderVariant, overrides?: MaterialOverrides) {
     const engine = renderer.engine;
-    const shaderVariant = this.shaderVariant;
 
     shaderVariant.bind();
-    this.setupStates(engine);
+    this.setupStates(engine, overrides);
     let name: string;
 
     if (globalUniforms) {
@@ -885,7 +891,7 @@ export class Material extends Asset implements Disposable {
     this.matrixArrays = {};
     this.samplers = [];
     this.uniforms = [];
-    this.initialize = throwDestroyedError as unknown as () => Material;
+    this.initialize = throwDestroyedError as unknown as typeof this.initialize;
     this.destroyed = true;
 
     if (this.engine !== undefined) {

@@ -1,6 +1,6 @@
 import {
   Engine, RenderingDevice, ContextContainer, ContextItem, Composition, Player, PostProcessVolume, RenderPass, RendererComponent, TextureLoadAction,
-  FilterMode, Material, RendererFeature, RenderPassEvent, RenderTextureFormat, VFXItem,
+  DrawPass, FilterMode, Material, RendererFeature, RenderPassEvent, RenderTextureFormat, VFXItem,
 } from '@galacean/effects';
 import type { Renderer, RenderingData } from '@galacean/effects';
 import type { RenderingDeviceWebGL } from '@galacean/effects-webgl';
@@ -190,13 +190,14 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       const first = new Composition(player.engine);
       const second = new Composition(player.engine);
       const renderer = player.renderer;
-      const draws: string[] = [];
+      const draws: DrawPass[] = [];
       let creations = 0;
       let callbacks = 0;
       let disposals = 0;
 
       class Extension extends RenderPass {
         override execute (renderer: Renderer, data: RenderingData) {
+          data.drawPass = DrawPass.Forward;
           renderer.drawRenderers(data.renderList.groups.get('extension') ?? []);
         }
       }
@@ -226,25 +227,30 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       renderer.addRendererFeature(feature);
       const mesh = new RendererComponent(player.engine);
 
-      mesh.render = () => draws.push('extension');
+      mesh.render = target => draws.push(target.renderingData.drawPass);
+      renderer.drawRenderers([mesh]);
+      renderer.renderingData.drawPass = DrawPass.Wireframe;
+      renderer.drawRenderers([mesh]);
+      expect(draws).deep.equals([DrawPass.None, DrawPass.Wireframe]);
+      draws.length = 0;
       first.sceneRendering.addRenderer(mesh, 'extension');
       second.sceneRendering.addRenderer(mesh, 'extension');
       renderCamera(first);
       renderCamera(second);
       expect(creations).equals(1);
       expect(callbacks).equals(2);
-      expect(draws).deep.equals(['extension']);
+      expect(draws).deep.equals([DrawPass.Forward]);
       feature.active = false;
       renderCamera(first);
       expect(draws).has.length(1);
       expect(callbacks).equals(2);
       feature.active = true;
       renderCamera(first);
-      expect(draws).deep.equals(['extension', 'extension']);
+      expect(draws).deep.equals([DrawPass.Forward, DrawPass.Forward]);
       expect(creations).equals(1);
       renderer.enqueuePass(feature.pass);
       renderCamera(second);
-      expect(draws).deep.equals(['extension', 'extension']);
+      expect(draws).deep.equals([DrawPass.Forward, DrawPass.Forward]);
       renderer.dispose();
       renderer.dispose();
       expect(disposals).equals(1);
@@ -459,6 +465,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       renderer.executeRenderPass = () => { throw new Error('unexpected native pass'); };
       addDraw(composition, render => {
         expect(render).equals(renderer);
+        expect(render.renderingData.drawPass).equals(DrawPass.Forward);
         expect(render.renderingData.cameraData!.camera).equals(composition.camera);
         calls++;
       });

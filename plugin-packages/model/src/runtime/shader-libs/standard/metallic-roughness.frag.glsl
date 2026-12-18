@@ -21,6 +21,10 @@
 #include <shadow-common.vert.glsl>
 #include <shadow.frag.glsl>
 
+#ifdef PREVIEW_BORDER
+uniform vec3 _WireframeColor;
+#endif
+
 #ifdef USE_PUNCTUAL
 uniform vec3 _MainLightDirection;
 uniform vec3 _MainLightColor;
@@ -67,11 +71,6 @@ uniform vec4 _FogColor;
         uniform float _FogDensity;
     #endif
 #endif
-
-#ifdef PREVIEW_BORDER
-uniform vec4 uPreviewColor;
-#endif
-
 
 uniform vec3 _Camera;
 
@@ -284,7 +283,7 @@ void main()
     vec3 f0 = vec3(0.04);
 
 #ifdef PREVIEW_BORDER
-    gl_FragColor = vec4(sRGBToOutput(uPreviewColor.rgb), uPreviewColor.a);
+    gl_FragColor = vec4(linearToOutput(_WireframeColor), 1.0);
     return;
 #endif
 
@@ -299,10 +298,9 @@ void main()
     perceptualRoughness = 1.0 - _GlossinessFactor;
 #endif // ! HAS_SPECULAR_GLOSSINESS_MAP
 
-#ifdef HAS_DIFFUSE_MAP
-    baseColor = sRGBToLinear(texture2D(_DiffuseSampler, getDiffuseUV())) * _DiffuseFactor;
-#else
     baseColor = _DiffuseFactor;
+#ifdef HAS_DIFFUSE_MAP
+    baseColor *= sRGBToLinear(texture2D(_DiffuseSampler, getDiffuseUV()));
 #endif // !HAS_DIFFUSE_MAP
 
     baseColor *= getVertexColor();
@@ -333,13 +331,9 @@ void main()
     perceptualRoughness = _RoughnessFactor;
 #endif
 
-    // The albedo may be defined from a base texture or a flat color
-#ifdef HAS_BASE_COLOR_MAP
-    baseColor = sRGBToLinear(texture2D(_BaseColorSampler, getBaseColorUV())) * _BaseColorFactor;
-#elif defined(MATERIAL_UNLIT)
-    baseColor = sRGBToLinear(_BaseColorFactor);
-#else
     baseColor = _BaseColorFactor;
+#ifdef HAS_BASE_COLOR_MAP
+    baseColor *= sRGBToLinear(texture2D(_BaseColorSampler, getBaseColorUV()));
 #endif
 
     baseColor *= getVertexColor();
@@ -413,6 +407,13 @@ void main()
 #endif
 
     vec3 normal = getNormal();
+    vec3 view = safeNormalize(_Camera - v_Position);
+#ifdef DEBUG_DIFFUSE
+    MaterialInfo diffuseMaterial = getMaterialInfo(vec3(0.35), vec3(0.04), 0.04, 1.0);
+    gl_FragColor = vec4(linearToOutput(getLighting(diffuseMaterial, normal, view, 1.0)), 1.0);
+    return;
+#endif
+
 #ifdef USE_SPECULAR_AA
     perceptualRoughness += getAARoughnessFactor(normal);
 #endif
@@ -424,7 +425,6 @@ void main()
 #endif
 
     MaterialInfo materialInfo = getMaterialInfo(diffuseColor, specularColor, reflectivity, perceptualRoughness);
-    vec3 view = safeNormalize(_Camera - v_Position);
     vec3 color = getLighting(materialInfo, normal, view, ao);
 
     vec3 emissive = vec3(0.0);
@@ -489,11 +489,6 @@ void main()
 
     #ifdef DEBUG_ALPHA
         gl_FragColor.rgb = vec3(baseColor.a);
-    #endif
-
-    #ifdef DEBUG_DIFFUSE
-        MaterialInfo diffuseMaterial = getMaterialInfo(vec3(0.35), vec3(0.0), 0.0, 1.0);
-        gl_FragColor.rgb = linearToSRGB(getLighting(diffuseMaterial, normal, view, ao));
     #endif
 
     gl_FragColor.rgb = sRGBToOutput(gl_FragColor.rgb);

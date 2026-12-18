@@ -86,6 +86,7 @@ export class Geometry extends Asset {
   private readonly ownedBuffers = new Set<GPUBuffer>();
   private readonly bufferData = new Map<GPUBuffer, GeometryBufferData>();
   private indices: IndexData = new Uint16Array(0);
+  private _indexVersion = 0;
   private drawCount = 0;
   private drawStart = 0;
   private skin: SkinProps = {};
@@ -290,6 +291,11 @@ export class Geometry extends Asset {
     return this.indices;
   }
 
+  /** @hidden Changes on full and in-place index updates so derived geometry can be reused. */
+  get indexVersion (): number {
+    return this._indexVersion;
+  }
+
   setIndexData (data: IndicesArray): void {
     if (!isIndexData(data)) {
       throw new TypeError('Index data must use a supported integer array.');
@@ -298,6 +304,7 @@ export class Geometry extends Asset {
     this.indices = Array.isArray(data)
       ? shouldUse32Bits(data) ? new Uint32Array(data) : new Uint16Array(data)
       : data;
+    this._indexVersion++;
     this.releaseIndexBuffer();
     this.disposeVertexArrayObjects();
     if (this.initialized) {
@@ -312,6 +319,7 @@ export class Geometry extends Asset {
       throw new RangeError(`Buffer '${this.name}##index' update is out of range.`);
     }
     indices.set(data, offset);
+    this._indexVersion++;
     if (this.indexBuffer) {
       const updatedData = indices.slice(offset, offset + data.length) as IndicesArray;
 
@@ -528,6 +536,7 @@ export class Geometry extends Asset {
     this.instanceCount = props.instanceCount ?? 0;
     this.bufferUsage = usage;
     this.options = props;
+    this._indexVersion++;
     if (props.indices) {
       const data = props.indices.data;
 

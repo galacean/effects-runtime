@@ -5,7 +5,7 @@ import {
   VFXItem, spec, type EffectsObject, type Keyframe, type TimelineClip, type TrackAsset,
 } from '@galacean/effects';
 import type { GizmoDataChange, GizmoDataValue } from './gizmo-action';
-import { cloneConfigValue as copy } from './configs/config-definition';
+import { cloneConfigValue as copy } from '../configs/config-definition';
 
 export interface DataEditTarget {
   item: VFXItem,
@@ -23,6 +23,7 @@ interface PropertyEdit {
   before: Value,
   base: unknown,
   touched: boolean,
+  editPath?: (value: number[]) => spec.FixedVec3Expression,
   binding?: { source: ClipEdit, path: string },
   blocked: boolean,
 }
@@ -238,6 +239,11 @@ export function beginDataEdit (targets: DataEditTarget[], pause = true): DataEdi
   return state;
 }
 
+export function dataEditInterrupted (state?: DataEditState): boolean {
+  return !!state?.clips.some(({ composition, time, item }) => item.composition?.getPaused() === false
+    || Math.abs(composition.getTime() - time) > epsilon);
+}
+
 /** Pause only once the tool has accepted the edit. */
 export function pauseDataEdit (state: DataEditState): void {
   for (const source of state.clips) { source.item.composition?.pause(); source.composition.pause(); }
@@ -298,9 +304,13 @@ function createVertexTrack (state: DataEditState, property: PropertyEdit, refere
 }
 
 /** Existing transform and resize tools share the same small, explicit property list. */
-export function transformEditTargets (items: VFXItem[], geometry = false): DataEditTarget[] {
+export function transformEditTargets (
+  items: VFXItem[],
+  { geometry = false, ignoreTranslation = false }: { geometry?: boolean, ignoreTranslation?: boolean } = {},
+): DataEditTarget[] {
   return items.flatMap(item => {
-    const targets: DataEditTarget[] = [{ item, target: item, paths: ['transform.position', 'transform.anchor', 'transform.size',
+    const targets: DataEditTarget[] = [{ item, target: item, paths: [
+      ...(ignoreTranslation ? [] : ['transform.position']), 'transform.anchor', 'transform.size',
       'transform.rotation.x', 'transform.rotation.y', 'transform.rotation.z', 'transform.scale.x', 'transform.scale.y', 'transform.scale.z'] }];
     const shape = geometry && item instanceof VFXItem && item.getComponent(ShapeComponent);
 
@@ -446,7 +456,7 @@ export function updateDataEdit (state: DataEditState | undefined, canceled = fal
           }
           const slot = field(next, path)!;
 
-          slot.parent[slot.key] = editKeyframeValue(read(source.before, binding.path), source.normalizedTime, value, property.before, keyed.has(property));
+          slot.parent[slot.key] = editKeyframeValue(read(source.before, binding.path), source.normalizedTime, value, property, keyed.has(property));
         }
       } else {
         changes.push({ kind: 'value', itemId: property.item.getInstanceId(), targetId: property.target.getInstanceId(),
@@ -490,7 +500,7 @@ export function updateDataEdit (state: DataEditState | undefined, canceled = fal
         ...(source.created ? { createdTrack: { active: source.created.active, data: copy(source.track.definition) } } : {}),
         before: copy(source.before) as unknown as Record<string, GizmoDataValue>, after: copy(next) as unknown as Record<string, GizmoDataValue> });
     }
-    for (const [composition, time] of compositions) { composition.timelineAsset?.markAsChanged(); composition.sampleTime(time); }
+    for (const [composition, time] of compositions) { composition.timelineAsset?.markAsChanged(); composition.sampleTime(canceled ? composition.getTime() : time); }
     for (const target of new Set(state.properties.map(property => property.target))) {
       if (target instanceof Component) {
         target.onApplyAnimationProperties();
@@ -654,13 +664,14 @@ function editNumber (expression: spec.FixedNumberExpression | number, time: numb
   return encode(keys);
 }
 
-function editPath (expression: spec.FixedVec3Expression, time: number, value: number[]): spec.FixedVec3Expression {
+/** 一次手势只拆分一次路径，后续总是相对拆分后的原始控制柄更新。 */
+function preparePath (expression: spec.FixedVec3Expression, time: number): (value: number[]) => spec.FixedVec3Expression {
   let keys: Keyframe[], points: number[][], controls: number[][];
 
   if (expression[0] === spec.ValueType.BEZIER_CURVE_PATH) {
     keys = (createValueGetter([spec.ValueType.BEZIER_CURVE, expression[1][0]]) as BezierCurve).getKeyFrames();
     points = copy(expression[1][1]);
-    controls = copy(expression[1][2]);
+    controls = points.length === 1 ? [] : copy(expression[1][2]);
   } else if (expression[0] === spec.ValueType.LINEAR_PATH) {
     const source = expression[1][0];
 
@@ -683,8 +694,13 @@ function editPath (expression: spec.FixedVec3Expression, time: number, value: nu
     throw new Error('Invalid spatial animation curve.');
   }
   let index = keys.findIndex(key => Math.abs(key.time - time) <= epsilon);
+  const firstSegment = index < 0 && keys.length === 1;
 
-  if (index < 0) {
+  if (firstSegment) {
+    index = time < keys[0].time ? 0 : 1;
+    keys.splice(index, 0, makeKey(time, keys[0].value + (index ? 1 : -1)));
+    points.splice(index, 0, [...points[0]]);
+  } else if (index < 0) {
     const timing = new BezierCurve([]);
 
     timing.setKeyFrames(keys);
@@ -731,20 +747,29 @@ function editPath (expression: spec.FixedVec3Expression, time: number, value: nu
       keys[index].value = keys[index - 1].value + 1;
     }
   }
-  const delta = value.map((v, axis) => v - points[index][axis]);
+  const timing = encode(keys)[1];
 
-  points[index] = [...value];
-  for (const i of [index * 2 - 1, index * 2]) {
-    if (controls[i]) {
-      controls[i] = controls[i].map((v, axis) => v + delta[axis]);
+  return value => {
+    const next = points.slice();
+    const handles = controls.slice();
+
+    next[index] = [...value];
+    if (firstSegment) {
+      handles.push(lerp(next[0], next[1], 0.25), lerp(next[0], next[1], 0.75));
+    } else {
+      for (const i of [index * 2 - 1, index * 2]) {
+        if (controls[i]) {
+          handles[i] = controls[i].map((v, axis) => v + (value[axis] - points[index][axis]));
+        }
+      }
     }
-  }
 
-  return [spec.ValueType.BEZIER_CURVE_PATH, [encode(keys)[1], points, controls]] as spec.FixedVec3Expression;
+    return [spec.ValueType.BEZIER_CURVE_PATH, [timing, next, handles]] as spec.FixedVec3Expression;
+  };
 }
 
 /** Keep constants and unchanged channels unless a complete vertex frame is requested. */
-function editKeyframeValue (expression: unknown, time: number, value: number | number[], previous: number | number[], forceKey = false): unknown {
+function editKeyframeValue (expression: unknown, time: number, value: number | number[], property: PropertyEdit, forceKey = false): unknown {
   if (typeof value === 'number') {
     return editNumber(expression as spec.FixedNumberExpression, time, value, forceKey);
   }
@@ -763,8 +788,10 @@ function editKeyframeValue (expression: unknown, time: number, value: number | n
   }
   if ([spec.ValueType.VECTOR2_CURVE, spec.ValueType.VECTOR3_CURVE, spec.ValueType.VECTOR4_CURVE, spec.ValueType.COLOR_CURVE].includes(type)) {
     return [type, data.map((channel: spec.FixedNumberExpression, axis: number) =>
-      !forceKey && Math.abs(value[axis] - (previous as number[])[axis]) <= epsilon ? copy(channel) : editNumber(channel, time, value[axis], forceKey))];
+      !forceKey && Math.abs(value[axis] - (property.before as number[])[axis]) <= epsilon ? copy(channel) : editNumber(channel, time, value[axis], forceKey))];
   }
 
-  return editPath(expression as spec.FixedVec3Expression, time, value);
+  property.editPath ??= preparePath(expression as spec.FixedVec3Expression, time);
+
+  return property.editPath(value);
 }

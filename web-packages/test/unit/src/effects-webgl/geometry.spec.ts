@@ -510,7 +510,9 @@ function createGeometry (engine: Engine): Geometry {
 function createMaterialStub (): Material {
   return {
     enableMacro () {},
-    initialize () {},
+    initialize (this: Material) {
+      return this.shaderVariant;
+    },
     setMatrix () {},
     use () {},
     shaderVariant: {

@@ -11,6 +11,7 @@ import { TextLayout } from './text-layout';
 import { TextStyle } from './text-style';
 import { TextComponentBase } from './text-component-base';
 import type { Renderer } from '../../render/renderer';
+import { DrawPass } from '../../render/rendering-data';
 
 export const DEFAULT_FONTS = [
   'serif',
@@ -106,6 +107,9 @@ export class TextComponent extends MaskableGraphic {
   }
 
   override render (renderer: Renderer) {
+    if ((renderer.renderingData.drawPass & DrawPass.Default) === 0) {
+      return;
+    }
     this.maskProcessor.applyMasks(renderer, this);
 
     renderer.drawGeometry(this.geometry, this.transform.getWorldMatrix(), this.material);

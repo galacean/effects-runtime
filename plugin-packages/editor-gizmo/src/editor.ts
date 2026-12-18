@@ -1,6 +1,7 @@
 import { VFXItem, type Component, type Engine, type AbstractConstructor } from '@galacean/effects';
 import { Control, MouseFilter, UIControl } from '@galacean/effects-plugin-gui';
 import { LightComponent } from '@galacean/effects-plugin-model';
+import { ConfigManager } from './2d/configs';
 import { Editor2D } from './2d/editor-2d';
 import { Selection } from './2d/selection/selection';
 import { Editor3D } from './3d/editor-3d';
@@ -11,6 +12,7 @@ export type EditorMode = '2d' | '3d';
 
 /** Owns the scene selection and both viewport controls for an editor canvas. */
 export class Editor {
+  readonly configs = new ConfigManager();
   readonly rootItem: VFXItem;
   readonly selection: Selection;
   readonly editor2D: Editor2D;
@@ -25,7 +27,7 @@ export class Editor {
     rootControl.setAnchorsAndOffsetsPreset('fullRect');
     this.rootItem = new VFXItem(engine);
     this.rootItem.addComponent(UIControl).control = rootControl;
-    this.selection = new Selection(engine);
+    this.selection = new Selection(engine, {}, this.configs);
     this.registerComponentVisualizer(LightComponent, new LightComponentVisualizer(engine));
     this.editor2D = rootControl.addChild(new Editor2D(this));
     this.editor3D = rootControl.addChild(new Editor3D(this));

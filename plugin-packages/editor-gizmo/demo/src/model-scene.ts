@@ -2,7 +2,7 @@ import { math, spec, type Composition, type Player } from '@galacean/effects';
 import '@galacean/effects-plugin-model';
 import { LoaderImplEx } from '../../../model/src/helper';
 
-export async function loadModelScene (player: Player, wireframeOnly = false): Promise<Composition> {
+export async function loadModelScene (player: Player): Promise<Composition> {
   const loader = new LoaderImplEx();
 
   loader.initial(player.engine);
@@ -24,10 +24,6 @@ export async function loadModelScene (player: Player, wireframeOnly = false): Pr
   });
   const { jsonScene } = loader.getLoadResult();
 
-  if (wireframeOnly) {
-    jsonScene.components = jsonScene.components.map(component => component.dataType === spec.DataType.MeshComponent
-      ? { ...component, hide: true } : component);
-  }
   loader.dispose();
 
   return player.loadScene(jsonScene);

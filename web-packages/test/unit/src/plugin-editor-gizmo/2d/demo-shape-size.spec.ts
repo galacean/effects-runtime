@@ -36,14 +36,13 @@ describe('plugin-editor-gizmo/demo-shape-size', () => {
     const scene = new DemoScene({} as Player, {} as Composition);
 
     chai.spy.on(scene, 'getItem', () => data);
-    chai.spy.on(scene, 'getShapeConfig', () => ({ ...shapeConfig.defaults, ...config }));
     // 尺寸处理不依赖 DOM；保留真实 Inspector 方法和真实 Transform。
     const panel = Object.assign(Object.create(InspectorPanel.prototype) as InspectorPanel, { scene });
     const setSize = (axis: 'x' | 'y', size: number) => (panel as unknown as {
       setVectorSize: (item: VFXItem, axis: 'x' | 'y', size: number) => boolean,
     }).setVectorSize(item, axis, size);
 
-    return { shape, definition, transform, scene, data, setSize };
+    return { shape, definition, transform, scene, data, setSize, config: { ...shapeConfig.defaults, ...config } };
   }
 
   for (const edited of [false, true]) {
@@ -127,11 +126,11 @@ describe('plugin-editor-gizmo/demo-shape-size', () => {
 
   for (const shapeType of ['polygon', 'star', 'rect', 'ellipse'] as const) {
     it(`preserves ${shapeType} dimensions across repeated snapshot restoration`, () => {
-      const { scene, data, transform } = createHarness(spec.ShapePrimitiveType.Rectangle, { polygonRadius: 0.25, starOuterRadius: 0.75 });
+      const { scene, data, transform, config } = createHarness(spec.ShapePrimitiveType.Rectangle, { polygonRadius: 0.25, starOuterRadius: 0.75 });
       let snapshot = { shapeType, center: { x: 20, y: 30 }, width: 2, height: 5 };
 
       for (let i = 0; i < 4; i++) {
-        scene.updateVectorShape(data, snapshot);
+        scene.updateVectorShape(data, snapshot, config);
         snapshot = scene.readVectorGeometry(data)!;
         expect(snapshot).to.deep.equal({ shapeType, center: { x: 20, y: 30 }, width: 2, height: 5 });
       }
@@ -142,9 +141,9 @@ describe('plugin-editor-gizmo/demo-shape-size', () => {
   }
 
   it('keeps finite scale when the configured base radius is zero', () => {
-    const { scene, data, transform } = createHarness(spec.ShapePrimitiveType.Polygon, { polygonRadius: 0 });
+    const { scene, data, transform, config } = createHarness(spec.ShapePrimitiveType.Polygon, { polygonRadius: 0 });
 
-    scene.updateVectorShape(data, { shapeType: 'polygon', center: { x: 0, y: 0 }, width: 2, height: 5 });
+    scene.updateVectorShape(data, { shapeType: 'polygon', center: { x: 0, y: 0 }, width: 2, height: 5 }, config);
     expect(transform.scale.toArray().every(Number.isFinite)).to.equal(true);
   });
 });

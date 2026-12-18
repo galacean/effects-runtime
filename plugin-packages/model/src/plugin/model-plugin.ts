@@ -9,7 +9,21 @@ import {
 } from '../runtime';
 import { MeshComponent } from './mesh-component';
 import { getPBRShaderData, fetchUnlitShaderCode, PluginHelper } from '../utility';
+import { ModelRenderModeFeature } from './model-render-mode';
 import { SkyboxRendererFeature } from '../runtime/skybox-renderer-feature';
+
+/** Built-in shader definition for loaded scenes and standalone model items. */
+export function createUnlitShaderData (): spec.ShaderData {
+  const code = fetchUnlitShaderCode();
+
+  return {
+    id: UnlitShaderGUID,
+    name: 'Unlit Shader',
+    dataType: spec.DataType.Shader,
+    fragment: code.fragmentShaderCode,
+    vertex: code.vertexShaderCode,
+  };
+}
 
 /**
  * Model 插件类，负责支持播放器中的 3D 功能
@@ -22,6 +36,7 @@ export class ModelPlugin extends Plugin {
 
   override onEngineCreated (engine: Engine): void {
     engine.renderer.addRendererFeature(new SkyboxRendererFeature());
+    engine.renderer.addRendererFeature(new ModelRenderModeFeature());
   }
 
   /**
@@ -37,15 +52,7 @@ export class ModelPlugin extends Plugin {
     PluginHelper.preprocessScene(scene, runtimeEnv, compatibleMode);
     // Add PBR and Unlit shader data
     const pbrShaderData = getPBRShaderData();
-    const unlitShaderCode = fetchUnlitShaderCode();
-    const unlitShaderData: spec.ShaderData = {
-      id: UnlitShaderGUID,
-      name: 'Unlit Shader',
-      dataType: spec.DataType.Shader,
-      fragment: unlitShaderCode.fragmentShaderCode,
-      vertex: unlitShaderCode.vertexShaderCode,
-    };
-
+    const unlitShaderData = createUnlitShaderData();
     const objectsDataCache = scene.objectsDataCache ??= new Map();
 
     objectsDataCache.set(pbrShaderData.id, pbrShaderData);
@@ -93,16 +100,6 @@ export class ModelPluginComponent extends Component {
    * 支持在渲染的时候对透明 Mesh 进行动态排序
    */
   private enableDynamicSort = false;
-  /**
-   * 3D 渲染模式，支持可视化渲染中间结果
-   * none 表示正常的渲染结果
-   */
-  private renderMode3D = spec.RenderMode3D.none;
-  /**
-   * UV 渲染模式中，指定棋盘格的大小，相对于大小为 1 的纹理
-   * 取值范围(0, 1)
-   */
-  private renderMode3DUVGridSize = 1 / 16;
   /**
    * 合成缓存器
    */
@@ -184,8 +181,6 @@ export class ModelPluginComponent extends Component {
     this.visBoundingBox = sceneParams['visBoundingBox'] ?? this.visBoundingBox;
     this.autoAdjustScene = sceneParams['autoAdjustScene'] ?? this.autoAdjustScene;
     this.enableDynamicSort = sceneParams['enableDynamicSort'] ?? this.enableDynamicSort;
-    this.renderMode3D = sceneParams['renderMode3D'] ?? this.renderMode3D;
-    this.renderMode3DUVGridSize = sceneParams['renderMode3DUVGridSize'] ?? this.renderMode3DUVGridSize;
 
     const composition = this.item.composition as Composition;
     let maxJointCount = 0;
@@ -210,8 +205,6 @@ export class ModelPluginComponent extends Component {
       compatibleMode: this.compatibleMode,
       visBoundingBox: this.visBoundingBox,
       enableDynamicSort: this.enableDynamicSort,
-      renderMode3D: this.renderMode3D,
-      renderMode3DUVGridSize: this.renderMode3DUVGridSize,
       renderSkybox: this.renderSkybox,
       maxAdditionalLightsCount: sceneParams['maxAdditionalLightsCount'],
       maxJointCount,
