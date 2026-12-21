@@ -344,9 +344,9 @@ export class Material extends Asset implements Disposable {
   }
 
   /** 临时宏只影响本次绘制，不改变材质的默认变体。 */
-  createShaderVariant (overrides?: MaterialOverrides): ShaderVariant {
-    if (overrides) {
-      return this._shader.createVariant({ ...this.enabledMacros, ...overrides.macros });
+  createShaderVariant (globalMacros?: Record<string, number | boolean>): ShaderVariant {
+    if (globalMacros && Object.keys(globalMacros).length > 0) {
+      return this._shader.createVariant({ ...this.enabledMacros, ...globalMacros });
     }
     if (this.shaderDirty || this.macrosDirty) {
       this.shaderVariant = this._shader.createVariant(this.enabledMacros);
@@ -363,7 +363,7 @@ export class Material extends Asset implements Disposable {
 
   /** 绑定本次绘制的资源并返回使用的变体。由宿主负责绘制的材质返回 null。 */
   use (renderer: Renderer, globalUniforms?: GlobalUniforms, overrides?: MaterialOverrides): ShaderVariant | null {
-    const shaderVariant = this.createShaderVariant(overrides);
+    const shaderVariant = this.createShaderVariant(renderer.renderingData.globalMacros);
     const globalTextures = globalUniforms?.textures;
 
     shaderVariant.initialize();

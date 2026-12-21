@@ -77,20 +77,22 @@ describe('plugin-editor-gizmo/3d/viewport-render', () => {
       }
     };
     renderer.drawGeometry = (geometry, matrix, material, index, overrides) => {
-      const { drawPass } = renderer.renderingData;
+      const { drawPass, globalMacros } = renderer.renderingData;
 
       if (pass?.name === 'DrawTransparentPass') {
         const needsCameraDepth = composition.postProcessingEnabled ||
           (composition.camera.renderMode !== ViewMode.Wireframe && gizmoEditor.editor3D.selectedItems.length > 0);
 
         expect(!!renderer.renderingData.frameData.get(ResourceData).cameraDepth).equals(needsCameraDepth);
+        expect(!!globalMacros.OUTPUT_LINEAR_SPACE).equals(composition.postProcessingEnabled);
+        expect(material.isMacroEnabled('OUTPUT_LINEAR_SPACE')).equals(false);
         scenePasses.push(drawPass);
         draws.push(geometry);
       }
       if (pass?.name === 'ModelMeshEdgesPass') {
         scenePasses.push(drawPass);
       }
-      if (overrides?.macros.PREVIEW_BORDER) {
+      if (globalMacros.PREVIEW_BORDER) {
         wireframeColors.push(renderer.renderingData.globalUniforms.vector3s._WireframeColor.clone());
       }
       if (pass?.name === 'SelectionDepthPass') {
@@ -99,6 +101,10 @@ describe('plugin-editor-gizmo/3d/viewport-render', () => {
       }
       if (pass === probe) {
         expect(drawPass).equals(DrawPass.Forward);
+        expect(globalMacros.PREVIEW_BORDER).equals(undefined);
+        if (probe.renderPassEvent === RenderPassEvent.AfterRendering) {
+          expect(globalMacros.OUTPUT_LINEAR_SPACE).equals(undefined);
+        }
         custom.push(geometry);
       }
       draw.call(renderer, geometry, matrix, material, index, overrides);

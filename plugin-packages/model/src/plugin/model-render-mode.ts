@@ -1,35 +1,10 @@
-import type { Geometry, Material, MaterialOverrides, Renderer, RenderingData } from '@galacean/effects';
+import type { Geometry, Material, Renderer, RenderingData } from '@galacean/effects';
 import { DrawPass, RenderPass, RenderPassEvent, RendererFeature, VertexElementType, ViewFlags, ViewMode, spec } from '@galacean/effects';
 
-const viewOverrides = {
-  [ViewMode.Lit]: undefined,
-  [ViewMode.Unlit]: { macros: { MATERIAL_UNLIT: true } },
-  [ViewMode.Wireframe]: undefined,
-  [ViewMode.Clay]: createDebugOverrides('DEBUG_DIFFUSE'),
-  [ViewMode.BaseColor]: createDebugOverrides('DEBUG_BASECOLOR'),
-  [ViewMode.WorldNormal]: createDebugOverrides('DEBUG_NORMAL'),
-  [ViewMode.Metallic]: createDebugOverrides('DEBUG_METALLIC'),
-  [ViewMode.Roughness]: createDebugOverrides('DEBUG_ROUGHNESS'),
-  [ViewMode.MaterialAO]: createDebugOverrides('DEBUG_OCCLUSION'),
-  [ViewMode.Opacity]: createDebugOverrides('DEBUG_ALPHA'),
-  [ViewMode.Emissive]: createDebugOverrides('DEBUG_EMISSIVE'),
-  [ViewMode.UV]: createDebugOverrides('DEBUG_UV'),
-};
-
-function createDebugOverrides (macro: string): MaterialOverrides {
-  return { macros: { DEBUG_OUTPUT: true, [macro]: true }, blending: false };
-}
-
 /** 缺少当前视图所需的数据时，该子网格沿用原材质。 */
-export function getModelViewOverrides (mode: ViewMode, geometry: Geometry, material: Material): MaterialOverrides | undefined {
-  const overrides = viewOverrides[mode];
-
-  if (!overrides) {
-    return;
-  }
-
+export function supportsModelView (mode: ViewMode, geometry: Geometry, material: Material): boolean {
   if (mode === ViewMode.Unlit && material.isMacroEnabled('MATERIAL_UNLIT')) {
-    return;
+    return false;
   }
 
   const id = material.shader.shaderData.id;
@@ -40,7 +15,7 @@ export function getModelViewOverrides (mode: ViewMode, geometry: Geometry, mater
     || mode === ViewMode.WorldNormal && !geometry.getVertexBuffer(VertexElementType.Normal)
     || mode === ViewMode.MaterialAO && !material.isMacroEnabled('HAS_OCCLUSION_MAP');
 
-  return missing ? undefined : overrides;
+  return !missing;
 }
 
 export class ModelRenderModeFeature extends RendererFeature {
@@ -72,6 +47,8 @@ class ModelMeshEdgesPass extends RenderPass {
 
   override execute (renderer: Renderer, data: RenderingData): void {
     data.drawPass = DrawPass.Wireframe;
+    renderer.setGlobalMacro('PREVIEW_BORDER', true);
     renderer.drawRenderers(data.renderList.objects);
+    renderer.setGlobalMacro('PREVIEW_BORDER', false);
   }
 }

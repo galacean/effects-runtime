@@ -450,7 +450,16 @@ describe('webgl/gl-material', () => {
     const material = new Material(engine, {
       shader: {
         vertex: vs,
-        fragment: fs,
+        fragment: `precision highp float;
+        void main() {
+          #ifdef ALPHA_CLIP
+            gl_FragColor = vec4(0.0);
+          #elif defined(OUTPUT_LINEAR_SPACE)
+            gl_FragColor = vec4(0.5);
+          #else
+            gl_FragColor = vec4(1.0);
+          #endif
+        }`,
       },
     });
     const texture = generateTexture(engine);
@@ -473,10 +482,19 @@ describe('webgl/gl-material', () => {
     expect(material.shaderVariant.initialized).to.be.true;
     expect(material.shaderVariant.compileResult.status).to.eql(1);
 
-    const overrideVariant = material.use(renderer, undefined, { macros: { ALPHA_CLIP: true } });
+    renderer.setGlobalMacro('OUTPUT_LINEAR_SPACE', true);
+    const linearVariant = material.use(renderer);
 
-    expect(overrideVariant?.initialized).to.be.true;
-    expect(overrideVariant).not.to.equal(variant);
+    expect(linearVariant?.initialized).to.be.true;
+    expect(linearVariant).not.to.equal(variant);
+    expect(material.shaderVariant).to.equal(variant);
+    expect(material.use(renderer)).to.equal(linearVariant);
+    material.enableMacro('ALPHA_CLIP');
+    expect(material.use(renderer)).not.to.equal(linearVariant);
+    renderer.setGlobalMacro('OUTPUT_LINEAR_SPACE', false);
+    expect(material.use(renderer)).not.to.equal(variant);
+    material.disableMacro('ALPHA_CLIP');
+    expect(material.use(renderer)).to.equal(variant);
     expect(material.shaderVariant).to.equal(variant);
     material.dispose();
   });

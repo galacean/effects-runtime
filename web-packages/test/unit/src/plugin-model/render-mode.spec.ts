@@ -1,4 +1,5 @@
 import { Composition, DrawPass, Player, SpriteComponent, ViewFlags, ViewMode, type Geometry, type Material, type MaterialOverrides } from '@galacean/effects';
+import type { RenderingDeviceWebGL } from '@galacean/effects-webgl';
 import { createModelTriangle } from './model-triangle';
 
 const { expect } = chai;
@@ -7,6 +8,9 @@ interface Draw {
   geometry: Geometry,
   material: Material,
   overrides?: MaterialOverrides,
+  wireframe?: boolean,
+  debugProgram?: WebGLProgram,
+  debugMode?: ViewMode,
 }
 
 describe('plugin-model/render-mode', () => {
@@ -26,12 +30,25 @@ describe('plugin-model/render-mode', () => {
 
   function render (camera = composition.camera) {
     const { renderer, renderingServer } = player.engine;
+    const gl = (player.engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;
     const draw = renderer.drawGeometry;
     const draws: Draw[] = [];
 
     renderer.drawGeometry = (geometry, matrix, material, index, overrides) => {
-      draws.push({ geometry, material, overrides });
+      const record: Draw = { geometry, material, overrides };
+      const { globalMacros } = renderer.renderingData;
+
       draw.call(renderer, geometry, matrix, material, index, overrides);
+      if (globalMacros.PREVIEW_BORDER) {
+        record.wireframe = true;
+      }
+      if (globalMacros.DEBUG_OUTPUT) {
+        const program = gl.getParameter(gl.CURRENT_PROGRAM) as WebGLProgram;
+
+        record.debugProgram = program;
+        record.debugMode = gl.getUniform(program, gl.getUniformLocation(program, '_DebugMaterialMode')!);
+      }
+      draws.push(record);
     };
     try {
       renderingServer.renderCamera(composition.sceneRendering, { camera });
@@ -55,13 +72,13 @@ describe('plugin-model/render-mode', () => {
 
     expect(Array.from(lines.geometry.getIndexData())).deep.equals([0, 1, 1, 2, 2, 0]);
     expect(lines.material).equals(material);
-    expect(lines.overrides?.macros.PREVIEW_BORDER).equals(true);
+    expect(lines.wireframe).equals(true);
     expect(lines.overrides?.depthMask).equals(true);
     expect(material.isMacroEnabled('PREVIEW_BORDER')).equals(false);
     const normal = render(other.camera);
 
     expect(normal).length(1);
-    expect(normal[0]).includes({ geometry, material, overrides: undefined });
+    expect(normal[0]).deep.equals({ geometry, material, overrides: undefined });
     const second = createModelTriangle(composition);
 
     player.tick(16);
@@ -73,7 +90,7 @@ describe('plugin-model/render-mode', () => {
     expect(overlay[1].geometry).equals(second.geometry);
     expect(overlay[2].geometry).equals(lines.geometry);
     expect(overlay[2].overrides?.depthMask).equals(false);
-    expect(overlay[3].overrides?.macros.PREVIEW_BORDER).equals(true);
+    expect(overlay[3].wireframe).equals(true);
     second.component.enabled = false;
     const sprite = second.item.addComponent(SpriteComponent);
 
@@ -127,36 +144,36 @@ describe('plugin-model/render-mode', () => {
 
     player.tick(16);
     const macros = { ...material.enabledMacros };
-
+    const programs = new Set<WebGLProgram>();
     const views = [
-      [ViewMode.Unlit, 'MATERIAL_UNLIT'],
-      [ViewMode.UV, 'DEBUG_UV'],
-      [ViewMode.BaseColor, 'DEBUG_BASECOLOR'],
-      [ViewMode.Opacity, 'DEBUG_ALPHA'],
-      [ViewMode.WorldNormal, 'DEBUG_NORMAL'],
-      [ViewMode.Metallic, 'DEBUG_METALLIC'],
-      [ViewMode.Roughness, 'DEBUG_ROUGHNESS'],
-      [ViewMode.MaterialAO, 'DEBUG_OCCLUSION'],
-      [ViewMode.Emissive, 'DEBUG_EMISSIVE'],
-      [ViewMode.Clay, 'DEBUG_DIFFUSE'],
-    ] as const;
+      ViewMode.Unlit, ViewMode.UV, ViewMode.BaseColor, ViewMode.Opacity, ViewMode.WorldNormal,
+      ViewMode.Metallic, ViewMode.Roughness, ViewMode.MaterialAO, ViewMode.Emissive, ViewMode.Clay,
+    ];
 
     camera.renderFlags |= ViewFlags.MeshEdges;
-    for (const [mode, macro] of views) {
+    for (const mode of views) {
       camera.renderMode = mode;
       const [surface, edges] = render();
 
       expect(surface.material).equals(material);
-      expect(edges.overrides?.macros.PREVIEW_BORDER).equals(true);
+      expect(edges.wireframe).equals(true);
+      expect(edges.debugMode).equals(undefined);
       if (mode === ViewMode.MaterialAO) {
         expect(surface.overrides).equals(undefined);
+        expect(surface.debugMode).equals(undefined);
       } else {
-        expect(surface.overrides?.macros[macro]).equals(true);
+        expect(surface.debugMode).equals(mode);
+        expect(surface.overrides?.blending).equals(mode === ViewMode.Unlit ? undefined : false);
+        programs.add(surface.debugProgram!);
       }
     }
+    expect(programs.size).equals(1);
     camera.renderMode = ViewMode.Lit;
     camera.renderFlags = ViewFlags.None;
-    expect(render()[0]).includes({ material, overrides: undefined });
+    const [lit] = render();
+
+    expect(lit).includes({ material, overrides: undefined });
+    expect(lit.debugMode).equals(undefined);
     expect(material.enabledMacros).deep.equals(macros);
     expect(player.engine.renderErrors.size).equals(0);
   });

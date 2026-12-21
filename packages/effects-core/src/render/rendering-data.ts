@@ -24,13 +24,12 @@ export enum DrawPass {
 export class RenderingData {
   readonly renderList = new RenderList();
   readonly globalUniforms = new GlobalUniforms();
+  readonly globalMacros: Record<string, number | boolean> = {};
   readonly frameData = new ContextContainer();
   /** 调用 drawRenderers 前选择本次绘制用途。 */
   drawPass = DrawPass.None;
   /** Scene-selected post-processing volume for this render invocation. */
   globalVolume?: PostProcessVolume;
-  /** Whether scene shaders output linear color. */
-  outputLinearSpace = false;
 
   constructor (readonly cameraData?: CameraData) {
     this.frameData.create(ResourceData);

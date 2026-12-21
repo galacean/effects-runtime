@@ -72,6 +72,16 @@ export class Renderer {
     this.toneMappingPass = new ToneMappingPass(this);
   }
 
+  setGlobalMacro (keyword: string, value: number | boolean): void {
+    const { globalMacros } = this.renderingData;
+
+    if (value === false) {
+      delete globalMacros[keyword];
+    } else {
+      globalMacros[keyword] = value;
+    }
+  }
+
   setGlobalFloat (name: string, value: number) {
     this.checkGlobalUniform(name);
     this.renderingData.globalUniforms.floats[name] = value;
@@ -196,7 +206,7 @@ export class Renderer {
 
     this.customRenderPassQueue.length = 0;
     this.renderingData = data;
-    data.outputLinearSpace = !!cameraData.postProcessEnabled;
+    this.setGlobalMacro('OUTPUT_LINEAR_SPACE', !!cameraData.postProcessEnabled);
     this.setupCameraProperties(cameraData.camera);
 
     for (const feature of this.features) {
@@ -263,12 +273,12 @@ export class Renderer {
     if (cameraData.postProcessEnabled) {
       this.executeRenderPass(this.bloomPass);
       this.executeRenderPass(this.toneMappingPass);
+      this.setGlobalMacro('OUTPUT_LINEAR_SPACE', false);
     } else if (sceneTarget) {
       this.blit(resourceData.cameraColor!, outputTarget);
     }
 
     this.cameraTarget = outputTarget;
-    data.outputLinearSpace = false;
     this.executeCustomPasses(RenderPassEvent.AfterRenderingPostProcessing);
 
     for (const pass of this.customRenderPassQueue) {
@@ -341,7 +351,6 @@ export class Renderer {
       return;
     }
 
-    material.enableMacro('OUTPUT_LINEAR_SPACE', this.renderingData.outputLinearSpace);
     geometry.initialize();
     geometry.flush();
     material.setMatrix('effects_ObjectToWorld', matrix);

@@ -14,7 +14,6 @@ export class WireframeData extends ContextItem {
 
 const defaultColor = new math.Vector3(0, 1, 1);
 const wireframeOverrides: MaterialOverrides = {
-  macros: { PREVIEW_BORDER: true },
   depthTest: true,
   depthFunc: glContext.LEQUAL,
   depthMask: true,
