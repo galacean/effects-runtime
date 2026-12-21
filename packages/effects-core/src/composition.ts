@@ -211,9 +211,6 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
     } = props ?? {};
 
     this.engine.sceneServer.addComposition(this);
-    if (!scene) {
-      this.activate();
-    }
 
     let sourceContent: spec.CompositionData | undefined;
 
