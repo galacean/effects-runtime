@@ -136,7 +136,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       second.camera.position.set(-3, 4, 6);
       for (const composition of [first, second]) {
         addDraw(composition, renderer => {
-          material.use(renderer, renderer.renderingData.globalUniforms);
+          material.use(renderer);
           const program = gl.getParameter(gl.CURRENT_PROGRAM) as WebGLProgram;
           const camera = composition.camera;
           const matrices = {
@@ -468,7 +468,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
         expect(render).equals(renderer);
         expect(render.renderingData.drawPass).equals(DrawPass.Forward);
         expect(render.renderingData.cameraData!.camera).equals(composition.camera);
-        expect(material.use(render, render.renderingData.globalUniforms)).equals(null);
+        expect(material.use(render)).equals(null);
         expect(material.getMatrix('effects_MatrixVP')).deep.equals(composition.camera.getViewProjectionMatrix());
         calls++;
       });

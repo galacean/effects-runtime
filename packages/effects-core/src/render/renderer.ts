@@ -358,7 +358,7 @@ export class Renderer {
     let variant: ShaderVariant | null;
 
     try {
-      variant = material.use(this, this.renderingData.globalUniforms, stateOverrides);
+      variant = material.use(this, stateOverrides);
     } catch (e) {
       console.error(e);
       this.engine.renderErrors.add(e as Error);

@@ -1,6 +1,4 @@
-import type {
-  MaterialProps, Texture, UndefinedAble, Engine,
-  GlobalUniforms, Renderer } from '@galacean/effects-core';
+import type { MaterialProps, Texture, UndefinedAble, Engine, Renderer } from '@galacean/effects-core';
 import { effectsClass, math, Material, ShaderType, ShaderFactory, spec } from '@galacean/effects-core';
 import * as THREE from 'three';
 import type { GPUTextureThree } from '../gpu-texture-three';
@@ -84,11 +82,11 @@ export class ThreeMaterial extends Material {
     }
   }
 
-  override use (renderer: Renderer, globalUniforms?: GlobalUniforms): null {
+  override use (renderer: Renderer): null {
     const device = renderer.engine.displayServer.renderingDevice as RenderingDeviceThree;
     const composition = device.composition;
     const threeCamera = device.threeCamera;
-    const globalTextures = globalUniforms?.textures;
+    const globalTextures = renderer.renderingData.globalUniforms.textures;
 
     for (const name in globalTextures) {
       const asset = globalTextures[name];

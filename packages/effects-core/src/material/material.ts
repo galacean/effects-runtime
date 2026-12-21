@@ -2,7 +2,7 @@ import * as spec from '@galacean/effects-specification';
 import type { Color, Matrix3, Quaternion, Vector2 } from '@galacean/effects-math/es/core/index';
 import { Vector3, Vector4, Matrix4 } from '@galacean/effects-math/es/core/index';
 import * as math from '@galacean/effects-math/es/core/index';
-import type { GlobalUniforms, Renderer, ShaderVariant, ShaderWithSource } from '../render';
+import type { Renderer, ShaderVariant, ShaderWithSource } from '../render';
 import { Shader } from '../render/shader';
 import type { Texture } from '../texture';
 import type { DestroyOptions, Disposable } from '../utils';
@@ -362,9 +362,10 @@ export class Material extends Asset implements Disposable {
   }
 
   /** 绑定本次绘制的资源并返回使用的变体。由宿主负责绘制的材质返回 null。 */
-  use (renderer: Renderer, globalUniforms?: GlobalUniforms, stateOverrides?: RenderStateOverrides): ShaderVariant | null {
-    const shaderVariant = this.createShaderVariant(renderer.renderingData.globalMacros);
-    const globalTextures = globalUniforms?.textures;
+  use (renderer: Renderer, stateOverrides?: RenderStateOverrides): ShaderVariant | null {
+    const { globalMacros, globalUniforms } = renderer.renderingData;
+    const shaderVariant = this.createShaderVariant(globalMacros);
+    const globalTextures = globalUniforms.textures;
 
     shaderVariant.initialize();
     // 纹理上传可能改变当前程序和纹理单元，需在绑定本次绘制的资源前完成。
@@ -378,29 +379,31 @@ export class Material extends Asset implements Disposable {
     this.setupStates(renderer.engine, stateOverrides);
     let name: string;
 
-    if (globalUniforms) {
-      for (name of globalUniforms.uniforms) { this.checkUniform(name); }
-      for (name of globalUniforms.samplers) {
-        if (!this.samplers.includes(name)) { this.samplers.push(name); }
+    for (name of globalUniforms.uniforms) {
+      this.checkUniform(name);
+    }
+    for (name of globalUniforms.samplers) {
+      if (!this.samplers.includes(name)) {
+        this.samplers.push(name);
       }
-      for (name in globalUniforms.floats) {
-        shaderVariant.setFloat(name, globalUniforms.floats[name]);
-      }
-      for (name in globalUniforms.ints) {
-        shaderVariant.setInt(name, globalUniforms.ints[name]);
-      }
-      for (name in globalUniforms.vector4s) {
-        shaderVariant.setVector4(name, globalUniforms.vector4s[name]);
-      }
-      for (name in globalUniforms.vector3s) {
-        shaderVariant.setVector3(name, globalUniforms.vector3s[name]);
-      }
-      for (name in globalUniforms.matrices) {
-        shaderVariant.setMatrix(name, globalUniforms.matrices[name]);
-      }
-      for (name in globalUniforms.textures) {
-        shaderVariant.setTexture(name, globalUniforms.textures[name]);
-      }
+    }
+    for (name in globalUniforms.floats) {
+      shaderVariant.setFloat(name, globalUniforms.floats[name]);
+    }
+    for (name in globalUniforms.ints) {
+      shaderVariant.setInt(name, globalUniforms.ints[name]);
+    }
+    for (name in globalUniforms.vector4s) {
+      shaderVariant.setVector4(name, globalUniforms.vector4s[name]);
+    }
+    for (name in globalUniforms.vector3s) {
+      shaderVariant.setVector3(name, globalUniforms.vector3s[name]);
+    }
+    for (name in globalUniforms.matrices) {
+      shaderVariant.setMatrix(name, globalUniforms.matrices[name]);
+    }
+    for (name in globalTextures) {
+      shaderVariant.setTexture(name, globalTextures[name]);
     }
 
     for (name in this.floats) {

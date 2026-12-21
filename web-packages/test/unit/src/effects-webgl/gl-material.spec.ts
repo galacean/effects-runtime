@@ -71,7 +71,7 @@ describe('webgl/gl-material', () => {
     const globalUniforms = renderer.renderingData.globalUniforms;
 
     renderer.setGlobalTexture('u_GlobalTexture', texture);
-    material.use(renderer, globalUniforms);
+    material.use(renderer);
 
     expect(globalUniforms.samplers).deep.equals(['u_GlobalTexture']);
     expect(globalUniforms.textures.u_GlobalTexture).equals(texture);
