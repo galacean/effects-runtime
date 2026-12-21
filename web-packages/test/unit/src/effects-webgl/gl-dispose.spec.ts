@@ -3,7 +3,7 @@ import type { Renderer, TextureFactorySourceFrom } from '@galacean/effects-core'
 import { Engine } from '@galacean/effects-core';
 import { Material } from '@galacean/effects-core';
 import {
-  TextureLoadAction, glContext, getDefaultTextureFactory, RenderPassAttachmentStorageType,
+  glContext, getDefaultTextureFactory, RenderPassAttachmentStorageType,
   RenderPassDestroyAttachmentType, TextureSourceType, Camera, DestroyOptions, RenderPass,
   SceneRendering, Mesh, GLSLVersion,
 } from '@galacean/effects-core';

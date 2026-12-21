@@ -50,14 +50,6 @@ export interface SerializedTexture2DArray extends spec.TextureConfigOptionsBase,
   mipmaps: spec.BinaryPointer[][],
 }
 
-export enum TextureLoadAction {
-  whatever = 0,
-  //preserve previous attachment
-  //load = 1,
-  //clear attachment
-  clear = 2,
-}
-
 export enum TextureSourceType {
   none = 0,
   data = 1,

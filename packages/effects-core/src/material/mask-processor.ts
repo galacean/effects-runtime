@@ -2,8 +2,7 @@ import type { Engine } from '../engine';
 import type * as spec from '@galacean/effects-specification';
 import type { Maskable, TrackMatteReference } from './types';
 import type { Renderer } from '../render/renderer';
-import { TextureLoadAction } from '../texture/types';
-import type { RenderPassClearAction } from '../render/render-pass';
+import { ClearFlag } from '../render/render-pass';
 import type { Material } from './material';
 import { glContext } from '../gl';
 import type { Geometry } from '../render/geometry';
@@ -33,8 +32,6 @@ export class MaskProcessor {
    */
   private trackMatteReferences: TrackMatteReference[] = [];
 
-  private stencilClearAction: RenderPassClearAction;
-
   private prevStencilFunc: [number, number] = [0, 0];
   private prevStencilOpFail: [number, number] = [0, 0];
   private prevStencilOpZFail: [number, number] = [0, 0];
@@ -42,10 +39,6 @@ export class MaskProcessor {
   private prevStencilRef: [number, number] = [0, 0];
   private prevStencilReadMask: [number, number] = [0, 0];
   private prevStencilWriteMask: [number, number] = [0, 0];
-
-  constructor () {
-    this.stencilClearAction = { stencilAction: TextureLoadAction.clear };
-  }
 
   /**
    * 仅作为轨道遮罩来源参与裁剪，不绘制来源颜色。
@@ -251,7 +244,7 @@ export class MaskProcessor {
   }
 
   private drawTrackMatteCounter (renderer: Renderer, references: readonly TrackMatteReference[]): number {
-    renderer.clear(this.stencilClearAction);
+    renderer.clear(ClearFlag.Stencil);
     let forwardCount = 0;
 
     // 先累计正向来源的交集，再排除反向来源，结果不受引用顺序影响。

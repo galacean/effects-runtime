@@ -3,8 +3,8 @@ import type {
   Region, AssetManager, Composition, Renderer, Ticker,
   PointerEventData } from '@galacean/effects-core';
 import {
-  Engine, logger, EventEmitter, TextureLoadAction, canvasPool, getPixelRatio, initErrors,
-  isArray, spec, assertExist, SceneLoader,
+  ClearFlag, Engine, logger, EventEmitter, canvasPool, getPixelRatio, initErrors,
+  isArray, math, spec, assertExist, SceneLoader,
 } from '@galacean/effects-core';
 import { HELP_LINK } from './constants';
 import { handleThrowError, isDowngradeIOS, throwError, throwErrorPromise } from './utils';
@@ -592,14 +592,7 @@ export class Player extends EventEmitter<PlayerEvent<Player>> implements Disposa
    * 清空 canvas 的画面
    */
   clearCanvas () {
-    this.renderer.clear({
-      stencilAction: TextureLoadAction.clear,
-      clearStencil: 0,
-      depthAction: TextureLoadAction.clear,
-      clearDepth: 1,
-      colorAction: TextureLoadAction.clear,
-      clearColor: [0, 0, 0, 0],
-    });
+    this.renderer.clear(ClearFlag.All, math.Color.CLEAR);
   }
 
   /**

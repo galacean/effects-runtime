@@ -1,9 +1,9 @@
 import type {
   GPUBuffer, GPUFramebuffer, GPUTexture, Engine, EngineOptions, IndicesArray, Nullable,
-  FramebufferProps, RenderPassClearAction, ShaderLibrary, ShaderVariant, Texture, VertexBuffer, math,
+  FramebufferProps, ShaderLibrary, ShaderVariant, Texture, VertexBuffer, math,
 } from '@galacean/effects-core';
 import {
-  RenderingDevice, GPUCapability, TextureLoadAction, assertExist,
+  ClearFlag, RenderingDevice, GPUCapability, assertExist,
   glContext, isIOS, isWebGL2, logger, toBufferView, addItem, removeItem,
 } from '@galacean/effects-core';
 import { GLShaderLibrary } from './gl-shader-library';
@@ -439,32 +439,28 @@ export class RenderingDeviceWebGL extends RenderingDevice {
     this.unbindVertexArrayObject();
   }
 
-  override clear (action: RenderPassClearAction): void {
-    let bit = 0;
+  override clear (clearFlag: ClearFlag, clearColor?: Color, depth = 1, stencil = 0): void {
+    let mask = 0;
 
-    if (action.colorAction === TextureLoadAction.clear) {
-      const clearColor = action.clearColor;
-
+    if (clearFlag & ClearFlag.Color) {
       if (clearColor) {
-        this.clearColor(clearColor[0], clearColor[1], clearColor[2], clearColor[3]);
+        this.clearColor(clearColor.r, clearColor.g, clearColor.b, clearColor.a);
       }
       this.colorMask(true, true, true, true);
-      bit = glContext.COLOR_BUFFER_BIT;
+      mask |= glContext.COLOR_BUFFER_BIT;
     }
-    if (action.stencilAction === TextureLoadAction.clear) {
+    if (clearFlag & ClearFlag.Stencil) {
       this.stencilMask(0xff);
-      this.clearStencil(action.clearStencil || 0);
-      bit = bit | glContext.STENCIL_BUFFER_BIT;
+      this.clearStencil(stencil);
+      mask |= glContext.STENCIL_BUFFER_BIT;
     }
-    if (action.depthAction === TextureLoadAction.clear) {
-      const depth = action.clearDepth as number;
-
+    if (clearFlag & ClearFlag.Depth) {
       this.depthMask(true);
-      this.clearDepth(Number.isFinite(depth) ? depth : 1);
-      bit = bit | glContext.DEPTH_BUFFER_BIT;
+      this.clearDepth(depth);
+      mask |= glContext.DEPTH_BUFFER_BIT;
     }
-    if (bit) {
-      this.gl.clear(bit);
+    if (mask) {
+      this.gl.clear(mask);
     }
   }
 
