@@ -24,8 +24,6 @@ export interface LightmapBinding {
 export class MeshComponent extends RendererComponent {
   static readonly defaultLightmapTexelSize = 0.2;
 
-  /** @hidden */
-  drawModes: DrawPass = DrawPass.Default | DrawPass.Wireframe;
   /** World units per texel used when unwrapping this model. */
   lightmapTexelSize = MeshComponent.defaultLightmapTexelSize;
   /** Per-instance density multiplier applied when packing the lightmap. */
@@ -181,7 +179,7 @@ export class MeshComponent extends RendererComponent {
   override render (renderer: Renderer): void {
     const { drawPass, globalMacros, globalUniforms } = renderer.renderingData;
 
-    if ((drawPass & this.drawModes) === 0 || !this.visible || this.hide || !this.sceneManager) {
+    if (drawPass === DrawPass.None || !this.visible || this.hide || !this.sceneManager) {
       return;
     }
     const debugMode = globalMacros.DEBUG_OUTPUT ? globalUniforms.ints._DebugMaterialMode : undefined;

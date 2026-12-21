@@ -1,4 +1,4 @@
-import { Composition, DrawPass, Player, SpriteComponent, ViewFlags, ViewMode, type Geometry, type Material, type RenderStateOverrides } from '@galacean/effects';
+import { Composition, Player, SpriteComponent, ViewFlags, ViewMode, type Geometry, type Material, type RenderStateOverrides } from '@galacean/effects';
 import type { RenderingDeviceWebGL } from '@galacean/effects-webgl';
 import { createModelTriangle } from './model-triangle';
 
@@ -101,11 +101,6 @@ describe('plugin-model/render-mode', () => {
     camera.renderMode = ViewMode.Lit;
     expect(render()).deep.equals([normal[0], { geometry: sprite.geometry, material: sprite.material, stateOverrides: undefined }, overlay[2]]);
     sprite.enabled = false;
-    component.drawModes = DrawPass.Default;
-    expect(render()).deep.equals(normal);
-    component.drawModes = DrawPass.None;
-    expect(render()).length(0);
-    component.drawModes = DrawPass.Default | DrawPass.Wireframe;
     expect(render()).deep.equals([normal[0], overlay[2]]);
     camera.renderFlags &= ~ViewFlags.MeshEdges;
     expect(lines.geometry.isDisposed()).equals(false);

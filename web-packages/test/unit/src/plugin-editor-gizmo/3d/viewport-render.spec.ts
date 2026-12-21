@@ -48,6 +48,8 @@ describe('plugin-editor-gizmo/3d/viewport-render', () => {
 
     probe.renderPassEvent = RenderPassEvent.AfterRendering;
     probe.execute = (target, data) => {
+      data.drawPass = DrawPass.None;
+      target.drawRenderers([component]);
       data.drawPass = DrawPass.Forward;
       target.drawRenderers([component]);
     };
@@ -133,39 +135,29 @@ describe('plugin-editor-gizmo/3d/viewport-render', () => {
       expect(wireframeColors[2]).deep.equals(wireframeColors[0]);
       expect(selections).deep.equals([original]);
 
-      component.drawModes = DrawPass.Depth;
-      player.tick(16);
-      expect(scenePasses).length(4);
-      expect(custom).length(3);
-      expect(selections).deep.equals([original, original]);
-
       feature.active = false;
       composition.camera.renderFlags = ViewFlags.None;
-      component.drawModes = DrawPass.Default;
       const other = createModelTriangle(composition, true);
       const both = [original, other.geometry];
 
-      const checkDepth = (modes: DrawPass, forward: Geometry[]) => {
-        other.component.drawModes = modes;
+      const checkDepth = (selected: Geometry[]) => {
         draws.length = 0;
+        selections.length = 0;
         player.tick(16);
-        expect(draws).deep.equals(forward);
+        expect(draws).deep.equals(both);
+        expect(selections).deep.equals(selected);
       };
 
       // The outline uses the main pass depth regardless of post-processing.
       for (const enabled of [false, true]) {
         composition.postProcessingEnabled = enabled;
-        checkDepth(DrawPass.Depth, [original]);
-        checkDepth(DrawPass.Forward, both);
-        checkDepth(DrawPass.Default, both);
-        checkDepth(DrawPass.Wireframe, [original]);
+        checkDepth([original]);
       }
 
       // Without an outline, gizmos can use the bound depth buffer directly.
       gizmoEditor.editor3D.select([]);
       composition.postProcessingEnabled = false;
-      checkDepth(DrawPass.Depth, [original]);
-      checkDepth(DrawPass.Forward, both);
+      checkDepth([]);
     } finally {
       feature.active = false;
       renderer.drawGeometry = draw;
