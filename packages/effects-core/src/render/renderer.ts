@@ -15,7 +15,7 @@ import { BloomPass, ToneMappingPass } from './post-process-pass';
 import type { RendererFeature } from './renderer-feature';
 import type { RenderPass, RenderPassClearAction } from './render-pass';
 import { RenderPassEvent, RenderPassInput } from './render-pass';
-import type { ShaderLibrary } from './shader';
+import type { ShaderLibrary, ShaderVariant } from './shader';
 import { TextureLoadAction, type Texture } from '../texture';
 import { math } from '..';
 import { glContext } from '../gl';
@@ -342,18 +342,21 @@ export class Renderer {
     }
 
     material.enableMacro('OUTPUT_LINEAR_SPACE', this.renderingData.outputLinearSpace);
-    const variant = material.initialize(overrides);
-
     geometry.initialize();
     geometry.flush();
     material.setMatrix('effects_ObjectToWorld', matrix);
 
+    let variant: ShaderVariant | null;
+
     try {
-      material.use(this, this.renderingData.globalUniforms, variant, overrides);
+      variant = material.use(this, this.renderingData.globalUniforms, overrides);
     } catch (e) {
       console.error(e);
       this.engine.renderErrors.add(e as Error);
 
+      return;
+    }
+    if (variant === null) {
       return;
     }
 

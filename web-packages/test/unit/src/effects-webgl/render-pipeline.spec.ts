@@ -6,6 +6,7 @@ import type { Renderer, RenderingData } from '@galacean/effects';
 import type { RenderingDeviceWebGL } from '@galacean/effects-webgl';
 import { RenderingDeviceThree } from '../../../../../packages/effects-threejs/src/rendering-device-three';
 import { ThreeComposition } from '../../../../../packages/effects-threejs/src/three-composition';
+import { ThreeMaterial } from '../../../../../packages/effects-threejs/src/material/three-material';
 
 const { expect } = chai;
 
@@ -135,7 +136,6 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       second.camera.position.set(-3, 4, 6);
       for (const composition of [first, second]) {
         addDraw(composition, renderer => {
-          material.initialize();
           material.use(renderer, renderer.renderingData.globalUniforms);
           const program = gl.getParameter(gl.CURRENT_PROGRAM) as WebGLProgram;
           const camera = composition.camera;
@@ -459,6 +459,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
 
       device.setContext(context);
       const composition = new ThreeComposition(engine);
+      const material = new ThreeMaterial(engine);
       const renderer = engine.renderer;
       let calls = 0;
 
@@ -467,6 +468,8 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
         expect(render).equals(renderer);
         expect(render.renderingData.drawPass).equals(DrawPass.Forward);
         expect(render.renderingData.cameraData!.camera).equals(composition.camera);
+        expect(material.use(render, render.renderingData.globalUniforms)).equals(null);
+        expect(material.getMatrix('effects_MatrixVP')).deep.equals(composition.camera.getViewProjectionMatrix());
         calls++;
       });
       const previousData = engine.renderer.renderingData;
