@@ -1,4 +1,4 @@
-import { Composition, DrawPass, Player, SpriteComponent, ViewFlags, ViewMode, type Geometry, type Material, type MaterialOverrides } from '@galacean/effects';
+import { Composition, DrawPass, Player, SpriteComponent, ViewFlags, ViewMode, type Geometry, type Material, type RenderStateOverrides } from '@galacean/effects';
 import type { RenderingDeviceWebGL } from '@galacean/effects-webgl';
 import { createModelTriangle } from './model-triangle';
 
@@ -7,7 +7,7 @@ const { expect } = chai;
 interface Draw {
   geometry: Geometry,
   material: Material,
-  overrides?: MaterialOverrides,
+  stateOverrides?: RenderStateOverrides,
   wireframe?: boolean,
   debugProgram?: WebGLProgram,
   debugMode?: ViewMode,
@@ -34,11 +34,11 @@ describe('plugin-model/render-mode', () => {
     const draw = renderer.drawGeometry;
     const draws: Draw[] = [];
 
-    renderer.drawGeometry = (geometry, matrix, material, index, overrides) => {
-      const record: Draw = { geometry, material, overrides };
+    renderer.drawGeometry = (geometry, matrix, material, index, stateOverrides) => {
+      const record: Draw = { geometry, material, stateOverrides };
       const { globalMacros } = renderer.renderingData;
 
-      draw.call(renderer, geometry, matrix, material, index, overrides);
+      draw.call(renderer, geometry, matrix, material, index, stateOverrides);
       if (globalMacros.PREVIEW_BORDER) {
         record.wireframe = true;
       }
@@ -73,12 +73,12 @@ describe('plugin-model/render-mode', () => {
     expect(Array.from(lines.geometry.getIndexData())).deep.equals([0, 1, 1, 2, 2, 0]);
     expect(lines.material).equals(material);
     expect(lines.wireframe).equals(true);
-    expect(lines.overrides?.depthMask).equals(true);
+    expect(lines.stateOverrides?.depthMask).equals(true);
     expect(material.isMacroEnabled('PREVIEW_BORDER')).equals(false);
     const normal = render(other.camera);
 
     expect(normal).length(1);
-    expect(normal[0]).deep.equals({ geometry, material, overrides: undefined });
+    expect(normal[0]).deep.equals({ geometry, material, stateOverrides: undefined });
     const second = createModelTriangle(composition);
 
     player.tick(16);
@@ -89,7 +89,7 @@ describe('plugin-model/render-mode', () => {
     expect(overlay[0]).deep.equals(normal[0]);
     expect(overlay[1].geometry).equals(second.geometry);
     expect(overlay[2].geometry).equals(lines.geometry);
-    expect(overlay[2].overrides?.depthMask).equals(false);
+    expect(overlay[2].stateOverrides?.depthMask).equals(false);
     expect(overlay[3].wireframe).equals(true);
     second.component.enabled = false;
     const sprite = second.item.addComponent(SpriteComponent);
@@ -99,7 +99,7 @@ describe('plugin-model/render-mode', () => {
     camera.renderFlags |= ViewFlags.MeshEdges;
     expect(render()).deep.equals([lines]);
     camera.renderMode = ViewMode.Lit;
-    expect(render()).deep.equals([normal[0], { geometry: sprite.geometry, material: sprite.material, overrides: undefined }, overlay[2]]);
+    expect(render()).deep.equals([normal[0], { geometry: sprite.geometry, material: sprite.material, stateOverrides: undefined }, overlay[2]]);
     sprite.enabled = false;
     component.drawModes = DrawPass.Default;
     expect(render()).deep.equals(normal);
@@ -159,11 +159,11 @@ describe('plugin-model/render-mode', () => {
       expect(edges.wireframe).equals(true);
       expect(edges.debugMode).equals(undefined);
       if (mode === ViewMode.MaterialAO) {
-        expect(surface.overrides).equals(undefined);
+        expect(surface.stateOverrides).equals(undefined);
         expect(surface.debugMode).equals(undefined);
       } else {
         expect(surface.debugMode).equals(mode);
-        expect(surface.overrides?.blending).equals(mode === ViewMode.Unlit ? undefined : false);
+        expect(surface.stateOverrides?.blending).equals(mode === ViewMode.Unlit ? undefined : false);
         programs.add(surface.debugProgram!);
       }
     }
@@ -172,7 +172,7 @@ describe('plugin-model/render-mode', () => {
     camera.renderFlags = ViewFlags.None;
     const [lit] = render();
 
-    expect(lit).includes({ material, overrides: undefined });
+    expect(lit).includes({ material, stateOverrides: undefined });
     expect(lit.debugMode).equals(undefined);
     expect(material.enabledMacros).deep.equals(macros);
     expect(player.engine.renderErrors.size).equals(0);

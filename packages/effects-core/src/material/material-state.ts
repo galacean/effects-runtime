@@ -1,6 +1,6 @@
 import { glContext } from '../gl';
 import type { Engine } from '../engine';
-import type { MaterialOverrides } from './types';
+import type { RenderStateOverrides } from './types';
 
 export class MaterialState {
   // Blend相关设置
@@ -277,10 +277,10 @@ export class MaterialState {
     this.cullFace = glContext.FRONT;
   }
 
-  apply (engine: Engine, overrides?: MaterialOverrides) {
+  apply (engine: Engine, stateOverrides?: RenderStateOverrides) {
     const device = engine.displayServer.renderingDevice;
-    const blending = overrides?.blending ?? this.blending;
-    const depthTest = overrides?.depthTest ?? this.depthTest;
+    const blending = stateOverrides?.blending ?? this.blending;
+    const depthTest = stateOverrides?.depthTest ?? this.depthTest;
 
     device.setSampleAlphaToCoverage(this.sampleAlphaToCoverage);
     device.setBlending(blending);
@@ -313,8 +313,8 @@ export class MaterialState {
     device.colorMask(this.colorMask[0], this.colorMask[1], this.colorMask[2], this.colorMask[3]);
 
     if (depthTest) {
-      device.depthMask(overrides?.depthMask ?? this.depthMask);
-      device.depthFunc(overrides?.depthFunc ?? this.depthFunc);
+      device.depthMask(stateOverrides?.depthMask ?? this.depthMask);
+      device.depthFunc(stateOverrides?.depthFunc ?? this.depthFunc);
       device.depthRange(this.depthRange[0], this.depthRange[1]);
     }
 

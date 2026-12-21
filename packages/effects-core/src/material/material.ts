@@ -11,7 +11,7 @@ import type { Engine } from '../engine';
 import { Asset } from '../asset';
 import { effectsClass } from '../decorators';
 import { MaterialState } from './material-state';
-import type { MaterialOverrides } from './types';
+import type { RenderStateOverrides } from './types';
 import { glContext } from '../gl';
 
 /**
@@ -357,12 +357,12 @@ export class Material extends Asset implements Disposable {
     return this.shaderVariant;
   }
 
-  setupStates (engine: Engine, overrides?: MaterialOverrides) {
-    this.materialState.apply(engine, overrides);
+  setupStates (engine: Engine, stateOverrides?: RenderStateOverrides) {
+    this.materialState.apply(engine, stateOverrides);
   }
 
   /** 绑定本次绘制的资源并返回使用的变体。由宿主负责绘制的材质返回 null。 */
-  use (renderer: Renderer, globalUniforms?: GlobalUniforms, overrides?: MaterialOverrides): ShaderVariant | null {
+  use (renderer: Renderer, globalUniforms?: GlobalUniforms, stateOverrides?: RenderStateOverrides): ShaderVariant | null {
     const shaderVariant = this.createShaderVariant(renderer.renderingData.globalMacros);
     const globalTextures = globalUniforms?.textures;
 
@@ -375,7 +375,7 @@ export class Material extends Asset implements Disposable {
       this.textures[name].initialize();
     }
     shaderVariant.bind();
-    this.setupStates(renderer.engine, overrides);
+    this.setupStates(renderer.engine, stateOverrides);
     let name: string;
 
     if (globalUniforms) {

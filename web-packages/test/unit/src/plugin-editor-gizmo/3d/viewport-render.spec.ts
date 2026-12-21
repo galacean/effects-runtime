@@ -76,7 +76,7 @@ describe('plugin-editor-gizmo/3d/viewport-render', () => {
         expect(renderer.renderingData.drawPass).equals(DrawPass.Forward);
       }
     };
-    renderer.drawGeometry = (geometry, matrix, material, index, overrides) => {
+    renderer.drawGeometry = (geometry, matrix, material, index, stateOverrides) => {
       const { drawPass, globalMacros } = renderer.renderingData;
 
       if (pass?.name === 'DrawTransparentPass') {
@@ -107,7 +107,7 @@ describe('plugin-editor-gizmo/3d/viewport-render', () => {
         }
         custom.push(geometry);
       }
-      draw.call(renderer, geometry, matrix, material, index, overrides);
+      draw.call(renderer, geometry, matrix, material, index, stateOverrides);
     };
     try {
       player.tick(16);

@@ -1,4 +1,4 @@
-import type { Engine, Geometry, HitTestCustomParams, MaterialOverrides, Renderer } from '@galacean/effects';
+import type { Engine, Geometry, HitTestCustomParams, RenderStateOverrides, Renderer } from '@galacean/effects';
 import { DrawPass, effectsClass, HitTestType, math, RendererComponent, spec, VertexElementType, VFXItem, ViewMode } from '@galacean/effects';
 import type { ModelItemBounding, MeshComponentData } from '../index';
 import { PMorph, PSkin } from '../runtime/animation';
@@ -12,7 +12,7 @@ import type { LightmapGI } from './lightmap-gi';
 import { getSceneManager } from './model-plugin';
 import { supportsModelView } from './model-render-mode';
 
-const debugOverrides: MaterialOverrides = { blending: false };
+const debugOverrides: RenderStateOverrides = { blending: false };
 
 export interface LightmapBinding {
   lightmap: LightmapGI | null,
@@ -206,9 +206,9 @@ export class MeshComponent extends RendererComponent {
         renderer.drawGeometry(geometry, worldMatrix, material, index);
         renderer.setGlobalMacro('DEBUG_OUTPUT', true);
       } else {
-        const overrides = debugMode !== undefined && debugMode !== ViewMode.Unlit ? debugOverrides : undefined;
+        const stateOverrides = debugMode !== undefined && debugMode !== ViewMode.Unlit ? debugOverrides : undefined;
 
-        renderer.drawGeometry(geometry, worldMatrix, material, index, overrides);
+        renderer.drawGeometry(geometry, worldMatrix, material, index, stateOverrides);
       }
     }
 

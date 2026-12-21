@@ -3,7 +3,7 @@ import type { Matrix4, Vector3, Vector4 } from '@galacean/effects-math/es/core/i
 import type { RendererComponent } from '../components';
 import type { Engine } from '../engine';
 import type { Camera } from '../camera';
-import { Material, type MaterialOverrides } from '../material';
+import { Material, type RenderStateOverrides } from '../material';
 import { FilterMode, RenderTextureFormat } from './gpu-framebuffer';
 import type { GPUFramebuffer } from './gpu-framebuffer';
 import { Geometry } from './geometry';
@@ -346,7 +346,7 @@ export class Renderer {
     }
   }
 
-  drawGeometry (geometry: Geometry, matrix: Matrix4, material: Material, subMeshIndex = 0, overrides?: MaterialOverrides) {
+  drawGeometry (geometry: Geometry, matrix: Matrix4, material: Material, subMeshIndex = 0, stateOverrides?: RenderStateOverrides) {
     if (!geometry || !material) {
       return;
     }
@@ -358,7 +358,7 @@ export class Renderer {
     let variant: ShaderVariant | null;
 
     try {
-      variant = material.use(this, this.renderingData.globalUniforms, overrides);
+      variant = material.use(this, this.renderingData.globalUniforms, stateOverrides);
     } catch (e) {
       console.error(e);
       this.engine.renderErrors.add(e as Error);
