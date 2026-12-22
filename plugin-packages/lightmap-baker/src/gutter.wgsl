@@ -1,6 +1,7 @@
 @group(0) @binding(0) var source: texture_2d_array<f32>;
 @group(0) @binding(1) var outputMap: texture_storage_2d_array<rgba16float, write>;
 
+// Both lightmap modes use the eight-direction search from modules/lightmapper_rd/lm_compute.glsl (Godot, 1c4f1d9768).
 fn gutterSource(p: vec2i, size: vec2i) -> vec2i {
   if (textureLoad(source, p, 0, 0).a > 0.5) {
     return p;

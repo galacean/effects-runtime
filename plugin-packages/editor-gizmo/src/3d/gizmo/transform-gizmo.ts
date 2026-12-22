@@ -1,9 +1,10 @@
-import { PrimitiveType } from '../geometry/primitives';
+import { PrimitiveType } from '../../geometry/primitives';
 import { GizmoBoundsType, type GizmoBounds } from './gizmo-bounds';
 import { createGizmoDrawing, createGizmoMesh, updateGizmoMatrices, drawGizmo, disposeGizmoDrawing, type GizmoDrawing, type GizmoMesh } from './gizmo-drawing';
 import { createTransparentGizmoMaterial, createGizmoLineMaterial } from './gizmo-materials';
 import { math, MouseButton, BufferUsage, Geometry, Transform, glContext, type Engine, type spec, type Composition, type InputEventMouseButton, type InputEventMouseMotion, type Renderer, type VFXItem } from '@galacean/effects';
 import type { Editor3D } from '../editor-3d';
+import { transform3DConfig } from '../configs';
 import { rayPlanePoint } from '../../math/plane';
 import type { Point2, Point3 } from '../../math/types';
 import { sub3, mul3, cross3, unit3, dot3 } from '../../math/vector3';
@@ -11,18 +12,12 @@ import { Gizmo3D } from './gizmo-3d';
 import { editorStyleSettings } from '../../editor-style';
 import { gizmoOpacity, renderMode, transformGizmoStyle } from './gizmo-style';
 import { hitTestGizmo, type GizmoHit } from './gizmo-picking';
-import { getItemWorldBoundsCorners } from '../viewport/item-bounds';
+import { getItemWorldBoundsCorners } from '../../items/item-bounds';
 import { getTransformRotation, getContinuousRotation } from '../../math/rotation';
 
 export type TransformMode = 'translate' | 'rotate' | 'scale';
 export type TransformSpace = 'local' | 'world';
 export type PivotType = 'object-center' | 'selection-center' | 'world-origin';
-
-export interface TransformGizmoOptions {
-  mode?: TransformMode,
-  space?: TransformSpace,
-  pivotType?: PivotType,
-}
 
 /** IDs identify the selected parents whose live transforms the gizmo edits. */
 export interface TransformActionEvent {
@@ -77,24 +72,31 @@ function matchesLocal (item: VFXItem, value: LocalTransform): boolean {
 const vector = (p: Point3): Vector3 => new Vector3(p.x, p.y, p.z);
 const identity = new Matrix4();
 const axes: Point3[] = [{ x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }];
+const scalePermutations = [[2, 1, 0], [2, 0, 1], [0, 2, 1], [1, 2, 0], [1, 0, 2], [0, 1, 2]];
 const axisHandles: readonly string[] = ['xAxis', 'yAxis', 'zAxis'];
 const planeHandles: readonly string[] = ['xyPlane', 'yzPlane', 'zxPlane'];
 const transformKeys = ['position', 'quat', 'scale'] as const;
 
 /** Perspective ray-based axes, planes, rotation rings and scale handles. */
 export class TransformGizmo extends Gizmo3D {
-  mode: TransformMode;
+  mode: TransformMode = 'translate';
   space: TransformSpace;
-  pivotType: PivotType;
+  pivotType: PivotType = 'selection-center';
+  private readonly configOff: () => void;
   private drag?: TransformDrag;
   private hoveredHandle?: Handle;
   private readonly drawings = new Map<TransformMode, GizmoDrawing>();
   private drawing?: GizmoDrawing;
-  constructor (owner: Editor3D, options: TransformGizmoOptions = {}) {
+
+  constructor (owner: Editor3D) {
     super(owner);
-    this.mode = options.mode ?? 'translate';
-    this.space = options.space ?? 'world';
-    this.pivotType = options.pivotType ?? 'selection-center';
+    const configs = owner.getConfigManager();
+
+    this.space = configs.get(transform3DConfig).space;
+    this.configOff = configs.onChange(transform3DConfig, ({ current }) => {
+      this.space = current.space;
+      owner.onToolChange();
+    });
   }
 
   get selection (): readonly VFXItem[] { return this.owner.selectedItems; }
@@ -172,7 +174,9 @@ export class TransformGizmo extends Gizmo3D {
       updateRotationHandles(drawing, viewRotation, active, feedback, !!drag);
     }
     updateGizmoMatrices(drawing, new Matrix4().compose(center, rotation, new Vector3(size, size, size)));
-    if (this.mode === 'rotate') {
+    if (this.mode === 'translate') {
+      sortTranslationPlanes(drawing, cameraPosition);
+    } else if (this.mode === 'rotate') {
       const viewDirection = composition.camera.getInverseViewMatrix().transformNormal(new Vector3(0, 0, 1));
 
       for (const { data: { material } } of drawing.meshes) {
@@ -189,6 +193,7 @@ export class TransformGizmo extends Gizmo3D {
   }
 
   override dispose (): void {
+    this.configOff();
     this.cancel('disposed');
     this.drawings.forEach(disposeGizmoDrawing);
     this.drawings.clear();
@@ -242,8 +247,11 @@ export class TransformGizmo extends Gizmo3D {
     this.owner.updateGizmos();
     this.owner.emit('actioncommit', { ...drag.action, canceled: true, reason });
   }
-  setMode (mode: TransformMode): void { this.cancel('mode'); this.mode = mode; }
-  setSpace (space: TransformSpace): void { this.cancel('space'); this.space = space; }
+
+  setSpace (space: TransformSpace): void {
+    this.owner.getConfigManager().set(transform3DConfig, { space });
+  }
+
   private planeAxes (handle: string): [number, number] { return handle === 'xy' ? [0, 1] : handle === 'xz' ? [0, 2] : [1, 2]; }
   private handleFromKey (key: string): Handle | undefined {
     if (key === 'screenRing') { return 'view'; }
@@ -294,7 +302,7 @@ export class TransformGizmo extends Gizmo3D {
     if (!ray) { return; }
     this.cancel('restart');
     const { pivot, rotation } = this.getPose(selected);
-    const frame = { pivot, rotation, axes: axes.map(axis => vector(axis).applyQuaternion(rotation)) };
+    const frame = { pivot, rotation, axes: getRotatedAxes(rotation) };
     const viewNormal = this.owner.composition!.camera.getInverseViewMatrix().transformNormal(new Vector3(0, 0, 1));
     const axisTranslation = typeof handle === 'number' && this.mode === 'translate';
     let planeNormal: Point3 = viewNormal;
@@ -377,7 +385,6 @@ export class TransformGizmo extends Gizmo3D {
     if (this.mode === 'translate' && typeof handle !== 'number' && !point) { return; }
     const snapping = event.ctrlPressed || event.metaPressed;
     const snapSettings = this.owner.snapSettings;
-    const operation = new Matrix4();
 
     if (this.mode === 'translate') {
       let delta: Point3;
@@ -415,7 +422,6 @@ export class TransformGizmo extends Gizmo3D {
           delta = vector(frame.axes[a]).multiply(distanceA).add(vector(frame.axes[b]).multiply(distanceB));
         }
       }
-      operation.setPosition(vector(delta));
       drag.translation = delta;
     } else if (this.mode === 'rotate') {
       if (handle === 'all') {
@@ -456,31 +462,15 @@ export class TransformGizmo extends Gizmo3D {
     for (const initial of drag.items) {
       if (this.mode === 'scale') {
         after.push(this.scaleItem(initial, drag));
-
-        continue;
-      }
-      if (this.mode === 'rotate') {
+      } else if (this.mode === 'rotate') {
         after.push(this.rotateItem(initial, drag));
+      } else {
+        const { before, anchor, inverseParent, world } = initial;
+        const position = anchor.clone().applyMatrix(world).add(vector(drag.translation)).applyMatrix(inverseParent).subtract(anchor);
 
-        continue;
+        after.push({ ...before, position });
       }
-      const local = initial.inverseParent.clone().multiply(operation).multiply(initial.world);
-      const p = new Vector3(), q = new Quaternion(), s = new Vector3();
-
-      local.decompose(p, q, s);
-      const rebuilt = new Matrix4().compose(p, q, s);
-
-      if (local.elements.some((value, i) => !Number.isFinite(value) || Math.abs(value - rebuilt.elements[i]) > 1e-5)) {
-        this.cancel('unrepresentable-shear');
-
-        return;
-      }
-      const anchorShift = new Vector3(initial.anchor.x * s.x, initial.anchor.y * s.y, initial.anchor.z * s.z).applyQuaternion(q);
-
-      p.add(anchorShift).subtract(initial.anchor);
-      after.push({ position: p, quat: initial.before.quat, scale: initial.before.scale });
     }
-    // Validate the whole selection before publishing any preview.
     for (const [index, entry] of drag.items.entries()) {
       entry.preview ??= { ...entry.before };
       for (const key of transformKeys) {
@@ -525,21 +515,22 @@ export class TransformGizmo extends Gizmo3D {
 
   private scaleItem (initial: DragItem, drag: TransformDrag): LocalTransform {
     const individual = drag.items.length === 1 || this.pivotType === 'object-center' && this.space === 'local';
-    const scale = individual ? drag.scale : alignScale(drag.scale, drag.frame.rotation, initial.rotation);
-    const s = initial.before.scale.clone().multiply(scale);
-    const q = initial.before.quat;
+    const factor = individual ? drag.scale : alignScale(drag.scale, drag.frame.axes, initial.rotation);
+    const scale = initial.before.scale.clone().multiply(factor);
+
+    if (this.pivotType === 'object-center') {
+      return { ...initial.before, scale };
+    }
+    const rotation = individual ? initial.rotation : drag.frame.rotation;
+    const pivot = vector(drag.frame.pivot);
     const position = initial.anchor.clone().applyMatrix(initial.world);
 
-    if (this.pivotType !== 'object-center') {
-      const rotation = individual ? initial.rotation : drag.frame.rotation;
+    position.subtract(pivot).applyQuaternion(rotation.clone().conjugate()).multiply(drag.scale)
+      .applyQuaternion(rotation).add(pivot).applyMatrix(initial.inverseParent).subtract(initial.anchor);
 
-      position.subtract(vector(drag.frame.pivot)).applyQuaternion(rotation.clone().conjugate()).multiply(drag.scale)
-        .applyQuaternion(rotation).add(vector(drag.frame.pivot));
-    }
-    position.applyMatrix(initial.inverseParent).subtract(initial.anchor);
-
-    return { position, quat: q, scale: s };
+    return { position, quat: initial.before.quat, scale };
   }
+
   override onMouseUp (event: InputEventMouseButton): void {
     const drag = this.drag;
 
@@ -558,7 +549,6 @@ export class TransformGizmo extends Gizmo3D {
 }
 
 type vec3 = spec.vec3;
-type TriangleLike = math.TriangleLike;
 
 function createTransformGizmoDrawing (engine: Engine, mode: TransformMode): GizmoDrawing {
   const bounds = new Map<string, GizmoBounds[]>();
@@ -567,7 +557,7 @@ function createTransformGizmoDrawing (engine: Engine, mode: TransformMode): Gizm
 
   const drawing = createGizmoDrawing(meshes, bounds);
 
-  drawing.picking = mode === 'translate' ? 'depth' : 'screen';
+  drawing.picking = 'screen';
 
   return drawing;
 }
@@ -642,38 +632,15 @@ function createRotationSector (engine: Engine, name: string): GizmoMesh {
   return { name, kind: 'mesh', geometry, material };
 }
 
-/**
- * 获取几何体的三角面数组
- * @internal
- * @param geometry - 几何体
- * @param transform - 变换式
- * @returns 三角面数组
- */
-function getTriangle (geometry: Geometry, transform: Transform): TriangleLike[] {
-  const result: TriangleLike[] = [];
-  const indices = geometry.getIndexData();
-  const points = geometry.getAttributeData('a_Position');
-  const mat4 = transform.getWorldMatrix();
+function createHullBounds (vertices: readonly Vector3[], transform: Transform): GizmoBounds {
+  const points: Vector3[] = [];
+  const matrix = transform.getMatrix();
 
-  if (points && indices && indices.length > 0) {
-    for (let i = 0; i < indices.length; i += 3) {
-      const i0 = indices[i] * 3;
-      const i1 = indices[i + 1] * 3;
-      const i2 = indices[i + 2] * 3;
-      const p0 = new Vector3(points[i0], points[i0 + 1], points[i0 + 2]);
-      const p1 = new Vector3(points[i1], points[i1 + 1], points[i1 + 2]);
-      const p2 = new Vector3(points[i2], points[i2 + 1], points[i2 + 2]);
-
-      result.push({
-        p0: mat4.projectPoint(p0),
-        p1: mat4.projectPoint(p1),
-        p2: mat4.projectPoint(p2),
-      });
-
-    }
+  for (const vertex of vertices) {
+    points.push(vertex.clone().applyMatrix(matrix));
   }
 
-  return result;
+  return { type: GizmoBoundsType.convexHull, points };
 }
 
 /**
@@ -683,14 +650,9 @@ function getTriangle (geometry: Geometry, transform: Transform): TriangleLike[] 
  * @returns 绘制数据和对应的局部变换
  */
 function createTranslationMeshes (engine: Engine, boundingMap: Map<string, GizmoBounds[]>, scale = 2): Map<GizmoMesh, Transform> {
-  const result: Map<GizmoMesh, Transform> = new Map();
   const axisLength = transformGizmoStyle.axisLength * scale;
-  const axisMesh = createAxisMeshes(engine, axisLength * 0.9);
-
-  for (const [mesh, transform] of axisMesh) {
-    result.set(mesh, transform);
-  }
-
+  const shaftLength = axisLength * 0.9;
+  const result = createAxisMeshes(engine, shaftLength, false);
   const arrowSize = {
     radius: 0.08 * axisLength,
     height: 0.24 * axisLength,
@@ -699,14 +661,12 @@ function createTranslationMeshes (engine: Engine, boundingMap: Map<string, Gizmo
     size: arrowSize,
     color: editorStyleSettings.xAxisColor as vec3,
     renderMode,
-    depthTest: true,
     name: 'xAxis', handleId: 'xAxis',
   }, 'blend');
   const yArrow = createGizmoMesh(engine, PrimitiveType.Cone, {
     size: arrowSize,
     color: editorStyleSettings.yAxisColor as vec3,
     renderMode,
-    depthTest: true,
     name: 'yAxis', handleId: 'yAxis',
   }, 'blend');
   const zArrow = createGizmoMesh(engine, PrimitiveType.Cone, {
@@ -714,7 +674,6 @@ function createTranslationMeshes (engine: Engine, boundingMap: Map<string, Gizmo
     color: editorStyleSettings.zAxisColor as vec3,
     renderMode,
     name: 'zAxis', handleId: 'zAxis',
-    depthTest: true,
   }, 'blend');
   const xArrowTransform = new Transform({
     valid: true,
@@ -729,9 +688,12 @@ function createTranslationMeshes (engine: Engine, boundingMap: Map<string, Gizmo
   xArrowTransform.setRotation(0, 0, -90);
   yArrowTransform.setRotation(0, 0, 0);
   zArrowTransform.setRotation(90, 0, 0);
-  xArrowTransform.translate(axisLength * 1.02, 0, 0);
-  yArrowTransform.translate(0, axisLength * 1.02, 0);
-  zArrowTransform.translate(0, 0, axisLength * 1.02);
+  const halfHeight = arrowSize.height / 2;
+  const arrowCenter = shaftLength + halfHeight;
+
+  xArrowTransform.translate(arrowCenter, 0, 0);
+  yArrowTransform.translate(0, arrowCenter, 0);
+  zArrowTransform.translate(0, 0, arrowCenter);
 
   const planeSize = {
     width: 0.25 * axisLength,
@@ -750,7 +712,6 @@ function createTranslationMeshes (engine: Engine, boundingMap: Map<string, Gizmo
 
   for (const { material } of [xyPlane, yzPlane, zxPlane]) {
     material.culling = false;
-    material.depthMask = false;
     material.blendFunction = [glContext.SRC_ALPHA, glContext.ONE_MINUS_SRC_ALPHA, glContext.ONE, glContext.ONE_MINUS_SRC_ALPHA];
   }
   const xyPlaneTransform = new Transform({
@@ -776,24 +737,29 @@ function createTranslationMeshes (engine: Engine, boundingMap: Map<string, Gizmo
   result.set(yzPlane, yzPlaneTransform);
   result.set(zxPlane, zxPlaneTransform);
 
-  createAxisPickBounds({ width: arrowSize.radius * 2.4, length: axisLength * 1.14 }, boundingMap);
-  boundingMap.set('xyPlane', [{
-    type: GizmoBoundsType.triangle,
-    triangles: xyPlane.geometry ? getTriangle(xyPlane.geometry, xyPlaneTransform) : [],
-    backfaceCulling: false,
-  }]);
+  // A later handle wins equal screen distances, so planes take priority over axes.
+  createAxisPickBounds(shaftLength, boundingMap);
+  const planeCorners: Vector3[] = [];
 
-  // FIXME: getTriangle 函数调用 getWorldMatrix 后 worldMatrix被修改
-  boundingMap.set('yzPlane', [{
-    type: GizmoBoundsType.triangle,
-    triangles: yzPlane.geometry ? getTriangle(yzPlane.geometry, yzPlaneTransform) : [],
-    backfaceCulling: false,
-  }]);
-  boundingMap.set('zxPlane', [{
-    type: GizmoBoundsType.triangle,
-    triangles: zxPlane.geometry ? getTriangle(zxPlane.geometry, zxPlaneTransform) : [],
-    backfaceCulling: false,
-  }]);
+  for (const x of [-0.5, 0.5]) {
+    for (const y of [-0.5, 0.5]) {
+      planeCorners.push(new Vector3(x * planeSize.width, y * planeSize.height, 0));
+    }
+  }
+  for (const [i, transform] of [xyPlaneTransform, yzPlaneTransform, zxPlaneTransform].entries()) {
+    boundingMap.set(planeHandles[i], [createHullBounds(planeCorners, transform)]);
+  }
+
+  const arrowPoints = [new Vector3(0, halfHeight, 0)];
+
+  for (let i = 0; i < 6; i++) {
+    const angle = i * Math.PI / 3;
+
+    arrowPoints.push(new Vector3(Math.cos(angle) * arrowSize.radius, -halfHeight, Math.sin(angle) * arrowSize.radius));
+  }
+  for (const [i, transform] of [xArrowTransform, yArrowTransform, zArrowTransform].entries()) {
+    boundingMap.get(axisHandles[i])!.push(createHullBounds(arrowPoints, transform));
+  }
 
   return result;
 }
@@ -807,7 +773,7 @@ function createTranslationMeshes (engine: Engine, boundingMap: Map<string, Gizmo
 function createScaleMeshes (engine: Engine, boundingMap: Map<string, GizmoBounds[]>, scale = 2): Map<GizmoMesh, Transform> {
   const result: Map<GizmoMesh, Transform> = new Map();
   const axisLength = transformGizmoStyle.axisLength * scale;
-  const axisMesh = createAxisMeshes(engine, axisLength * 0.95);
+  const axisMesh = createAxisMeshes(engine, axisLength * 0.95, true);
 
   for (const [mesh, transform] of axisMesh) {
     result.set(mesh, transform);
@@ -859,8 +825,8 @@ function createScaleMeshes (engine: Engine, boundingMap: Map<string, GizmoBounds
   result.set(yCube, yCubeTransform);
   result.set(zCube, zCubeTransform);
 
-  createAxisPickBounds({ width: boxSize.width * 1.2, length: axisLength }, boundingMap);
-  for (const [index, name] of ['xAxis', 'yAxis', 'zAxis'].entries()) {
+  createAxisPickBounds(axisLength, boundingMap);
+  for (const [index, name] of axisHandles.entries()) {
     const center = new Vector3().setElement(index, axisLength);
 
     boundingMap.get(name)!.push({ type: GizmoBoundsType.box, center, size: new Vector3(boxSize.width, boxSize.height, boxSize.depth) });
@@ -878,14 +844,15 @@ function createScaleMeshes (engine: Engine, boundingMap: Map<string, GizmoBounds
  * 创建坐标轴的几何体和材质
  * @internal
  * @param length - 轴杆长度
+ * @param depthTest - 是否启用深度测试
  * @returns 绘制数据和对应的局部变换
  */
-function createAxisMeshes (engine: Engine, length: number): Map<GizmoMesh, Transform> {
+function createAxisMeshes (engine: Engine, length: number, depthTest: boolean): Map<GizmoMesh, Transform> {
   const result: Map<GizmoMesh, Transform> = new Map();
   const points = [new Vector3(), new Vector3(length, 0, 0)];
-  const xAxis = createLineMesh(engine, 'xAxisLine', points, editorStyleSettings.xAxisColor as vec3, { depthTest: true, handleId: 'xAxis' });
-  const yAxis = createLineMesh(engine, 'yAxisLine', points, editorStyleSettings.yAxisColor as vec3, { depthTest: true, handleId: 'yAxis' });
-  const zAxis = createLineMesh(engine, 'zAxisLine', points, editorStyleSettings.zAxisColor as vec3, { depthTest: true, handleId: 'zAxis' });
+  const xAxis = createLineMesh(engine, 'xAxisLine', points, editorStyleSettings.xAxisColor as vec3, { depthTest, handleId: 'xAxis' });
+  const yAxis = createLineMesh(engine, 'yAxisLine', points, editorStyleSettings.yAxisColor as vec3, { depthTest, handleId: 'yAxis' });
+  const zAxis = createLineMesh(engine, 'zAxisLine', points, editorStyleSettings.zAxisColor as vec3, { depthTest, handleId: 'zAxis' });
 
   const xAxisTransform = new Transform({
     valid: true,
@@ -906,28 +873,13 @@ function createAxisMeshes (engine: Engine, length: number): Map<GizmoMesh, Trans
   return result;
 }
 
-/**
- * 创建坐标轴包围盒
- * @internal
- * @param size 包围盒尺寸
- * @param boundingMap 包围盒 Map
- */
-function createAxisPickBounds (size: { width: number, length: number }, boundingMap: Map<string, GizmoBounds[]>) {
-  boundingMap.set('xAxis', [{
-    type: GizmoBoundsType.line,
-    points: [new Vector3(0, 0, 0), new Vector3(size.length, 0, 0)],
-    width: size.width,
-  }]);
-  boundingMap.set('yAxis', [{
-    type: GizmoBoundsType.line,
-    points: [new Vector3(0, 0, 0), new Vector3(0, size.length, 0)],
-    width: size.width,
-  }]);
-  boundingMap.set('zAxis', [{
-    type: GizmoBoundsType.line,
-    points: [new Vector3(0, 0, 0), new Vector3(0, 0, size.length)],
-    width: size.width,
-  }]);
+function createAxisPickBounds (length: number, boundingMap: Map<string, GizmoBounds[]>) {
+  for (const [index, name] of axisHandles.entries()) {
+    boundingMap.set(name, [{
+      type: GizmoBoundsType.line,
+      points: [new Vector3(), new Vector3().setElement(index, length)],
+    }]);
+  }
 }
 
 function highlightTransformGizmo (drawing: GizmoDrawing, key?: string, highlightAllAxes = false, dragging = false): void {
@@ -947,6 +899,33 @@ function highlightTransformGizmo (drawing: GizmoDrawing, key?: string, highlight
     } else {
       data.material.setFloat('u_highlight', selected ? 1 : 0);
     }
+  }
+}
+
+/** Blend the planes from far to near over the axes. */
+function sortTranslationPlanes (drawing: GizmoDrawing, cameraPosition: Vector3): void {
+  const { meshes, handles } = drawing;
+  const firstPlane = meshes.length - planeHandles.length;
+  const center = new Vector3();
+  const distance = (matrix: Matrix4) => cameraPosition.distanceSquared(matrix.getTranslation(center));
+
+  for (let i = firstPlane + 1; i < meshes.length; i++) {
+    if (distance(meshes[i - 1].matrix) >= distance(meshes[i].matrix)) {
+      continue;
+    }
+    const planes = meshes.splice(firstPlane);
+
+    planes.sort((a, b) => distance(b.matrix) - distance(a.matrix));
+    meshes.push(...planes);
+
+    for (const part of planes) {
+      const handle = part.handle!;
+
+      handles.delete(handle.id);
+      handles.set(handle.id, handle);
+    }
+
+    break;
   }
 }
 
@@ -1092,27 +1071,47 @@ function getTransformGizmoPose (
   if (mode === 'object-center') {
     pivot.copyFrom(active.transform.anchor).applyMatrix(active.transform.getWorldMatrix());
   } else if (mode === 'selection-center') {
-    new math.Box3().setFromPoints(getItemWorldBoundsCorners(items)).getCenter(pivot);
+    const points = getItemWorldBoundsCorners(items);
+
+    if (points.length) {
+      new math.Box3().setFromPoints(points).getCenter(pivot);
+    } else {
+      pivot.copyFrom(active.transform.anchor).applyMatrix(active.transform.getWorldMatrix());
+    }
   }
   if (space === 'local') { rotation.copyFrom(getWorldRotation(active)); }
 
   return { pivot, rotation };
 }
 
-/** Match each local scale axis to the closest orthogonal handle orientation. */
-function alignScale (scale: Vector3, rotation: Quaternion, itemRotation: Quaternion): Vector3 {
-  const frameAxes = axes.map(axis => vector(axis).applyQuaternion(rotation));
-  const itemAxes = axes.map(axis => vector(axis).applyQuaternion(itemRotation));
-  const permutations = [[2, 1, 0], [2, 0, 1], [0, 2, 1], [1, 2, 0], [1, 0, 2], [0, 1, 2]];
-  let best = permutations[0], score = -1;
+function getRotatedAxes (rotation: Quaternion): Vector3[] {
+  const rotated: Vector3[] = [];
 
-  for (const permutation of permutations) {
-    const match = Math.min(...permutation.map((axis, index) => Math.abs(dot3(itemAxes[index], frameAxes[axis]))));
-
-    if (match > score) { best = permutation; score = match; }
+  for (const axis of axes) {
+    rotated.push(vector(axis).applyQuaternion(rotation));
   }
 
-  return new Vector3(...best.map(index => scale.getElement(index)) as [number, number, number]);
+  return rotated;
+}
+
+/** Match each local scale axis to the closest orthogonal handle orientation. */
+function alignScale (scale: Vector3, frameAxes: readonly Point3[], itemRotation: Quaternion): Vector3 {
+  const itemAxes = getRotatedAxes(itemRotation);
+  let best = scalePermutations[0], score = -1;
+
+  for (const permutation of scalePermutations) {
+    let match = Infinity;
+
+    for (let i = 0; i < permutation.length; i++) {
+      match = Math.min(match, Math.abs(dot3(itemAxes[i], frameAxes[permutation[i]])));
+    }
+    if (match > score) {
+      best = permutation;
+      score = match;
+    }
+  }
+
+  return new Vector3(scale.getElement(best[0]), scale.getElement(best[1]), scale.getElement(best[2]));
 }
 
 function snapIncrement (value: number, increment: number): number {

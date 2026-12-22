@@ -2,8 +2,9 @@ import { EffectsObject } from '@galacean/effects';
 import type { EditorWindow } from '../../../framework/windows/editor-window';
 import { sceneWorkspace } from '../../scene/scene-workspace';
 import { assetLibrary } from '../asset-library';
-import { setContentAssetOpener, setRuntimeAssetOpener, setTextureAssetOpener } from './asset-editor-registry';
+import { setContentAssetOpener, setLightmapOpener, setRuntimeAssetOpener, setTextureAssetOpener } from './asset-editor-registry';
 import { ContentObjectAssetEditor } from './content-object-asset-editor';
+import { LightmapEditor } from './lightmap-editor';
 import { ModelAssetEditor } from './model-asset-editor';
 import { RuntimeAssetEditor } from './runtime-asset-editor';
 import { TextureAssetEditor } from './texture-asset-editor';
@@ -26,6 +27,13 @@ export class AssetEditorManager {
 
       this.open(key, () => new TextureAssetEditor(key, id, project));
     });
+    setLightmapOpener(page => {
+      const document = sceneWorkspace.current!;
+      const key = 'lightmaps:' + this.identity(document);
+      const editor = this.open(key, () => new LightmapEditor(key, document)) as LightmapEditor;
+
+      editor.showPage(page);
+    });
     setRuntimeAssetOpener(asset => {
       const document = sceneWorkspace.current;
       const key = 'runtime:' + (document ? this.identity(document) : 'none') + ':' + (asset instanceof EffectsObject ? asset.getInstanceId() : this.identity(asset));
@@ -44,9 +52,9 @@ export class AssetEditorManager {
     return closed;
   }
 
-  dispose (): void { setContentAssetOpener(); setTextureAssetOpener(); setRuntimeAssetOpener(); this.editors.clear(); }
+  dispose (): void { setContentAssetOpener(); setTextureAssetOpener(); setLightmapOpener(); setRuntimeAssetOpener(); this.editors.clear(); }
 
-  private open (id: string, create: () => EditorWindow): void {
+  private open (id: string, create: () => EditorWindow): EditorWindow {
     let editor = this.editors.get(id);
 
     if (!editor) {
@@ -55,6 +63,8 @@ export class AssetEditorManager {
       editor = create(); this.editors.set(id, editor); this.mount(editor, alongside);
     }
     editor.open();
+
+    return editor;
   }
 
   private identity (object: object): number {

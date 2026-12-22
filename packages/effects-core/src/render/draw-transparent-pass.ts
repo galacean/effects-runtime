@@ -1,6 +1,7 @@
+import { ViewMode } from '../camera';
 import { RenderPass, RenderPassEvent } from './render-pass';
 import type { Renderer } from './renderer';
-import type { RenderingData } from './rendering-data';
+import { DrawPass, type RenderingData } from './rendering-data';
 
 /** Draws the existing priority-ordered object list. */
 export class DrawTransparentPass extends RenderPass {
@@ -11,6 +12,23 @@ export class DrawTransparentPass extends RenderPass {
   }
 
   override execute (renderer: Renderer, data: RenderingData): void {
+    const mode = data.cameraData!.camera.renderMode;
+    const wireframe = mode === ViewMode.Wireframe;
+
+    data.drawPass = wireframe ? DrawPass.Wireframe : DrawPass.Forward;
+    if (mode === ViewMode.Lit) {
+      renderer.drawRenderers(data.renderList.objects);
+
+      return;
+    }
+
+    const keyword = wireframe ? 'PREVIEW_BORDER' : 'DEBUG_OUTPUT';
+
+    renderer.setGlobalMacro(keyword, true);
+    if (!wireframe) {
+      renderer.setGlobalInt('_DebugMaterialMode', mode);
+    }
     renderer.drawRenderers(data.renderList.objects);
+    renderer.setGlobalMacro(keyword, false);
   }
 }

@@ -41,6 +41,7 @@ function addLight (scene: BakeScene, light: LightComponent): void {
     const { rotation } = light.transform.getWorldMatrix().getTransform();
     const direction = new math.Vector3(0, 0, -1).applyQuaternion(rotation);
     const right = new math.Vector3(1, 0, 0).applyQuaternion(rotation);
+    const dilatedRange = light.range + Math.hypot(width, height) * 0.5;
     // Include the Lambertian factor once before integrating the rectangle's solid angle.
     const intensity = light.intensity / Math.PI;
 
@@ -48,7 +49,7 @@ function addLight (scene: BakeScene, light: LightComponent): void {
       position.x, position.y, position.z, width,
       direction.x, direction.y, direction.z, height,
       intensity * r, intensity * g, intensity * b, light.lightBakeMode,
-      right.x, right.y, right.z, light.range,
+      right.x, right.y, right.z, dilatedRange,
     );
 
     return;
@@ -111,8 +112,22 @@ export function collectScene (composition: Composition): BakeScene {
   return scene;
 }
 
+function duplicateChildNames (parent: VFXItem): Set<string> {
+  const seen = new Set<string>();
+  const duplicates = new Set<string>();
+
+  for (const child of parent.children) {
+    if (seen.has(child.name)) {
+      duplicates.add(child.name);
+    }
+    seen.add(child.name);
+  }
+
+  return duplicates;
+}
+
 // Derive the path from the current hierarchy so renaming a mesh before saving keeps its binding.
-export function lightmapPath (owner: VFXItem, target: VFXItem): string {
+export function lightmapPath (owner: VFXItem, target: VFXItem, duplicateNames?: Map<VFXItem, Set<string>>): string {
   const ancestors: VFXItem[] = [];
   const segments: string[] = [];
 
@@ -130,6 +145,18 @@ export function lightmapPath (owner: VFXItem, target: VFXItem): string {
       throw new Error(`Rename "${name}" before baking. Lightmap paths require a name without "/" and reserve "." and "..".`);
     }
     segments.push(name);
+    if (duplicateNames) {
+      const parent = ancestors[i + 1];
+      let names = duplicateNames.get(parent);
+
+      if (!names) {
+        names = duplicateChildNames(parent);
+        duplicateNames.set(parent, names);
+      }
+      if (names.has(name)) {
+        throw new Error(`Ambiguous lightmap path "${segments.join('/')}". Give siblings named "${name}" under "${parent.name}" unique names.`);
+      }
+    }
   }
 
   return segments.join('/') || '.';

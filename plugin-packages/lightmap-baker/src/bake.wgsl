@@ -110,6 +110,7 @@ fn lightmapDirection(d: vec3f) -> vec3f {
   return normalize((_settings.worldToLightmap * vec4f(d, 0.0)).xyz);
 }
 
+// Direct and indirect SH projection follow modules/lightmapper_rd/lm_compute.glsl (Godot, 1c4f1d9768).
 // Columns are L0, L1.y, L1.z, L1.x in the lightmap owner's frame.
 fn project(color: vec3f, d: vec3f, l0: f32, l1: f32) -> mat4x3f {
   let direction = d * l1;
@@ -269,6 +270,7 @@ fn directLight(s: Surface, light: Light) -> mat4x3f {
   return mat4x3f();
 }
 
+// Indirect light gathering adapted from examples/jsm/lighting/RayTracedRadiosity.js (three.js, 9bf6d406a1).
 fn gather(s: Surface, d: vec3f) -> vec3f {
   let hit = trace(s.origin, d, far, false);
   if (hit.side != 0.0) {

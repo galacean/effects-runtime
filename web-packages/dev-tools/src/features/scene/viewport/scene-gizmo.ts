@@ -1,4 +1,4 @@
-import type { Composition } from '@galacean/effects';
+import type { Composition, ViewFlags, ViewMode } from '@galacean/effects';
 import { ShapeComponent, VFXItem, math, spec } from '@galacean/effects';
 import {
   Editor,
@@ -19,6 +19,7 @@ import {
   isEditableTextItem,
   resizeSelectionConfig,
   rulerConfig,
+  penConfig,
   shapeConfig,
   selectionPreviewConfig,
   selectionSnapConfig,
@@ -42,6 +43,11 @@ type CameraView = {
   viewport: math.Matrix4,
 };
 
+interface CameraDisplay {
+  renderMode: ViewMode,
+  renderFlags: ViewFlags,
+}
+
 /** 将 Scene 的工具、面板选区和相机视图接入共享的 2D/3D 编辑能力。 */
 export class SceneGizmo {
   private readonly editor: Editor;
@@ -62,6 +68,8 @@ export class SceneGizmo {
   private readonly initial2DView: CameraView;
   private readonly initial3DView: ViewportCameraState;
   private view2D: CameraView;
+  private readonly sceneDisplay: CameraDisplay;
+  private suspended3DDisplay?: CameraDisplay;
   private readonly unsubscribeSelection: () => void;
   private readonly unsubscribeWorkspace: () => void;
   private readonly unsubscribeRulerStart: () => void;
@@ -71,6 +79,9 @@ export class SceneGizmo {
   private rulerDocument?: SceneDocument;
 
   constructor (readonly composition: Composition, brushSettings: SceneBrushSettings) {
+    const { renderMode, renderFlags } = composition.camera;
+
+    this.sceneDisplay = { renderMode, renderFlags };
     this.initialView = this.captureView();
     this.initial2DView = {
       position: new math.Vector3(0, 0, Math.max(Math.abs(composition.camera.position.z), 1)),
@@ -110,6 +121,7 @@ export class SceneGizmo {
     const rgba = (color: math.Color): number => parseInt(color.toHexString().slice(1), 16);
 
     configs.set(viewportNavigationConfig, { scrollWheelZoom: true });
+    configs.set(penConfig, { initialStrokeColor: rgba(editorColors.primaryHover) });
     configs.set(shapeConfig, { initialStrokeColor: rgba(editorColors.primaryHover) });
     configs.set(resizeSelectionConfig, { nameTextColor: 0xC8C8C8FF, sizeTextColor: 0xC8C8C8FF });
     configs.set(rulerConfig, {
@@ -199,6 +211,16 @@ export class SceneGizmo {
     this.visible = value;
     const enabled2D = value && this.is2D;
     const enabled3D = value && !this.is2D;
+
+    if (enabled3D && this.suspended3DDisplay) {
+      Object.assign(this.composition.camera, this.suspended3DDisplay);
+      this.suspended3DDisplay = undefined;
+    } else if (!enabled3D && !this.suspended3DDisplay) {
+      const { renderMode, renderFlags } = this.composition.camera;
+
+      this.suspended3DDisplay = { renderMode, renderFlags };
+      Object.assign(this.composition.camera, this.sceneDisplay);
+    }
 
     if (!enabled2D && !this.handler.ignoreInteraction) {
       this.handler.resetEditMode();
@@ -316,6 +338,7 @@ export class SceneGizmo {
   }
 
   dispose (): void {
+    Object.assign(this.composition.camera, this.sceneDisplay);
     this.handler.resetEditMode(); this.geometry.dispose();
     EditorSelection.removeSelectionListener(this.syncFromPanels);
     this.unsubscribeSelection();

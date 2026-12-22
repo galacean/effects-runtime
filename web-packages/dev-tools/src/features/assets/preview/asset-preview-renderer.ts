@@ -1,5 +1,5 @@
 import type { Engine, GPUFramebuffer, Renderer } from '@galacean/effects';
-import { RenderPassAttachmentStorageType, Texture, TextureLoadAction, TextureSourceType, TextureStoreAction, glContext } from '@galacean/effects';
+import { ClearFlag, RenderPassAttachmentStorageType, Texture, TextureSourceType, TextureStoreAction, glContext, math } from '@galacean/effects';
 import type { EditorRenderingDevice } from '../../../platform/effects-runtime/editor-rendering-device';
 import type { RenderedPreview } from './texture-preview-cache';
 
@@ -56,8 +56,7 @@ export abstract class AssetPreviewRenderer implements RenderedPreview {
     this.target.initialize();
     this.target.resize(0, 0, this.width, this.height);
     this.renderer.setFramebuffer(this.target);
-    this.renderer.clear({ colorAction: TextureLoadAction.clear, clearColor: [0, 0, 0, 0],
-      depthAction: TextureLoadAction.clear, clearDepth: 1, stencilAction: TextureLoadAction.clear, clearStencil: 0 });
+    this.renderer.clear(ClearFlag.All, math.Color.CLEAR);
     this.draw(time);
     this.target.resolve(glContext.COLOR_BUFFER_BIT);
     this.ready = true;

@@ -1,5 +1,3 @@
-Light mapping, radiosity, non-directional denoising and seam solving
-adapted from three.js examples (9bf6d406a1).
 The MIT License
 
 Copyright © 2010-2026 three.js authors
@@ -22,7 +20,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
-BVH construction and ray traversal adapted from three-mesh-bvh 0.9.18.
 MIT License
 
 Copyright (c) 2018 Garrett Johnson
@@ -45,7 +42,6 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Rectangle packing adapted from potpack.
 ISC License
 
 Copyright (c) 2018, Mapbox
@@ -62,7 +58,6 @@ OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
 TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 
-xatlas-wasm 0.2.0
 MIT License
 
 Copyright (c) 2026 Alexander Klingenbeck
@@ -84,11 +79,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-xatlas-wasm includes software from xatlas
-(https://github.com/jpcy/xatlas), consumed as the pinned
-`thirdparty/xatlas` git submodule.
-
-xatlas is distributed under the MIT License:
 
 MIT License
 
@@ -111,10 +101,6 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-Directional lightmap projection, packing and denoising, plus seam detection and
-dilation for both lightmap modes, adapted from Godot Engine modules/lightmapper_rd (1c4f1d9768).
-The joint non-local means filter is based on YoctoImageDenoiser.
 
 MIT License
 

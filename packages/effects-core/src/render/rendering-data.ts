@@ -9,16 +9,28 @@ import { RenderList } from './scene-rendering';
 import { ContextContainer } from './context-container';
 import { ResourceData } from './resource-data';
 
+/** 绘制用途的位标记。执行一次绘制时选择其中一种。 */
+export enum DrawPass {
+  /** 空掩码，未选择绘制用途。 */
+  None = 0,
+  Depth = 1 << 0,
+  Forward = 1 << 1,
+  Wireframe = 1 << 2,
+  /** 常规场景绘制用途。 */
+  Default = Depth | Forward,
+}
+
 /** Reused for successive camera views. Passes must not retain per-view data. */
 export class RenderingData {
   readonly frameData = new ContextContainer();
   readonly renderList = new RenderList();
   readonly globalUniforms = new GlobalUniforms();
+  readonly globalMacros: Record<string, number | boolean> = {};
   cameraData?: CameraData;
+  /** 调用 drawRenderers 前选择本次绘制用途。 */
+  drawPass = DrawPass.None;
   /** Scene-selected post-processing volume for this render invocation. */
   globalVolume?: PostProcessVolume;
-  /** Whether scene shaders output linear color. */
-  outputLinearSpace = false;
 
   constructor (cameraData?: CameraData) {
     if (cameraData) {
@@ -42,7 +54,8 @@ export class RenderingData {
     this.renderList.groups.clear();
     this.globalUniforms.clear();
     this.globalVolume = undefined;
-    this.outputLinearSpace = false;
+    clearUniforms(this.globalMacros);
+    this.drawPass = DrawPass.None;
   }
 }
 

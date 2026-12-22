@@ -4,7 +4,7 @@ import { PenGizmo } from '../../../../../../plugin-packages/editor-gizmo/src/2d/
 import type { GeometryGizmoHost, GeometryPathTarget, PenPathData, PenToolState, ShapeDrawingActionEvent } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/shape/geometry';
 import { Vector2 } from '../../../../../../plugin-packages/editor-gizmo/src/math';
 import { PenEditMode } from '../../../../../../plugin-packages/editor-gizmo/src/2d/modes/pen-edit-mode';
-import { ConfigManager } from '../../../../../../plugin-packages/editor-gizmo/src/2d/configs/config-manager';
+import { ConfigManager, penConfig } from '../../../../../../plugin-packages/editor-gizmo/src/2d/configs';
 import type { Control } from '@galacean/effects-plugin-gui';
 
 const { expect } = chai;
@@ -118,6 +118,18 @@ describe('plugin-editor-gizmo/pen-gizmo', () => {
     event.keycode = keycode;
     gizmo.onKeyDown(event);
   }
+
+  it('commits an open path with the configured pen stroke', () => {
+    const { gizmo, owner, events } = createHarness({ mode: 'create' });
+
+    owner.getConfigManager().set(penConfig, { initialStrokeWidth: 4, initialStrokeColor: 0x0000ffff });
+    click(gizmo, 0, 0);
+    click(gizmo, 100, 0);
+    key(gizmo, 'Enter');
+
+    expect(events.at(-1)?.phase).to.equal('commit');
+    expect(events.at(-1)?.create?.properties).to.include({ fillEnabled: false, strokeWidth: 4, strokeColor: 0x0000ffff });
+  });
 
   it('inserts into an existing segment in the combined creation and editing tool', () => {
     const { gizmo, events } = createHarness({ mode: 'create', combineCreateAndEdit: true });

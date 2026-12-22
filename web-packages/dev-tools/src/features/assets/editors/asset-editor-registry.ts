@@ -1,4 +1,5 @@
 let textureOpener: ((id: string) => void) | undefined;
+let lightmapOpener: ((page: number) => void) | undefined;
 let contentOpener: ((id: string) => void) | undefined;
 let contentDirty: ((id: string) => boolean) | undefined;
 let focusedSave: (() => Promise<void>) | undefined;
@@ -6,6 +7,14 @@ let runtimeOpener: ((asset: object) => void) | undefined;
 let browserActions: { reimport: (id: string) => void, reveal: (id: string) => void, selected: () => string[] } | undefined;
 
 export function setTextureAssetOpener (opener?: (id: string) => void): void { textureOpener = opener; }
+
+export function setLightmapOpener (opener?: (page: number) => void): void {
+  lightmapOpener = opener;
+}
+
+export function openLightmap (page: number): void {
+  lightmapOpener?.(page);
+}
 
 export function setContentAssetOpener (opener?: (id: string) => void, dirty?: (id: string) => boolean): void { contentOpener = opener; contentDirty = dirty; }
 export function isContentAssetDirty (id: string): boolean { return contentDirty?.(id) ?? false; }

@@ -10,7 +10,7 @@ import { GridGizmo } from './gizmo/grid-gizmo';
 import { BoxSelection3D } from './gizmo/box-selection-3d';
 import { TransformGizmo, type PivotType, type TransformSpace, type TransformActionEvent, type TransformMode } from './gizmo/transform-gizmo';
 import { ViewportCamera } from './viewport/cameras/viewport-camera';
-import type { ViewportCameraEvent } from './viewport/cameras/viewport-camera-types';
+import type { NavigationState, ViewportCameraEvent } from './viewport/cameras/viewport-camera-types';
 import { DirectionGizmo } from './gizmo/direction-gizmo';
 import { selectionDisplayColor, transformGizmoStyle } from './gizmo/gizmo-style';
 import { SelectionOutlineRendererFeature } from './rendering/selection-outline';
@@ -31,6 +31,7 @@ export type Editor3DInteractionEvents = {
   actionupdate: [event: TransformActionEvent],
   actioncommit: [event: TransformActionEvent],
   camerachange: [event: ViewportCameraEvent],
+  navigationchange: [state: NavigationState],
   toolchange: [tool: ViewportTool, space: TransformSpace],
 };
 
@@ -43,7 +44,7 @@ const billboardHighlightColor = selectionDisplayColor.clone().divide(
 
 function isInteractionEvent (name: keyof Editor3DEvents): name is keyof Editor3DInteractionEvents {
   return name === 'actionstart' || name === 'actionupdate' || name === 'actioncommit' || name === 'camerachange'
-    || name === 'toolchange' || name === 'keyDown';
+    || name === 'navigationchange' || name === 'toolchange' || name === 'keyDown';
 }
 
 interface PointerCapture {
@@ -109,6 +110,9 @@ export class Editor3D extends Control {
     this._activeGizmo = gizmo;
     gizmo?.onActivated();
   }
+
+  /** Both viewports share this editor's configuration and subscriptions. */
+  getConfigManager () { return this.editor.configs; }
 
   get selection (): Editor['selection'] {
     return this.editor.selection;
@@ -377,13 +381,26 @@ export class Editor3D extends Control {
   }
 
   setTool (tool: ViewportTool, space: TransformSpace = this.space): void {
-    if (tool === this.tool && space === this.space) { return; }
+    const toolChanged = tool !== this.tool;
+
+    if (toolChanged) {
+      this.activeGizmo = tool === 'camera' ? undefined : this.transformGizmo;
+      if (tool !== 'camera') {
+        this.transformGizmo.mode = tool;
+      }
+    }
+    if (space !== this.space) {
+      this.transformGizmo.setSpace(space);
+    } else if (toolChanged) {
+      this.onToolChange();
+    }
+  }
+
+  /** @internal */
+  onToolChange (): void {
     this.cancel('tool-change');
-    this.activeGizmo = tool === 'camera' ? undefined : this.transformGizmo;
-    if (tool !== 'camera') { this.transformGizmo.setMode(tool); }
-    this.transformGizmo.setSpace(space);
     this.updateGizmos();
-    this.emit('toolchange', tool, space);
+    this.emit('toolchange', this.tool, this.space);
   }
 
   override onMouseDown (event: InputEventMouseButton): void {
@@ -526,7 +543,7 @@ export class Editor3D extends Control {
     this.offCameraUpdate?.();
     this.offSelectionChange();
     this.cancel('viewport-exit');
-    this.viewportCamera.restoreSceneCamera();
+    this.viewportCamera.dispose();
     this.editorPrimitivesFeature?.dispose();
     this.selectionOutlineFeature?.dispose();
     this.activeGizmo = undefined;

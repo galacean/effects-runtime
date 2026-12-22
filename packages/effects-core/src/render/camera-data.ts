@@ -1,4 +1,4 @@
-import type { vec4 } from '@galacean/effects-specification';
+import type { Color } from '@galacean/effects-math/es/core/color';
 import type { Camera } from '../camera';
 import type { GPUFramebuffer } from './gpu-framebuffer';
 
@@ -12,7 +12,7 @@ export interface CameraData {
   camera: Camera,
   cameraType?: CameraType,
   /** Clear the view to this color before drawing the sky and scene. */
-  clearColor?: vec4,
+  clearColor?: Color,
   targetTexture?: GPUFramebuffer | null,
   postProcessEnabled?: boolean,
   /** Whether this view is the last camera submitted by the pipeline. */

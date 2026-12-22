@@ -1,5 +1,5 @@
-import type { Engine, Geometry, HitTestCustomParams, Renderer, Transform } from '@galacean/effects';
-import { effectsClass, HitTestType, math, RendererComponent, spec, VFXItem } from '@galacean/effects';
+import type { Engine, Geometry, HitTestCustomParams, RenderStateOverrides, Renderer, Transform } from '@galacean/effects';
+import { DrawPass, effectsClass, HitTestType, math, RendererComponent, spec, VertexElementType, VFXItem, ViewMode } from '@galacean/effects';
 import type { ModelItemBounding, MeshComponentData } from '../index';
 import { PMorph, PSkin } from '../runtime/animation';
 import { PGlobalState } from '../runtime/common';
@@ -7,10 +7,14 @@ import { PSubMesh } from '../runtime/mesh';
 import { getProbeCaptureStates } from '../runtime/reflection-probe-capture';
 import { ReflectionProbeUsage } from '../runtime/reflection-probe-options';
 import type { PSceneManager } from '../runtime/scene';
+import { setupWireframe } from '../runtime/wireframe';
 import { RayBoxTesting } from '../utility/hit-test-helper';
 import { BoxMesh } from '../utility/ri-helper';
 import type { LightmapGI } from './lightmap-gi';
 import { getSceneManager } from './model-plugin';
+import { supportsModelView } from './model-render-mode';
+
+const debugOverrides: RenderStateOverrides = { blending: false };
 
 export interface LightmapBinding {
   lightmap: LightmapGI | null,
@@ -115,6 +119,9 @@ export class MeshComponent extends RendererComponent {
 
   override onDisable (): void {
     this.sceneManager?.removeMesh(this);
+    for (const subMesh of this.subMeshes) {
+      subMesh.releaseWireframe();
+    }
     super.onDisable();
   }
 
@@ -192,9 +199,13 @@ export class MeshComponent extends RendererComponent {
   }
 
   override render (renderer: Renderer): void {
-    if (!this.visible || this.hide || !this.sceneManager) {
+    const { drawPass, globalMacros, globalUniforms } = renderer.renderingData;
+
+    if (drawPass === DrawPass.None || !this.visible || this.hide || !this.sceneManager) {
       return;
     }
+    const debugMode = globalMacros.DEBUG_OUTPUT ? globalUniforms.ints._DebugMaterialMode : undefined;
+    const wireframe = drawPass === DrawPass.Wireframe ? setupWireframe(renderer, this) : undefined;
     const worldMatrix = this.renderWorldMatrix;
     const normalMatrix = worldMatrix.clone().invert().transpose();
     const capture = getProbeCaptureStates(renderer.renderingData);
@@ -205,15 +216,29 @@ export class MeshComponent extends RendererComponent {
     this.maskProcessor.applyMasks(renderer, this);
     for (let index = 0; index < this.subMeshes.length; index++) {
       const subMesh = this.subMeshes[index];
+      const material = subMesh.getEffectsMaterial();
+      const geometry = subMesh.getEffectsGeometry();
 
-      if (useProbes === undefined && probes?.hasProbes && !subMesh.isUnlitMaterial()) {
+      if (!wireframe && useProbes === undefined && probes?.hasProbes && !subMesh.isUnlitMaterial()) {
         useProbes = probes.bind(renderer, this);
       }
       subMesh.updateMaterial(worldMatrix, normalMatrix, states, useProbes);
-      renderer.drawGeometry(subMesh.getEffectsGeometry(), worldMatrix, subMesh.getEffectsMaterial(), index);
+      material.enableMacro('HAS_UV_SET1', geometry.getVertexBuffer(VertexElementType.TexCoord0) !== undefined);
+      material.enableMacro('HAS_UV_SET2', geometry.getVertexBuffer(VertexElementType.TexCoord1) !== undefined);
+      if (wireframe) {
+        renderer.drawGeometry(subMesh.getWireframeGeometry(index), worldMatrix, material, 0, wireframe);
+      } else if (debugMode !== undefined && !supportsModelView(debugMode, geometry, material)) {
+        renderer.setGlobalMacro('DEBUG_OUTPUT', false);
+        renderer.drawGeometry(geometry, worldMatrix, material, index);
+        renderer.setGlobalMacro('DEBUG_OUTPUT', true);
+      } else {
+        const stateOverrides = debugMode !== undefined && debugMode !== ViewMode.Unlit ? debugOverrides : undefined;
+
+        renderer.drawGeometry(geometry, worldMatrix, material, index, stateOverrides);
+      }
     }
 
-    if (!capture && this.visBoundingBox && this.boundingBoxMesh) {
+    if (!capture && drawPass === DrawPass.Forward && this.visBoundingBox && this.boundingBoxMesh) {
       const { min, max } = this.getLocalBoundingBox(worldMatrix.clone().invert());
       const positions = new Float32Array([
         min.x, min.y, min.z, max.x, min.y, min.z, max.x, max.y, min.z, min.x, max.y, min.z,

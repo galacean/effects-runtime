@@ -1,5 +1,5 @@
 // // @ts-nocheck
-// import { Texture, TextureLoadAction, TextureSourceType, glContext, Camera } from '@galacean/effects-core';
+// import { Texture, TextureSourceType, glContext, Camera } from '@galacean/effects-core';
 // import { Geometry, GLMaterial, GLMesh, GLRenderFrame, GLRenderPass, GLRenderer } from '@galacean/effects-webgl';
 
 // const { assert, expect } = chai;
@@ -38,10 +38,6 @@
 //       renderer,
 //       camera: new Camera(),
 //       renderPasses: [renderPass],
-//       clearAction: {
-//         colorAction: TextureLoadAction.clear,
-//         clearColor: [0, 0, 0, 0],
-//       },
 //     });
 
 //     renderer.renderRenderFrame(frame);
@@ -270,10 +266,6 @@
 //       renderer,
 //       camera: new Camera(),
 //       renderPasses: [renderPass],
-//       clearAction: {
-//         colorAction: TextureLoadAction.clear,
-//         clearColor: [0, 0, 0, 0],
-//       },
 //     });
 //     const textures = [
 //       new Texture({
@@ -355,10 +347,6 @@
 //       renderer,
 //       camera: new Camera(),
 //       renderPasses: [renderPass],
-//       clearAction: {
-//         colorAction: TextureLoadAction.clear,
-//         clearColor: [0, 0, 0, 0],
-//       },
 //     });
 //     const db = mesh.material.defaultDataBlock;
 
@@ -419,10 +407,6 @@
 //       semantics: {
 //         VEC4_TEST: [0, 1, 1, 0],
 //       },
-//       clearAction: {
-//         colorAction: TextureLoadAction.clear,
-//         clearColor: [0, 0, 0, 0],
-//       },
 //     });
 //     const program = mesh.material.shader.program;
 //     const spy = program.setGLUniformValue = chai.spy(function (gl, val, info) {
@@ -465,10 +449,6 @@
 //       semantics: {
 //         VEC4_TEST: [0, 1, 1, 0],
 //       },
-//       clearAction: {
-//         colorAction: TextureLoadAction.clear,
-//         clearColor: [0, 0, 0, 0],
-//       },
 //     });
 //     const program = mesh.material.shader.program;
 //     const spy = program.setGLUniformValue = chai.spy(function (gl, val, info) {
@@ -507,10 +487,6 @@
 //       renderer: renderer,
 //       camera: new Camera(),
 //       renderPasses: [renderPass],
-//       clearAction: {
-//         colorAction: TextureLoadAction.clear,
-//         clearColor: [0, 0, 0, 0],
-//       },
 //     });
 //     const db = mesh.material.defaultDataBlock;
 //     const val = new Float32Array([2, 3, 4, 5]);

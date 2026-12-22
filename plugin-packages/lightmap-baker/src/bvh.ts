@@ -14,6 +14,7 @@ export interface BVH {
   triangles: Uint32Array,
 }
 
+// BVH construction is adapted from three-mesh-bvh 0.9.18.
 // Each triangle keeps its raster vertex offset and material when partitioned.
 export function buildBVH ({ vertices, indices, materialIndices, sliceIndices }: BVHInput): BVH {
   const count = materialIndices.length;

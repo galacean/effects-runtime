@@ -3,6 +3,8 @@
 @group(0) @binding(5) var faces: texture_2d<f32>;
 @group(0) @binding(6) var guide: texture_storage_2d<rgba8unorm, write>;
 
+// Joint non-local means adapted from MODE_DENOISE in modules/lightmapper_rd/lm_compute.glsl (Godot, 1c4f1d9768),
+// based on YoctoImageDenoiser's libs/yocto_extension/yocto_extension.cpp (06e19489dd).
 const searchRadius = 10;
 const patchRadius = 3;
 

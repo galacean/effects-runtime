@@ -7,7 +7,7 @@ import { GizmoManager, type GizmoErrorPhase } from './gizmo-manager';
 import { GestureCursorType, type GestureCursorResult } from './cursor';
 import type { Selection } from './selection/selection';
 import type { Editor } from '../editor';
-import type { ConfigManager } from './configs/config-manager';
+import type { ConfigManager } from '../configs/config-manager';
 import { selectionPreviewConfig } from './configs/builtin-configs';
 import { Vector2, getTransformedBoxCorners, toColor } from '../math';
 import { FrameManager } from './frame/frame-manager';
@@ -147,7 +147,7 @@ export class Editor2D extends Control implements GizmoOwner {
     this.mouseForcePassScrollEvents = false;
     this.setAnchorsAndOffsetsPreset('fullRect');
     this.frameManager = new FrameManager(editor.engine);
-    this.gizmoManager = new GizmoManager();
+    this.gizmoManager = new GizmoManager(editor.configs);
     this.viewportNavigation = new ViewportNavigationController(this);
     this.snapManager = new SnapManager(this);
     this.rulerManager = new RulerManager();

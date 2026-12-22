@@ -1,6 +1,6 @@
 import {
-  CacheDataManager, Composition, CompositionComponent, Engine, FloatPropertyMixerPlayable, FloatPropertyPlayableAsset,
-  Geometry, RendererComponent, MaskComponent, Material, Player, ShapeComponent, SerializationHelper, TextureLoadAction,
+  CacheDataManager, ClearFlag, Composition, CompositionComponent, DrawPass, Engine, FloatPropertyMixerPlayable, FloatPropertyPlayableAsset,
+  Geometry, RendererComponent, MaskComponent, Material, Player, ShapeComponent, SerializationHelper,
   ParticleSystem, ParticleSystemRenderer,
   TrackAsset, VFXItem, glContext, math, spec,
 } from '@galacean/effects';
@@ -70,7 +70,7 @@ for (const glType of ['webgl', 'webgl2'] as const) {
     function render (): boolean[] {
       const renderer = engine.renderer;
 
-      renderer.clear({ colorAction: TextureLoadAction.clear, clearColor: [0, 0, 0, 0] });
+      renderer.clear(ClearFlag.Color, math.Color.CLEAR);
       target.maskProcessor.applyMasks(renderer, target);
       renderer.drawGeometry(geometry, item.transform.getWorldMatrix(), material);
       const gl = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;
@@ -226,7 +226,8 @@ for (const glType of ['webgl', 'webgl2'] as const) {
       resources.push(composition, shapeItem);
       SerializationHelper.deserialize(JSON.parse(JSON.stringify(data)), shape);
       shape.onUpdate(0);
-      engine.renderer.clear({ colorAction: TextureLoadAction.clear, clearColor: [0, 0, 0, 0] });
+      engine.renderer.renderingData.drawPass = DrawPass.Forward;
+      engine.renderer.clear(ClearFlag.Color, math.Color.CLEAR);
       engine.renderer.drawRenderers([shape]);
       const gl = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;
       const pixels = new Uint8Array(8 * 8 * 4);
@@ -254,7 +255,7 @@ for (const glType of ['webgl', 'webgl2'] as const) {
       };
       shape.fromData(data);
       shape.onUpdate(0);
-      engine.renderer.clear({ colorAction: TextureLoadAction.clear, clearColor: [0, 0, 0, 0] });
+      engine.renderer.clear(ClearFlag.Color, math.Color.CLEAR);
       engine.renderer.drawRenderers([shape]);
       gl.readPixels(0, 0, 8, 8, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       const transformed = Array.from({ length: 64 }, (_, i) => pixels[i * 4 + 3] > 127);

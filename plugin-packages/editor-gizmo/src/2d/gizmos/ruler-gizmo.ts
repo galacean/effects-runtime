@@ -1,6 +1,5 @@
 import { MouseButton, spec, type InputEventKey, type InputEventMouseButton, type InputEventMouseMotion } from '@galacean/effects';
 import type { Control } from '@galacean/effects-plugin-gui';
-import { Box2 } from '@galacean/effects-math/es/extension/index';
 import { Gizmo } from '../gizmo';
 import type { GizmoOwner } from '../gizmo-owner';
 import type { GizmoActionEvent } from '../gizmo-action';
@@ -8,9 +7,9 @@ import { RulerManager, type RulerDirection, type RulerGuides } from './ruler-man
 import { GizmoType } from '../gizmo-type';
 import { GestureCursorType } from '../cursor';
 import { Matrix3, Vector2, toColor } from '../../math';
-import { getItemViewBox } from '../items';
+import { getSelectionBox } from '../items';
 import { rulerConfig, selectionSnapConfig } from '../configs/builtin-configs';
-import type { ConfigChange } from '../configs/config-definition';
+import type { ConfigChange } from '../../configs/config-definition';
 import type { RulerConfig, SnapConfig } from '../configs/types';
 import type { SnapGuide } from '../selection/snap-manager';
 import { GizmoViewportUtils, ndcSizeToViewSize } from '../viewport';
@@ -600,14 +599,8 @@ export class RulerGizmo extends Gizmo {
    */
   private drawSelection (control: Control, layout: RulerLayout, content: RulerRect): void {
     const outer = layout.outerRect;
-    const size = this.getSize();
-    const box = new Box2();
+    const box = getSelectionBox(this._owner.getSelection().getSelectedPlayerItems(), this.getSize());
 
-    for (const item of this._owner.getSelection().getSelectedPlayerItems()) {
-      if (item.isVisible) {
-        box.union(getItemViewBox(item, size));
-      }
-    }
     if (box.isEmpty()) {
       return;
     }
@@ -1064,9 +1057,8 @@ export class RulerGizmo extends Gizmo {
     const selected = this._owner.getSelection().getSelectedPlayerItems();
 
     if (this.config.snapTargets === 'selection') {
-      const box = new Box2();
+      const box = getSelectionBox(selected, this.getSize());
 
-      selected.filter(item => item.isVisible).forEach(item => box.union(getItemViewBox(item, this.getSize())));
       this._owner.getSnapManager().cacheSnapTargetBoxes(box.isEmpty() ? [] : [box]);
 
       return;

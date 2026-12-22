@@ -1,4 +1,4 @@
-import type { Texture2DArray } from '@galacean/effects';
+import type { Texture } from '@galacean/effects';
 import { getConfig, setConfig } from '@galacean/effects';
 
 /** Default for new bakes and lightmaps without a stored filter. */
@@ -9,7 +9,7 @@ export interface LightmapSettings {
 }
 
 export interface Lightmap {
-  lightTexture: Texture2DArray | null,
+  lightTexture: Texture | null,
   usesSphericalHarmonics: boolean,
   bicubicFilter?: boolean,
 }

@@ -18,7 +18,7 @@ import {
   viewSizeToWorld,
 } from '../viewport/coordinates';
 import type { LoadingConfig } from '../configs/types';
-import type { ConfigChange } from '../configs/config-definition';
+import type { ConfigChange } from '../../configs/config-definition';
 import { loadingConfig } from '../configs/loading-config';
 import { LoadingTextTipType, type LoadingItemOptions, type LoadingManager } from './loading-manager';
 
@@ -87,7 +87,7 @@ export class LoadingGizmo extends Gizmo {
   /**
    * 为指定元素添加 loading 覆盖层；同一元素不可重复添加。
    * @param id 目标元素 ID
-   * @param options loading 配置（文本或纹理、位置、自定义区域、是否清空选中）
+   * @param options loading 配置（文本或纹理、图标尺寸、位置、自定义区域、是否清空选中）
    */
   add (id: string, options?: LoadingItemOptions) {
     this.manager.add(id, options);
@@ -180,13 +180,15 @@ export class LoadingGizmo extends Gizmo {
       return;
     }
     if (tip.type === LoadingTextTipType.TEXTURE) {
-      const { texture } = tip;
+      const { texture, size } = tip;
+      const iconWidth = size?.x ?? texture.width;
+      const iconHeight = size?.y ?? texture.height;
 
-      if (![texture.width, texture.height].every(value => Number.isFinite(value) && value > 0)) {
+      if (![texture.width, texture.height, iconWidth, iconHeight].every(value => Number.isFinite(value) && value > 0)) {
         return;
       }
-      const scale = Math.min(availableWidth / texture.width, availableHeight / texture.height);
-      const drawWidth = texture.width * scale, drawHeight = texture.height * scale;
+      const scale = Math.min(size ? 1 : Infinity, availableWidth / iconWidth, availableHeight / iconHeight);
+      const drawWidth = iconWidth * scale, drawHeight = iconHeight * scale;
 
       control.drawTexture(
         tip.position ? left : loadingBox.min.x + (width - drawWidth) / 2,

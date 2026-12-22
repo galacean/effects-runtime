@@ -1,7 +1,7 @@
 import type * as spec from '@galacean/effects-specification';
 import type {
-  SerializedRawCubemap, Texture2DSourceOptions, TextureCubeSourceOptions, TextureCubeSourceOptionsImageMipmaps,
-  TextureSourceCubeData, TextureSourceOptions,
+  SerializedRawCubemap, SerializedTexture2DArray, Texture2DArraySourceOptions, Texture2DSourceOptions,
+  TextureCubeSourceOptions, TextureCubeSourceOptionsImageMipmaps, TextureDataType, TextureSourceCubeData, TextureSourceOptions,
 } from './types';
 import { TextureSourceType } from './types';
 import { loadImage } from '../downloader';
@@ -65,12 +65,48 @@ export function deserializeRawCubemap (texture: SerializedRawCubemap, bins: Arra
   return { ...texture, mipmaps, sourceType: TextureSourceType.mipmaps };
 }
 
+/** @internal Reuse the selected layer's pixel buffers for a 2D sampler. */
+export function getTextureLayerSource (source: Texture2DArraySourceOptions, layer: number): Texture2DSourceOptions {
+  const { format, internalFormat, type, flipY, generateMipmap, minFilter, magFilter, wrapS, wrapT } = source;
+  const options = { target: glContext.TEXTURE_2D, format, internalFormat, type, flipY, generateMipmap, minFilter, magFilter, wrapS, wrapT };
+  const mipmaps = [];
+
+  for (const level of source.layers) {
+    mipmaps.push(level[layer]);
+  }
+  if (source.compressed) {
+    return { ...options, sourceType: TextureSourceType.compressed, mipmaps: mipmaps as TextureDataType[] };
+  }
+
+  return { ...options, sourceType: TextureSourceType.mipmaps, mipmaps };
+}
+
 export async function deserializeMipmapTexture (
-  textureOptions: spec.TextureJSONOptions,
+  textureOptions: spec.TextureJSONOptions | SerializedTexture2DArray,
   bins: ArrayBuffer[],
   imageSources: Record<string, any>,
   files: spec.BinaryFile[] = [],
-): Promise<Texture2DSourceOptions | TextureCubeSourceOptions> {
+): Promise<Texture2DSourceOptions | TextureCubeSourceOptions | Texture2DArraySourceOptions> {
+  if (textureOptions.target === 35866) {
+    const { mipmaps, width, height, ...options } = textureOptions;
+    const layers: TextureDataType[][] = [];
+
+    for (let level = 0; level < mipmaps.length; level++) {
+      const images: TextureDataType[] = [];
+      const mipWidth = Math.max(1, width >> level);
+      const mipHeight = Math.max(1, height >> level);
+
+      for (const [, [index, offset, byteLength]] of mipmaps[level]) {
+        const length = byteLength === undefined ? undefined : byteLength / Uint16Array.BYTES_PER_ELEMENT;
+        const data = new Uint16Array(bins[index], offset, length);
+
+        images.push({ data, width: mipWidth, height: mipHeight });
+      }
+      layers.push(images);
+    }
+
+    return { ...options, sourceType: TextureSourceType.layers, layers, compressed: false };
+  }
   if (textureOptions.target === 34067) {
     if ('faceSize' in textureOptions) {
       return deserializeRawCubemap(textureOptions as SerializedRawCubemap, bins);

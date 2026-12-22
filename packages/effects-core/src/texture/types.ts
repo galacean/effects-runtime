@@ -21,9 +21,14 @@ export interface EnvironmentTextureData {
   sphericalPolynomial: SphericalPolynomial,
 }
 
-// TODO: spec.SerializedTextureCube 补齐 isRGBD 和 environment 后移除此接口。
-export interface TextureCubeJSONOptions extends spec.SerializedTextureCube {
+interface TextureEncoding {
   isRGBD?: boolean,
+  /** @hidden Whether the environment texels are gamma encoded. */
+  gammaSpace?: boolean,
+}
+
+// TODO: spec.SerializedTextureCube 补齐 isRGBD、gammaSpace 和 environment 后移除此接口。
+export interface TextureCubeJSONOptions extends spec.SerializedTextureCube, TextureEncoding {
   environment?: EnvironmentTextureData,
 }
 
@@ -34,22 +39,20 @@ export interface SerializedRawCubemap extends TextureCubeJSONOptions {
   type: WebGL2RenderingContext['HALF_FLOAT'] | WebGLRenderingContext['UNSIGNED_BYTE'],
 }
 
-// TODO: 将半浮点纹理的 width、height 和二进制资源引用纳入 spec。
-/** Raw half-float pixels stored in a BinaryAsset. */
-export interface SerializedHalfFloatTexture extends spec.SerializedTexture2DImageSource {
+// TODO: 将 SerializedTexture2DArray 纳入 spec.TextureDefine。
+/**
+ * Raw half-float layers indexed by mip level, then array layer.
+ * @hidden
+ */
+export interface SerializedTexture2DArray extends spec.TextureConfigOptionsBase, spec.TextureFormatOptions {
   id: string,
-  source: spec.DataPath,
+  dataType: spec.DataType.Texture,
+  target: WebGL2RenderingContext['TEXTURE_2D_ARRAY'],
   type: WebGL2RenderingContext['HALF_FLOAT'],
+  format: GLenum,
   width: number,
   height: number,
-}
-
-export enum TextureLoadAction {
-  whatever = 0,
-  //preserve previous attachment
-  //load = 1,
-  //clear attachment
-  clear = 2,
+  mipmaps: spec.BinaryPointer[][],
 }
 
 export enum TextureSourceType {
@@ -143,8 +146,7 @@ export type TextureFactorySourceFrom =
   | TextureFactorySource2DMipmapsFrom
   | TextureFactorySourceFromCompressed;
 
-export interface TextureConfigOptions extends spec.TextureConfigOptionsBase {
-  isRGBD?: boolean,
+export interface TextureConfigOptions extends spec.TextureConfigOptionsBase, TextureEncoding {
   sourceFrom?: TextureFactorySourceFrom,
 }
 

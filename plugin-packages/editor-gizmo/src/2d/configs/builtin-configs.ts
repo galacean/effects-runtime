@@ -1,6 +1,6 @@
 import { math, spec } from '@galacean/effects';
 import { editorStyleSettings, marqueeSelectionStyle } from '../../editor-style';
-import { defineConfig } from './config-definition';
+import { defineConfig } from '../../configs/config-definition';
 import type {
   EffectsEditModeConfig,
   IconConfig,
@@ -8,6 +8,7 @@ import type {
   MaskConfig,
   ImageCutConfig,
   ImageExpandConfig,
+  SelectionBehaviorConfig,
   SelectionPreviewConfig,
   SnapConfig,
   SpriteTextEditConfig,
@@ -89,6 +90,11 @@ export const selectionPreviewConfig = defineConfig<'selection.preview', Selectio
     regionWireframeColor: marqueeSelectionStyle.lineColor,
     regionWireframeWidth: marqueeSelectionStyle.lineThickness,
   },
+});
+
+export const selectionBehaviorConfig = defineConfig<'selection.behavior', SelectionBehaviorConfig>({
+  id: 'selection.behavior',
+  defaults: { compositionSelection: 'children' },
 });
 
 export const selectionSnapConfig = defineConfig<'selection.snap', SnapConfig>({
@@ -204,6 +210,7 @@ export const gradientConfig = defineConfig<'gradient', GradientConfig>({
 export const crystalLatticeConfig = defineConfig<'crystal-lattice', CrystalLatticeConfig>({
   id: 'crystal-lattice',
   defaults: {
+    showMoveLabel: false,
     lineColor: 0x999999FF,
     lineWidth: 1,
     boundaryLineColor: 0x41FAEFFF,
@@ -379,9 +386,23 @@ export const itemCreateConfig = defineConfig<'tool.item-create', ItemCreateConfi
   },
 });
 
+const initialShapeStyle = {
+  initialStrokeEnabled: true,
+  initialOpacity: 1,
+  initialStrokeAlignment: 0.5,
+  initialStrokeMiterLimit: 10,
+  initialFillColor: 0xffffffff,
+  initialStrokeColor: 0x000000ff,
+  initialStrokeWidth: 0,
+  initialStrokeCap: spec.LineCap.Round,
+  initialStrokeJoin: spec.LineJoin.Round,
+};
+
 export const penConfig = defineConfig<'tool.pen', PenConfig>({
   id: 'tool.pen',
   defaults: {
+    ...initialShapeStyle,
+    initialStrokeWidth: 0.02,
     hitDistance: 8,
     pointSize: 6,
     controlPointSize: 6,
@@ -414,6 +435,8 @@ export const penConfig = defineConfig<'tool.pen', PenConfig>({
 export const shapeConfig = defineConfig<'tool.shape', ShapeConfig>({
   id: 'tool.shape',
   defaults: {
+    ...initialShapeStyle,
+    initialFillEnabled: true,
     previewColor: 0x80c8ffcc,
     previewLineWidth: 1,
     defaultWidth: 2.4,
@@ -421,12 +444,6 @@ export const shapeConfig = defineConfig<'tool.shape', ShapeConfig>({
     minWidth: 0.0024,
     minHeight: 0.0016,
     minRadius: 0.0024,
-    initialFillColor: 0xffffffff,
-    initialStrokeColor: 0x000000ff,
-    initialStrokeWidth: 0,
-    initialStrokeCap: spec.LineCap.Round,
-    initialStrokeJoin: spec.LineJoin.Round,
-    initialRenderMode: spec.RenderMode.MESH,
     rectangleRoundness: 0,
     polygonPointCount: 6,
     polygonRadius: 0.5,

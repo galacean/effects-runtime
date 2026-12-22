@@ -17,7 +17,7 @@ import {
 import { Vector2 } from '../../../../../../plugin-packages/editor-gizmo/src/math';
 import type { FrameManager } from '../../../../../../plugin-packages/editor-gizmo/src/2d/frame/frame-manager';
 import { SnapManager } from '../../../../../../plugin-packages/editor-gizmo/src/2d/selection/snap-manager';
-import { ConfigManager } from '../../../../../../plugin-packages/editor-gizmo/src/2d/configs/config-manager';
+import { ConfigManager } from '../../../../../../plugin-packages/editor-gizmo/src/configs/config-manager';
 import { LoadingManager } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/loading-manager';
 
 const { expect } = chai;
@@ -92,6 +92,7 @@ describe('plugin-editor-gizmo/move-selection-gizmo', () => {
       }),
       isPointInSelectedViewBox: () => startResult,
       getSelectedPlayerItems: () => [selectedItem],
+      getTransformTargets: () => selection.getSelectedPlayerItems().map(item => ({ item })),
       clearHover: chai.spy(),
       commitHoverTarget: chai.spy(),
     } as unknown as Selection;

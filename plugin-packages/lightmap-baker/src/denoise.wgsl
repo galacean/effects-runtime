@@ -87,6 +87,7 @@ fn prepare(@builtin(global_invocation_id) id: vec3u) {
   textureStore(outputMap, p, vec4f(color.rgb, deviation));
 }
 
+// Adapted from the quality filter in examples/jsm/tsl/display/DenoiseNode.js (three.js, 9bf6d406a1).
 // Weighted local plane fit with a regularizer on both slopes. Propagate
 // variance using the squared coefficients of the same fit.
 @compute @workgroup_size(8, 8)

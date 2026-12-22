@@ -21,6 +21,8 @@ PROBE_HALF vec3 environmentReflection(PROBE_HALF vec3 direction, PROBE_HALF floa
     PROBE_HALF vec4 color = sampleReflectionCube(_GlossyEnvironmentCubeMap, direction, mip);
 #ifdef REFLECTION_RGBD
     color.rgb = pow(color.rgb, vec3(2.2)) / color.a;
+#elif defined(REFLECTION_GAMMA)
+    color.rgb = sRGBToLinear(color.rgb);
 #endif
     return color.rgb * _GlossyEnvironmentCubeMap_HDR.x;
 #else

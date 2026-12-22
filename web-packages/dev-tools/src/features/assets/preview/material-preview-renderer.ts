@@ -93,7 +93,7 @@ function configurePBRPreview (material: Material, lit: boolean, input: MaterialP
   if (!input.skybox?.available) {
     material.disableMacro('USE_IBL');
   } else if (source?.enabledMacros.USE_IBL) {
-    for (const name of ['USE_IBL', 'SPECULAR_IBL_ONLY', 'USE_TEX_LOD', 'REFLECTION_RGBD']) {
+    for (const name of ['USE_IBL', 'SPECULAR_IBL_ONLY', 'USE_TEX_LOD', 'REFLECTION_RGBD', 'REFLECTION_GAMMA']) {
       if (source.enabledMacros[name]) { material.enableMacro(name); }
     }
   }

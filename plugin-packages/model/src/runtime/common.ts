@@ -247,14 +247,6 @@ export class PGlobalState {
    * 是否显示包围盒
    */
   visBoundingBox: boolean;
-  /**
-   * 渲染输出结果模式，可以换中间渲染数据
-   */
-  renderMode3D: spec.RenderMode3D;
-  /**
-   * UV结果输出时，棋盘格的大小控制，范围(0, 1)
-   */
-  renderMode3DUVGridSize: number;
 
   // singleton related code
   private static instance: PGlobalState;
@@ -273,8 +265,6 @@ export class PGlobalState {
     this.runtimeEnv = PLAYER_OPTIONS_ENV_EDITOR;
     this.compatibleMode = 'gltf';
     this.visBoundingBox = false;
-    this.renderMode3D = spec.RenderMode3D.none;
-    this.renderMode3DUVGridSize = 1 / 16;
   }
 
   /**
@@ -285,15 +275,6 @@ export class PGlobalState {
     this.runtimeEnv = PLAYER_OPTIONS_ENV_EDITOR;
     this.compatibleMode = 'gltf';
     this.visBoundingBox = false;
-    this.renderMode3D = spec.RenderMode3D.none;
-    this.renderMode3DUVGridSize = 1 / 16;
-  }
-
-  /**
-   * 是否可视化渲染中间结果
-   */
-  hasRenderMode3D () {
-    return this.renderMode3D !== spec.RenderMode3D.none;
   }
 
   /**

@@ -201,7 +201,7 @@ export class BoxSelectionGizmo extends Gizmo {
           continue;
         }
         const id = item.getInstanceId();
-        const transform = getItemViewTransform(item, containerSize);
+        const transform = getItemViewTransform(item, containerSize, !this.selection.selectCompositionOwner);
 
         itemTransforms.set(id, transform);
         if (transform && isFramePlayerItem(item) && getTransformedBoxCorners(transform).every(point => box.containsPoint(point))) {

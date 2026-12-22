@@ -24,7 +24,6 @@ interface LoadSceneOptions {
 
 interface LoadSceneResult {
   source: string,
-  items: any[],
   sceneAABB: {
     min: spec.vec3,
     max: spec.vec3,
@@ -86,7 +85,6 @@ export async function oldLoadGLTFScene (options: LoadGLTFSceneOptions) {
       playAllAnimation: options.playAllAnimation,
     },
   }).then(result => {
-    const items = result.items;
     const sceneMin = math.Vector3.fromArray(result.sceneAABB.min);
     const sceneMax = math.Vector3.fromArray(result.sceneAABB.max);
     const sceneAABB = new math.Box3(sceneMin, sceneMax);
@@ -96,7 +94,7 @@ export async function oldLoadGLTFScene (options: LoadGLTFSceneOptions) {
     const cameraPosition = options.camera?.position ?? position.toArray();
     const cameraRotation = options.camera?.rotation ?? [0, 0, 0];
 
-    loader.loaderImpl.composition.camera = {
+    const camera = {
       near: 0.2,
       far: 500,
       fov: 60,
@@ -104,6 +102,18 @@ export async function oldLoadGLTFScene (options: LoadGLTFSceneOptions) {
       position: cameraPosition,
       rotation: cameraRotation,
     };
+
+    if (typeof loader.loaderImpl.addCamera === 'function') {
+      loader.loaderImpl.addCamera({
+        ...camera,
+        name: 'extra-camera',
+        endBehavior,
+        duration,
+      });
+    } else {
+      // Newer baselines store the camera on the composition instead of a camera item.
+      loader.loaderImpl.composition.camera = camera;
+    }
 
     loader.loaderImpl.addLight({
       lightType: 'ambient',

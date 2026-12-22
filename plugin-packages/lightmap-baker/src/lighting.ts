@@ -1,5 +1,5 @@
-import type { VFXItem } from '@galacean/effects';
-import { Geometry, glContext, Texture, Texture2DArray, TextureSourceType } from '@galacean/effects';
+import type { Texture2DArraySourceOptions, TextureDataType, VFXItem } from '@galacean/effects';
+import { Geometry, glContext, Texture, TextureSourceType } from '@galacean/effects';
 import type { LightmapUserData, MeshComponent } from '@galacean/effects-plugin-model';
 import { LightmapGI, LightmapGIData } from '@galacean/effects-plugin-model';
 import type { BakedMesh } from './atlas';
@@ -62,28 +62,33 @@ export class LightingBake {
     return { ...mesh.user, path: lightmapPath(this.owner, mesh.component.item) };
   }
 
+  private getTextureSource (): Texture2DArraySourceOptions {
+    const { width, height } = this.status;
+    const layers: TextureDataType[] = [];
+
+    for (let i = 0; i < this.layerCount; i++) {
+      layers.push({ data: this.getLayer(i), width, height });
+    }
+
+    return {
+      sourceType: TextureSourceType.layers, target: glContext.TEXTURE_2D_ARRAY,
+      layers: [layers], compressed: false,
+      type: glContext.HALF_FLOAT, format: glContext.RGB,
+      minFilter: glContext.LINEAR, magFilter: glContext.LINEAR,
+      wrapS: glContext.CLAMP_TO_EDGE, wrapT: glContext.CLAMP_TO_EDGE,
+      flipY: false, generateMipmap: false,
+    };
+  }
+
   /** Apply only to the scene that was sampled. Dispose to restore its original assets. */
   apply (): AppliedLighting {
     const { owner, status, meshes } = this;
-    const { width, height, directional } = status;
+    const { directional } = status;
     const pageLayers = layersPerPage(directional);
     const { engine } = owner;
-    const images: Texture[] = [];
-
-    for (let i = 0; i < this.layerCount; i++) {
-      images.push(new Texture(engine, {
-        sourceType: TextureSourceType.data,
-        data: { data: this.getLayer(i), width, height },
-        type: glContext.HALF_FLOAT, format: glContext.RGB, target: glContext.TEXTURE_2D,
-        minFilter: glContext.LINEAR, magFilter: glContext.LINEAR,
-        wrapS: glContext.CLAMP_TO_EDGE, wrapT: glContext.CLAMP_TO_EDGE,
-        flipY: false, generateMipmap: false,
-      }));
-    }
-    const texture = new Texture2DArray(engine);
+    const texture = new Texture(engine, this.getTextureSource());
     const data = new LightmapGIData(engine);
 
-    texture.images = images;
     data.usesSphericalHarmonics = directional;
     data.lightmap.bicubicFilter = status.bicubicFilter;
     data.lightmapTextures = [texture];
@@ -131,10 +136,7 @@ export class LightingBake {
         }
         this.bake = bake;
         data.lightmap.bicubicFilter = bake.status.bicubicFilter;
-        for (let i = 0; i < images.length; i++) {
-          images[i].updateSource({ data: { data: bake.getLayer(i), width, height } });
-        }
-        texture.images = images;
+        texture.updateSource(bake.getTextureSource());
 
         return true;
       },
@@ -156,7 +158,7 @@ export class LightingBake {
                 const name = `_LightmapLayers[${i}]`;
                 const layer = material.getTexture(name);
 
-                if (layer && images.includes(layer)) {
+                if (layer && texture.hasLayerTexture(layer)) {
                   material.removeTexture(name);
                 }
               }
@@ -169,9 +171,6 @@ export class LightingBake {
         }
         data.dispose();
         texture.dispose();
-        for (const image of images) {
-          image.dispose();
-        }
       },
     };
   }

@@ -1,5 +1,5 @@
-import type { Texture, spec } from '@galacean/effects';
-import { Asset, effectsClass, math, Texture2DArray } from '@galacean/effects';
+import type { Texture2DArraySourceOptions, spec } from '@galacean/effects';
+import { Asset, effectsClass, math, Texture, TextureSourceType } from '@galacean/effects';
 import type { Lightmap } from './lightmap';
 
 // TODO: 将 LightmapGIData 的序列化结构移入 spec，供运行时和编辑器共用。
@@ -34,14 +34,14 @@ export class LightmapGIData extends Asset {
     usesSphericalHarmonics: false,
   };
   private readonly users: LightmapUser[] = [];
-  private storageLightTextures: (Texture2DArray | null)[] = [];
+  private storageLightTextures: (Texture | null)[] = [];
   private ownsCombinedLightTexture = false;
 
   get lightmapTextures () {
     return this.getLightmapTextures();
   }
 
-  set lightmapTextures (textures: (Texture2DArray | null)[]) {
+  set lightmapTextures (textures: (Texture | null)[]) {
     this.setLightmapTextures(textures);
   }
 
@@ -103,25 +103,32 @@ export class LightmapGIData extends Asset {
     return data;
   }
 
-  setLightmapTextures (textures: (Texture2DArray | null)[]): void {
+  setLightmapTextures (textures: (Texture | null)[]): void {
     this.storageLightTextures = textures.slice();
     let texture = textures[0] ?? null;
 
     if (textures.length > 1) {
-      const images: Texture[] = [];
+      const first = texture?.source;
 
-      for (const atlas of textures) {
-        if (!atlas) {
+      if (first?.sourceType !== TextureSourceType.layers) {
+        return;
+      }
+      const layers: Texture2DArraySourceOptions['layers'] = [];
+
+      for (const level of first.layers) {
+        layers.push(level.slice());
+      }
+      for (let i = 1; i < textures.length; i++) {
+        const source = textures[i]?.source;
+
+        if (source?.sourceType !== TextureSourceType.layers) {
           return;
         }
-        for (let layer = 0; layer < atlas.getLayers(); layer++) {
-          images.push(atlas.getLayerData(layer)!);
+        for (let level = 0; level < layers.length; level++) {
+          layers[level].push(...source.layers[level]);
         }
       }
-      const combined = new Texture2DArray(this.engine);
-
-      combined.createFromImages(images);
-      texture = combined;
+      texture = new Texture(this.engine, { ...first, layers });
     }
     const previousOwnedTexture = this.ownsCombinedLightTexture ? this.lightmap.lightTexture : null;
 
@@ -132,7 +139,7 @@ export class LightmapGIData extends Asset {
     }
   }
 
-  getLightmapTextures (): (Texture2DArray | null)[] {
+  getLightmapTextures (): (Texture | null)[] {
     return this.storageLightTextures.slice();
   }
 
@@ -145,10 +152,10 @@ export class LightmapGIData extends Asset {
   }
 
   override fromData (data: LightmapGIDataDefinition): void {
-    const textures: (Texture2DArray | null)[] = [];
+    const textures: (Texture | null)[] = [];
 
     for (const path of data.lightmapTextures ?? []) {
-      const texture = path && this.findObject(path, Texture2DArray);
+      const texture = path && this.findObject(path, Texture);
 
       textures.push(texture ?? null);
     }

@@ -1,6 +1,6 @@
 import type { MaskableGraphic } from '@galacean/effects';
 import {
-  MaskComponent, Engine, SpriteComponent, TextComponent, TextureLoadAction, VFXItem, math, spec,
+  ClearFlag, DrawPass, MaskComponent, Engine, SpriteComponent, TextComponent, VFXItem, math, spec,
 } from '@galacean/effects';
 import type { RenderingDeviceWebGL } from '@galacean/effects-webgl';
 import { VideoComponent } from '@galacean/effects-plugin-multimedia';
@@ -53,8 +53,9 @@ for (const glType of ['webgl', 'webgl2'] as const) {
           item.transform.setSize(2, 2);
           component.material.setVector2('_Size', item.transform.size);
           component.material.setTexture('_MainTex', engine.assetServer.whiteTexture);
-          const render = (graphic: Graphic = component) => {
-            engine.renderer.clear({ colorAction: TextureLoadAction.clear, clearColor: [0, 0, 0, 0] });
+          const render = (graphic: Graphic = component, drawPass = DrawPass.Forward) => {
+            engine.renderer.clear(ClearFlag.Color, math.Color.CLEAR);
+            engine.renderer.renderingData.drawPass = drawPass;
             graphic.render(engine.renderer);
             const gl = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;
             const pixels = new Uint8Array(8 * 8 * 4);
@@ -67,6 +68,7 @@ for (const glType of ['webgl', 'webgl2'] as const) {
           const coverage = render();
 
           expect(coverage.every(Boolean)).equals(true);
+          expect(render(component, DrawPass.Wireframe)).not.to.include(true);
 
           const masks = item.addComponent(MaskComponent);
 

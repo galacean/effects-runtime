@@ -2,15 +2,16 @@ import * as spec from '@galacean/effects-specification';
 import type { Color, Matrix3, Quaternion, Vector2 } from '@galacean/effects-math/es/core/index';
 import { Vector3, Vector4, Matrix4 } from '@galacean/effects-math/es/core/index';
 import * as math from '@galacean/effects-math/es/core/index';
-import type { GlobalUniforms, Renderer, ShaderVariant, ShaderWithSource } from '../render';
+import type { Renderer, ShaderVariant, ShaderWithSource } from '../render';
 import { Shader } from '../render/shader';
 import type { Texture } from '../texture';
 import type { DestroyOptions, Disposable } from '../utils';
-import { assertExist, generateGUID, isFunction, logger, throwDestroyedError } from '../utils';
+import { assertExist, generateGUID, throwDestroyedError } from '../utils';
 import type { Engine } from '../engine';
 import { Asset } from '../asset';
 import { effectsClass } from '../decorators';
 import { MaterialState } from './material-state';
+import type { RenderStateOverrides } from './types';
 import { glContext } from '../gl';
 
 /**
@@ -57,7 +58,6 @@ export class Material extends Asset implements Disposable {
   readonly props: MaterialProps;
 
   protected destroyed = false;
-  protected initialized = false;
   protected shaderDirty = true;
 
   private _shader: Shader;
@@ -109,6 +109,7 @@ export class Material extends Asset implements Disposable {
     } else {
       this.name = 'Material' + seed++;
     }
+    engine.effectsObjectServer.addMaterial(this);
   }
 
   get shader () {
@@ -342,80 +343,69 @@ export class Material extends Asset implements Disposable {
     return this.destroyed;
   }
 
-  /* GPU 资源初始化 */
-
-  /** 初始化材质的 shader 变体与纹理资源。 */
-  initialize (): void {
-    const engine = this.engine;
-
-    this.createShaderVariant();
-    this.shaderVariant.initialize();
-    if (this.initialized) {
-      return;
+  /** 临时宏只影响本次绘制，不改变材质的默认变体。 */
+  createShaderVariant (globalMacros?: Record<string, number | boolean>): ShaderVariant {
+    if (globalMacros && Object.keys(globalMacros).length > 0) {
+      return this._shader.createVariant({ ...this.enabledMacros, ...globalMacros });
     }
-    engine.effectsObjectServer.addMaterial(this);
-    Object.keys(this.textures).forEach(key => {
-      const texture = this.textures[key];
-
-      if (!isFunction(texture.initialize)) {
-        logger.error(`Failed to initialize texture: ${JSON.stringify(texture)}. Ensure the texture conforms to the expected format.`);
-
-        return;
-      }
-      texture.initialize();
-    });
-    this.initialized = true;
-  }
-
-  createShaderVariant () {
     if (this.shaderDirty || this.macrosDirty) {
       this.shaderVariant = this._shader.createVariant(this.enabledMacros);
       this.macrosDirty = false;
       this.shaderDirty = false;
     }
+
+    return this.shaderVariant;
   }
 
-  setupStates (engine: Engine) {
-    this.materialState.apply(engine);
+  setupStates (engine: Engine, stateOverrides?: RenderStateOverrides) {
+    this.materialState.apply(engine, stateOverrides);
   }
 
-  use (renderer: Renderer, globalUniforms?: GlobalUniforms) {
-    const engine = renderer.engine;
-    const shaderVariant = this.shaderVariant;
+  /** 绑定本次绘制的资源并返回使用的变体。由宿主负责绘制的材质返回 null。 */
+  use (renderer: Renderer, stateOverrides?: RenderStateOverrides): ShaderVariant | null {
+    const { globalMacros, globalUniforms } = renderer.renderingData;
+    const shaderVariant = this.createShaderVariant(globalMacros);
+    const globalTextures = globalUniforms.textures;
 
-    shaderVariant.bind();
-    this.setupStates(engine);
-    let name: string;
-
-    if (globalUniforms) {
-      for (name of globalUniforms.uniforms) { this.checkUniform(name); }
-      for (name of globalUniforms.samplers) {
-        if (!this.samplers.includes(name)) { this.samplers.push(name); }
-      }
-      for (name in globalUniforms.floats) {
-        shaderVariant.setFloat(name, globalUniforms.floats[name]);
-      }
-      for (name in globalUniforms.ints) {
-        shaderVariant.setInt(name, globalUniforms.ints[name]);
-      }
-      for (name in globalUniforms.vector4s) {
-        shaderVariant.setVector4(name, globalUniforms.vector4s[name]);
-      }
-      for (name in globalUniforms.vector3s) {
-        shaderVariant.setVector3(name, globalUniforms.vector3s[name]);
-      }
-      for (name in globalUniforms.matrices) {
-        shaderVariant.setMatrix(name, globalUniforms.matrices[name]);
-      }
-      for (name in globalUniforms.textures) {
-        globalUniforms.textures[name].initialize();
-        shaderVariant.setTexture(name, globalUniforms.textures[name]);
-      }
+    shaderVariant.initialize();
+    // 纹理上传可能改变当前程序和纹理单元，需在绑定本次绘制的资源前完成。
+    for (const name in globalTextures) {
+      globalTextures[name].initialize();
     }
-
-    for (name in this.textures) {
+    for (const name in this.textures) {
       this.textures[name].initialize();
     }
+    shaderVariant.bind();
+    this.setupStates(renderer.engine, stateOverrides);
+    let name: string;
+
+    for (name of globalUniforms.uniforms) {
+      this.checkUniform(name);
+    }
+    for (name of globalUniforms.samplers) {
+      if (!this.samplers.includes(name)) {
+        this.samplers.push(name);
+      }
+    }
+    for (name in globalUniforms.floats) {
+      shaderVariant.setFloat(name, globalUniforms.floats[name]);
+    }
+    for (name in globalUniforms.ints) {
+      shaderVariant.setInt(name, globalUniforms.ints[name]);
+    }
+    for (name in globalUniforms.vector4s) {
+      shaderVariant.setVector4(name, globalUniforms.vector4s[name]);
+    }
+    for (name in globalUniforms.vector3s) {
+      shaderVariant.setVector3(name, globalUniforms.vector3s[name]);
+    }
+    for (name in globalUniforms.matrices) {
+      shaderVariant.setMatrix(name, globalUniforms.matrices[name]);
+    }
+    for (name in globalTextures) {
+      shaderVariant.setTexture(name, globalTextures[name]);
+    }
+
     for (name in this.floats) {
       shaderVariant.setFloat(name, this.floats[name]);
     }
@@ -458,6 +448,8 @@ export class Material extends Asset implements Disposable {
     for (name in this.matrixArrays) {
       shaderVariant.setMatrixArray(name, this.matrixArrays[name]);
     }
+
+    return shaderVariant;
   }
 
   /* Uniform get/set 方法 */
@@ -792,7 +784,6 @@ export class Material extends Asset implements Disposable {
       }
     }
     this.stringTags = { ...data.stringTags };
-    this.initialized = false;
   }
 
   override toData (): spec.MaterialData {
@@ -868,7 +859,6 @@ export class Material extends Asset implements Disposable {
     }
     this._shader?.off('changed', this.onShaderChanged);
     this.ownedShader?.dispose();
-    this.textures = {};
 
     this.floats = {};
     this.ints = {};
@@ -885,13 +875,10 @@ export class Material extends Asset implements Disposable {
     this.matrixArrays = {};
     this.samplers = [];
     this.uniforms = [];
-    this.initialize = throwDestroyedError as unknown as () => Material;
+    this.use = throwDestroyedError;
     this.destroyed = true;
 
-    if (this.engine !== undefined) {
-      this.engine.effectsObjectServer.removeMaterial(this);
-    }
-
+    this.engine.effectsObjectServer.removeMaterial(this);
     super.dispose();
   }
 }

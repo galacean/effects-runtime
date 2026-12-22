@@ -176,7 +176,7 @@ export class ReflectionProbeCapture implements RenderListSource {
       camera,
       cameraType: CameraType.Reflection,
       targetTexture: faceTarget,
-      clearColor: [backgroundChannel(r, useFloat32), backgroundChannel(g, useFloat32), backgroundChannel(b, useFloat32), 1],
+      clearColor: new math.Color(backgroundChannel(r, useFloat32), backgroundChannel(g, useFloat32), backgroundChannel(b, useFloat32), 1),
     };
 
     if (!view) {

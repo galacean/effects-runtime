@@ -1,5 +1,5 @@
 import type { Renderer } from '@galacean/effects-core';
-import { SpriteComponent, effectsClass, glContext, spec } from '@galacean/effects-core';
+import { DrawPass, SpriteComponent, effectsClass, glContext, spec } from '@galacean/effects-core';
 import type { ThreeMaterial } from './material';
 import * as THREE from 'three';
 import type { RenderingDeviceThree } from './rendering-device-three';
@@ -91,14 +91,13 @@ export class ThreeSpriteComponent extends SpriteComponent {
   }
 
   override render (renderer: Renderer): void {
-
-    if (!this.isActiveAndEnabled) {
+    if ((renderer.renderingData.drawPass & DrawPass.Default) === 0 || !this.isActiveAndEnabled) {
       return;
     }
     this.threeMesh.geometry = getThreeGeometry(this.geometry);
     this.material.setVector2('_Size', this.transform.size);
     this.material.setMatrix('effects_ObjectToWorld', this.transform.getWorldMatrix());
-    this.material.use(renderer, renderer.renderingData.globalUniforms);
+    this.material.use(renderer);
   }
 
   override onDestroy (): void {

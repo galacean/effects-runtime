@@ -1,4 +1,5 @@
 import * as spec from '@galacean/effects-specification';
+import { Color } from '@galacean/effects-math/es/core/color';
 import { Vector4 } from '@galacean/effects-math/es/core/vector4';
 import type { Ray } from '@galacean/effects-math/es/core/ray';
 import type { Matrix4 } from '@galacean/effects-math/es/core/matrix4';
@@ -11,9 +12,9 @@ import { PluginSystem } from './plugin-system';
 import type { InputServer } from './input-server';
 import type { Region } from './plugins';
 import { PlayState } from './plugins';
-import { SceneRendering } from './render';
+import { ClearFlag, SceneRendering } from './render';
 import type { Scene } from './scene';
-import { TextureLoadAction, Texture } from './texture';
+import { Texture } from './texture';
 import type { Constructor, Disposable, LostHandler } from './utils';
 import { assertExist } from './utils';
 import { VFXItem } from './vfx-item';
@@ -725,14 +726,7 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
       return;
     }
 
-    this.renderer.clear({
-      stencilAction: TextureLoadAction.clear,
-      clearStencil: 0,
-      depthAction: TextureLoadAction.clear,
-      clearDepth: 1,
-      colorAction: TextureLoadAction.clear,
-      clearColor: [0, 0, 0, 0],
-    });
+    this.renderer.clear(ClearFlag.All, Color.CLEAR);
   }
 
   /**

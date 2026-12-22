@@ -2,7 +2,7 @@ import type { Vector2 } from '../math';
 import type { FrameManager } from './frame/frame-manager';
 import type { Selection } from './selection/selection';
 import type { GizmoManager } from './gizmo-manager';
-import type { ConfigManager } from './configs/config-manager';
+import type { ConfigManager } from '../configs/config-manager';
 import type { SnapManager } from './selection/snap-manager';
 import type { Engine } from '@galacean/effects';
 import type { ViewportNavigationController } from './viewport';

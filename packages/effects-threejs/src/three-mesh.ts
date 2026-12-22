@@ -2,7 +2,7 @@ import type {
   Geometry, Material, MeshDestroyOptions, GeometryMeshProps, Sortable,
   Engine, Renderer,
 } from '@galacean/effects-core';
-import { glContext, Mesh } from '@galacean/effects-core';
+import { DrawPass, glContext, Mesh } from '@galacean/effects-core';
 import * as THREE from 'three';
 import type { ThreeMaterial } from './material';
 import type { RenderingDeviceThree } from './rendering-device-three';
@@ -120,15 +120,12 @@ export class ThreeMesh extends Mesh implements Sortable {
   }
 
   override render (renderer: Renderer): void {
-    if (this.isDestroyed) {
-      return;
-    }
-    if (!this.getVisible()) {
+    if ((renderer.renderingData.drawPass & DrawPass.Default) === 0 || this.isDestroyed || !this.getVisible()) {
       return;
     }
     this.mesh.geometry = getThreeGeometry(this.geometry);
     this.material.setMatrix('effects_ObjectToWorld', this.worldMatrix);
-    this.material.use(renderer, renderer.renderingData.globalUniforms);
+    this.material.use(renderer);
   }
 
   /**

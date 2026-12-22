@@ -1,3 +1,4 @@
+import { Color } from '@galacean/effects-math/es/core/color';
 import { effectsClass } from './decorators';
 import type { Engine } from './engine';
 import type { Composition } from './composition';
@@ -8,8 +9,7 @@ import { CameraType, type CameraData } from './render/camera-data';
 import type { GPUFramebuffer } from './render/gpu-framebuffer';
 import type { RenderListSource } from './render/scene-rendering';
 import { RenderTargetPool } from './render/render-target-pool';
-import type { RenderPassClearAction } from './render/render-pass';
-import { TextureLoadAction } from './texture';
+import { ClearFlag } from './render/render-pass';
 
 /** Owns per-engine drawing services, after the graphics device is initialized. */
 @effectsClass('RenderingServer')
@@ -21,14 +21,6 @@ export class RenderingServer extends EngineServer {
   renderTargetPool: RenderTargetPool;
   private _graphics?: Graphics;
   private disposed = false;
-  private readonly clearAction: RenderPassClearAction = {
-    stencilAction: TextureLoadAction.clear,
-    clearStencil: 0,
-    depthAction: TextureLoadAction.clear,
-    clearDepth: 1,
-    colorAction: TextureLoadAction.clear,
-    clearColor: [0, 0, 0, 0],
-  };
 
   constructor (engine: Engine) {
     super(engine, -900);
@@ -56,7 +48,7 @@ export class RenderingServer extends EngineServer {
     }
 
     this.renderer.setFramebuffer(this.targetTexture);
-    this.renderer.clear(this.clearAction);
+    this.renderer.clear(ClearFlag.All, Color.CLEAR);
     for (let index = 0; index < compositions.length; index++) {
       const composition = compositions[index];
 

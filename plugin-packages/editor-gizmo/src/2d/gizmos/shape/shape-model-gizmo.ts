@@ -7,7 +7,7 @@ import type { ShapeConfig } from '../../configs/types';
 import { GestureCursorType } from '../../cursor';
 import { Vector2, toColor } from '../../../math';
 import { drawCorners } from '../../drawing';
-import { nextGeometrySession, type GeometryGizmoHost, type ShapeDrawingActionEvent, type ShapeGeometry, type ShapePrimitive } from './geometry';
+import { drawShapePreview, shapeProperties, nextGeometrySession, type GeometryGizmoHost, type ShapeDrawingActionEvent, type ShapeGeometry, type ShapePrimitive } from './geometry';
 import { isDragThresholdReached } from '../../drag-threshold';
 import { GizmoType } from '../../gizmo-type';
 
@@ -102,7 +102,10 @@ export class ShapeModelGizmo extends Gizmo {
 
   override draw (control: Control): void {
     if (!this.creationStarted || !this.start || !this.current) { return; }
-    const geometry = this.geometry();
+    const create = this.create();
+
+    drawShapePreview(control, create, this.host);
+    const geometry = create.geometry;
     const { width, height, center } = geometry;
     const corners = [
       new Vector2(center.x - width / 2, center.y - height / 2),
@@ -209,8 +212,29 @@ export class ShapeModelGizmo extends Gizmo {
 
     return point.clone().subtract(new Vector2(snap.result.x ?? 0, snap.result.y ?? 0));
   }
+  private create () {
+    const config = this.config;
+    const geometry = this.geometry();
+
+    if (this.createType === 'rect') {
+      geometry.roundness = config.rectangleRoundness;
+    } else if (this.createType === 'polygon') {
+      geometry.pointCount = config.polygonPointCount;
+      geometry.roundness = config.polygonRoundness;
+      geometry.radius = config.polygonRadius * geometry.width;
+    } else if (this.createType === 'star') {
+      geometry.pointCount = config.starPointCount;
+      geometry.innerRadius = config.starInnerRadius * geometry.width;
+      geometry.outerRadius = config.starOuterRadius * geometry.width;
+      geometry.innerRoundness = config.starInnerRoundness;
+      geometry.outerRoundness = config.starOuterRoundness;
+    }
+
+    return { kind: 'shape' as const, geometry, properties: shapeProperties(config, true, config[`${this.createType}InitProperty`]) };
+  }
+
   private action (phase: ShapeDrawingActionEvent['phase']): ShapeDrawingActionEvent {
-    return { source: this, sessionId: this.sessionId, phase, create: { kind: 'shape', geometry: this.geometry() } };
+    return { source: this, sessionId: this.sessionId, phase, create: this.create() };
   }
   private emit (phase: 'start' | 'update'): void { this._owner.emit(`action${phase}`, this.action(phase)); }
   private cancel (finish: boolean): void {

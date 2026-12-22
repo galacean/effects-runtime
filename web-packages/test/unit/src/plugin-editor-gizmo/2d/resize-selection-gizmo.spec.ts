@@ -1,3 +1,4 @@
+import { getSelectionGeometry } from '../../../../../../plugin-packages/editor-gizmo/src/2d/items';
 import { GizmoViewportUtils } from '../../../../../../plugin-packages/editor-gizmo/src/2d/viewport/viewport-utils';
 import { createInteractionPlane } from '../../../../../../plugin-packages/editor-gizmo/src/2d/viewport/coordinates';
 import type { AnchoredResizeGeometry, AnchoredResizeResult } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/anchored-resize';
@@ -15,7 +16,7 @@ import { FrameManager, LoadingManager } from '../../../../../../plugin-packages/
 import { ResizeSelectionGizmo, ResizeSelectionIconType, TransformType } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo';
 import type { Selection } from '../../../../../../plugin-packages/editor-gizmo/src/2d/selection/selection';
 import { SnapManager } from '../../../../../../plugin-packages/editor-gizmo/src/2d/selection/snap-manager';
-import { ConfigManager } from '../../../../../../plugin-packages/editor-gizmo/src/2d/configs/config-manager';
+import { ConfigManager } from '../../../../../../plugin-packages/editor-gizmo/src/configs/config-manager';
 
 const { expect } = chai;
 
@@ -69,6 +70,9 @@ function createSelection (selectedIds = ['selected'], oldSelectedIds = selectedI
       return this.selectedIds.map(id => ({
         getInstanceId: () => id,
       }) as unknown as VFXItem);
+    },
+    getTransformTargets () {
+      return this.getSelectedPlayerItems().map(item => ({ item }));
     },
     findUnselectedItem () {
       return undefined;
@@ -146,7 +150,7 @@ function createGizmo (
 
 describe('ResizeSelectionGizmo - handles only', () => {
   it('选区包含 loading 元素时保留选框但禁用缩放手柄与命中', () => {
-    const { gizmo, loadingManager, emit } = createGizmo(TransformType.SCALE);
+    const { gizmo, owner, loadingManager, emit } = createGizmo(TransformType.SCALE);
 
     gizmo.refreshWireframeBySelectedItems = ResizeSelectionGizmo.prototype.refreshWireframeBySelectedItems;
     const normalItem = {
@@ -162,7 +166,9 @@ describe('ResizeSelectionGizmo - handles only', () => {
       getComponent: () => undefined,
     } as unknown as VFXItem;
 
-    spyOnGetter(gizmo, 'selectedItems', () => ([normalItem, loadingItem]));
+    const transform = getBoxTransform(getBoxCorners(new Box2(new Vector2(), new Vector2(80, 80))))!;
+
+    owner.getSelection().getTransformTargets = () => [normalItem, loadingItem].map(item => ({ item, transform }));
     loadingManager.add('loading');
 
     gizmo.refreshWireframeBySelectedItems();
@@ -1162,7 +1168,7 @@ describe('ResizeSelectionGizmo - handles only', () => {
   });
 
   it('文本角点缩小后，左右整条可用边仍能命中宽度调整', () => {
-    const { gizmo } = createGizmo(TransformType.NULL);
+    const { gizmo, owner } = createGizmo(TransformType.NULL);
 
     gizmo.refreshWireframeBySelectedItems = ResizeSelectionGizmo.prototype.refreshWireframeBySelectedItems;
     gizmo.refreshTransformType = ResizeSelectionGizmo.prototype.refreshTransformType;
@@ -1186,7 +1192,7 @@ describe('ResizeSelectionGizmo - handles only', () => {
       },
     } as unknown as VFXItem;
 
-    spyOnGetter(gizmo, 'selectedItems', () => ([textItem]));
+    owner.getSelection().getTransformTargets = () => getSelectionGeometry([textItem], new Vector2(800, 600));
 
     // 先是 80 × 240 的多行文本，再模拟角点等比缩小到 20 × 60。
     for (const scalar of [1, 0.25]) {

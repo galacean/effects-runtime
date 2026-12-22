@@ -50,6 +50,7 @@ fn estimateVariance(@builtin(global_invocation_id) id: vec3u) {
 @group(0) @binding(0) var coefficients: texture_2d_array<f32>;
 @group(0) @binding(1) var packed: texture_storage_2d_array<rgba16float, write>;
 
+// Encode L1 relative to L0 as in MODE_PACK_L1_COEFFS in modules/lightmapper_rd/lm_compute.glsl (Godot, 1c4f1d9768).
 @compute @workgroup_size(8, 8)
 fn packDirectional(@builtin(global_invocation_id) id: vec3u) {
   if (any(id.xy >= textureDimensions(coefficients))) {
