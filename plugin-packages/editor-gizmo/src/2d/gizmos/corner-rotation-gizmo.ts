@@ -345,14 +345,17 @@ export class CornerRotationGizmo extends Gizmo {
     }
     const dataEdit = this.dataEdit;
 
-    this.restoreRotations();
-    const changes = updateDataEdit(dataEdit, true);
+    try {
+      this.restoreRotations();
+    } finally {
+      const changes = updateDataEdit(dataEdit, true);
 
-    this.resetOperation();
-    this.resizeSelection.refreshWireframeBySelectedItems();
-    this._owner.emit('actionupdate', {
-      source: this, transformType: TransformType.ROTATION, canceled: true, changes, ...dataEdit?.preview?.event,
-    });
+      this.resetOperation();
+      this.resizeSelection.refreshWireframeBySelectedItems();
+      this._owner.emit('actionupdate', {
+        source: this, transformType: TransformType.ROTATION, canceled: true, changes, ...dataEdit?.preview?.event,
+      });
+    }
   }
 
   /**

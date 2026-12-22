@@ -388,22 +388,80 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     expect(component.updateMode).equals(UpdateModes.EveryUpdate);
   });
 
-  it('pauses only the Animator driving the preview and restores it on release', () => {
-    const item = sprite();
+  function addPreviewAnimator (item: VFXItem): Animator {
     const animator = item.addComponent(Animator);
-    const gizmo = new MoveSelectionGizmo(handler);
-    const start = localToView(item, new Vector3());
 
+    composition.pause();
     chai.spy.on(animator, 'getGraphInstance', () => ({
       skeleton: { animatedTransforms: [item.transform], floatAnimatedObjects: [], colorAnimatedObjects: [] },
     }));
     gizmoEditor.configs.set(selectionTransformConfig, { resolveTransformWriteMode: () => 'previewOnly' });
+
+    return animator;
+  }
+
+  it('pauses only the Animator driving the preview and restores it on release', () => {
+    const item = sprite();
+    const animator = addPreviewAnimator(item);
+    const update = chai.spy.on(animator, 'onUpdate');
+    const gizmo = new MoveSelectionGizmo(handler);
+    const start = localToView(item, new Vector3());
+
     gizmo.onMouseDown(down(start));
-    expect(animator.enabled).equals(false);
+    composition.sceneTicking.update.tick(16);
+    expect(update).not.to.have.been.called();
     gizmo.onMouseUp(release(start));
-    expect(animator.enabled).equals(true);
+    composition.sceneTicking.update.tick(16);
+    expect(update).to.have.been.called.once;
     gizmo.dispose();
   });
+
+  for (const phase of ['actionstart', 'actionupdate'] as const) {
+    it(`keeps an Animator disabled by the host during ${phase}`, () => {
+      const item = sprite();
+      const animator = addPreviewAnimator(item);
+      const gizmo = new MoveSelectionGizmo(handler);
+      const start = localToView(item, new Vector3());
+      const end = start.clone().add(new Vector2(40, 20));
+
+      handler.on(phase, () => { animator.enabled = false; });
+      gizmo.onMouseDown(down(start));
+      gizmo.onMouseDrag(drag(end));
+      gizmo.onMouseUp(release(end));
+      expect(animator.enabled).equals(false);
+      expect(composition.sceneTicking.update.components).not.includes(animator);
+      gizmo.dispose();
+    });
+  }
+
+  for (const kind of ['handle', 'resize']) {
+    it(`resumes animation when restoring a canceled ${kind} preview throws`, () => {
+      const { item, component } = path();
+      const animator = addPreviewAnimator(item);
+      const resize = new ResizeSelectionGizmo(handler);
+      const gizmo = kind === 'resize' ? resize : new TransformHandlesGizmo(handler, resize);
+
+      resize.refreshWireframeBySelectedItems();
+      const center = resize.wireframe.anchor.clone();
+      const start = kind === 'resize' ? resize.wireframe.scaleCorners[0].center.clone() : center.clone().add(new Vector2(40, 0));
+      const end = start.clone().add(start.clone().subtract(center).multiply(0.5));
+
+      gizmo.onMouseDown(down(start));
+      gizmo.onMouseDrag(drag(end));
+      expect(component.updateMode).equals(UpdateModes.Manual);
+      const failRestore = () => { throw new Error('restore failed'); };
+
+      item.transform.on('changed', failRestore);
+      expect(() => gizmo.onKeyDown(key())).to.throw('restore failed');
+      item.transform.off('changed', failRestore);
+      expect(composition.sceneTicking.update.components).includes(animator);
+      expect(component.updateMode).equals(UpdateModes.EveryUpdate);
+      expect(handler.getSelectionTransformKind()).equals('idle');
+      expect(actions[actions.length - 1].canceled).equals(true);
+      gizmo.dispose();
+      if (gizmo !== resize) { resize.dispose(); }
+    });
+  }
 
   it('cancels a host transform preview after a timeline seek and retains the new sample', () => {
     const { item, clip, component } = path();
