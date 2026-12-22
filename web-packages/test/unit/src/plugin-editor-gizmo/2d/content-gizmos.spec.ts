@@ -3927,30 +3927,40 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     expect(actions.filter(action => action.phase === 'actioncommit')).length(0);
   });
 
-  it('rolls back a captured move when entering outline-only selection', () => {
+  it('continues a captured move until release when entering outline-only selection', () => {
     const { item, gizmo } = lattice();
+    const commit = chai.spy();
 
     gizmo.dispose();
+    handler.on('actioncommit', commit);
     handler.setActiveTool(new MoveGizmoTool(handler));
     handler.setActiveEditMode(new SelectionEditMode(handler, { showTransformHandles: false }));
     const viewport = (handler as unknown as { gizmoViewport: GizmoViewport }).gizmoViewport;
     const start = localToView(item, new Vector3());
-    const end = start.clone().add(new Vector2(35, 20));
+    const switchPoint = start.clone().add(new Vector2(35, 20));
+    const end = switchPoint.clone().add(new Vector2(25, 0));
     const original = item.transform.position.toArray();
 
     viewport.onMouseDown(down(start));
-    viewport.onMouseMove(drag(end));
-    expect(item.transform.position.toArray()).not.to.deep.equal(original);
+    viewport.onMouseMove(drag(switchPoint));
+    const moved = item.transform.position.toArray();
 
+    expect(moved).not.to.deep.equal(original);
     const mode = new SelectionEditMode(handler, { editable: false });
 
     handler.setActiveEditMode(mode);
-    expect(item.transform.position.toArray()).to.deep.equal(original);
-    viewport.onMouseMove(drag(end.clone().add(new Vector2(25, 0))));
+    expect(item.transform.position.toArray()).to.deep.equal(moved);
+    viewport.onMouseMove(drag(end));
+    const finalPosition = item.transform.position.toArray();
+
+    expect(finalPosition).not.to.deep.equal(moved);
+    expect(commit).not.to.have.been.called();
     viewport.onMouseUp(down(end, { pressed: false, buttonMask: MouseButtonMask.None }));
-    expect(item.transform.position.toArray()).to.deep.equal(original);
-    expect(actions.filter(action => action.canceled)).to.have.length(1);
-    expect(actions.filter(action => action.phase === 'actioncommit')).to.have.length(0);
+    expect(commit).to.have.been.called.once;
+    expect(item.transform.position.toArray()).to.deep.equal(finalPosition);
+    for (const action of actions) {
+      expect(action.canceled).not.to.equal(true);
+    }
     expect(mode.editContent({ type: 'lattice' })).to.equal(false);
     expect(handler.getGizmoManager().activeGizmos.map(active => active.type)).to.deep.equal([
       'hand', 'icon', 'loading', 'ruler', 'resize-selection',
@@ -3973,12 +3983,13 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     resize.draw(control);
     expect(calls.map(call => call.kind)).to.deep.equal(['line', 'line', 'line', 'line']);
 
-    const press = down(start, { doubleClick: true });
+    const press = down(end, { doubleClick: true });
 
     viewport.onMouseDown(press);
-    viewport.onMouseMove(drag(end));
-    viewport.onMouseUp(down(end, { pressed: false, buttonMask: MouseButtonMask.None }));
+    viewport.onMouseMove(drag(start));
+    viewport.onMouseUp(down(start, { pressed: false, buttonMask: MouseButtonMask.None }));
     expect(press.isAccepted()).to.equal(false);
+    expect(item.transform.position.toArray()).to.deep.equal(finalPosition);
     expect(handler.getSelection().getSelectedPlayerItems()).to.deep.equal([item, another]);
   });
 

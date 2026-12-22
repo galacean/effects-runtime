@@ -30,7 +30,7 @@ import {
 import { GizmoViewportUtils, ViewportNavigationController } from './viewport';
 import { GizmoTool } from './gizmo-tool';
 import { HandGizmoTool } from './gizmo-tools/hand-gizmo-tool';
-import { DefaultSelectionMode, RichTextEditMode, SelectionEditMode, TextEditMode, type EditMode } from './modes';
+import { DefaultSelectionMode, RichTextEditMode, TextEditMode, type EditMode } from './modes';
 import { GizmoViewport } from './viewport/gizmo-viewport';
 import type { GizmoOwnerEvents } from './gizmo-action';
 
@@ -290,10 +290,6 @@ export class Editor2D extends Control implements GizmoOwner {
       return;
     }
     this.commitEditMode(mode);
-    if (mode instanceof SelectionEditMode && !mode.editable) {
-      this.clearCapturedGizmo();
-      this.disposeQueuedGizmos();
-    }
     this.redispatchMouseAtCurrentPosition();
   }
 
