@@ -117,6 +117,7 @@ describe('plugin-gui/GUI topology', () => {
     const gui = engine.getServer(GUIServer);
     const calls: string[] = [];
 
+    composition.play();
     composition.sceneTicking.update.tick = () => calls.push('scene:update');
     composition.sceneTicking.lateUpdate.tick = () => calls.push('scene:lateUpdate');
     const rendererComponent = new RendererComponent(engine);

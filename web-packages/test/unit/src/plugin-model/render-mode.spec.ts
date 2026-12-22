@@ -19,6 +19,7 @@ describe('plugin-model/render-mode', () => {
 
   beforeEach(() => {
     composition = new Composition(player.engine);
+    composition.play();
   });
 
   afterEach(() => player.destroyCurrentCompositions());

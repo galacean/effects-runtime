@@ -23,6 +23,7 @@ describe('plugin-editor-gizmo/3d/viewport-render', () => {
     composition = new Composition(player.engine);
     composition.camera.position = new math.Vector3(0, 0, 12);
     composition.camera.fov = 45;
+    composition.play();
     gizmoEditor = new Editor(player.engine);
   });
 
