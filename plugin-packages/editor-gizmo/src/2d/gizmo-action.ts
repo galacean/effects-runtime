@@ -97,7 +97,7 @@ export interface GizmoActionEvent {
   /** 触发事件的 Gizmo。 */
   source: Gizmo,
   /** Changes from gesture start to the current result; canceled updates contain restored data. */
-  changes?: readonly GizmoDataChange[],
+  changes?: GizmoDataChange[],
   /** 本次预览已经恢复起始数据；通过 actionupdate 通知，不产生提交。 */
   canceled?: boolean,
 }
@@ -108,18 +108,27 @@ export interface GizmoActionEvent {
  */
 export type TransformWriteMode = 'runtime' | 'previewOnly';
 
+/** 变换属性的动画绑定信息。 */
+export interface TransformWriteBinding {
+  /** Runtime 是否可以编辑该属性的多点贝塞尔位置路径。 */
+  nativeMotionPath: boolean,
+}
+
+/** 本次手势可能写入的变换属性。 */
+export interface TransformWriteProperty {
+  itemId: string,
+  targetId: string,
+  propertyPath: string,
+  /** 属性受动画驱动时提供。 */
+  binding?: TransformWriteBinding,
+}
+
 /** 在手势开始时为整个选区选择写入方。 */
 export interface TransformWriteContext {
-  readonly transformType: TransformType,
+  transformType: TransformType,
   /** Alt 轴手柄可以在同一次手势中平移和旋转。 */
-  readonly transformTypes: readonly TransformType[],
-  readonly properties: readonly {
-    readonly itemId: string,
-    readonly targetId: string,
-    readonly propertyPath: string,
-    /** 受动画驱动时提供，标明多点贝塞尔位置路径是否可由 Runtime 编辑。 */
-    readonly binding?: { readonly nativeMotionPath: boolean },
-  }[],
+  transformTypes: TransformType[],
+  properties: TransformWriteProperty[],
 }
 
 export type TransformWriteModeResolver = (context: TransformWriteContext) => TransformWriteMode;

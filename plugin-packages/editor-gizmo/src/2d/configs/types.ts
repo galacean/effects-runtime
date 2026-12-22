@@ -1,4 +1,5 @@
 import type { spec } from '@galacean/effects';
+import type { Vector2Like } from '../../math';
 import type { TransformWriteModeResolver } from '../gizmo-action';
 
 /** 选区移动与缩放的吸附配置。 */
@@ -339,7 +340,7 @@ export type FFDWireframeConfig = {
 };
 
 /** 选区变换线框、手柄与信息标签配置。 */
-export type ResizeSelectionConfig = {
+export interface ResizeSelectionConfig {
   /** 预览基准像素到当前显示尺寸的比例。 */
   pixelRatio: number,
   /** 已包含在 viewScale 中的内容适配比例。 */
@@ -347,7 +348,7 @@ export type ResizeSelectionConfig = {
   /** 按运行时元素 ID 解析整体缩放或排版尺寸调整行为；默认整体缩放。 */
   resolveResizeBehavior?: (itemId: string) => ResizeSelectionBehavior,
   /** 缩放开始时接收本次选区的运行时元素 ID。返回 true 时忽略缩放引起的位移，默认应用位移。 */
-  shouldIgnoreResizeTranslation?: (selectedItemIds: readonly string[]) => boolean,
+  shouldIgnoreResizeTranslation?: (selectedItemIds: string[]) => boolean,
   /** 线框颜色，格式为 0xRRGGBBAA。 */
   wireframeColor: number,
   /** 线框线宽 */
@@ -388,7 +389,7 @@ export type ResizeSelectionConfig = {
   frameLogoUrl: string,
   /** 动效元素 logo 地址 */
   effectsLogoUrl: string,
-};
+}
 
 /**
  * 图片裁切 Gizmo 配置
@@ -511,7 +512,7 @@ export type SpriteTextEditConfig = {
 /**
  * 图标 Gizmo 配置
  */
-export type IconConfig = {
+export interface IconConfig {
   /** 自动展示 */
   autoShow: boolean,
   /** 是否显示并响应画布内的视频播放按钮，默认开启。 */
@@ -532,7 +533,7 @@ export type IconConfig = {
   generatorWidth: number,
   /** 生成器图标高 */
   generatorHeight: number,
-};
+}
 
 /**
  * 元素创建 Gizmo 配置
@@ -682,9 +683,9 @@ export type LoadingConfig = {
 export type RulerGuideSelectionMode = 'line' | 'ruler';
 
 /** 标尺、参考线及参考元素吸附配置。 */
-export type RulerConfig = {
+export interface RulerConfig {
   /** 标尺零点；使用 Scene 左上角起算的设计像素，没有 Scene 尺寸时沿用 Canvas 文档坐标。 */
-  origin: { x: number, y: number },
+  origin: Vector2Like,
   /** 只隐藏参考线及其命中/吸附，保留标尺刻度。 */
   linesVisible: boolean,
   /** 拖动参考线时的吸附触发方式；默认按 Shift。 */
@@ -731,7 +732,7 @@ export type RulerConfig = {
   shiftSnapEnabled: boolean,
   /** 参考元素吸附距离，单位为 CSS 像素。 */
   shiftSnapDistance: number,
-};
+}
 
 /** 预合成按内容逐层选择，或直接选中所属实例。 */
 export type SelectionBehaviorConfig = {
@@ -739,7 +740,7 @@ export type SelectionBehaviorConfig = {
 };
 
 /** 2D 选区变换配置。 */
-export type SelectionTransformConfig = {
+export interface SelectionTransformConfig {
   /** 在移动、旋转或缩放手势开始时选择写入方，省略时由 Runtime 写入。 */
   resolveTransformWriteMode?: TransformWriteModeResolver,
-};
+}

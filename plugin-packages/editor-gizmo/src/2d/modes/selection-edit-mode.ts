@@ -12,18 +12,20 @@ import { ResizeSelectionGizmo } from '../gizmos/resize-selection-gizmo';
 import { TransformHandlesGizmo } from '../gizmos/transform-handles-gizmo';
 import { createSelectionInteractionGizmo } from '../selection/create-selection-interaction-gizmo';
 import type { EditMode } from './edit-mode';
-import { EffectsEditMode, type EffectsEditModeOptions } from './effects-edit-mode';
+import { EffectsEditMode } from './effects-edit-mode';
 import { GradientEditMode } from './gradient-edit-mode';
 import { LatticeEditMode } from './lattice-edit-mode';
 import type { SelectionContentEdit, SelectionGizmoOptions } from './selection-content';
 
 /** 选区变换工具及可选的动效子树范围。 */
-export type SelectionEditModeOptions = SelectionGizmoOptions & EffectsEditModeOptions & {
+export interface SelectionEditModeOptions extends SelectionGizmoOptions {
   /** 省略时编辑根选区，提供时放开指定动效的内部选择范围。 */
   effectsItemId?: string,
+  /** 是否允许移动、缩放和旋转选区，默认允许。 */
+  allowTransform?: boolean,
   /** 是否允许画布上的选区交互，关闭时仅绘制当前选区外框。 */
   editable?: boolean,
-};
+}
 
 /** 管理选区变换和选择范围；内容编辑交给对应的渐变或晶格模式。 */
 export class SelectionEditMode implements EditMode {

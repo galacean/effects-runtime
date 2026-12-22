@@ -7,6 +7,11 @@ import { Vector2 } from '../../../../../../plugin-packages/editor-gizmo/src/math
 
 const { expect } = chai;
 
+interface MaskGizmoInternals {
+  maskImage?: HTMLImageElement,
+  renderPreviewToCanvas(width: number, height: number): HTMLCanvasElement | null,
+}
+
 describe('plugin-editor-gizmo/mask-gizmo-config', () => {
   afterEach(restoreTestState);
 
@@ -43,7 +48,7 @@ describe('plugin-editor-gizmo/mask-gizmo-config', () => {
   }
 
   function getLoadedMaskImage (gizmo: MaskGizmo): HTMLImageElement | undefined {
-    return (gizmo as unknown as { maskImage?: HTMLImageElement }).maskImage;
+    return (gizmo as unknown as MaskGizmoInternals).maskImage;
   }
 
   describe('MaskGizmo maskImage config', () => {
@@ -125,9 +130,7 @@ describe('plugin-editor-gizmo/mask-gizmo-config', () => {
 
     const size = 32;
     const readPreviewColors = () => {
-      const preview = (gizmo as unknown as {
-        renderPreviewToCanvas (width: number, height: number): HTMLCanvasElement | null,
-      }).renderPreviewToCanvas(size, size);
+      const preview = (gizmo as unknown as MaskGizmoInternals).renderPreviewToCanvas(size, size);
       const pixels = preview?.getContext('2d')?.getImageData(0, 0, size, size).data;
       const colorAt = (x: number, y: number) => {
         const offset = (y * size + x) * 4;
@@ -163,9 +166,7 @@ describe('plugin-editor-gizmo/mask-gizmo-config', () => {
     );
 
     const size = 32;
-    const preview = (gizmo as unknown as {
-      renderPreviewToCanvas (width: number, height: number): HTMLCanvasElement | null,
-    }).renderPreviewToCanvas(size, size);
+    const preview = (gizmo as unknown as MaskGizmoInternals).renderPreviewToCanvas(size, size);
     const pixels = preview?.getContext('2d')?.getImageData(0, 0, size, size).data;
     const alphaAt = (x: number, y: number) => pixels?.[(y * size + x) * 4 + 3];
 

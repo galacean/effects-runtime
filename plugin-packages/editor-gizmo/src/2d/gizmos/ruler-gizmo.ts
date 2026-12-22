@@ -6,7 +6,7 @@ import type { GizmoActionEvent } from '../gizmo-action';
 import { RulerManager, type RulerDirection, type RulerGuides } from './ruler-manager';
 import { GizmoType } from '../gizmo-type';
 import { GestureCursorType } from '../cursor';
-import { Matrix3, Vector2 } from '../../math';
+import { Matrix3, Vector2, type Vector2Like } from '../../math';
 import { getSelectionBox } from '../items';
 import { toColor } from '../drawing';
 import { rulerConfig, selectionSnapConfig } from '../configs/builtin-configs';
@@ -120,7 +120,7 @@ export class RulerGizmo extends Gizmo {
   }
 
   /** 设置文档中的标尺零点，不改写已保存的参考线值。 */
-  setOrigin (origin: { x: number, y: number }): void {
+  setOrigin (origin: Vector2Like): void {
     if (!Number.isFinite(origin.x) || !Number.isFinite(origin.y)) {
       throw new RangeError('[editor-gizmo] Ruler origin must be finite.');
     }

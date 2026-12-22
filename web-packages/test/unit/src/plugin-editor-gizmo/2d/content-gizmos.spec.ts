@@ -112,6 +112,7 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
   let composition: Composition;
   let gizmoEditor: Editor;
   let handler: Editor2D;
+  let viewport: GizmoViewport;
   let actions: { phase: string, canceled?: boolean, keyframeTime?: number }[];
 
   before(() => {
@@ -127,6 +128,7 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     composition.play();
     gizmoEditor = new Editor(player.engine);
     handler = gizmoEditor.editor2D;
+    viewport = handler.children[0] as GizmoViewport;
     actions = [];
     handler.setActiveEditMode(new SelectionEditMode(handler));
     for (const phase of ['actionstart', 'actionupdate', 'actioncommit'] as const) {
@@ -284,10 +286,6 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     return { item, clip, component, gizmo: new CurveGizmo(handler) };
   }
 
-  function viewport (): GizmoViewport {
-    return handler.children[0] as GizmoViewport;
-  }
-
   function release (point: math.Vector2): InputEventMouseButton {
     return down(point, { pressed: false, buttonMask: MouseButtonMask.None });
   }
@@ -387,8 +385,8 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
       }
     });
 
-    viewport().onMouseDown(down(start));
-    viewport().onMouseMove(drag(middle));
+    viewport.onMouseDown(down(start));
+    viewport.onMouseMove(drag(middle));
     off();
     const preview = item.transform.position.toArray();
 
@@ -396,10 +394,10 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     expect(handler.getSelectionTransformKind()).equals('move');
     expect(preview).not.deep.equals(before);
     expect(component.updateMode).equals(UpdateModes.Manual);
-    viewport().onMouseMove(drag(end));
+    viewport.onMouseMove(drag(end));
     expect(item.transform.position.toArray()).not.deep.equals(preview);
     expect(commit).not.to.have.been.called();
-    viewport().onMouseUp(release(end));
+    viewport.onMouseUp(release(end));
     expect(commit).to.have.been.called.once;
     expect(actions.some(action => action.canceled)).equals(false);
     expect(handler.getSelectionTransformKind()).equals('idle');
@@ -542,7 +540,7 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
         : scene.createText([0, 0], { value, width: 200 });
       const height = rich ? 'textLayout.maxTextHeight' : 'textLayout.height';
       const gizmo = new ResizeSelectionGizmo(handler);
-      let changes: readonly GizmoDataChange[] = [];
+      let changes: GizmoDataChange[] = [];
 
       if (rich) { item.getComponent(RichTextComponent).setLayoutProperties({ maxTextHeight: 60 }); }
       select(item);
@@ -618,15 +616,15 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     chai.spy.on(handler.getSelection(), 'resolveHoverTarget', () => item.getInstanceId());
     const center = localToView(item, new Vector3());
     const button = getItemViewBox(item, new Vector2(800, 600)).max.clone().subtract(new Vector2(20, 20));
-    const hover = (point: math.Vector2) => viewport().onMouseMove(Object.assign(drag(point), { pressed: false, buttonMask: MouseButtonMask.None }));
+    const hover = (point: math.Vector2) => viewport.onMouseMove(Object.assign(drag(point), { pressed: false, buttonMask: MouseButtonMask.None }));
 
-    viewport().onMouseEnter(button);
+    viewport.onMouseEnter(button);
     hover(button);
-    expect(viewport().defaultCursorShape).equals('pointer');
+    expect(viewport.defaultCursorShape).equals('pointer');
     handler.rebuildGizmos();
-    expect(viewport().defaultCursorShape).equals('default');
+    expect(viewport.defaultCursorShape).equals('default');
     hover(button);
-    expect(viewport().defaultCursorShape).equals('pointer');
+    expect(viewport.defaultCursorShape).equals('pointer');
     const icon = handler.getGizmoManager().get('icon')!;
     let events = 0;
 
@@ -645,20 +643,20 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
         expect(icon.results.map(result => result.type)).to.have.members([
           IconType.IMAGE_GENERATOR, IconType.VIDEO_GENERATOR, ...(enabled ? [IconType.VIDEO_PLAY] : []),
         ]);
-        viewport().onMouseDown(down(button));
-        viewport().onMouseUp(release(button));
+        viewport.onMouseDown(down(button));
+        viewport.onMouseUp(release(button));
         if (enabled) { events++; }
         expect(videoPlay).to.have.been.called.exactly(events);
-        viewport().onMouseLeave();
-        viewport().onMouseEnter(center);
+        viewport.onMouseLeave();
+        viewport.onMouseEnter(center);
       }
     }
     select(item);
     const before = item.transform.position.clone();
 
-    viewport().onMouseDown(down(button));
-    viewport().onMouseMove(drag(button.clone().add(new Vector2(35, 25))));
-    viewport().onMouseUp(release(button));
+    viewport.onMouseDown(down(button));
+    viewport.onMouseMove(drag(button.clone().add(new Vector2(35, 25))));
+    viewport.onMouseUp(release(button));
     expect(item.transform.position.equals(before)).equals(false);
     expect(videoPlay).to.have.been.called.exactly(events);
   });
@@ -1490,7 +1488,6 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
 
       mode.editContent(edit);
       const gizmo = handler.getGizmoManager().get('gradient')!;
-      const viewport = (handler as unknown as { gizmoViewport: GizmoViewport }).gizmoViewport;
       const original = getGradientPaint(component, 'fill', 0);
       const blank = localToView(item, new Vector3(0, 2, 0));
 
@@ -1555,7 +1552,6 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
 
         mode.editContent({ type: 'gradient', paintKind: 'fill', paintIndex: 0 });
         const gizmo = handler.getGizmoManager().get('gradient')!;
-        const viewport = (handler as unknown as { gizmoViewport: GizmoViewport }).gizmoViewport;
 
         viewport.onKeyDown(key(shortcut));
         expect(getGradientPaint(component, 'fill', 0)).deep.equals(paint);
@@ -3444,7 +3440,6 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
         anchorEnabled: false,
       });
       handler.setActiveTool(new MoveGizmoTool(handler));
-      const viewport = (handler as unknown as { gizmoViewport: GizmoViewport }).gizmoViewport;
       const start = localToView(item, new Vector3());
       const end = start.clone().add(new Vector2(35, 25));
       const original = item.transform.position.toArray();
@@ -4020,7 +4015,6 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     handler.on('actioncommit', commit);
     handler.setActiveTool(new MoveGizmoTool(handler));
     handler.setActiveEditMode(new SelectionEditMode(handler, { showTransformHandles: false }));
-    const viewport = (handler as unknown as { gizmoViewport: GizmoViewport }).gizmoViewport;
     const start = localToView(item, new Vector3());
     const switchPoint = start.clone().add(new Vector2(35, 20));
     const end = switchPoint.clone().add(new Vector2(25, 0));
@@ -4095,7 +4089,6 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
         select(item);
         const gizmo = handler.getGizmoManager().get('click-drag-multiplex')!;
         const dispose = chai.spy.on(gizmo, 'dispose');
-        const viewport = (handler as unknown as { gizmoViewport: GizmoViewport }).gizmoViewport;
         const start = localToView(item, new Vector3());
         const original = item.transform.position.toArray();
 
@@ -4152,7 +4145,6 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
           ? GizmoType.CRYSTAL_LATTICE
           : GizmoType.GRADIENT)!;
         const dispose = chai.spy.on(gizmo, 'dispose');
-        const viewport = (handler as unknown as { gizmoViewport: GizmoViewport }).gizmoViewport;
         const start = localToView(item, 'points' in target ? target.points[0] : new Vector3(-1.2, 0, 0));
 
         viewport.onMouseDown(down(start));
@@ -4190,7 +4182,6 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
       handler.setActiveEditMode(mode);
       const type = content === 'lattice' ? GizmoType.CRYSTAL_LATTICE : GizmoType.GRADIENT;
       const gizmo = handler.getGizmoManager().get(type)!;
-      const viewport = (handler as unknown as { gizmoViewport: GizmoViewport }).gizmoViewport;
       const start = localToView(target.item, 'points' in target ? target.points[0] : new Vector3(-1.2, 0, 0));
 
       expect(handler.getGizmoManager().get('transform-handles')).equals(undefined);
