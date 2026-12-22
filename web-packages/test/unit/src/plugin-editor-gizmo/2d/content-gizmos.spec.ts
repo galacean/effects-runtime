@@ -367,23 +367,42 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     });
   }
 
-  it('restores a captured preview when an update listener throws', () => {
+  it('keeps dragging after an update listener throws and commits on release', () => {
     const { item, component } = path();
     const before = item.transform.position.toArray();
     const start = localToView(item, new Vector3());
+    const middle = start.clone().add(new Vector2(35, 20));
+    const end = middle.clone().add(new Vector2(25, 0));
     const report = chai.spy();
+    const commit = chai.spy();
 
     handler.setActiveTool(new MoveGizmoTool(handler));
     handler.setActiveEditMode(new SelectionEditMode(handler, { showTransformHandles: false, showMotionPath: false }));
     handler.setErrorMonitor({ report });
     gizmoEditor.configs.set(selectionTransformConfig, { resolveTransformWriteMode: () => 'previewOnly' });
-    handler.on('actionupdate', event => {
-      if (!event.canceled && event.source instanceof MoveSelectionGizmo) { throw new Error('update failed'); }
+    handler.on('actioncommit', commit);
+    const off = handler.on('actionupdate', event => {
+      if (event.source instanceof MoveSelectionGizmo) {
+        throw new Error('update failed');
+      }
     });
+
     viewport().onMouseDown(down(start));
-    viewport().onMouseMove(drag(start.clone().add(new Vector2(35, 20))));
+    viewport().onMouseMove(drag(middle));
+    off();
+    const preview = item.transform.position.toArray();
+
     expect(report).to.have.been.called.once;
-    expect(actions.some(action => action.canceled)).equals(true);
+    expect(handler.getSelectionTransformKind()).equals('move');
+    expect(preview).not.deep.equals(before);
+    expect(component.updateMode).equals(UpdateModes.Manual);
+    viewport().onMouseMove(drag(end));
+    expect(item.transform.position.toArray()).not.deep.equals(preview);
+    expect(commit).not.to.have.been.called();
+    viewport().onMouseUp(release(end));
+    expect(commit).to.have.been.called.once;
+    expect(actions.some(action => action.canceled)).equals(false);
+    expect(handler.getSelectionTransformKind()).equals('idle');
     expect(item.transform.position.toArray()).deep.equals(before);
     expect(component.updateMode).equals(UpdateModes.EveryUpdate);
   });
@@ -541,9 +560,16 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     chai.spy.on(handler.getSelection(), 'resolveHoverTarget', () => item.getInstanceId());
     const center = localToView(item, new Vector3());
     const button = getItemViewBox(item, new Vector2(800, 600)).max.clone().subtract(new Vector2(20, 20));
-    const icon = handler.getGizmoManager().get('icon')!;
+    const hover = (point: math.Vector2) => viewport().onMouseMove(Object.assign(drag(point), { pressed: false, buttonMask: MouseButtonMask.None }));
 
-    viewport().onMouseEnter(center);
+    viewport().onMouseEnter(button);
+    hover(button);
+    expect(viewport().defaultCursorShape).equals('pointer');
+    handler.rebuildGizmos();
+    expect(viewport().defaultCursorShape).equals('default');
+    hover(button);
+    expect(viewport().defaultCursorShape).equals('pointer');
+    const icon = handler.getGizmoManager().get('icon')!;
     let events = 0;
 
     for (const auto of [false, true]) {
@@ -556,7 +582,7 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
         }
         const playsBeforeHover = autoPlays;
 
-        viewport().onMouseMove(Object.assign(drag(center), { pressed: false, buttonMask: MouseButtonMask.None }));
+        hover(center);
         expect(autoPlays - playsBeforeHover).equals(auto ? 1 : 0);
         expect(icon.results.map(result => result.type)).to.have.members([
           IconType.IMAGE_GENERATOR, IconType.VIDEO_GENERATOR, ...(enabled ? [IconType.VIDEO_PLAY] : []),

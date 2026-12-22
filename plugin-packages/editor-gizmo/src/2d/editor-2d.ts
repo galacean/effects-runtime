@@ -1,4 +1,4 @@
-import { InputEventMouseButton, type Engine, type InputEvent, type InputEventKey, type InputEventMouse, type InputEventMouseMotion } from '@galacean/effects';
+import type { Engine, InputEvent, InputEventKey, InputEventMouse, InputEventMouseButton, InputEventMouseMotion } from '@galacean/effects';
 import { Control, MouseFilter, type ControlEvent } from '@galacean/effects-plugin-gui';
 import { cursorMap, loadCursorIcons } from './cursor-icons';
 import type { Gizmo } from './gizmo';
@@ -377,7 +377,9 @@ export class Editor2D extends Control implements GizmoOwner {
   rebuildGizmos (): void {
     const specificGizmos = this.activeGizmoTool.createGizmos();
 
-    this.gizmoManager.get('icon')?.onMouseLeave();
+    if (!this.capturedGizmo) {
+      this.setCursor({ type: GestureCursorType.NORMAL, angle: 0 });
+    }
     this.gizmosToDispose.push(...this.gizmoManager.activeGizmos);
     this.gizmoManager.activeGizmos = [
       ...this.createCommonBeforeToolSwitch(),
@@ -393,7 +395,6 @@ export class Editor2D extends Control implements GizmoOwner {
     this.activeGizmoTool = gizmoTool;
     this.commitEditMode(this.resolveEditModeForTool(gizmoTool));
     this.disposeQueuedGizmos();
-    this.setCursor({ type: GestureCursorType.NORMAL, angle: 0 });
   }
 
   /**
@@ -557,7 +558,7 @@ export class Editor2D extends Control implements GizmoOwner {
 
           this.emit('keyDown', event);
           if (!event.isAccepted()) {
-            this.handleKeyboardEvent(event, 'down');
+            this.handleKeyboardEvent(event, phase);
           }
 
           break;
@@ -567,7 +568,7 @@ export class Editor2D extends Control implements GizmoOwner {
 
           this.emit('keyUp', event);
           if (!event.isAccepted()) {
-            this.handleKeyboardEvent(event, 'up');
+            this.handleKeyboardEvent(event, phase);
           }
 
           break;
@@ -749,7 +750,7 @@ export class Editor2D extends Control implements GizmoOwner {
     try {
       gizmo.prepareForDispatch?.();
     } catch (error) {
-      this.handleGizmoError(error, this.errorPhaseFor(phase), gizmo.type);
+      this.handleGizmoError(error, phase, gizmo.type);
     }
   }
 
@@ -791,15 +792,7 @@ export class Editor2D extends Control implements GizmoOwner {
           break;
       }
     } catch (error) {
-      event.clearAccepted();
-      if (phase === ControlInputPhase.MouseDrag && this.selectionTransformKind !== 'idle') {
-        // 拖拽回调异常时沿用取消流程，还原临时姿态和动画采样。
-        const release = new InputEventMouseButton();
-
-        release.canceled = true;
-        this.invoke(gizmo, ControlInputPhase.MouseUp, release);
-      }
-      this.handleGizmoError(error, this.errorPhaseFor(phase), gizmo.type);
+      this.handleGizmoError(error, phase, gizmo.type);
     }
 
     return event.isAccepted();
@@ -812,18 +805,17 @@ export class Editor2D extends Control implements GizmoOwner {
    */
   private handleKeyboardEvent (
     event: InputEventKey,
-    phase: 'down' | 'up',
+    phase: ControlInputPhase.KeyDown | ControlInputPhase.KeyUp,
   ): void {
     for (const gizmo of [...this.gizmoManager.activeGizmos]) {
       try {
-        if (phase === 'down') {
+        if (phase === ControlInputPhase.KeyDown) {
           gizmo.onKeyDown(event);
         } else {
           gizmo.onKeyUp(event);
         }
       } catch (error) {
-        event.clearAccepted();
-        this.handleGizmoError(error, 'gizmo-key', gizmo.type);
+        this.handleGizmoError(error, phase, gizmo.type);
       }
       if (event.isAccepted()) {
         break;
@@ -934,20 +926,16 @@ export class Editor2D extends Control implements GizmoOwner {
   }
 
   /**
-   * 上报 Gizmo 错误并重置共享交互状态。
+   * 上报 Gizmo 输入回调错误。
    * @param error 原始错误。
    * @param phase 错误发生阶段。
    * @param gizmoType 发生错误的 Gizmo 类型。
    */
   private handleGizmoError (
     error: unknown,
-    phase: GizmoErrorPhase,
-    gizmoType?: string,
+    phase: ControlInputPhase,
+    gizmoType: string,
   ): void {
-    this.errorMonitor?.report(error, phase, { gizmoType });
-
-    this.clearCapturedGizmo();
-    this.selectionTransformKind = 'idle';
-    this.snapManager.reset();
+    this.errorMonitor?.report(error, this.errorPhaseFor(phase), { gizmoType });
   }
 }

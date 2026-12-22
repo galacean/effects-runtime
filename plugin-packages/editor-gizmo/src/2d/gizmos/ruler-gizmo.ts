@@ -516,7 +516,7 @@ export class RulerGizmo extends Gizmo {
   /** 释放配置监听、参考线吸附来源和当前交互。 */
   override dispose (): void {
     this.cancelInteraction();
-    this.clearInteraction();
+    this.selected = undefined;
     this.configOff();
     this.snapConfigOff();
     this.unregisterSnapGuides();
