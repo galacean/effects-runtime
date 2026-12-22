@@ -1,4 +1,5 @@
-import { beginDataEdit, updateDataEdit, transformEditTargets, type DataEditState } from '../data-editing';
+import { beginTransformEdit, dataEditInterrupted, finishTransformEdit, pauseTransformPreview,
+  updateDataEdit, transformEditTargets, type DataEditState } from '../data-editing';
 import {
   MouseButton,
   MouseButtonMask,
@@ -116,6 +117,11 @@ export class CornerRotationGizmo extends Gizmo {
     if (!this.rotationActive) {
       return;
     }
+    if (this.dataEdit?.preview && dataEditInterrupted(this.dataEdit)) {
+      this.cancelInteraction();
+
+      return;
+    }
     const handled = this.updateRotationDrag(event);
 
     this._owner.setCursor(this.cursorResult);
@@ -152,14 +158,16 @@ export class CornerRotationGizmo extends Gizmo {
     this.initialQuaternions = this.rotationItems.map(item => item.transform.quat.clone());
     this.initialRotations = this.rotationItems.map(item => item.transform.rotation.clone());
     this.initialSelectionAngle = this.resolveInitialSelectionAngle();
+    this.dataEdit = beginTransformEdit(this._owner, TransformType.ROTATION, transformEditTargets(this.rotationItems));
     this.rotationActive = true;
-    this.dataEdit = beginDataEdit(transformEditTargets(this.rotationItems));
     this._owner.emit('actionstart', {
       source: this,
       transformType: TransformType.ROTATION,
       itemIds: this.rotationItems.map(item => item.getInstanceId()),
       changes: [],
+      ...this.dataEdit.preview?.event,
     });
+    pauseTransformPreview(this.dataEdit);
     event.accept();
   }
 
@@ -171,7 +179,9 @@ export class CornerRotationGizmo extends Gizmo {
     if (!this.rotationActive) {
       return;
     }
-    if (event.isCanceled()) {
+    const dataEdit = this.dataEdit;
+
+    if (event.isCanceled() || dataEdit?.preview && dataEditInterrupted(dataEdit)) {
       this.cancelInteraction();
       event.accept();
 
@@ -181,13 +191,14 @@ export class CornerRotationGizmo extends Gizmo {
     const currentPoint = new Vector2(event.position.x, event.position.y);
 
     this.cursorPoint.add(new Vector2().subtractVectors(currentPoint, this.lastPoint));
-    const changes = updateDataEdit(this.dataEdit);
+    const changes = finishTransformEdit(dataEdit, () => this.restoreRotations());
 
     this.resetOperation();
     this._owner.emit('actioncommit', {
       changes,
       source: this,
       transformType: TransformType.ROTATION,
+      ...dataEdit?.preview?.event,
     });
 
     this.resizeSelection.refreshWireframeBySelectedItems();
@@ -285,6 +296,7 @@ export class CornerRotationGizmo extends Gizmo {
       changes: updateDataEdit(this.dataEdit),
       source: this,
       transformType: TransformType.ROTATION,
+      ...this.dataEdit?.preview?.event,
     });
   }
 
@@ -318,21 +330,29 @@ export class CornerRotationGizmo extends Gizmo {
     this.cancelInteraction();
   }
 
-  private cancelInteraction (): void {
-    if (!this.rotationActive) {
-      return;
-    }
+  private restoreRotations (): void {
     this.rotationItems.forEach((item, index) => {
       const quat = this.initialQuaternions[index];
 
       item.transform.setQuaternion(quat.x, quat.y, quat.z, quat.w);
       item.transform.rotation.copyFrom(this.initialRotations[index]);
     });
-    const changes = updateDataEdit(this.dataEdit, true);
+  }
+
+  private cancelInteraction (): void {
+    if (!this.rotationActive) {
+      return;
+    }
+    const dataEdit = this.dataEdit;
+
+    this.restoreRotations();
+    const changes = updateDataEdit(dataEdit, true);
 
     this.resetOperation();
     this.resizeSelection.refreshWireframeBySelectedItems();
-    this._owner.emit('actionupdate', { source: this, transformType: TransformType.ROTATION, canceled: true, changes });
+    this._owner.emit('actionupdate', {
+      source: this, transformType: TransformType.ROTATION, canceled: true, changes, ...dataEdit?.preview?.event,
+    });
   }
 
   /**

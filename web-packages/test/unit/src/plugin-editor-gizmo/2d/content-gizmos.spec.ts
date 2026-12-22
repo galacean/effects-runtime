@@ -17,6 +17,7 @@ import {
   TimelineAsset,
   TransformPlayableAsset,
   TransformTrack,
+  UpdateModes,
   Vector2PropertyPlayableAsset,
   Vector2PropertyTrack,
   Vector3ropertyPlayableAsset,
@@ -24,9 +25,11 @@ import {
   VertexElementType,
   math,
   spec,
+  type RectangleAttribute,
   type VFXItem,
 } from '@galacean/effects';
 import { FFDComponent } from '@galacean/effects-plugin-ffd';
+import { VideoComponent } from '@galacean/effects-plugin-multimedia';
 import type { Control } from '@galacean/effects-plugin-gui';
 import type { GizmoViewport } from '../../../../../../plugin-packages/editor-gizmo/src/2d/viewport/gizmo-viewport';
 import {
@@ -43,6 +46,7 @@ import {
   GizmoTool,
   GradientGizmo,
   GradientEditMode,
+  IconType,
   LatticeEditMode,
   LoadingTextTipType,
   MoveGizmoTool,
@@ -60,8 +64,11 @@ import {
   gradientConfig,
   crystalLatticeConfig,
   ffdWireframeConfig,
+  iconConfig,
   selectionBehaviorConfig,
+  selectionPreviewConfig,
   selectionSnapConfig,
+  selectionTransformConfig,
   captureMotionPaths,
   getGradientPaint,
   getShapeRenderBounds,
@@ -273,6 +280,228 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
 
     return { item, clip, component, gizmo: new CurveGizmo(handler) };
   }
+
+  function viewport (): GizmoViewport {
+    return handler.children[0] as GizmoViewport;
+  }
+
+  function release (point: math.Vector2): InputEventMouseButton {
+    return down(point, { pressed: false, buttonMask: MouseButtonMask.None });
+  }
+
+  it('restores a host transform preview before committing it synchronously once', () => {
+    const item = sprite();
+    const gizmo = new MoveSelectionGizmo(handler);
+    const before = item.transform.position.toArray();
+    const start = localToView(item, new Vector3());
+    const end = start.clone().add(new Vector2(40, -25));
+    const document = new SceneDocument(composition, { compositionId: 'scene', items: [], components: [], miscs: [],
+      compositions: [{ id: 'scene', children: [], components: [], duration: 6, endBehavior: spec.EndBehavior.freeze }] } as unknown as spec.JSONScene);
+    const resolver = chai.spy(() => 'previewOnly' as const);
+
+    gizmoEditor.configs.set(selectionTransformConfig, { resolveTransformWriteMode: resolver });
+    handler.on('actioncommit', event => {
+      expect('writeMode' in event && event.writeMode).equals('previewOnly');
+      expect(item.transform.position.toArray()).deep.equals(before);
+      const change = event.changes![0];
+
+      expect(change.kind).equals('value');
+      document.observe('Move selection', () => item.setPosition(...change.after as [number, number, number]), [item]);
+      document.commit();
+    });
+    gizmo.onMouseDown(down(start));
+    gizmo.onMouseDrag(drag(end));
+    const preview = item.transform.position.toArray();
+
+    expect(preview).not.deep.equals(before);
+    gizmo.onMouseUp(release(end));
+    gizmo.onMouseUp(release(end));
+    expect(resolver).to.have.been.called.once;
+    expect(actions.filter(action => action.phase === 'actioncommit')).length(1);
+    expect(item.transform.position.toArray()).deep.equals(preview);
+    document.undo();
+    expect(item.transform.position.toArray()).deep.equals(before);
+    expect(document.canUndo).equals(false);
+    document.dispose();
+    gizmo.dispose();
+  });
+
+  for (const writeMode of ['runtime', 'previewOnly'] as const) {
+    it(`selects ${writeMode} when dragging an existing motion path`, () => {
+      const { item, clip, component } = path();
+      const gizmo = new MoveSelectionGizmo(handler);
+      const before = item.transform.position.toArray();
+      const authored = structuredClone(clip.transformAnimationData);
+      const start = localToView(item, new Vector3());
+      const end = start.clone().add(new Vector2(40, -25));
+
+      gizmoEditor.configs.set(selectionTransformConfig, {
+        resolveTransformWriteMode: ({ transformTypes, properties }) => {
+          expect(transformTypes).deep.equals([TransformType.TRANSLATION]);
+          expect(properties.find(property => property.propertyPath === 'transform.position')).deep.equals({
+            itemId: item.getInstanceId(), targetId: item.getInstanceId(), propertyPath: 'transform.position',
+            binding: { nativeMotionPath: true },
+          });
+
+          return writeMode;
+        },
+      });
+      component.play();
+      gizmo.onMouseDown(down(start));
+      gizmo.onMouseDrag(drag(end));
+      component.onUpdate(16);
+      expect(item.transform.position.toArray()).not.deep.equals(before);
+      gizmo.onMouseUp(release(end));
+      if (writeMode === 'previewOnly') {
+        expect(clip.transformAnimationData).deep.equals(authored);
+        expect(item.transform.position.toArray()).deep.equals(before);
+        expect(component.updateMode).equals(UpdateModes.EveryUpdate);
+        expect(component.state).equals(PlayState.Playing);
+      } else {
+        expect(clip.transformAnimationData).not.deep.equals(authored);
+      }
+      gizmo.dispose();
+    });
+  }
+
+  it('cancels a host transform preview after a timeline seek and retains the new sample', () => {
+    const { item, clip, component } = path();
+    const gizmo = new MoveSelectionGizmo(handler);
+    const authored = structuredClone(clip.transformAnimationData);
+    const start = localToView(item, new Vector3());
+    const end = start.clone().add(new Vector2(40, -25));
+
+    gizmoEditor.configs.set(selectionTransformConfig, { resolveTransformWriteMode: () => 'previewOnly' });
+    gizmo.onMouseDown(down(start));
+    gizmo.onMouseDrag(drag(end));
+    component.setTime(4);
+    const sampled = item.transform.position.toArray();
+
+    gizmo.onMouseUp(release(end));
+    expect(actions.some(action => action.canceled)).equals(true);
+    expect(actions.some(action => action.phase === 'actioncommit')).equals(false);
+    expect(item.transform.position.toArray()).deep.equals(sampled);
+    expect(clip.transformAnimationData).deep.equals(authored);
+    expect(component.updateMode).equals(UpdateModes.EveryUpdate);
+    gizmo.dispose();
+  });
+
+  it('keeps coverage of a shape resize preview out of the saved geometry', () => {
+    const { component } = gradient();
+    const gizmo = new ResizeSelectionGizmo(handler);
+    const definition = structuredClone(component.definition);
+    const width = (component.shape as RectangleAttribute).width;
+    let changedWidth: unknown;
+
+    gizmoEditor.configs.set(selectionTransformConfig, { resolveTransformWriteMode: () => 'previewOnly' });
+    handler.on('actioncommit', event => {
+      const change = event.changes?.find(change => change.kind === 'value' && change.propertyPath === 'shape.width');
+
+      changedWidth = change?.after;
+    });
+    gizmo.refreshWireframeBySelectedItems();
+    const start = gizmo.wireframe.scaleCorners[0].center.clone();
+    const center = gizmo.wireframe.anchor;
+    const end = center.clone().add(start.clone().subtract(center).multiply(1.5));
+
+    gizmo.onMouseDown(down(start));
+    gizmo.onMouseDrag(drag(end));
+    expect((component.shape as RectangleAttribute).width).greaterThan(width);
+    expect(component.definition).deep.equals(definition);
+    gizmo.onMouseUp(release(end));
+    expect(changedWidth).greaterThan(width);
+    expect((component.shape as RectangleAttribute).width).closeTo(width, 1e-6);
+    expect(component.definition).deep.equals(definition);
+    gizmo.dispose();
+  });
+
+  it('keeps the accumulated corner rotation in host preview changes', () => {
+    const item = sprite();
+    const resize = new ResizeSelectionGizmo(handler);
+    const gizmo = new CornerRotationGizmo(handler, resize);
+    const before = item.transform.quat.toArray();
+    let rotation = 0;
+
+    gizmoEditor.configs.set(selectionTransformConfig, { resolveTransformWriteMode: () => 'previewOnly' });
+    handler.on('actioncommit', event => {
+      const change = event.changes?.find(change => change.kind === 'value' && change.propertyPath === 'transform.rotation.z');
+
+      rotation = Number(change?.after ?? 0);
+    });
+    resize.refreshWireframeBySelectedItems();
+    const center = resize.wireframe.anchor.clone();
+    const offset = resize.wireframe.scaleCorners[0].center.clone().subtract(center);
+    const start = center.clone().add(offset.clone().add(offset.clone().normalize().multiply(12)));
+    const initial = start.clone().subtract(center);
+    const point = (angle: number) => center.clone().add(new Vector2(
+      initial.x * Math.cos(angle) - initial.y * Math.sin(angle),
+      initial.x * Math.sin(angle) + initial.y * Math.cos(angle),
+    ));
+
+    gizmo.onMouseDown(down(start));
+    for (let step = 1; step <= 6; step++) { gizmo.onMouseDrag(drag(point(step * Math.PI / 4))); }
+    gizmo.onMouseUp(release(point(3 * Math.PI / 2)));
+    expect(Math.abs(rotation)).closeTo(270, 1e-3);
+    expect(item.transform.quat.toArray()).deep.equals(before);
+    gizmo.dispose();
+    resize.dispose();
+  });
+
+  it('keeps auto preview and generator icons independent of the video play button', () => {
+    const item = DefaultVFXItems.createVideo(composition);
+    const imageGenerator = DefaultVFXItems.createImageGenerator(composition);
+    const videoGenerator = DefaultVFXItems.createVideoGenerator(composition);
+    let autoPlays = 0;
+
+    chai.spy.on(item.getComponent(VideoComponent), 'playVideo', () => { autoPlays++; });
+    const videoPlay = chai.spy();
+    const configs = handler.getConfigManager();
+
+    item.transform.setSize(4, 4);
+    imageGenerator.setPosition(-5, 0, 0);
+    videoGenerator.setPosition(5, 0, 0);
+    handler.setActiveTool(new MoveGizmoTool(handler));
+    handler.on('videoplay', videoPlay);
+    chai.spy.on(handler.getSelection(), 'resolveHoverTarget', () => item.getInstanceId());
+    const center = localToView(item, new Vector3());
+    const button = getItemViewBox(item, new Vector2(800, 600)).max.clone().subtract(new Vector2(20, 20));
+    const icon = handler.getGizmoManager().get('icon')!;
+
+    viewport().onMouseEnter(center);
+    let events = 0;
+
+    for (const auto of [false, true]) {
+      configs.set(selectionPreviewConfig, { videoPreSelectedPlay: auto });
+      for (const enabled of [true, false]) {
+        configs.set(iconConfig, { videoPlayButtonEnabled: enabled });
+        if (!enabled) {
+          expect(icon.cursorResult.type).equals(GestureCursorType.NORMAL);
+          expect(icon.interactionParam.hoverVideoId).equals(undefined);
+        }
+        const playsBeforeHover = autoPlays;
+
+        viewport().onMouseMove(Object.assign(drag(center), { pressed: false, buttonMask: MouseButtonMask.None }));
+        expect(autoPlays - playsBeforeHover).equals(auto ? 1 : 0);
+        expect(icon.results.map(result => result.type)).to.have.members([
+          IconType.IMAGE_GENERATOR, IconType.VIDEO_GENERATOR, ...(enabled ? [IconType.VIDEO_PLAY] : []),
+        ]);
+        viewport().onMouseDown(down(button));
+        viewport().onMouseUp(release(button));
+        if (enabled) { events++; }
+        expect(videoPlay).to.have.been.called.exactly(events);
+        viewport().onMouseLeave();
+        viewport().onMouseEnter(center);
+      }
+    }
+    select(item);
+    const before = item.transform.position.clone();
+
+    viewport().onMouseDown(down(button));
+    viewport().onMouseMove(drag(button.clone().add(new Vector2(35, 25))));
+    viewport().onMouseUp(release(button));
+    expect(item.transform.position.equals(before)).equals(false);
+    expect(videoPlay).to.have.been.called.exactly(events);
+  });
 
   it('keeps anchor compensation exact under mirrored, rotated, nonuniform parents', () => {
     const item = sprite();
@@ -3621,6 +3850,61 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
       point.toArray())).deep.equals(points.map(point =>
       point.toArray()));
     expect(actions.filter(action => action.phase === 'actioncommit')).length(0);
+  });
+
+  it('rolls back a captured move when entering outline-only selection', () => {
+    const { item, gizmo } = lattice();
+
+    gizmo.dispose();
+    handler.setActiveTool(new MoveGizmoTool(handler));
+    handler.setActiveEditMode(new SelectionEditMode(handler, { showTransformHandles: false }));
+    const viewport = (handler as unknown as { gizmoViewport: GizmoViewport }).gizmoViewport;
+    const start = localToView(item, new Vector3());
+    const end = start.clone().add(new Vector2(35, 20));
+    const original = item.transform.position.toArray();
+
+    viewport.onMouseDown(down(start));
+    viewport.onMouseMove(drag(end));
+    expect(item.transform.position.toArray()).not.to.deep.equal(original);
+
+    const mode = new SelectionEditMode(handler, { editable: false });
+
+    handler.setActiveEditMode(mode);
+    expect(item.transform.position.toArray()).to.deep.equal(original);
+    viewport.onMouseMove(drag(end.clone().add(new Vector2(25, 0))));
+    viewport.onMouseUp(down(end, { pressed: false, buttonMask: MouseButtonMask.None }));
+    expect(item.transform.position.toArray()).to.deep.equal(original);
+    expect(actions.filter(action => action.canceled)).to.have.length(1);
+    expect(actions.filter(action => action.phase === 'actioncommit')).to.have.length(0);
+    expect(mode.editContent({ type: 'lattice' })).to.equal(false);
+    expect(handler.getGizmoManager().activeGizmos.map(active => active.type)).to.deep.equal([
+      'hand', 'icon', 'loading', 'ruler', 'resize-selection',
+    ]);
+
+    const resize = handler.getGizmoManager().get('resize-selection')!;
+    const { calls, control } = recordDrawing();
+
+    resize.onUpdate();
+    resize.draw(control);
+    expect(calls.map(call => call.kind)).to.deep.equal(['line', 'line', 'line', 'line']);
+    expect(resize.wireframe.interactive).to.equal(false);
+
+    const another = sprite();
+
+    another.transform.setPosition(3, 0, 0);
+    select(item, another);
+    resize.onUpdate();
+    calls.length = 0;
+    resize.draw(control);
+    expect(calls.map(call => call.kind)).to.deep.equal(['line', 'line', 'line', 'line']);
+
+    const press = down(start, { doubleClick: true });
+
+    viewport.onMouseDown(press);
+    viewport.onMouseMove(drag(end));
+    viewport.onMouseUp(down(end, { pressed: false, buttonMask: MouseButtonMask.None }));
+    expect(press.isAccepted()).to.equal(false);
+    expect(handler.getSelection().getSelectedPlayerItems()).to.deep.equal([item, another]);
   });
 
   for (const effectsMode of [false, true]) {

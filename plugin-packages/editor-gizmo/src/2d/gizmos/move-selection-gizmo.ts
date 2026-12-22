@@ -20,7 +20,8 @@ import {
 } from '../viewport';
 import { getSelectionBox } from '../items';
 import { TransformType } from './resize-selection-gizmo';
-import { beginDataEdit, dataEditInterrupted, updateDataEdit, transformEditTargets, type DataEditState } from '../data-editing';
+import { beginTransformEdit, dataEditInterrupted, finishTransformEdit, pauseTransformPreview,
+  updateDataEdit, transformEditTargets, type DataEditState } from '../data-editing';
 import {
   AssistedLayout,
   type AutoLayoutChangeInfo,
@@ -86,7 +87,9 @@ export class MoveSelectionGizmo extends Gizmo {
       quat: item.transform.quat.clone(),
       rotation: item.transform.rotation.clone(),
     }));
-    this.dataEdit = beginDataEdit(transformEditTargets(selectedItems));
+    const dataEdit = beginTransformEdit(this._owner, TransformType.TRANSLATION, transformEditTargets(selectedItems));
+
+    this.dataEdit = dataEdit;
     this.cursorPoint.copyFrom(viewportPoint);
     this.active = true;
     this.startPoint = new Vector2(event.position.x, event.position.y);
@@ -97,8 +100,10 @@ export class MoveSelectionGizmo extends Gizmo {
       transformType: TransformType.TRANSLATION,
       itemIds: this.selectedItems.map(item => item.getInstanceId()),
       changes: [],
+      ...dataEdit.preview?.event,
     });
-    if (this.assistedLayoutEnabled) {
+    pauseTransformPreview(this.dataEdit);
+    if (this.assistedLayoutEnabled && !dataEdit.preview && this.dataEdit === dataEdit) {
       this.assistedLayout = new AssistedLayout(this._owner);
       this.assistedLayout.begin(this.selectedItems);
     }
@@ -149,6 +154,7 @@ export class MoveSelectionGizmo extends Gizmo {
         source: this,
         changes: updateDataEdit(this.dataEdit),
         transformType: TransformType.TRANSLATION,
+        ...this.dataEdit?.preview?.event,
       });
     }
     event.accept();
@@ -170,8 +176,8 @@ export class MoveSelectionGizmo extends Gizmo {
     }
 
     const finishResult = this.assistedLayout?.finish();
-
-    const changes = updateDataEdit(this.dataEdit);
+    const dataEdit = this.dataEdit;
+    const changes = finishTransformEdit(dataEdit, () => this.restoreTransforms());
 
     for (const change of finishResult?.placementChanges ?? []) {
       this._owner.emit('placementchange', { source: this, ...change });
@@ -181,6 +187,7 @@ export class MoveSelectionGizmo extends Gizmo {
       transformType: TransformType.TRANSLATION,
       autoLayoutChange: finishResult?.autoLayoutChange,
       changes,
+      ...dataEdit?.preview?.event,
     };
 
     this.resetDragState();
@@ -343,10 +350,7 @@ export class MoveSelectionGizmo extends Gizmo {
     this.cancelInteraction();
   }
 
-  private cancelInteraction (): void {
-    if (!this.active) {
-      return;
-    }
+  private restoreTransforms (): void {
     for (const { item, parent, position, scale, quat, rotation } of this.initialTransforms) {
       if (item.parent !== parent) {
         item.setParent(parent ?? null);
@@ -356,10 +360,21 @@ export class MoveSelectionGizmo extends Gizmo {
       item.transform.setQuaternion(quat.x, quat.y, quat.z, quat.w);
       item.transform.rotation.copyFrom(rotation);
     }
-    const changes = updateDataEdit(this.dataEdit, true);
+  }
+
+  private cancelInteraction (): void {
+    if (!this.active) {
+      return;
+    }
+    const dataEdit = this.dataEdit;
+
+    this.restoreTransforms();
+    const changes = updateDataEdit(dataEdit, true);
 
     this.resetDragState();
-    this._owner.emit('actionupdate', { source: this, transformType: TransformType.TRANSLATION, canceled: true, changes });
+    this._owner.emit('actionupdate', {
+      source: this, transformType: TransformType.TRANSLATION, canceled: true, changes, ...dataEdit?.preview?.event,
+    });
   }
 }
 

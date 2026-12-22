@@ -83,9 +83,12 @@ export class IconGizmo extends Gizmo {
    * @param event 鼠标移动事件。
    */
   override onMouseMove (event: InputEventMouseMotion): void {
+    if (this.config.videoPlayButtonEnabled === false) {
+      return;
+    }
     const hover = this._owner.getMousePosition();
 
-    this.interactionParam.hoverVideoId = this.computeHoverVideoId(hover);
+    this.refreshVideoIconId(hover);
     const videoPlayResult = this.results.find(result => result.type === IconType.VIDEO_PLAY);
     const hit = !!videoPlayResult?.box.containsPoint(hover);
 
@@ -100,9 +103,7 @@ export class IconGizmo extends Gizmo {
 
   /** 清除离开交互层后的图标悬停状态。 */
   override onMouseLeave (): void {
-    this.interactionParam.hoverVideoId = undefined;
-    this.cursorResult = { type: GestureCursorType.NORMAL, angle: 0 };
-    this._owner.setCursor(this.cursorResult);
+    this.clearVideoButton();
   }
 
   /**
@@ -110,7 +111,7 @@ export class IconGizmo extends Gizmo {
    * @param event 鼠标按下事件。
    */
   override onMouseDown (event: InputEventMouseButton): void {
-    if (event.buttonIndex !== MouseButton.Left) {
+    if (event.buttonIndex !== MouseButton.Left || this.config.videoPlayButtonEnabled === false) {
       return;
     }
     this.refreshVideoIconId(new Vector2(event.position.x, event.position.y));
@@ -156,7 +157,9 @@ export class IconGizmo extends Gizmo {
    * @param mouse 鼠标位置。
    */
   refreshVideoIconId (mouse: Vector2) {
-    this.interactionParam.hoverVideoId = this.computeHoverVideoId(mouse);
+    this.interactionParam.hoverVideoId = this.config.videoPlayButtonEnabled === false
+      ? undefined
+      : this.computeHoverVideoId(mouse);
     this.refreshResults();
   }
 
@@ -175,6 +178,9 @@ export class IconGizmo extends Gizmo {
     }
 
     this.results.forEach(result => {
+      if (result.type === IconType.VIDEO_PLAY && this.config.videoPlayButtonEnabled === false) {
+        return;
+      }
       const texture = this.getIconTexture(result.type, control.engine);
 
       if (!texture || texture.isDestroyed) {
@@ -189,6 +195,7 @@ export class IconGizmo extends Gizmo {
 
   /** 释放配置监听器。 */
   override dispose (): void {
+    this.clearVideoButton();
     this.configOff?.();
     this.configOff = undefined;
     super.dispose();
@@ -199,6 +206,9 @@ export class IconGizmo extends Gizmo {
    * @param change 图标配置变更。
    */
   private onConfigChange (change: ConfigChange<IconConfig>): void {
+    if (change.current.videoPlayButtonEnabled === false) {
+      this.clearVideoButton();
+    }
     const checks: { type: IconType, key: keyof IconConfig }[] = [
       { type: IconType.VIDEO_PLAY, key: 'videoPlayUrl' },
       { type: IconType.IMAGE_GENERATOR, key: 'imageGeneratorUrl' },
@@ -218,23 +228,33 @@ export class IconGizmo extends Gizmo {
     }
   }
 
+  private clearVideoButton (): void {
+    this.interactionParam.hoverVideoId = undefined;
+    this.results = this.results.filter(result => result.type !== IconType.VIDEO_PLAY);
+    if (this.cursorResult.type === GestureCursorType.POINTER) {
+      this.cursorResult = { type: GestureCursorType.NORMAL, angle: 0 };
+      this._owner.setCursor(this.cursorResult);
+    }
+  }
+
   /** 刷新视频播放与生成器图标的绘制结果。 */
   private refreshResults (): void {
     // 步骤 1：获取当前合成并重置绘制结果。
     const playerComposition = this._owner.getEngine().sceneServer.compositions[0];
 
+    this.results = [];
     if (!playerComposition) {
+      this.clearVideoButton();
+
       return;
     }
-
-    this.results = [];
 
     const { videoPlayWidth, videoPlayHeight, videoPlayShift, generatorWidth, generatorHeight } = this.config;
 
     // 步骤 2：为当前悬停视频生成播放图标。
     const hoverVideoId = this.interactionParam.hoverVideoId;
 
-    if (hoverVideoId) {
+    if (hoverVideoId && this.config.videoPlayButtonEnabled !== false) {
       const playerItem = getPlayerItemById(this._owner.getEngine().sceneServer.compositions[0], hoverVideoId);
 
       if (playerItem) {

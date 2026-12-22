@@ -1,4 +1,5 @@
 import type { spec } from '@galacean/effects';
+import type { TransformWriteModeResolver } from '../gizmo-action';
 
 /** 选区移动与缩放的吸附配置。 */
 export type SnapConfig = {
@@ -365,8 +366,12 @@ export type ResizeSelectionConfig = {
   frameMoveLineColor: number,
   /** 画板移动元素位置线宽 */
   frameMoveLineWidth: number,
-  /** 信息展示开关 */
+  /** 选框信息标签的总开关。 */
   infoShowEnabled: boolean,
+  /** 是否绘制选框左上的名称和类型图标，默认开启。 */
+  nameShowEnabled?: boolean,
+  /** 是否绘制选框右上的宽高，默认开启。 */
+  sizeShowEnabled?: boolean,
   /** 尺寸文案颜色，格式为 0xRRGGBBAA。 */
   sizeTextColor: number,
   /** 名称文案颜色，格式为 0xRRGGBBAA。 */
@@ -509,6 +514,8 @@ export type SpriteTextEditConfig = {
 export type IconConfig = {
   /** 自动展示 */
   autoShow: boolean,
+  /** 是否显示并响应画布内的视频播放按钮，默认开启。 */
+  videoPlayButtonEnabled?: boolean,
   /** 视频播放图标地址 */
   videoPlayUrl: string,
   /** 视频播放图标距右下角偏移值 */
@@ -690,6 +697,8 @@ export type RulerConfig = {
   cornerColor?: number,
   /** 是否启用标尺刻度、参考线交互与参考线吸附。 */
   enabled: boolean,
+  /** 是否允许交互编辑参考线并触发标尺事件，默认开启。 */
+  editable?: boolean,
   /** 标尺带宽度，单位为 CSS 像素。 */
   rulerSize: number,
   /** 标尺显示值相对文档坐标的换算倍数。 */
@@ -727,4 +736,10 @@ export type RulerConfig = {
 /** 预合成按内容逐层选择，或直接选中所属实例。 */
 export type SelectionBehaviorConfig = {
   compositionSelection: 'children' | 'owner',
+};
+
+/** 2D 选区变换配置。 */
+export type SelectionTransformConfig = {
+  /** 在移动、旋转或缩放手势开始时选择写入方，省略时由 Runtime 写入。 */
+  resolveTransformWriteMode?: TransformWriteModeResolver,
 };

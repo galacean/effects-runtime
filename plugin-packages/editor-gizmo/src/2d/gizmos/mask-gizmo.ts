@@ -659,26 +659,21 @@ export class MaskGizmo extends Gizmo {
     }
 
     const { brushColor } = this.config;
-    const brushHex = toCanvasColor(brushColor);
     const scale = GizmoViewportUtils.getViewScale(this._owner.getEngine());
 
     ctx.clearRect(0, 0, width, height);
 
-    // 步骤 2：使用基础图片裁剪主体颜色。
+    // 步骤 2：用基础图片的 Alpha 初始化覆盖范围。
     if (this.maskImage) {
-      ctx.save();
-      ctx.fillStyle = brushHex;
-      ctx.fillRect(0, 0, width, height);
-      ctx.globalCompositeOperation = 'destination-in';
       ctx.drawImage(this.maskImage, 0, 0, width, height);
-      ctx.restore();
     }
 
-    // 步骤 3：按顺序叠加或擦除矩形与笔刷路径。
+    // 步骤 3：按顺序以不透明色绘制或擦除矩形与笔刷路径。
     for (const line of this.result.lines) {
       if (!line || line.points.length === 0) {
         continue;
       }
+      const compositeOperation = line.type === 'paint' ? 'source-over' : 'destination-out';
 
       if (line.shape === 'rect') {
         const a = line.points[0];
@@ -692,8 +687,8 @@ export class MaskGizmo extends Gizmo {
 
           if (x1 - x0 > 0.5 || y1 - y0 > 0.5) {
             ctx.save();
-            ctx.fillStyle = brushHex;
-            ctx.globalCompositeOperation = line.type === 'paint' ? 'source-over' : 'destination-out';
+            ctx.fillStyle = '#000';
+            ctx.globalCompositeOperation = compositeOperation;
             ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
             ctx.restore();
           }
@@ -705,8 +700,8 @@ export class MaskGizmo extends Gizmo {
       ctx.lineWidth = line.brushSize * scale;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.strokeStyle = brushHex;
-      ctx.globalCompositeOperation = line.type === 'paint' ? 'source-over' : 'destination-out';
+      ctx.strokeStyle = '#000';
+      ctx.globalCompositeOperation = compositeOperation;
 
       ctx.beginPath();
       for (let j = 0; j < line.points.length; j++) {
@@ -728,7 +723,13 @@ export class MaskGizmo extends Gizmo {
       ctx.restore();
     }
 
-    // 步骤 4：返回供纹理上传的画布。
+    // 步骤 4：对合成后的覆盖范围统一应用一次 brushColor。
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.fillStyle = toCanvasColor(brushColor);
+    ctx.fillRect(0, 0, width, height);
+    ctx.restore();
+
     return canvas;
   }
 

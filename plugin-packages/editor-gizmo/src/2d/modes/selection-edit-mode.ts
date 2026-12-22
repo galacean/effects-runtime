@@ -21,11 +21,14 @@ import type { SelectionContentEdit, SelectionGizmoOptions } from './selection-co
 export type SelectionEditModeOptions = SelectionGizmoOptions & EffectsEditModeOptions & {
   /** 省略时编辑根选区，提供时放开指定动效的内部选择范围。 */
   effectsItemId?: string,
+  /** 是否允许画布上的选区交互，关闭时仅绘制当前选区外框。 */
+  editable?: boolean,
 };
 
 /** 管理选区变换和选择范围；内容编辑交给对应的渐变或晶格模式。 */
 export class SelectionEditMode implements EditMode {
   readonly id = 'selection-edit';
+  readonly editable: boolean;
   private readonly effectsMode?: EffectsEditMode;
   private contentMode?: GradientEditMode | LatticeEditMode;
 
@@ -34,6 +37,7 @@ export class SelectionEditMode implements EditMode {
    * @param options 选区变换及动效范围配置
    */
   constructor (private readonly owner: GizmoOwner, private readonly options: SelectionEditModeOptions = {}) {
+    this.editable = options.editable !== false;
     if (options.effectsItemId) {
       this.effectsMode = new EffectsEditMode(owner, options.effectsItemId, options);
     }
@@ -53,6 +57,9 @@ export class SelectionEditMode implements EditMode {
 
   onEnter (): void {
     this.effectsMode?.onEnter();
+    if (!this.editable) {
+      this.owner.getSelection().clearHover();
+    }
   }
 
   onExit (): void {
@@ -62,12 +69,15 @@ export class SelectionEditMode implements EditMode {
 
   /** 在当前选择范围内切换内容编辑，退出时立即回滚尚未提交的操作。 */
   editContent (edit?: SelectionContentEdit): boolean {
+    if (edit && (!this.editable || this.options.allowTransform === false)) {
+      return false;
+    }
     const exit = () => { this.editContent(); };
     const nextMode = !edit ? undefined : edit.type === 'gradient'
       ? new GradientEditMode(this.owner, edit, exit)
       : new LatticeEditMode(this.owner, exit);
 
-    if (nextMode && (this.options.allowTransform === false || !nextMode.canEdit())) {
+    if (nextMode && !nextMode.canEdit()) {
       return false;
     }
     this.contentMode?.onExit();
@@ -79,6 +89,9 @@ export class SelectionEditMode implements EditMode {
 
   /** 内容模式替换选区变换工具，但不切换动效选择范围。 */
   createGizmos (): Gizmo[] {
+    if (!this.editable) {
+      return [new ResizeSelectionGizmo(this.owner, { outlineOnly: true })];
+    }
     const wireframe = this.options.showFFDWireframe !== false ? [new FFDWireframeGizmo(this.owner)] : [];
     const contentGizmos = this.contentMode?.createGizmos();
 

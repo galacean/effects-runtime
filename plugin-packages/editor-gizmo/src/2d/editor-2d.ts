@@ -30,7 +30,7 @@ import {
 import { GizmoViewportUtils, ViewportNavigationController } from './viewport';
 import { GizmoTool } from './gizmo-tool';
 import { HandGizmoTool } from './gizmo-tools/hand-gizmo-tool';
-import { DefaultSelectionMode, RichTextEditMode, TextEditMode, type EditMode } from './modes';
+import { DefaultSelectionMode, RichTextEditMode, SelectionEditMode, TextEditMode, type EditMode } from './modes';
 import { GizmoViewport } from './viewport/gizmo-viewport';
 import type { GizmoOwnerEvents } from './gizmo-action';
 
@@ -290,6 +290,10 @@ export class Editor2D extends Control implements GizmoOwner {
       return;
     }
     this.commitEditMode(mode);
+    // 按下处理结束后再释放本轮尚未登记捕获的 Gizmo。
+    if (mode instanceof SelectionEditMode && !mode.editable && (this.capturedGizmo || !this.isMouseButtonPressed())) {
+      this.disposeQueuedGizmos();
+    }
     this.redispatchMouseAtCurrentPosition();
   }
 
@@ -377,6 +381,7 @@ export class Editor2D extends Control implements GizmoOwner {
   rebuildGizmos (): void {
     const specificGizmos = this.activeGizmoTool.createGizmos();
 
+    this.gizmoManager.get('icon')?.onMouseLeave();
     this.gizmosToDispose.push(...this.gizmoManager.activeGizmos);
     this.gizmoManager.activeGizmos = [
       ...this.createCommonBeforeToolSwitch(),
@@ -725,13 +730,16 @@ export class Editor2D extends Control implements GizmoOwner {
     );
   }
 
-  /** 在捕获者不属于退场图时释放待销毁 Gizmo。 */
+  /** 释放退场 Gizmo，进入只读选区时一并结束退场图上的捕获。 */
   private disposeQueuedGizmos (): void {
     if (
       this.capturedGizmo
       && this.gizmosToDispose.includes(this.capturedGizmo)
     ) {
-      return;
+      if (!(this.editMode instanceof SelectionEditMode) || this.editMode.editable) {
+        return;
+      }
+      this.clearCapturedGizmo();
     }
 
     const gizmosToDispose = this.gizmosToDispose;

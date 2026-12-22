@@ -192,6 +192,83 @@ describe('plugin-editor-gizmo/ruler-gizmo', () => {
     expect(context.actions.commit).to.have.lengthOf(2);
   });
 
+  it('blocks input and edit commands in read-only mode while keeping guide snapping available', () => {
+    const { gizmo, config, actions, snapManager } = createHarness();
+    const guides = { horizontal: [40], vertical: [] };
+    const hover = mouseMotion(100, 40);
+    const remove = new InputEventKey();
+
+    expect(gizmo.config.editable).to.equal(true);
+    config.set(rulerConfig, { editable: false });
+    gizmo.setRuler(guides);
+    gizmo.onMouseMove(hover);
+    expect(hover.isAccepted()).to.equal(false);
+    for (const down of [mouseButton(100, 10, true), mouseButton(100, 40, true), mouseButton(100, 40, true, { doubleClick: true })]) {
+      gizmo.onMouseDown(down);
+      expect(down.isAccepted()).to.equal(false);
+    }
+    remove.pressed = true;
+    remove.keycode = remove.physicalKeycode = 'Delete';
+    gizmo.onKeyDown(remove);
+    expect(remove.isAccepted()).to.equal(false);
+    expect(gizmo.hasSelectedGuide()).to.equal(false);
+    expect(gizmo.changeReference(60)).to.equal(false);
+    expect(gizmo.deleteRuler()).to.equal(false);
+    expect(gizmo.clearReferences()).to.equal(false);
+    expect(gizmo.guides).to.deep.equal(guides);
+    expect(actions).to.deep.equal({ start: [], update: [], commit: [], doubleClick: [] });
+    snapManager.preparePoint(new Vector2(), new Vector2(100, 42));
+    expect(snapManager.result.y).to.equal(2);
+  });
+
+  it('silently discards a drag when editing is disabled and accepts a new drag after re-enabling', () => {
+    const { gizmo, actions } = createHarness();
+
+    gizmo.setRuler({ horizontal: [40], vertical: [] });
+    gizmo.onMouseDown(mouseButton(100, 40, true));
+    gizmo.onMouseDrag(mouseMotion(100, 60));
+    expect(gizmo.selectedGuide?.value).to.equal(60);
+
+    gizmo.setEditable(false);
+    const drag = mouseMotion(100, 70);
+    const up = mouseButton(100, 70, false);
+
+    gizmo.onMouseDrag(drag);
+    gizmo.onMouseUp(up);
+    expect(gizmo.config.editable).to.equal(false);
+    expect(drag.isAccepted()).to.equal(false);
+    expect(up.isAccepted()).to.equal(false);
+    expect(gizmo.selectedGuide).to.equal(undefined);
+    expect(gizmo.guides.horizontal).to.deep.equal([40]);
+    expect(actions.start).to.have.lengthOf(1);
+    expect(actions.update).to.have.lengthOf(1);
+    expect(actions.commit).to.have.lengthOf(0);
+
+    gizmo.setEditable(true);
+    gizmo.onMouseDown(mouseButton(100, 40, true));
+    gizmo.onMouseUp(mouseButton(100, 70, false));
+    expect(actions.commit).to.have.lengthOf(1);
+    expect(actions.commit[0].guides.horizontal).to.deep.equal([70]);
+    expect(gizmo.guides.horizontal).to.deep.equal([70]);
+  });
+
+  it('keeps guide data when an actionstart listener disables a menu edit', () => {
+    const { gizmo, actions, owner } = createHarness();
+    const emit = owner.emit;
+
+    owner.emit = (event, ...args) => {
+      emit(event, ...args);
+      if (event === 'actionstart') {
+        gizmo.setEditable(false);
+      }
+    };
+    gizmo.setRuler({ horizontal: [40], vertical: [] });
+    expect(gizmo.clearReferences()).to.equal(false);
+    expect(gizmo.guides.horizontal).to.deep.equal([40]);
+    expect(actions.start).to.have.lengthOf(1);
+    expect(actions.commit).to.have.lengthOf(0);
+  });
+
   it('creates document guides, commits precision edits and restores history across tool rebuilding', () => {
     const { gizmo, rulerManager, actions, viewport, container, owner, snapManager } = createHarness(true);
 
@@ -299,6 +376,12 @@ describe('plugin-editor-gizmo/ruler-gizmo', () => {
     expect(lines).to.deep.include([0, 30, 800, 30]);
     expect(rectangles.some(([x, y, width, height]) => Math.abs(x - 200) < 0.001 && y === 0 && Math.abs(width - 40) < 0.001 && height === 30)).to.equal(true);
     expect(lines).to.deep.include([0, 240, 800, 240]);
+    gizmo.setEditable(false);
+    lines.length = 0;
+    gizmo.draw(control);
+    expect(lines).to.deep.include([0, 30, 800, 30]);
+    expect(lines).to.deep.include([0, 240, 800, 240]);
+    gizmo.setEditable(true);
     config.set(rulerConfig, { linesVisible: false });
     lines.length = 0;
     gizmo.draw(control);

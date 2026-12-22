@@ -102,10 +102,30 @@ export interface GizmoActionEvent {
   canceled?: boolean,
 }
 
+export type TransformWriteMode = 'runtime' | 'previewOnly';
+
+/** 在手势开始时为整个选区选择写入方。 */
+export interface TransformWriteContext {
+  readonly transformType: TransformType,
+  /** Alt 轴手柄可以在同一次手势中平移和旋转。 */
+  readonly transformTypes: readonly TransformType[],
+  readonly properties: readonly {
+    readonly itemId: string,
+    readonly targetId: string,
+    readonly propertyPath: string,
+    /** 受动画驱动时提供，标明多点贝塞尔位置路径是否可由 Runtime 编辑。 */
+    readonly binding?: { readonly nativeMotionPath: boolean },
+  }[],
+}
+
+export type TransformWriteModeResolver = (context: TransformWriteContext) => TransformWriteMode;
+
 /** 选区变换事件。 */
 export interface GizmoTransformActionEvent extends GizmoActionEvent {
   /** 变换类型。 */
   transformType: TransformType,
+  /** 宿主在 actioncommit 中提交 changes，运行时已恢复临时预览。 */
+  writeMode?: TransformWriteMode,
   /** 本次拖拽实际执行的类型。仅切换修饰键不计入；transformType 为 MIXED 时包含多项。 */
   transformTypes?: TransformType[],
   /** 本次直接变换的顶层元素 ID。 */
