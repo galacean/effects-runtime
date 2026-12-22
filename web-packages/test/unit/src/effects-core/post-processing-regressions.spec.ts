@@ -1,4 +1,4 @@
-import { Composition, Player, PostProcessVolume, RendererComponent, TextureLoadAction } from '@galacean/effects';
+import { ClearFlag, Composition, Player, PostProcessVolume, RendererComponent, math } from '@galacean/effects';
 import type { Material } from '@galacean/effects';
 import type { RenderingDeviceWebGL } from '@galacean/effects-webgl';
 
@@ -56,13 +56,9 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
         const second = createComposition(true);
         const renderer = player.renderer;
 
-        setSceneDraw(first, () => renderer.clear({
-          colorAction: TextureLoadAction.clear, clearColor: [1, 0, 0, 1],
-        }));
+        setSceneDraw(first, () => renderer.clear(ClearFlag.Color, math.Color.RED));
         if (translucent) {
-          setSceneDraw(second, () => renderer.clear({
-            colorAction: TextureLoadAction.clear, clearColor: [0, 0.5, 0, 0.5],
-          }));
+          setSceneDraw(second, () => renderer.clear(ClearFlag.Color, new math.Color(0, 0.5, 0, 0.5)));
         }
         player.engine.renderingServer.render([first, second]);
         const pixel = readPixel();
@@ -81,15 +77,11 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
     it('clears depth and stencil for each non-post-processed composition without clearing color', () => {
       const first = createComposition();
       const second = createComposition();
-      const actions: Parameters<typeof player.renderer.clear>[0][] = [];
+      const flags: ClearFlag[] = [];
 
-      player.renderer.clear = action => actions.push(action);
+      player.renderer.clear = clearFlag => flags.push(clearFlag);
       player.engine.renderingServer.render([first, second]);
-      expect(actions.slice(1).filter(action => action.depthAction === TextureLoadAction.clear)).to.have.length(2);
-      expect(actions.slice(1).filter(action => action.stencilAction === TextureLoadAction.clear)).to.have.length(2);
-      for (const action of actions.slice(1)) {
-        expect(action.colorAction).not.equals(TextureLoadAction.clear);
-      }
+      expect(flags).deep.equals([ClearFlag.All, ClearFlag.DepthStencil, ClearFlag.DepthStencil]);
     });
 
     for (const [width, height] of [[100, 100], [1, 1], [1, 100]]) {
@@ -132,9 +124,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
         return get(...args);
       };
       renderer.blit = (...args) => { blits++; blit(...args); };
-      setSceneDraw(composition, () => renderer.clear({
-        colorAction: TextureLoadAction.clear, clearColor: [0, 1, 0, 1],
-      }));
+      setSceneDraw(composition, () => renderer.clear(ClearFlag.Color, math.Color.GREEN));
       volume.bloom.active = true;
       renderCamera(composition);
       expect(blits).greaterThan(0);

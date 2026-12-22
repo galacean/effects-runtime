@@ -1,6 +1,6 @@
 import {
-  ContextItem, DrawPass, FilterMode, RenderPass, RenderPassEvent, RenderPassInput, RendererFeature, glContext,
-  RenderTextureFormat, ResourceData, TextureLoadAction, ViewMode, math,
+  ClearFlag, ContextItem, DrawPass, FilterMode, RenderPass, RenderPassEvent, RenderPassInput, RendererFeature, glContext,
+  RenderTextureFormat, ResourceData, ViewMode, math,
   type GPUFramebuffer, type Material, type Renderer, type RendererComponent, type RenderingData, type Texture, type VFXItem,
 } from '@galacean/effects';
 import { WireframeData } from '@galacean/effects-plugin-model';
@@ -102,10 +102,7 @@ class SelectionDepthPass extends RenderPass {
     super(renderer);
     this.name = 'SelectionDepthPass';
     this.renderPassEvent = RenderPassEvent.AfterRenderingPostProcessing;
-    this.configureClear({
-      colorAction: TextureLoadAction.clear, clearColor: [0, 0, 0, 0],
-      depthAction: TextureLoadAction.clear, clearDepth: 1, stencilAction: TextureLoadAction.clear,
-    });
+    this.configureClear(ClearFlag.All, math.Color.CLEAR);
   }
 
   override onCameraSetup (renderer: Renderer, data: RenderingData): void {

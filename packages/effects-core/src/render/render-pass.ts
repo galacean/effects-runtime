@@ -1,6 +1,7 @@
+import type { Color } from '@galacean/effects-math/es/core/color';
 import type { vec4 } from '@galacean/effects-specification';
 import type { Renderer } from '../render';
-import type { Texture, TextureLoadAction } from '../texture';
+import type { Texture } from '../texture';
 import type { Disposable } from '../utils';
 import type { GPUResource } from '../gpu-resource';
 import type { GPUFramebuffer } from './gpu-framebuffer';
@@ -62,16 +63,15 @@ export enum TextureStoreAction {
   clear = 2,
 }
 
-/**
- * RenderPass 开始前的清除行为
- */
-export interface RenderPassClearAction {
-  clearColor?: vec4,
-  colorAction?: TextureLoadAction,
-  clearDepth?: number,
-  depthAction?: TextureLoadAction,
-  clearStencil?: number,
-  stencilAction?: TextureLoadAction,
+/** 渲染目标需要清除的缓冲区，可按位组合。 */
+export enum ClearFlag {
+  None = 0,
+  Color = 1 << 0,
+  Depth = 1 << 1,
+  Stencil = 1 << 2,
+  DepthStencil = Depth | Stencil,
+  ColorStencil = Color | Stencil,
+  All = Color | Depth | Stencil,
 }
 
 /**
@@ -127,7 +127,8 @@ export class RenderPass implements Disposable {
   input: RenderPassInput = RenderPassInput.None;
   /** undefined 使用当前阶段的默认目标，null 表示屏幕。 */
   target?: GPUFramebuffer | null;
-  clearAction?: RenderPassClearAction;
+  clearFlag: ClearFlag = ClearFlag.None;
+  clearColor?: Color;
   /**
    * 自定义 Pass 的插入阶段及阶段内排序；相同值按入队顺序执行。
    * 内置 Pass 的执行位置由 Renderer 固定编排。
@@ -158,8 +159,9 @@ export class RenderPass implements Disposable {
   }
 
   /** 配置此 Pass 绘制前对渲染目标的清除行为。 */
-  configureClear (action: RenderPassClearAction): void {
-    this.clearAction = action;
+  configureClear (clearFlag: ClearFlag, clearColor: Color): void {
+    this.clearFlag = clearFlag;
+    this.clearColor = clearColor;
   }
 
   /** 在相机的所有 Pass 执行前准备资源并配置绘制目标。 */

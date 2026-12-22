@@ -1,6 +1,6 @@
 import type { MaskableGraphic } from '@galacean/effects';
 import {
-  DrawPass, MaskComponent, Engine, SpriteComponent, TextComponent, TextureLoadAction, VFXItem, math, spec,
+  ClearFlag, DrawPass, MaskComponent, Engine, SpriteComponent, TextComponent, VFXItem, math, spec,
 } from '@galacean/effects';
 import type { RenderingDeviceWebGL } from '@galacean/effects-webgl';
 import { VideoComponent } from '@galacean/effects-plugin-multimedia';
@@ -54,7 +54,7 @@ for (const glType of ['webgl', 'webgl2'] as const) {
           component.material.setVector2('_Size', item.transform.size);
           component.material.setTexture('_MainTex', engine.assetServer.whiteTexture);
           const render = (graphic: Graphic = component, drawPass = DrawPass.Forward) => {
-            engine.renderer.clear({ colorAction: TextureLoadAction.clear, clearColor: [0, 0, 0, 0] });
+            engine.renderer.clear(ClearFlag.Color, math.Color.CLEAR);
             engine.renderer.renderingData.drawPass = drawPass;
             graphic.render(engine.renderer);
             const gl = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;

@@ -1,6 +1,6 @@
 import {
-  Engine, RenderingDevice, ContextContainer, ContextItem, Composition, Player, PostProcessVolume, RenderPass, RendererComponent, TextureLoadAction,
-  DrawPass, FilterMode, Material, RendererFeature, RenderPassEvent, RenderTextureFormat, VFXItem,
+  ClearFlag, Engine, RenderingDevice, ContextContainer, ContextItem, Composition, Player, PostProcessVolume, RenderPass, RendererComponent,
+  DrawPass, FilterMode, Material, RendererFeature, RenderPassEvent, RenderTextureFormat, VFXItem, math,
 } from '@galacean/effects';
 import type { Renderer, RenderingData } from '@galacean/effects';
 import type { RenderingDeviceWebGL } from '@galacean/effects-webgl';
@@ -368,7 +368,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       renderer.releaseTemporaryRT = rt => { acquired.delete(rt); release(rt); };
       addDraw(composition, renderer => {
         expect(renderer.getViewport()).deep.equals([0, 0, 8, 16]);
-        renderer.clear({ colorAction: TextureLoadAction.clear, clearColor: [0, 1, 0, 1] });
+        renderer.clear(ClearFlag.Color, math.Color.GREEN);
       });
       player.engine.renderingServer.renderCamera(composition.sceneRendering, {
         camera: composition.camera, targetTexture: target, postProcessEnabled: true,
@@ -420,9 +420,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       composition.globalVolume = volume;
       volume.bloom.active = true;
       renderer.executeRenderPass = pass => { passes.add(pass); execute(pass); };
-      addDraw(composition, renderer => renderer.clear({
-        colorAction: TextureLoadAction.clear, clearColor: [0, 1, 0, 1],
-      }));
+      addDraw(composition, renderer => renderer.clear(ClearFlag.Color, math.Color.GREEN));
       renderCamera(composition);
       player.canvas.width = 17;
       player.canvas.height = 9;

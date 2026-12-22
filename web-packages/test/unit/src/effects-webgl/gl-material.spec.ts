@@ -2,7 +2,7 @@ import type { GPUTextureWebGL } from '@galacean/effects-webgl';
 import type { Renderer, ShaderWithSource } from '@galacean/effects-core';
 import { Engine } from '@galacean/effects-core';
 import {
-  SceneRendering, glContext, TextureLoadAction, Texture, Camera, Mesh, math,
+  SceneRendering, glContext, Texture, Camera, Mesh, math,
   GLSLVersion, Material,
 } from '@galacean/effects-core';
 import type { GPUProgramWebGL } from '@galacean/effects-webgl';
@@ -720,10 +720,6 @@ describe('webgl/gl-material', () => {
   //   const renderFrame = new RenderFrame({
   //     renderer,
   //     camera: new Camera(),
-  //     clearAction: {
-  //       colorAction: TextureLoadAction.clear,
-  //       clearColor: [0, 0, 0, 0],
-  //     },
   //   });
 
   //   mesh.material.setVector4Array('lights', [{
@@ -860,10 +856,6 @@ describe('webgl/gl-material', () => {
   //   const renderFrame = new RenderFrame({
   //     renderer,
   //     camera: new Camera(),
-  //     clearAction: {
-  //       colorAction: TextureLoadAction.clear,
-  //       clearColor: [0, 0, 0, 0],
-  //     },
   //   });
   //   const block = new GLMaterialDataBlock({ name: 'Test', keepUboData: true });
 
@@ -1021,10 +1013,6 @@ describe('webgl/gl-material', () => {
   //   const renderFrame = new RenderFrame({
   //     renderer,
   //     camera: new Camera(),
-  //     clearAction: {
-  //       colorAction: TextureLoadAction.clear,
-  //       clearColor: [0, 0, 0, 0],
-  //     },
   //   });
 
   //   renderFrame.setRenderPasses([renderPass]);
@@ -1176,10 +1164,6 @@ describe('webgl/gl-material', () => {
   //     const renderFrame = new RenderFrame({
   //       renderer,
   //       camera: new Camera(),
-  //       clearAction: {
-  //         colorAction: TextureLoadAction.clear,
-  //         clearColor: [0, 0, 0, 0],
-  //       },
   //     });
 
   //     renderFrame.setRenderPasses([renderPass]);
@@ -1241,10 +1225,6 @@ describe('webgl/gl-material', () => {
     const renderFrame = new RenderFrame({
       renderer,
       camera: new Camera(),
-      clearAction: {
-        colorAction: TextureLoadAction.clear,
-        clearColor: [0, 0, 0, 0],
-      },
     });
 
     renderFrame.setRenderPasses([renderPass])
@@ -1320,10 +1300,6 @@ describe('webgl/gl-material', () => {
     const renderFrame = new RenderFrame({
       renderer,
       camera: new Camera(),
-      clearAction: {
-        colorAction: TextureLoadAction.clear,
-        clearColor: [0, 0, 0, 0],
-      },
     });
     renderFrame.setRenderPasses([renderPass])
     renderer.renderRenderFrame(renderFrame);
@@ -1531,10 +1507,6 @@ describe('webgl/gl-material', () => {
   //     const renderFrame = new RenderFrame({
   //       renderer,
   //       camera: new Camera(),
-  //       clearAction: {
-  //         colorAction: TextureLoadAction.clear,
-  //         clearColor: [0, 0, 0, 0],
-  //       },
   //     });
 
   //     renderFrame.setRenderPasses([renderPass]);
@@ -1678,10 +1650,6 @@ function generateMesh (
 //   const renderFrame = new RenderFrame({
 //     renderer,
 //     camera: new Camera(''),
-//     clearAction: {
-//       colorAction: TextureLoadAction.clear,
-//       clearColor: [0, 0, 0, 0],
-//     },
 //   });
 
 //   const block = new GLMaterialDataBlock({ name: 'Test', keepUboData: keeUBOData });
