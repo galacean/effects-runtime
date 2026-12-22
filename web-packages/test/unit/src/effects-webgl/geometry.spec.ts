@@ -510,11 +510,10 @@ function createGeometry (engine: Engine): Geometry {
 function createMaterialStub (): Material {
   return {
     enableMacro () {},
-    initialize (this: Material) {
+    use (this: Material) {
       return this.shaderVariant;
     },
     setMatrix () {},
-    use () {},
     shaderVariant: {
       key: 'geometry-test',
       program: {

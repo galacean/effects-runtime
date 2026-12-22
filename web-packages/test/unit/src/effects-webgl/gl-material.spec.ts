@@ -71,8 +71,7 @@ describe('webgl/gl-material', () => {
     const globalUniforms = renderer.renderingData.globalUniforms;
 
     renderer.setGlobalTexture('u_GlobalTexture', texture);
-    material.initialize();
-    material.use(renderer, globalUniforms);
+    material.use(renderer);
 
     expect(globalUniforms.samplers).deep.equals(['u_GlobalTexture']);
     expect(globalUniforms.textures.u_GlobalTexture).equals(texture);
@@ -109,8 +108,7 @@ describe('webgl/gl-material', () => {
       }, renderer);
 
     material.setInt('u_Test', 1);
-    material.initialize();
-    material.setupStates(renderer.engine);
+    material.use(renderer);
 
     assert.equal(material.sampleAlphaToCoverage, false);
     assert.equal(material.blending, true);
@@ -397,11 +395,11 @@ describe('webgl/gl-material', () => {
 
     material.setTexture('u_Tex', texture);
     expect(material.getTexture('u_Tex')).to.deep.equal(texture);
-    material.initialize();
+    material.use(renderer);
     expect(material).not.eql(undefined);
     material.dispose();
     expect(material.isDestroyed).to.be.true;
-    expect(() => material.initialize()).to.throw(Error);
+    expect(() => material.use(renderer)).to.throw('Destroyed item cannot be used again.');
   });
 
   // 销毁GLMaterial,使用默认的销毁参数
@@ -410,13 +408,13 @@ describe('webgl/gl-material', () => {
     const material = generateMaterial(engine, shader, {}, renderer);
 
     material.setTexture('u_Tex', texture);
-    material.initialize();
+    material.use(renderer);
     expect(material.getTexture('u_Tex')).to.deep.equal(texture);
     expect(material).not.eql(undefined);
     material.dispose();
     expect(material.isDestroyed).to.be.true;
     expect(material.getTexture('u_Tex')).to.equal(undefined);
-    expect(() => material.initialize()).to.throw(Error);
+    expect(() => material.use(renderer)).to.throw('Destroyed item cannot be used again.');
   });
 
   // 销毁GLMaterial和对应的dataBlock, 保留texture
@@ -425,13 +423,13 @@ describe('webgl/gl-material', () => {
     const material = generateMaterial(engine, shader, {}, renderer);
 
     material.setTexture('u_Tex', texture);
-    material.initialize();
+    material.use(renderer);
     expect(material.getTexture('u_Tex')).to.deep.equal(texture);
     expect(material).not.eql(undefined);
     material.dispose();
     expect(material.isDestroyed).to.be.true;
     expect(texture.isDestroyed).to.be.false;
-    expect(() => material.initialize()).to.throw(Error);
+    expect(() => material.use(renderer)).to.throw('Destroyed item cannot be used again.');
   });
 
   // 销毁GLMaterial,保留texture和dataBlock
@@ -440,7 +438,7 @@ describe('webgl/gl-material', () => {
     const material = generateMaterial(engine, shader, {}, renderer);
 
     material.setTexture('u_Tex', texture);
-    material.initialize();
+    material.use(renderer);
     expect(material).not.eql(undefined);
     material.dispose();
     expect(material.isDestroyed).to.be.true;
@@ -448,24 +446,34 @@ describe('webgl/gl-material', () => {
     expect(material.getTexture('u_Tex')).to.equal(undefined);
   });
 
-  // material创建后使用gl进行初始化
-  it('material initialize with glRenderer', async () => {
+  it('initializes the shader variant and textures on first use', () => {
     const material = new Material(engine, {
       shader: {
         vertex: vs,
-        fragment: fs,
+        fragment: `precision highp float;
+        void main() {
+          #ifdef ALPHA_CLIP
+            gl_FragColor = vec4(0.0);
+          #elif defined(OUTPUT_LINEAR_SPACE)
+            gl_FragColor = vec4(0.5);
+          #else
+            gl_FragColor = vec4(1.0);
+          #endif
+        }`,
       },
     });
     const texture = generateTexture(engine);
     const texture2 = generateTexture(engine);
 
-    // @ts-expect-error
-    expect(texture.gl).to.not.exist;
     material.setTexture('u_Tex', texture);
     material.setTexture('u_TexArr', texture2);
+    expect(texture.getGPUTexture().isInitialized).to.be.false;
+    expect(texture2.getGPUTexture().isInitialized).to.be.false;
     expect(material.shaderVariant).to.eql(undefined);
 
-    material.initialize();
+    const variant = material.use(renderer);
+
+    expect(variant).to.equal(material.shaderVariant);
     expect((texture.getGPUTexture() as GPUTextureWebGL).textureBuffer).to.be.an.instanceof(WebGLTexture);
     const texArr = material.getTexture('u_TexArr');
 
@@ -474,6 +482,20 @@ describe('webgl/gl-material', () => {
     expect(material.shaderVariant.initialized).to.be.true;
     expect(material.shaderVariant.compileResult.status).to.eql(1);
 
+    renderer.setGlobalMacro('OUTPUT_LINEAR_SPACE', true);
+    const linearVariant = material.use(renderer);
+
+    expect(linearVariant?.initialized).to.be.true;
+    expect(linearVariant).not.to.equal(variant);
+    expect(material.shaderVariant).to.equal(variant);
+    expect(material.use(renderer)).to.equal(linearVariant);
+    material.enableMacro('ALPHA_CLIP');
+    expect(material.use(renderer)).not.to.equal(linearVariant);
+    renderer.setGlobalMacro('OUTPUT_LINEAR_SPACE', false);
+    expect(material.use(renderer)).not.to.equal(variant);
+    material.disableMacro('ALPHA_CLIP');
+    expect(material.use(renderer)).to.equal(variant);
+    expect(material.shaderVariant).to.equal(variant);
     material.dispose();
   });
 
@@ -495,12 +517,11 @@ describe('webgl/gl-material', () => {
   //     states: {},
   //   });
   //
-  //   material.initialize(renderer.engine.displayServer.renderingDevice as RenderingDeviceWebGL);
-  //   material2initialize(renderer.engine.displayServer.renderingDevice as RenderingDeviceWebGL);
+  //   material.use(renderer);
+  //   material2.use(renderer);
   //   expect(material.shader).to.exist;
   //   expect(material.shader.initialized).to.true;
   //   (renderer.engine.displayServer.renderingDevice as RenderingDeviceWebGL as RenderingDeviceWebGL).shaderLibrary.compileAllShaders();
-  //   // material2initialize(renderer.engine.displayServer.renderingDevice as RenderingDeviceWebGL);
   //
   //   console.log((renderer.engine.displayServer.renderingDevice as RenderingDeviceWebGL as RenderingDeviceWebGL).shaderLibrary.shaderResults);
   //
@@ -528,7 +549,7 @@ describe('webgl/gl-material', () => {
   //     states: {},
   //   });
   //
-  //   material.initialize(renderer.engine.displayServer.renderingDevice as RenderingDeviceWebGL);
+  //   material.use(renderer);
   //
   //   (renderer.engine.displayServer.renderingDevice as RenderingDeviceWebGL as RenderingDeviceWebGL).shaderLibrary.compileAllShaders();
   //   expect(material.shader).to.exist;
@@ -1694,8 +1715,7 @@ function generateMaterial (
   material.culling = states.cullFaceEnabled ?? true;
   material.cullFace = states.cullFace;
 
-  material.initialize();
-  material.setupStates(renderer.engine);
+  material.use(renderer);
 
   return material;
 }

@@ -35,9 +35,8 @@ export interface MaterialStates extends MaterialBlendingStates, MaterialStencilS
   polygonOffsetFill?: boolean,
 }
 
-/** 仅在本次绘制中覆盖材质的宏和渲染状态。 */
-export interface MaterialOverrides {
-  readonly macros: Readonly<Record<string, boolean | number>>,
+/** 仅在本次绘制中覆盖材质的渲染状态。 */
+export interface RenderStateOverrides {
   readonly blending?: boolean,
   readonly depthTest?: boolean,
   readonly depthMask?: boolean,

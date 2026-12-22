@@ -4,7 +4,7 @@ import { Color } from '@galacean/effects-math/es/core/color';
 import type { RendererComponent } from '../components';
 import type { Engine } from '../engine';
 import type { Camera } from '../camera';
-import { Material, type MaterialOverrides } from '../material';
+import { Material, type RenderStateOverrides } from '../material';
 import { FilterMode, RenderTextureFormat } from './gpu-framebuffer';
 import type { GPUFramebuffer } from './gpu-framebuffer';
 import { Geometry } from './geometry';
@@ -16,7 +16,7 @@ import { BloomPass, ToneMappingPass } from './post-process-pass';
 import type { RendererFeature } from './renderer-feature';
 import type { RenderPass } from './render-pass';
 import { ClearFlag, RenderPassEvent, RenderPassInput } from './render-pass';
-import type { ShaderLibrary } from './shader';
+import type { ShaderLibrary, ShaderVariant } from './shader';
 import type { Texture } from '../texture';
 import { math } from '..';
 import { glContext } from '../gl';
@@ -71,6 +71,16 @@ export class Renderer {
     this.drawTransparentPass = new DrawTransparentPass(this);
     this.bloomPass = new BloomPass(this, 7);
     this.toneMappingPass = new ToneMappingPass(this);
+  }
+
+  setGlobalMacro (keyword: string, value: number | boolean): void {
+    const { globalMacros } = this.renderingData;
+
+    if (value === false) {
+      delete globalMacros[keyword];
+    } else {
+      globalMacros[keyword] = value;
+    }
   }
 
   setGlobalFloat (name: string, value: number) {
@@ -198,7 +208,7 @@ export class Renderer {
 
     this.customRenderPassQueue.length = 0;
     this.renderingData = data;
-    data.outputLinearSpace = !!cameraData.postProcessEnabled;
+    this.setGlobalMacro('OUTPUT_LINEAR_SPACE', !!cameraData.postProcessEnabled);
     this.setupCameraProperties(cameraData.camera);
 
     for (const feature of this.features) {
@@ -261,12 +271,12 @@ export class Renderer {
     if (cameraData.postProcessEnabled) {
       this.executeRenderPass(this.bloomPass);
       this.executeRenderPass(this.toneMappingPass);
+      this.setGlobalMacro('OUTPUT_LINEAR_SPACE', false);
     } else if (sceneTarget) {
       this.blit(resourceData.cameraColor!, outputTarget);
     }
 
     this.cameraTarget = outputTarget;
-    data.outputLinearSpace = false;
     this.executeCustomPasses(RenderPassEvent.AfterRenderingPostProcessing);
 
     for (const pass of this.customRenderPassQueue) {
@@ -334,24 +344,26 @@ export class Renderer {
     }
   }
 
-  drawGeometry (geometry: Geometry, matrix: Matrix4, material: Material, subMeshIndex = 0, overrides?: MaterialOverrides) {
+  drawGeometry (geometry: Geometry, matrix: Matrix4, material: Material, subMeshIndex = 0, stateOverrides?: RenderStateOverrides) {
     if (!geometry || !material) {
       return;
     }
-
-    material.enableMacro('OUTPUT_LINEAR_SPACE', this.renderingData.outputLinearSpace);
-    const variant = material.initialize(overrides);
 
     geometry.initialize();
     geometry.flush();
     material.setMatrix('effects_ObjectToWorld', matrix);
 
+    let variant: ShaderVariant | null;
+
     try {
-      material.use(this, this.renderingData.globalUniforms, variant, overrides);
+      variant = material.use(this, stateOverrides);
     } catch (e) {
       console.error(e);
       this.engine.renderErrors.add(e as Error);
 
+      return;
+    }
+    if (variant === null) {
       return;
     }
 

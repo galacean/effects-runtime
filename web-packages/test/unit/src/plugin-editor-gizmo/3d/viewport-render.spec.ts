@@ -48,6 +48,8 @@ describe('plugin-editor-gizmo/3d/viewport-render', () => {
 
     probe.renderPassEvent = RenderPassEvent.AfterRendering;
     probe.execute = (target, data) => {
+      data.drawPass = DrawPass.None;
+      target.drawRenderers([component]);
       data.drawPass = DrawPass.Forward;
       target.drawRenderers([component]);
     };
@@ -76,21 +78,23 @@ describe('plugin-editor-gizmo/3d/viewport-render', () => {
         expect(renderer.renderingData.drawPass).equals(DrawPass.Forward);
       }
     };
-    renderer.drawGeometry = (geometry, matrix, material, index, overrides) => {
-      const { drawPass } = renderer.renderingData;
+    renderer.drawGeometry = (geometry, matrix, material, index, stateOverrides) => {
+      const { drawPass, globalMacros } = renderer.renderingData;
 
       if (pass?.name === 'DrawTransparentPass') {
         const needsCameraDepth = composition.postProcessingEnabled ||
           (composition.camera.renderMode !== ViewMode.Wireframe && gizmoEditor.editor3D.selectedItems.length > 0);
 
         expect(!!renderer.renderingData.frameData.get(ResourceData).cameraDepth).equals(needsCameraDepth);
+        expect(!!globalMacros.OUTPUT_LINEAR_SPACE).equals(composition.postProcessingEnabled);
+        expect(material.isMacroEnabled('OUTPUT_LINEAR_SPACE')).equals(false);
         scenePasses.push(drawPass);
         draws.push(geometry);
       }
       if (pass?.name === 'ModelMeshEdgesPass') {
         scenePasses.push(drawPass);
       }
-      if (overrides?.macros.PREVIEW_BORDER) {
+      if (globalMacros.PREVIEW_BORDER) {
         wireframeColors.push(renderer.renderingData.globalUniforms.vector3s._WireframeColor.clone());
       }
       if (pass?.name === 'SelectionDepthPass') {
@@ -99,9 +103,13 @@ describe('plugin-editor-gizmo/3d/viewport-render', () => {
       }
       if (pass === probe) {
         expect(drawPass).equals(DrawPass.Forward);
+        expect(globalMacros.PREVIEW_BORDER).equals(undefined);
+        if (probe.renderPassEvent === RenderPassEvent.AfterRendering) {
+          expect(globalMacros.OUTPUT_LINEAR_SPACE).equals(undefined);
+        }
         custom.push(geometry);
       }
-      draw.call(renderer, geometry, matrix, material, index, overrides);
+      draw.call(renderer, geometry, matrix, material, index, stateOverrides);
     };
     try {
       player.tick(16);
@@ -127,39 +135,29 @@ describe('plugin-editor-gizmo/3d/viewport-render', () => {
       expect(wireframeColors[2]).deep.equals(wireframeColors[0]);
       expect(selections).deep.equals([original]);
 
-      component.drawModes = DrawPass.Depth;
-      player.tick(16);
-      expect(scenePasses).length(4);
-      expect(custom).length(3);
-      expect(selections).deep.equals([original, original]);
-
       feature.active = false;
       composition.camera.renderFlags = ViewFlags.None;
-      component.drawModes = DrawPass.Default;
       const other = createModelTriangle(composition, true);
       const both = [original, other.geometry];
 
-      const checkDepth = (modes: DrawPass, forward: Geometry[]) => {
-        other.component.drawModes = modes;
+      const checkDepth = (selected: Geometry[]) => {
         draws.length = 0;
+        selections.length = 0;
         player.tick(16);
-        expect(draws).deep.equals(forward);
+        expect(draws).deep.equals(both);
+        expect(selections).deep.equals(selected);
       };
 
       // The outline uses the main pass depth regardless of post-processing.
       for (const enabled of [false, true]) {
         composition.postProcessingEnabled = enabled;
-        checkDepth(DrawPass.Depth, [original]);
-        checkDepth(DrawPass.Forward, both);
-        checkDepth(DrawPass.Default, both);
-        checkDepth(DrawPass.Wireframe, [original]);
+        checkDepth([original]);
       }
 
       // Without an outline, gizmos can use the bound depth buffer directly.
       gizmoEditor.editor3D.select([]);
       composition.postProcessingEnabled = false;
-      checkDepth(DrawPass.Depth, [original]);
-      checkDepth(DrawPass.Forward, both);
+      checkDepth([]);
     } finally {
       feature.active = false;
       renderer.drawGeometry = draw;

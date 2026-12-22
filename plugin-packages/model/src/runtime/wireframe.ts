@@ -1,6 +1,6 @@
 import {
   ContextItem, Geometry, ViewMode, glContext, math,
-  type MaterialOverrides, type Renderer, type RendererComponent, type VertexBuffer,
+  type RenderStateOverrides, type Renderer, type RendererComponent, type VertexBuffer,
 } from '@galacean/effects';
 
 /** Per-camera wireframe colors keyed by the component, independent of shared materials. @hidden */
@@ -13,16 +13,15 @@ export class WireframeData extends ContextItem {
 }
 
 const defaultColor = new math.Vector3(0, 1, 1);
-const wireframeOverrides: MaterialOverrides = {
-  macros: { PREVIEW_BORDER: true },
+const wireframeOverrides: RenderStateOverrides = {
   depthTest: true,
   depthFunc: glContext.LEQUAL,
   depthMask: true,
   blending: false,
 };
-const meshEdgesOverrides: MaterialOverrides = { ...wireframeOverrides, depthMask: false };
+const meshEdgesOverrides: RenderStateOverrides = { ...wireframeOverrides, depthMask: false };
 
-export function setupWireframe (renderer: Renderer, component: RendererComponent): MaterialOverrides {
+export function setupWireframe (renderer: Renderer, component: RendererComponent): RenderStateOverrides {
   const { cameraData, frameData } = renderer.renderingData;
   const color = frameData.contains(WireframeData) ? frameData.get(WireframeData).colors.get(component) : undefined;
 

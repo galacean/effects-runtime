@@ -1,5 +1,5 @@
-import type { Engine, Geometry, HitTestCustomParams, Renderer } from '@galacean/effects';
-import { DrawPass, effectsClass, HitTestType, math, RendererComponent, spec, VertexElementType, VFXItem } from '@galacean/effects';
+import type { Engine, Geometry, HitTestCustomParams, RenderStateOverrides, Renderer } from '@galacean/effects';
+import { DrawPass, effectsClass, HitTestType, math, RendererComponent, spec, VertexElementType, VFXItem, ViewMode } from '@galacean/effects';
 import type { ModelItemBounding, MeshComponentData } from '../index';
 import { PMorph, PSkin } from '../runtime/animation';
 import { PGlobalState } from '../runtime/common';
@@ -10,7 +10,9 @@ import { RayBoxTesting } from '../utility/hit-test-helper';
 import { BoxMesh } from '../utility/ri-helper';
 import type { LightmapGI } from './lightmap-gi';
 import { getSceneManager } from './model-plugin';
-import { getModelViewOverrides } from './model-render-mode';
+import { supportsModelView } from './model-render-mode';
+
+const debugOverrides: RenderStateOverrides = { blending: false };
 
 export interface LightmapBinding {
   lightmap: LightmapGI | null,
@@ -22,8 +24,6 @@ export interface LightmapBinding {
 export class MeshComponent extends RendererComponent {
   static readonly defaultLightmapTexelSize = 0.2;
 
-  /** @hidden */
-  drawModes: DrawPass = DrawPass.Default | DrawPass.Wireframe;
   /** World units per texel used when unwrapping this model. */
   lightmapTexelSize = MeshComponent.defaultLightmapTexelSize;
   /** Per-instance density multiplier applied when packing the lightmap. */
@@ -177,12 +177,12 @@ export class MeshComponent extends RendererComponent {
   }
 
   override render (renderer: Renderer): void {
-    const { drawPass, cameraData } = renderer.renderingData;
+    const { drawPass, globalMacros, globalUniforms } = renderer.renderingData;
 
-    if ((drawPass & this.drawModes) === 0 || !this.visible || this.hide || !this.sceneManager) {
+    if (drawPass === DrawPass.None || !this.visible || this.hide || !this.sceneManager) {
       return;
     }
-    const camera = drawPass === DrawPass.Forward ? cameraData?.camera : undefined;
+    const debugMode = globalMacros.DEBUG_OUTPUT ? globalUniforms.ints._DebugMaterialMode : undefined;
     const wireframe = drawPass === DrawPass.Wireframe ? setupWireframe(renderer, this) : undefined;
     const worldMatrix = this.renderWorldMatrix;
     const normalMatrix = worldMatrix.clone().invert().transpose();
@@ -199,10 +199,14 @@ export class MeshComponent extends RendererComponent {
       material.enableMacro('HAS_UV_SET2', geometry.getVertexBuffer(VertexElementType.TexCoord1) !== undefined);
       if (wireframe) {
         renderer.drawGeometry(subMesh.getWireframeGeometry(index), worldMatrix, material, 0, wireframe);
+      } else if (debugMode !== undefined && !supportsModelView(debugMode, geometry, material)) {
+        renderer.setGlobalMacro('DEBUG_OUTPUT', false);
+        renderer.drawGeometry(geometry, worldMatrix, material, index);
+        renderer.setGlobalMacro('DEBUG_OUTPUT', true);
       } else {
-        const overrides = camera && getModelViewOverrides(camera.renderMode, geometry, material);
+        const stateOverrides = debugMode !== undefined && debugMode !== ViewMode.Unlit ? debugOverrides : undefined;
 
-        renderer.drawGeometry(geometry, worldMatrix, material, index, overrides);
+        renderer.drawGeometry(geometry, worldMatrix, material, index, stateOverrides);
       }
     }
 
