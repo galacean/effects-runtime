@@ -45,14 +45,12 @@ export class UIControl extends Component {
   override onEnable (): void {
     if (this.controlNode) {
       this.controlNode.visible = this.item.isActive;
-      this.controlNode.enabled = true;
     }
   }
 
   override onDisable (): void {
     if (this.controlNode) {
-      this.controlNode.visible = this.item.isActive;
-      this.controlNode.enabled = false;
+      this.controlNode.visible = false;
     }
   }
 
@@ -110,8 +108,7 @@ export class UIControl extends Component {
       return;
     }
     this.syncingLocation = true;
-    control.visible = this.item.isActive;
-    control.enabled = this.enabled;
+    control.visible = this.isActiveAndEnabled;
     control.parent = this.resolveParent();
     this.syncControlOrder();
     this.copyItemLocationToControl();
