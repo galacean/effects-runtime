@@ -181,7 +181,6 @@ export class IconGizmo extends Gizmo {
 
   /** 释放配置监听器。 */
   override dispose (): void {
-    this.clearVideoButton();
     this.configOff?.();
     this.configOff = undefined;
     super.dispose();
