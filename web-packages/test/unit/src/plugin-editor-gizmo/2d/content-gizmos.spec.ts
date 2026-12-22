@@ -124,6 +124,7 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     composition = new Composition(player.engine);
     composition.camera.position = new Vector3(0, 0, 12);
     composition.camera.fov = 45;
+    composition.play();
     gizmoEditor = new Editor(player.engine);
     handler = gizmoEditor.editor2D;
     actions = [];

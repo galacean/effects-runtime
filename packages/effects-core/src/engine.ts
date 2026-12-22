@@ -214,7 +214,7 @@ export class Engine extends EventEmitter<EngineEvent> implements Disposable {
       server.onDraw();
     }
 
-    this.renderingServer.render(this.sceneServer.compositions);
+    this.renderingServer.render(this.sceneServer.activeCompositions);
   }
 
   /**

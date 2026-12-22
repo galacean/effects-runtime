@@ -70,7 +70,7 @@ export class Player extends EventEmitter<PlayerEvent<Player>> implements Disposa
     return this.engine.displayServer.renderingDevice.gpuCapability;
   }
   /**
-   * 当前播放的合成对象数组，请不要修改内容
+   * 已加载的合成对象数组，请不要修改内容
    */
   private get compositions () {
     return this.engine.sceneServer.compositions;
@@ -281,7 +281,7 @@ export class Player extends EventEmitter<PlayerEvent<Player>> implements Disposa
   }
 
   /**
-   * 获取当前播放的所有合成（请不要修改返回的数组内容）
+   * 获取已加载的所有合成（请不要修改返回的数组内容）
    */
   getCompositions () {
     return this.compositions;
@@ -296,14 +296,14 @@ export class Player extends EventEmitter<PlayerEvent<Player>> implements Disposa
   }
 
   /**
-   * 获取当前播放的合成数量
+   * 获取已加载的合成数量
    */
   get compositionCount () {
     return this.compositions.length;
   }
 
   /**
-   * 是否有合成在播放
+   * 是否有已加载的合成
    */
   get hasPlayable () {
     return this.compositions.length > 0;
@@ -528,9 +528,9 @@ export class Player extends EventEmitter<PlayerEvent<Player>> implements Disposa
       player: this,
       playing: false,
     });
-    this.compositions.map(composition => {
+    for (const composition of this.engine.sceneServer.activeCompositions) {
       composition.pause();
-    });
+    }
 
     if (options && options.offloadTexture) {
       this.offloadTexture();
@@ -538,7 +538,7 @@ export class Player extends EventEmitter<PlayerEvent<Player>> implements Disposa
   }
 
   /**
-   * 恢复播放器
+   * 恢复播放器，只恢复已激活的合成
    * > 如果暂停时卸载了纹理贴图，此函数将自动请求网络重新加载纹理
    * @returns
    */
@@ -552,9 +552,9 @@ export class Player extends EventEmitter<PlayerEvent<Player>> implements Disposa
       this.resumePending = false;
       this.emit('resume');
     }
-    this.compositions.map(composition => {
+    for (const composition of this.engine.sceneServer.activeCompositions) {
       composition.resume();
-    });
+    }
     this.ticker?.resume();
   }
 
@@ -619,10 +619,12 @@ export class Player extends EventEmitter<PlayerEvent<Player>> implements Disposa
   };
 
   /**
-   * 销毁当前播放的所有 Composition
+   * 销毁已加载的所有 Composition
    */
   destroyCurrentCompositions () {
-    this.compositions.forEach(comp => comp.dispose());
+    for (const composition of this.compositions.slice()) {
+      composition.dispose();
+    }
   }
 
   /**

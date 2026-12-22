@@ -64,22 +64,28 @@ const NINE_PATCH_SOURCE_RECT = 'aSourceRect';
 const NINE_PATCH_MARGINS = 'aMargins';
 const NINE_PATCH_OPTIONS = 'aOptions';
 
-type BatchType = 'colored' | 'textured' | 'text' | 'ninePatch';
+enum DrawCallType {
+  Colored,
+  Textured,
+  Text,
+  NinePatch,
+  ClipScissors,
+}
 
-type ClipRect = {
+interface ClipRect {
   x: number,
   y: number,
   width: number,
   height: number,
-};
+}
 
-type GraphicsCommand = {
-  type: BatchType | 'clip',
+interface GraphicsCommand {
+  type: DrawCallType,
   texture: Texture | null,
   offset: number,
   count: number,
-  clip?: ClipRect,
-};
+  scissor?: ClipRect,
+}
 
 export class Graphics {
   /** Font atlases and creation defaults shared by this drawing context. */
@@ -112,7 +118,7 @@ export class Graphics {
   private currentIndexCount = 0;
 
   // 当前批次状态：批次切换时(类型变化或纹理变化)需要 flush
-  private currentBatchType: BatchType = 'colored';
+  private currentBatchType = DrawCallType.Colored;
   private currentBatchTexture: Texture | null = null;
 
   private readonly textLayouts = new GraphicsTextLayoutCache();
@@ -124,8 +130,10 @@ export class Graphics {
   private currentTransform = this.transformStack[0];
   private readonly projectionMatrix = new Matrix4();
   private readonly clipStack: ClipRect[] = [];
-  private readonly clipRects: ClipRect[] = [];
-  private clipRectCount = 0;
+  private clipDepth = 0;
+  private readonly scissorRects: ClipRect[] = [];
+  private scissorCount = 0;
+  private scissorVisible = true;
   private logicalWidth = 1;
   private logicalHeight = 1;
 
@@ -347,10 +355,11 @@ export class Graphics {
 
     this.transformDepth = 0;
     this.currentTransform = this.transformStack[0].identity();
-    this.clipStack.length = 0;
-    this.clipRectCount = 0;
+    this.clipDepth = 0;
+    this.scissorCount = 0;
+    this.scissorVisible = true;
 
-    this.currentBatchType = 'colored';
+    this.currentBatchType = DrawCallType.Colored;
     this.currentBatchTexture = null;
     this.engine.displayServer.renderingDevice.setScissorTest(false);
 
@@ -400,8 +409,8 @@ export class Graphics {
     this.currentTransform = this.transformStack[--this.transformDepth];
   }
 
-  /** Pushes a local rectangular child clip using a screen-space AABB scissor. */
-  pushClipRect (x: number, y: number, width: number, height: number): void {
+  /** Returns whether the pushed clip covers any framebuffer pixels. Always pair with popClipRect. */
+  pushClipRect (x: number, y: number, width: number, height: number): boolean {
     const elements = this.currentTransform.elements;
     const x0 = elements[0] * x + elements[3] * y + elements[6];
     const y0 = elements[1] * x + elements[4] * y + elements[7];
@@ -416,7 +425,7 @@ export class Graphics {
     let right = Math.max(x0, x1, x2, x3);
     let bottom = Math.max(y0, y1, y2, y3);
 
-    const parent = this.clipStack[this.clipStack.length - 1];
+    const parent = this.clipStack[this.clipDepth - 1];
 
     if (parent) {
       left = Math.max(left, parent.x);
@@ -425,36 +434,25 @@ export class Graphics {
       bottom = Math.min(bottom, parent.y + parent.height);
     }
 
-    const clip = this.clipRects[this.clipRectCount++] ??= { x: 0, y: 0, width: 0, height: 0 };
+    const clip = this.clipStack[this.clipDepth++] ??= { x: 0, y: 0, width: 0, height: 0 };
 
     clip.x = left; clip.y = top;
     clip.width = Math.max(0, right - left); clip.height = Math.max(0, bottom - top);
-    const previous = parent;
+    this.recordScissor(parent, clip);
 
-    if (!this.clipRectsEqual(previous, clip)) {
-      this.flushBatch();
-      this.nextCommand('clip').clip = clip;
-    }
-    this.clipStack.push(clip);
+    return this.scissorVisible;
   }
 
   /** Restores the parent rectangular clip. */
   popClipRect (): void {
-    const previous = this.clipStack[this.clipStack.length - 1];
-
-    if (!previous) {
+    if (this.clipDepth === 0) {
       console.warn('Graphics: clip stack is empty.');
 
       return;
     }
+    const previous = this.clipStack[--this.clipDepth];
 
-    const clip = this.clipStack[this.clipStack.length - 2];
-
-    if (!this.clipRectsEqual(previous, clip)) {
-      this.flushBatch();
-      this.nextCommand('clip').clip = clip;
-    }
-    this.clipStack.pop();
+    this.recordScissor(previous, this.clipStack[this.clipDepth - 1]);
   }
 
   /**
@@ -463,16 +461,16 @@ export class Graphics {
   end (): void {
     this.flushBatch();
     this.submitBatches();
-    this.clipStack.length = 0;
+    this.clipDepth = 0;
     this.engine.displayServer.renderingDevice.setScissorTest(false);
   }
 
   /**
    * 切换到指定批次类型/纹理。若与当前批次不一致，先 flush 已累积顶点
    */
-  private ensureBatch (type: BatchType, texture: Texture | null = null): void {
+  private ensureBatch (type: DrawCallType, texture: Texture | null = null): void {
     const sameBatch = this.currentBatchType === type
-      && (type === 'colored' || this.currentBatchTexture === texture);
+      && (type === DrawCallType.Colored || this.currentBatchTexture === texture);
 
     if (!sameBatch && this.currentVertexCount > 0) {
       this.flushBatch();
@@ -482,7 +480,20 @@ export class Graphics {
     this.currentBatchTexture = texture;
   }
 
-  private applyClipRect (clip: ClipRect): void {
+  private recordScissor (previous: ClipRect | undefined, clip: ClipRect | undefined): void {
+    if (this.clipRectsEqual(previous, clip)) {
+      return;
+    }
+    this.flushBatch();
+    const command = this.nextCommand(DrawCallType.ClipScissors);
+
+    if (!clip) {
+      this.scissorVisible = true;
+
+      return;
+    }
+    // Queued commands keep their pixel bounds even when a sibling reuses the same stack slot.
+    const scissor = this.scissorRects[this.scissorCount++] ??= { x: 0, y: 0, width: 0, height: 0 };
     const framebufferWidth = this.engine.canvas.width;
     const framebufferHeight = this.engine.canvas.height;
     const scaleX = framebufferWidth / this.logicalWidth;
@@ -492,8 +503,12 @@ export class Graphics {
     const right = Math.max(left, Math.min(framebufferWidth, Math.ceil((clip.x + clip.width) * scaleX)));
     const bottom = Math.max(top, Math.min(framebufferHeight, Math.ceil((clip.y + clip.height) * scaleY)));
 
-    this.engine.displayServer.renderingDevice.setScissorTest(true);
-    this.engine.displayServer.renderingDevice.setScissor(left, framebufferHeight - bottom, right - left, bottom - top);
+    scissor.x = left;
+    scissor.y = framebufferHeight - bottom;
+    scissor.width = right - left;
+    scissor.height = bottom - top;
+    command.scissor = scissor;
+    this.scissorVisible = scissor.width > 0 && scissor.height > 0;
   }
 
   private clipRectsEqual (left?: ClipRect, right?: ClipRect): boolean {
@@ -510,7 +525,7 @@ export class Graphics {
       return;
     }
 
-    const buffer = this.currentBatchType === 'ninePatch' ? this.ninePatchBuffer : this.batchBuffer;
+    const buffer = this.currentBatchType === DrawCallType.NinePatch ? this.ninePatchBuffer : this.batchBuffer;
 
     // Submit before rebasing would overflow the shared 16-bit index range.
     if (buffer.vertexCount + this.currentVertexCount > GraphicsBatchBuffer.maxVertices) {
@@ -524,11 +539,13 @@ export class Graphics {
     buffer.append(this.currentVertexCount, this.currentIndexCount); this.clearBatch();
   }
 
-  private nextCommand (type: GraphicsCommand['type']): GraphicsCommand {
+  private nextCommand (type: DrawCallType): GraphicsCommand {
     const command = this.commands[this.commandCount] ??= { type, texture: null, offset: 0, count: 0 };
 
     this.commandCount++;
-    command.type = type; command.texture = null; command.clip = undefined;
+    command.type = type;
+    command.texture = null;
+    command.scissor = undefined;
 
     return command;
   }
@@ -540,25 +557,31 @@ export class Graphics {
     for (let index = 0; index < this.commandCount; index++) {
       const command = this.commands[index];
 
-      if (command.type === 'clip') {
-        if (command.clip) { this.applyClipRect(command.clip); } else {
-          this.engine.displayServer.renderingDevice.setScissorTest(false);
+      if (command.type === DrawCallType.ClipScissors) {
+        const scissor = command.scissor;
+        const device = this.engine.displayServer.renderingDevice;
+
+        device.setScissorTest(!!scissor);
+        if (scissor) {
+          device.setScissor(scissor.x, scissor.y, scissor.width, scissor.height);
         }
       } else {
-        const geometry = command.type === 'ninePatch' ? this.ninePatchBuffer.geometry : this.batchBuffer.geometry;
-        const material = command.type === 'text' ? this.textMaterial
-          : command.type === 'ninePatch' ? this.ninePatchMaterial
-            : command.type === 'textured' ? this.texturedMaterial : this.coloredMaterial;
+        const geometry = command.type === DrawCallType.NinePatch ? this.ninePatchBuffer.geometry : this.batchBuffer.geometry;
+        const material = command.type === DrawCallType.Text ? this.textMaterial
+          : command.type === DrawCallType.NinePatch ? this.ninePatchMaterial
+            : command.type === DrawCallType.Textured ? this.texturedMaterial : this.coloredMaterial;
 
-        if (command.type !== 'colored') {
+        if (command.type !== DrawCallType.Colored) {
           material.setTexture('uMainTexture', command.texture ?? this.engine.assetServer.whiteTexture);
         }
         geometry.setDrawStart(command.offset); geometry.setDrawCount(command.count);
         this.engine.renderer.drawGeometry(geometry, Matrix4.IDENTITY, material);
       }
-      command.texture = null; command.clip = undefined;
+      command.texture = null;
     }
-    this.commandCount = 0; this.batchBuffer.clear(); this.ninePatchBuffer.clear();
+    this.commandCount = 0;
+    this.scissorCount = 0;
+    this.batchBuffer.clear(); this.ninePatchBuffer.clear();
   }
 
   private clearBatch (): void {
@@ -602,7 +625,7 @@ export class Graphics {
    */
   drawLine (x1: number, y1: number, x2: number, y2: number, color: Color = Color.WHITE, thickness: number = 1.0): void {
     buildLineMesh(x1, y1, x2, y2, thickness, this.shapeVertices, this.shapeIndices);
-    this.appendShape(color);
+    this.fillTriangles(this.shapeVertices, this.shapeIndices, color);
   }
 
   /**
@@ -656,7 +679,7 @@ export class Graphics {
    */
   drawRectangle (x: number, y: number, width: number, height: number, color: Color = Color.WHITE, thickness: number = 1.0): void {
     buildRectangleStrokeMesh(x, y, width, height, thickness, this.shapeVertices, this.shapeIndices);
-    this.appendShape(color);
+    this.fillTriangles(this.shapeVertices, this.shapeIndices, color);
   }
 
   /**
@@ -669,7 +692,7 @@ export class Graphics {
    */
   drawCircle (cx: number, cy: number, radius: number, color: Color = Color.WHITE, thickness: number = 1.0): void {
     buildCircleStrokeMesh(cx, cy, radius, thickness, this.getScreenScale(), this.shapeVertices, this.shapeIndices);
-    this.appendShape(color);
+    this.fillTriangles(this.shapeVertices, this.shapeIndices, color);
   }
 
   /**
@@ -683,7 +706,7 @@ export class Graphics {
    * @param color - 填充颜色，默认白色，范围 0-1
    */
   fillTriangle (x1: number, y1: number, x2: number, y2: number, x3: number, y3: number, color: Color = Color.WHITE): void {
-    this.ensureBatch('colored');
+    this.ensureBatch(DrawCallType.Colored);
     this.reserveVertices(3);
     const vertexOffset = this.currentVertexCount;
     const vertexStart = vertexOffset * 2;
@@ -710,7 +733,7 @@ export class Graphics {
    * 通过 pushQuad 写入 4 个顶点和 6 个索引，并应用当前变换和顶点色。
    */
   fillRectangle (x: number, y: number, width: number, height: number, color: Color = Color.WHITE): void {
-    this.ensureBatch('colored');
+    this.ensureBatch(DrawCallType.Colored);
     this.pushQuad(x, y, width, height, color);
   }
 
@@ -742,7 +765,7 @@ export class Graphics {
     region: TextureRegion = FULL_REGION,
     color: Color = Color.WHITE,
   ): void {
-    this.ensureBatch('textured', texture);
+    this.ensureBatch(DrawCallType.Textured, texture);
     this.pushQuad(x, y, width, height, color, region.u0, region.v0, region.u1, region.v1);
   }
 
@@ -760,7 +783,7 @@ export class Graphics {
       return;
     }
 
-    this.ensureBatch('ninePatch', texture);
+    this.ensureBatch(DrawCallType.NinePatch, texture);
     const sourceU = options.sourceX / texture.width;
     const sourceV = 1 - options.sourceY / texture.height;
     const sourceUSize = options.sourceWidth / texture.width;
@@ -840,7 +863,7 @@ export class Graphics {
         const page = atlas.pages[data.page];
         const frame = data.frame;
 
-        this.ensureBatch('text', page.texture);
+        this.ensureBatch(DrawCallType.Text, page.texture);
         this.pushQuad(
           x + Math.round(line.charPositions[i] + data.xOffset) * layout.scale,
           y + Math.round(currentY + data.yOffset + linePositionYShift) * layout.scale,
@@ -986,7 +1009,7 @@ export class Graphics {
     shape.build(buildPoints, this.getScreenScale());
     this.shapeVertices.length = 0; this.shapeIndices.length = 0;
     shape.triangulate(buildPoints, this.shapeVertices, 0, this.shapeIndices, 0);
-    this.appendShape(color);
+    this.fillTriangles(this.shapeVertices, this.shapeIndices, color);
   }
 
   private buildPolyline (points: readonly number[], color: Color, thickness: number, closed: boolean): void {
@@ -1003,27 +1026,30 @@ export class Graphics {
       linePoints.length -= 2;
     }
     buildPolylineMesh(linePoints, thickness, closed, this.shapeVertices, this.shapeIndices);
-    this.appendShape(color);
+    this.fillTriangles(this.shapeVertices, this.shapeIndices, color);
   }
 
-  private appendShape (color: Color): void {
-    const count = this.shapeVertices.length / 2;
-
-    if (this.shapeIndices.length === 0) { return; }
-    this.ensureBatch('colored');
-    this.reserveVertices(count);
+  /** Indices are relative to firstVertex. Each vertex is a local x/y pair. */
+  fillTriangles (vertices: number[], indices: number[], color: Color, firstVertex = 0, vertexCount = vertices.length / 2 - firstVertex): void {
+    if (indices.length === 0) {
+      return;
+    }
+    this.ensureBatch(DrawCallType.Colored);
+    this.reserveVertices(vertexCount);
+    const sourceStart = firstVertex * 2;
     const vertexOffset = this.currentVertexCount;
     const vertexStart = vertexOffset * 2;
 
-    for (let index = 0; index < this.shapeVertices.length; index++) {
-      this.vertices[vertexStart + index] = this.shapeVertices[index];
+    for (let index = 0; index < vertexCount * 2; index++) {
+      this.vertices[vertexStart + index] = vertices[sourceStart + index];
     }
-    for (let index = 0; index < this.shapeIndices.length; index++) {
-      this.indices[this.currentIndexCount + index] = this.shapeIndices[index] + vertexOffset;
+    for (let index = 0; index < indices.length; index++) {
+      this.indices[this.currentIndexCount + index] = indices[index] + vertexOffset;
     }
-    this.currentVertexCount += count; this.currentIndexCount += this.shapeIndices.length;
+    this.currentVertexCount += vertexCount;
+    this.currentIndexCount += indices.length;
 
-    this.applyTransformAndColor(vertexOffset, count, color);
+    this.applyTransformAndColor(vertexOffset, vertexCount, color);
   }
 
   private getScreenScale (): number {
