@@ -127,7 +127,7 @@ export class ModelMeshComponent extends RendererComponent {
   override onDestroy (): void {
     this.sceneManager?.removeItem(this.content);
     this.sceneManager = undefined;
-    this.content.dispose();
+    this.content?.dispose();
   }
 
   /**
