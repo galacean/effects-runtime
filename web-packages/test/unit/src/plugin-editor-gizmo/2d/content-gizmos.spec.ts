@@ -452,11 +452,18 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
   }
 
   for (const kind of ['handle', 'resize']) {
-    it(`resumes animation when restoring a canceled ${kind} preview throws`, () => {
+    it(`restores the pose and resumes animation when canceling a ${kind} preview`, () => {
       const { item, component } = path();
       const animator = addPreviewAnimator(item);
+      const update = chai.spy.on(animator, 'onUpdate');
       const resize = new ResizeSelectionGizmo(handler);
       const gizmo = kind === 'resize' ? resize : new TransformHandlesGizmo(handler, resize);
+      const readPose = () => ({
+        position: item.transform.position.toArray(),
+        scale: item.transform.scale.toArray(),
+        size: item.transform.size.toArray(),
+      });
+      const before = readPose();
 
       resize.refreshWireframeBySelectedItems();
       const center = resize.wireframe.anchor.clone();
@@ -465,16 +472,20 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
 
       gizmo.onMouseDown(down(start));
       gizmo.onMouseDrag(drag(end));
+      expect(readPose()).not.deep.equals(before);
       expect(component.updateMode).equals(UpdateModes.Manual);
-      const failRestore = () => { throw new Error('restore failed'); };
+      composition.sceneTicking.update.tick(16);
+      expect(update).not.to.have.been.called();
 
-      item.transform.on('changed', failRestore);
-      expect(() => gizmo.onKeyDown(key())).to.throw('restore failed');
-      item.transform.off('changed', failRestore);
-      expect(composition.sceneTicking.update.components).includes(animator);
+      gizmo.onKeyDown(key());
+      expect(readPose()).deep.equals(before);
       expect(component.updateMode).equals(UpdateModes.EveryUpdate);
       expect(handler.getSelectionTransformKind()).equals('idle');
-      expect(actions[actions.length - 1].canceled).equals(true);
+      composition.sceneTicking.update.tick(16);
+      expect(update).to.have.been.called.once;
+      gizmo.onMouseUp(release(end));
+      expect(actions.filter(action => action.canceled)).length(1);
+      expect(actions.some(action => action.phase === 'actioncommit')).equals(false);
       gizmo.dispose();
       if (gizmo !== resize) { resize.dispose(); }
     });
