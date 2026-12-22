@@ -1,4 +1,4 @@
-import type { Engine, InputEvent, InputEventKey, InputEventMouse, InputEventMouseButton, InputEventMouseMotion } from '@galacean/effects';
+import { InputEventMouseButton, type Engine, type InputEvent, type InputEventKey, type InputEventMouse, type InputEventMouseMotion } from '@galacean/effects';
 import { Control, MouseFilter, type ControlEvent } from '@galacean/effects-plugin-gui';
 import { cursorMap, loadCursorIcons } from './cursor-icons';
 import type { Gizmo } from './gizmo';
@@ -290,8 +290,8 @@ export class Editor2D extends Control implements GizmoOwner {
       return;
     }
     this.commitEditMode(mode);
-    // 按下处理结束后再释放本轮尚未登记捕获的 Gizmo。
-    if (mode instanceof SelectionEditMode && !mode.editable && (this.capturedGizmo || !this.isMouseButtonPressed())) {
+    if (mode instanceof SelectionEditMode && !mode.editable) {
+      this.clearCapturedGizmo();
       this.disposeQueuedGizmos();
     }
     this.redispatchMouseAtCurrentPosition();
@@ -730,16 +730,10 @@ export class Editor2D extends Control implements GizmoOwner {
     );
   }
 
-  /** 释放退场 Gizmo，进入只读选区时一并结束退场图上的捕获。 */
+  /** 释放已结束捕获的退场 Gizmo。 */
   private disposeQueuedGizmos (): void {
-    if (
-      this.capturedGizmo
-      && this.gizmosToDispose.includes(this.capturedGizmo)
-    ) {
-      if (!(this.editMode instanceof SelectionEditMode) || this.editMode.editable) {
-        return;
-      }
-      this.clearCapturedGizmo();
+    if (this.capturedGizmo && this.gizmosToDispose.includes(this.capturedGizmo)) {
+      return;
     }
 
     const gizmosToDispose = this.gizmosToDispose;
@@ -802,6 +796,13 @@ export class Editor2D extends Control implements GizmoOwner {
       }
     } catch (error) {
       event.clearAccepted();
+      if (phase === ControlInputPhase.MouseDrag && this.selectionTransformKind !== 'idle') {
+        // 拖拽回调异常时沿用取消流程，还原临时姿态和动画采样。
+        const release = new InputEventMouseButton();
+
+        release.canceled = true;
+        this.invoke(gizmo, ControlInputPhase.MouseUp, release);
+      }
       this.handleGizmoError(error, this.errorPhaseFor(phase), gizmo.type);
     }
 

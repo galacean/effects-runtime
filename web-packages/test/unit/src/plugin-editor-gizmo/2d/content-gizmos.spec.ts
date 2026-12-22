@@ -1,4 +1,5 @@
 import {
+  Animator,
   Composition,
   CompositionComponent,
   FloatPropertyPlayableAsset,
@@ -29,6 +30,7 @@ import {
   type VFXItem,
 } from '@galacean/effects';
 import { FFDComponent } from '@galacean/effects-plugin-ffd';
+import { RichTextComponent } from '@galacean/effects-plugin-rich-text';
 import { VideoComponent } from '@galacean/effects-plugin-multimedia';
 import type { Control } from '@galacean/effects-plugin-gui';
 import type { GizmoViewport } from '../../../../../../plugin-packages/editor-gizmo/src/2d/viewport/gizmo-viewport';
@@ -364,6 +366,44 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     });
   }
 
+  it('restores a captured preview when an update listener throws', () => {
+    const { item, component } = path();
+    const before = item.transform.position.toArray();
+    const start = localToView(item, new Vector3());
+    const report = chai.spy();
+
+    handler.setActiveTool(new MoveGizmoTool(handler));
+    handler.setActiveEditMode(new SelectionEditMode(handler, { showTransformHandles: false, showMotionPath: false }));
+    handler.setErrorMonitor({ report });
+    gizmoEditor.configs.set(selectionTransformConfig, { resolveTransformWriteMode: () => 'previewOnly' });
+    handler.on('actionupdate', event => {
+      if (!event.canceled && event.source instanceof MoveSelectionGizmo) { throw new Error('update failed'); }
+    });
+    viewport().onMouseDown(down(start));
+    viewport().onMouseMove(drag(start.clone().add(new Vector2(35, 20))));
+    expect(report).to.have.been.called.once;
+    expect(actions.some(action => action.canceled)).equals(true);
+    expect(item.transform.position.toArray()).deep.equals(before);
+    expect(component.updateMode).equals(UpdateModes.EveryUpdate);
+  });
+
+  it('pauses only the Animator driving the preview and restores it on release', () => {
+    const item = sprite();
+    const animator = item.addComponent(Animator);
+    const gizmo = new MoveSelectionGizmo(handler);
+    const start = localToView(item, new Vector3());
+
+    chai.spy.on(animator, 'getGraphInstance', () => ({
+      skeleton: { animatedTransforms: [item.transform], floatAnimatedObjects: [], colorAnimatedObjects: [] },
+    }));
+    gizmoEditor.configs.set(selectionTransformConfig, { resolveTransformWriteMode: () => 'previewOnly' });
+    gizmo.onMouseDown(down(start));
+    expect(animator.enabled).equals(false);
+    gizmo.onMouseUp(release(start));
+    expect(animator.enabled).equals(true);
+    gizmo.dispose();
+  });
+
   it('cancels a host transform preview after a timeline seek and retains the new sample', () => {
     const { item, clip, component } = path();
     const gizmo = new MoveSelectionGizmo(handler);
@@ -415,6 +455,41 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     gizmo.dispose();
   });
 
+  for (const rich of [false, true]) {
+    it(`includes the resized ${rich ? 'rich text' : 'text'} layout before the next render`, () => {
+      const scene = new DemoScene(player, composition);
+      const value = 'Hello world Hello world Hello world';
+      const { item } = rich
+        ? scene.createRichText([0, 0], { markup: value, maxTextWidth: 200, autoResize: spec.TextSizeMode.fixed })
+        : scene.createText([0, 0], { value, width: 200 });
+      const height = rich ? 'textLayout.maxTextHeight' : 'textLayout.height';
+      const gizmo = new ResizeSelectionGizmo(handler);
+      let changes: readonly GizmoDataChange[] = [];
+
+      if (rich) { item.getComponent(RichTextComponent).setLayoutProperties({ maxTextHeight: 60 }); }
+      select(item);
+      gizmoEditor.configs.set(selectionTransformConfig, {
+        resolveTransformWriteMode: ({ properties }) => properties.some(p => p.propertyPath === height) ? 'previewOnly' : 'runtime',
+      });
+      handler.on('actioncommit', event => { changes = event.changes ?? []; });
+      gizmo.refreshWireframeBySelectedItems();
+      const before = item.transform.size.toArray();
+      const start = gizmo.wireframe.widthScaleEdges[0].getCenter();
+      const end = start.clone().add(gizmo.wireframe.widthScaleEdges[1].getCenter()).multiply(0.5);
+
+      gizmo.onMouseDown(down(start));
+      gizmo.onMouseDrag(drag(end));
+      const preview = item.transform.size.toArray();
+
+      gizmo.onMouseUp(release(end));
+      expect(changes.find(c => c.kind === 'value' && c.propertyPath === height)?.after).greaterThan(60);
+      expect(changes.find(c => c.kind === 'value' && c.propertyPath === 'transform.size')?.after).deep.equals(preview);
+      expect(item.transform.size.toArray()).deep.equals(before);
+      gizmo.dispose();
+      scene.dispose();
+    });
+  }
+
   it('keeps the accumulated corner rotation in host preview changes', () => {
     const item = sprite();
     const resize = new ResizeSelectionGizmo(handler);
@@ -439,9 +514,9 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     ));
 
     gizmo.onMouseDown(down(start));
-    for (let step = 1; step <= 6; step++) { gizmo.onMouseDrag(drag(point(step * Math.PI / 4))); }
-    gizmo.onMouseUp(release(point(3 * Math.PI / 2)));
-    expect(Math.abs(rotation)).closeTo(270, 1e-3);
+    for (let step = 1; step <= 16; step++) { gizmo.onMouseDrag(drag(point(step * Math.PI / 4))); }
+    gizmo.onMouseUp(release(point(4 * Math.PI)));
+    expect(Math.abs(rotation)).closeTo(720, 1e-3);
     expect(item.transform.quat.toArray()).deep.equals(before);
     gizmo.dispose();
     resize.dispose();

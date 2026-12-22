@@ -87,9 +87,7 @@ export class MoveSelectionGizmo extends Gizmo {
       quat: item.transform.quat.clone(),
       rotation: item.transform.rotation.clone(),
     }));
-    const dataEdit = beginTransformEdit(this._owner, TransformType.TRANSLATION, transformEditTargets(selectedItems));
-
-    this.dataEdit = dataEdit;
+    this.dataEdit = beginTransformEdit(this._owner, TransformType.TRANSLATION, transformEditTargets(selectedItems));
     this.cursorPoint.copyFrom(viewportPoint);
     this.active = true;
     this.startPoint = new Vector2(event.position.x, event.position.y);
@@ -100,10 +98,10 @@ export class MoveSelectionGizmo extends Gizmo {
       transformType: TransformType.TRANSLATION,
       itemIds: this.selectedItems.map(item => item.getInstanceId()),
       changes: [],
-      ...dataEdit.preview?.event,
+      ...this.dataEdit.preview?.event,
     });
     pauseTransformPreview(this.dataEdit);
-    if (this.assistedLayoutEnabled && !dataEdit.preview && this.dataEdit === dataEdit) {
+    if (this.assistedLayoutEnabled && !this.dataEdit.preview) {
       this.assistedLayout = new AssistedLayout(this._owner);
       this.assistedLayout.begin(this.selectedItems);
     }

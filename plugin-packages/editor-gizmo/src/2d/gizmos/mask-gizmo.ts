@@ -63,6 +63,7 @@ export class MaskGizmo extends Gizmo {
 
   /** 当前已加载的黑白蒙版图片。 */
   private maskImage?: HTMLImageElement;
+  private maskCoverage?: HTMLCanvasElement;
 
   /** 蒙版图片加载版本，用于丢弃过期异步结果。 */
   private maskImageLoadVersion = 0;
@@ -236,6 +237,7 @@ export class MaskGizmo extends Gizmo {
     this.configOff = undefined;
     this.maskImageLoadVersion++;
     this.maskImage = undefined;
+    this.maskCoverage = undefined;
     this.clearRenderObjects();
     super.dispose();
   }
@@ -293,34 +295,6 @@ export class MaskGizmo extends Gizmo {
           control.drawTexture(0, 0, width, height, this.maskTexture!, undefined, toColor(0xFFFFFFFF));
         });
       }
-
-      if (this.maskImage) {
-        const imageCanvas = this.getMask();
-
-        if (imageCanvas) {
-          if (this.maskTexture && (this.maskTexture.width !== width || this.maskTexture.height !== height)) {
-            this.clearRenderObjects();
-          }
-          if (!this.maskTexture || this.maskTexture.isDestroyed) {
-            this.maskTexture = Texture.create(control.engine, {
-              sourceType: TextureSourceType.image,
-              image: imageCanvas,
-              flipY: true,
-            });
-          } else {
-            this.maskTexture.updateSource({
-              sourceType: TextureSourceType.image,
-              image: imageCanvas,
-              flipY: true,
-            });
-          }
-          this.maskTexture.width = width;
-          this.maskTexture.height = height;
-          drawWithBoxTransform(control, leftTop, xAxis, yAxis, () => {
-            control.drawTexture(0, 0, width, height, this.maskTexture!, undefined, toColor(0xFFFFFFFF));
-          });
-        }
-      }
     }
 
     // 步骤 3：绘制元素轮廓与正在拖动的矩形。
@@ -366,6 +340,7 @@ export class MaskGizmo extends Gizmo {
   clearMask () {
     this.result.lines = [];
     this.maskImage = undefined;
+    this.maskCoverage = undefined;
   }
 
   /**
@@ -415,57 +390,26 @@ export class MaskGizmo extends Gizmo {
     }
 
     const { maskColor, maskBackgroundColor } = this.config;
-    const maskImage = this.maskImage;
+    const coverage = this.getMaskCoverage(width, height);
 
-    if (this.result.lines.length === 0 && !maskImage) {
+    if (this.result.lines.length === 0 && !coverage) {
       return null;
     }
 
     const maskHexColor = toCanvasColor(maskColor);
     const maskBackgroundHexColor = toCanvasColor(maskBackgroundColor);
 
+    // 步骤 2：将基础黑白蒙版映射为主体色和背景色。
+    if (coverage) {
+      ctx.drawImage(coverage, 0, 0);
+      ctx.globalCompositeOperation = 'source-in';
+      ctx.fillStyle = maskHexColor;
+      ctx.fillRect(0, 0, width, height);
+      ctx.globalCompositeOperation = 'destination-over';
+    }
     ctx.fillStyle = maskBackgroundHexColor;
     ctx.fillRect(0, 0, width, height);
-
-    // 步骤 2：将基础黑白蒙版映射为主体色和背景色。
-    if (maskImage) {
-      try {
-        ctx.drawImage(maskImage, 0, 0, width, height);
-
-        const imageData = ctx.getImageData(0, 0, width, height);
-        const data = imageData.data;
-
-        const mcR = (maskColor >>> 24) & 0xFF;
-        const mcG = (maskColor >>> 16) & 0xFF;
-        const mcB = (maskColor >>> 8) & 0xFF;
-
-        const mbcR = (maskBackgroundColor >>> 24) & 0xFF;
-        const mbcG = (maskBackgroundColor >>> 16) & 0xFF;
-        const mbcB = (maskBackgroundColor >>> 8) & 0xFF;
-
-        for (let i = 0; i < data.length; i += 4) {
-          const r = data[i];
-          const g = data[i + 1];
-          const b = data[i + 2];
-
-          const brightness = (r + g + b) / 3;
-
-          if (brightness > 128) {
-            data[i] = mcR;
-            data[i + 1] = mcG;
-            data[i + 2] = mcB;
-          } else {
-            data[i] = mbcR;
-            data[i + 1] = mbcG;
-            data[i + 2] = mbcB;
-          }
-        }
-
-        ctx.putImageData(imageData, 0, 0);
-      } catch (err) {
-        console.warn('Failed to load mask image:', err);
-      }
-    }
+    ctx.globalCompositeOperation = 'source-over';
 
     const scale = GizmoViewportUtils.getViewScale(this._owner.getEngine());
 
@@ -555,6 +499,7 @@ export class MaskGizmo extends Gizmo {
     const loadVersion = ++this.maskImageLoadVersion;
 
     this.maskImage = undefined;
+    this.maskCoverage = undefined;
     this.clearRenderObjects();
     if (!url) {
       return;
@@ -637,6 +582,32 @@ export class MaskGizmo extends Gizmo {
     this.previewCanvas = null;
   }
 
+  /** 预览和导出共用黑白底图的覆盖范围，只在图片或尺寸变化时转换。 */
+  private getMaskCoverage (width: number, height: number): HTMLCanvasElement | undefined {
+    if (!this.maskImage || !width || !height) { return; }
+    if (this.maskCoverage?.width === width && this.maskCoverage.height === height) {
+      return this.maskCoverage;
+    }
+    const canvas = document.createElement('canvas');
+
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+
+    if (!ctx) { return; }
+    ctx.drawImage(this.maskImage, 0, 0, width, height);
+    const pixels = ctx.getImageData(0, 0, width, height);
+    const { data } = pixels;
+
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] + data[i + 1] + data[i + 2] <= 3 * 128) { data[i + 3] = 0; }
+    }
+    ctx.putImageData(pixels, 0, 0);
+    this.maskCoverage = canvas;
+
+    return canvas;
+  }
+
   /**
    * 将蒙版预览绘制到离屏画布。
    * @param width 预览宽度。
@@ -663,10 +634,10 @@ export class MaskGizmo extends Gizmo {
 
     ctx.clearRect(0, 0, width, height);
 
-    // 步骤 2：用基础图片的 Alpha 初始化覆盖范围。
-    if (this.maskImage) {
-      ctx.drawImage(this.maskImage, 0, 0, width, height);
-    }
+    // 步骤 2：用基础黑白蒙版初始化覆盖范围。
+    const coverage = this.getMaskCoverage(width, height);
+
+    if (coverage) { ctx.drawImage(coverage, 0, 0); }
 
     // 步骤 3：按顺序以不透明色绘制或擦除矩形与笔刷路径。
     for (const line of this.result.lines) {

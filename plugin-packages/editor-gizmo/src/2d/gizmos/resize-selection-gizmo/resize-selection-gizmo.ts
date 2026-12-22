@@ -6,7 +6,7 @@ import { applyRichTextResize, createRichTextResizeSnapshot, type RichTextResizeS
 import { FrameComponent, MouseButton, MouseButtonMask, ShapeComponent, spec, TextComponent, Texture, type FrameTitle, type InputEventKey, type InputEventMouseButton, type InputEventMouseMotion } from '@galacean/effects';
 import type { Control } from '@galacean/effects-plugin-gui';
 import type { Plane } from '@galacean/effects-math/es/extension/index';
-import { Box2, Circle, Line2, roundNumber } from '@galacean/effects-math/es/extension/index';
+import { Box2, Circle, Line2 } from '@galacean/effects-math/es/extension/index';
 import type { Matrix3 } from '../../../math';
 import { Euler, EulerOrder, Vector2, Vector3, Matrix4, isEqual, RAD2DEG, Quaternion, getBoxCorners, getBoxTransform, getBoxTransformFromBox, getTransformedBox, getTransformedBoxCorners, getVector2Angle, transformBoxPoint, transformedBoxContainsPoint } from '../../../math';
 import { Gizmo } from '../../gizmo';
@@ -1055,7 +1055,12 @@ export class ResizeSelectionGizmo extends Gizmo {
     const cursorRotation = type === TransformType.SCALE
       ? this.handleScale(shift, direction, event)
       : this.handleWidthScale(shift, direction, event);
+    const text = this.resizeSession?.text?.component;
 
+    // 与富文本一样，在读取预览变更前同步排版尺寸。
+    if (this.dataEdit?.preview && text) {
+      text.renderText({ text: text.text, fontSize: text.textStyle.fontSize });
+    }
     this.refreshCursorResult(type, cursorRotation);
     this.lastPoint.copyFrom(currentPoint);
     this._owner.emit('actionupdate', {
@@ -1096,7 +1101,7 @@ export class ResizeSelectionGizmo extends Gizmo {
     }
     if (richText) {
       const paths = richText.mode === 'width'
-        ? ['textLayout.maxTextWidth', 'textLayout.autoResize', 'textLayout.wrapEnabled']
+        ? ['textLayout.maxTextWidth', 'textLayout.maxTextHeight', 'textLayout.autoResize', 'textLayout.wrapEnabled']
         : ['text', 'textStyle.fontSize', 'textLayout.lineHeight', 'textLayout.letterSpace',
           'textLayout.maxTextWidth', 'textLayout.maxTextHeight'];
 
@@ -1606,10 +1611,11 @@ export class ResizeSelectionGizmo extends Gizmo {
       const viewScale = this.viewScale;
       const boxWidth = Math.round(corners[0].distance(corners[1]) / viewScale * contentRatio / pixelRatio);
       const boxHeight = Math.round(corners[1].distance(corners[2]) / viewScale * contentRatio / pixelRatio);
-      const sizeText = [boxWidth, boxHeight].map(value => roundNumber(value, 0)).join(' * ');
+      const sizeText = `${boxWidth} * ${boxHeight}`;
       const measuredWidth = measure(sizeText).width;
+      const reserveTitle = this.config.nameShowEnabled !== false || !!this.frameTitleRenderer;
 
-      if (viewBoxWidth >= measuredWidth * 2) {
+      if (viewBoxWidth >= measuredWidth * (reserveTitle ? 2 : 1)) {
         sizeStr = sizeText;
         sizeTextWidth = measuredWidth;
       }
