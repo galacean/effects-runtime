@@ -16,10 +16,9 @@ attribute vec4 aTangent;
 #endif
 
 #ifdef HAS_NORMALS
-#ifdef HAS_TANGENTS
-varying mat3 v_TBN;
-#else
 varying vec3 v_Normal;
+#if defined(HAS_TANGENTS) && defined(HAS_NORMAL_MAP)
+varying vec4 v_Tangent;
 #endif
 #endif
 
@@ -27,13 +26,13 @@ varying vec3 v_Normal;
 attribute vec2 aUV;
 #endif
 
-#ifdef HAS_UV_SET2
+#if defined(HAS_UV_SET2) || defined(USE_LIGHTMAP)
 attribute vec2 aUV2;
 #endif
 
 varying vec2 v_UVCoord1;
 
-#ifdef HAS_UV_SET2
+#if defined(HAS_UV_SET2) || defined(USE_LIGHTMAP)
 varying vec2 v_UVCoord2;
 #endif
 
@@ -100,10 +99,10 @@ vec4 getTangent()
 #endif
 
 #ifdef USE_SKINNING
-    tangent = getSkinningMatrix() * tangent;
+    tangent.xyz = mat3(getSkinningMatrix()) * tangent.xyz;
 #endif
 
-    return normalize(tangent);
+    return tangent;
 }
 #endif
 
@@ -113,14 +112,12 @@ void main()
     v_Position = vec3(pos.xyz) / pos.w;
 
     #ifdef HAS_NORMALS
-    #ifdef HAS_TANGENTS
-    vec4 tangent = getTangent();
-    vec3 normalW = normalize(vec3(_NormalMatrix * vec4(getNormal().xyz, 0.0)));
-    vec3 tangentW = normalize(vec3(effects_ObjectToWorld * vec4(tangent.xyz, 0.0)));
-    vec3 bitangentW = cross(normalW, tangentW) * tangent.w;
-    v_TBN = mat3(tangentW, bitangentW, normalW);
-    #else // !HAS_TANGENTS
     v_Normal = normalize(vec3(_NormalMatrix * vec4(getNormal().xyz, 0.0)));
+    #if defined(HAS_TANGENTS) && defined(HAS_NORMAL_MAP)
+    vec4 tangent = getTangent();
+    mat3 worldBasis = mat3(effects_ObjectToWorld);
+    float handedness = sign(dot(cross(worldBasis[0], worldBasis[1]), worldBasis[2]));
+    v_Tangent = vec4(normalize(worldBasis * tangent.xyz), tangent.w * handedness);
     #endif
     #endif // !HAS_NORMALS
 
@@ -130,7 +127,7 @@ void main()
     v_UVCoord1 = aUV;
     #endif
 
-    #ifdef HAS_UV_SET2
+    #if defined(HAS_UV_SET2) || defined(USE_LIGHTMAP)
     v_UVCoord2 = aUV2;
     #endif
 

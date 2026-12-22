@@ -21,7 +21,7 @@ type FeatherEntry = {
 
 /**
  * FeatherOffscreenPass
- * 在 DrawObjectPass 之前执行，将需要羽化的填充和描边
+ * 在场景绘制前执行，将需要羽化的填充和描边
  * 分别渲染到 atlas 中互不重叠的区域。
  * VectorFeatherRenderer 负责参数准备、离屏绘制和合成上色。
  */
@@ -98,7 +98,7 @@ export class FeatherOffscreenPass extends RenderPass {
   private createAtlas (renderer: Renderer, width: number, height: number): GPUFramebuffer {
     const atlas = renderer.getTemporaryRT(
       '_FeatherAtlas', width, height, 0,
-      FilterMode.Nearest, RenderTextureFormat.RGBAHalf,
+      FilterMode.Nearest, RenderTextureFormat.RGBAHalf, 1,
       1, // 禁用各向异性过滤。upsample 用 texture2D 模拟 texelFetch，必须关闭各向异性。
     );
 

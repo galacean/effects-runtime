@@ -22,6 +22,18 @@ export enum GizmoType {
   IMAGE_CUT = 'image-cut',
   /** 文本编辑工具。 */
   TEXT = 'text',
+  /** 普通文本选择工具。 */
+  SELECT_TEXT = 'select-text',
+  /** 富文本编辑工具。 */
+  RICH_TEXT = 'rich-text',
+  /** 富文本选择工具。 */
+  SELECT_RICH_TEXT = 'select-rich-text',
+  /** 子编辑模式进入工具。 */
+  ENTER_EDIT_MODE = 'enter-edit-mode',
+  /** 文本编辑退出工具。 */
+  LEAVE_TEXT_EDIT = 'leave-text-edit',
+  /** 动效编辑退出工具。 */
+  LEAVE_EFFECTS_EDIT = 'leave-effects-edit',
   /** 蒙版编辑工具。 */
   MASK = 'mask',
   /** 加载状态工具。 */
@@ -34,4 +46,22 @@ export enum GizmoType {
   ICON = 'icon',
   /** 元素创建工具。 */
   ITEM_CREATE = 'item-create',
+  /** 标尺与参考线。 */
+  RULER = 'ruler',
+  /** FFD 基础网格。 */
+  FFD_WIREFRAME = 'ffd-wireframe',
+  /** FFD 晶格编辑。 */
+  CRYSTAL_LATTICE = 'crystal-lattice',
+  /** 运动路径编辑。 */
+  CURVE = 'curve',
+  /** 渐变编辑。 */
+  GRADIENT = 'gradient',
+  /** 锚点、轴向与多选变换。 */
+  TRANSFORM_HANDLES = 'transform-handles',
+  /** 形状绘制工具。 */
+  SHAPE_MODEL = 'shape-model',
+  /** 钢笔工具 */
+  PEN = 'pen',
+  /** 场景画笔工具。 */
+  SCENE_BRUSH = 'scene-brush',
 }

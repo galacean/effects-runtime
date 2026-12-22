@@ -1,6 +1,6 @@
 varying vec2 v_UVCoord1;
 
-#ifdef HAS_UV_SET2
+#if defined(HAS_UV_SET2) || defined(USE_LIGHTMAP)
 varying vec2 v_UVCoord2;
 #endif
 
@@ -60,17 +60,29 @@ uniform mat3 _SpecularGlossinessUVTransform;
 
 // IBL
 #ifdef USE_IBL
-uniform samplerCube _DiffuseEnvSampler;
 uniform samplerCube _SpecularEnvSampler;
-uniform sampler2D _brdfLUT;
-uniform vec2 _IblIntensity;
+
+#ifdef ENVIRONMENT_LOD_FALLBACK
+uniform samplerCube _SpecularEnvHigh;
+uniform samplerCube _SpecularEnvLow;
 #endif
 
-#ifdef IRRADIANCE_COEFFICIENTS
-struct SHCoefficients {
-    vec3 l00, l1m1, l10, l11, l2m2, l2m1, l20, l21, l22;
+uniform vec2 _IblIntensity;
+
+struct SphericalPolynomial
+{
+    vec3 x;
+    vec3 y;
+    vec3 z;
+    vec3 xx;
+    vec3 yy;
+    vec3 zz;
+    vec3 yz;
+    vec3 zx;
+    vec3 xy;
 };
-uniform SHCoefficients _shCoefficients;
+
+uniform SphericalPolynomial _SphericalPolynomial;
 #endif
 
 #ifdef USE_SHADOW_MAPPING

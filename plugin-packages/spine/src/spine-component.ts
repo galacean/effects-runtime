@@ -1,12 +1,11 @@
-import type { AnimationStateListener, SkeletonData, TextureAtlas, TrackEntry } from '@esotericsoftware/spine-core';
+import type { SkeletonData, TextureAtlas } from '@esotericsoftware/spine-core';
 import { AnimationState, AnimationStateData, Physics, Skeleton } from '@esotericsoftware/spine-core';
 import type {
-  BinaryAsset, BoundingBoxTriangle, Engine, HitTestTriangleParams, Maskable,
-  MaskMode, Renderer, Texture,
+  BinaryAsset, Engine, HitTestTriangleParams, Maskable, Renderer, Texture,
 } from '@galacean/effects';
 import {
-  effectsClass, HitTestType, math, PLAYER_OPTIONS_ENV_EDITOR, RendererComponent,
-  spec,
+  decimalEqual, DrawPass, effectsClass, HitTestType, math, PLAYER_OPTIONS_ENV_EDITOR,
+  RendererComponent, spec, UpdateModes,
 } from '@galacean/effects';
 import { SlotGroup } from './slot-group';
 import {
@@ -14,7 +13,7 @@ import {
   getSkinList, readAtlasData,
 } from './utils';
 
-const { Vector2, Vector3 } = math;
+const { Box3, Vector2, Vector3 } = math;
 
 export interface BoundsData {
   x: number,
@@ -69,12 +68,21 @@ interface SpineComponentData extends Omit<spec.SpineComponent, 'resource'> {
   cache?: SpineDataCache,
 }
 
+/** @internal */
+enum AnimationListMode {
+  Once,
+  Loop,
+  LoopEnd,
+}
+
 /**
  * Spine 组件
  * @since 2.0.0
  */
 @effectsClass(spec.DataType.SpineComponent)
 export class SpineComponent extends RendererComponent implements Maskable {
+  /** @internal */
+  updateMode = UpdateModes.EveryUpdate;
   startSize: number;
   /**
    * 根据相机计算的缩放比例
@@ -98,19 +106,7 @@ export class SpineComponent extends RendererComponent implements Maskable {
    * png 是否预乘 alpha
    */
   pma: boolean;
-  /**
-   * renderer 和 mask 数据
-   */
-  rendererOptions: NonNullable<spec.SpineComponent['renderer']> & {
-    /**
-     * @deprecated 2.10 起此字段无实际意义，runtime 不再赋值，仅为兼容旧版本读取保留。
-     */
-    mask?: number,
-    /**
-     * @deprecated 2.10 起此字段无实际意义，runtime 不再赋值，仅为兼容旧版本读取保留。
-     */
-    maskMode?: MaskMode,
-  };
+  rendererOptions: NonNullable<spec.SpineComponent['renderer']>;
   options: spec.PluginSpineOption;
 
   resource: SpineResource;
@@ -121,6 +117,7 @@ export class SpineComponent extends RendererComponent implements Maskable {
   private state: AnimationState;
   private animationStateData: AnimationStateData;
   private activeAnimation: string[];
+  private animationListMode: AnimationListMode;
   private skeletonData: SkeletonData;
   /**
    * aabb 包围盒与 skeleton 原点的距离
@@ -161,9 +158,6 @@ export class SpineComponent extends RendererComponent implements Maskable {
     };
     this.item.getHitTestParams = this.getHitTestParams.bind(this);
 
-    if (data.mask) {
-      this.maskManager.setMaskOptions(this.engine, data.mask);
-    }
     // 兼容编辑器逻辑
     if (!this.resource || !Object.keys(this.resource).length) {
       return;
@@ -200,41 +194,107 @@ export class SpineComponent extends RendererComponent implements Maskable {
     // @ts-expect-error
     this.startSize = this.options.startSize;
 
-    if (!(this.state && this.skeleton)) {
-      return;
-    }
-    this.state.apply(this.skeleton);
-    this.onUpdate(0);
+    this.updatePose(0);
+    this.updateContent();
     this.resize();
-    this.materials = this.content?.meshGroups.map(mg => mg.mesh.material) ?? [];
   }
 
   override onUpdate (dt: number) {
-    if (!(this.state && this.skeleton)) {
+    if (this.skeleton && this.updateMode === UpdateModes.EveryUpdate) {
+      this.updatePose(dt / 1000);
+      this.updateContent();
+    }
+  }
+
+  /** @internal */
+  setAnimationTime (time: number): void {
+    if (!this.skeleton) {
       return;
     }
-    this.state.update(dt / 1000);
+    const deltaTime = time - this.skeleton.time;
+
+    if (this.activeAnimation.length <= 1) {
+      this.updatePose(deltaTime);
+    } else if (deltaTime < 0) {
+      this.replayAnimationList(time);
+    } else {
+      this.advanceAnimationList(deltaTime);
+    }
+    this.updateContent();
+  }
+
+  private replayAnimationList (time: number): void {
+    const { state, skeleton } = this;
+    const listeners = state.listeners;
+
+    // 重放队列时不向外补发途经的动作和关键帧事件。
+    state.listeners = [];
+    try {
+      state.clearTrack(0);
+      skeleton.setToSetupPose();
+      skeleton.time = 0;
+      this.queueAnimationList();
+      this.advanceAnimationList(time);
+    } finally {
+      state.listeners = listeners;
+    }
+  }
+
+  private advanceAnimationList (remaining: number): void {
+    let current = this.state.getCurrent(0);
+
+    while (current?.next) {
+      const speed = this.state.timeScale * current.timeScale;
+      const delay = Math.max(0, current.next.delay - current.trackTime);
+
+      if (speed <= 0 || delay > remaining * speed) {
+        break;
+      }
+      const step = delay / speed;
+
+      // Spine 在 apply 后的下一次 update 才会切换动作。
+      if (!current.isNextReady()) {
+        this.updatePose(step);
+      }
+      this.state.update(0);
+      remaining -= step;
+      current = this.state.getCurrent(0);
+    }
+    this.updatePose(remaining);
+  }
+
+  private updatePose (deltaTime: number): void {
+    this.state.update(deltaTime);
+    if (deltaTime < 0) {
+      // 回跳时同步参与混合的动作，避免事件时间轴将回跳当作循环。
+      for (const track of this.state.tracks) {
+        for (let entry = track; entry; entry = entry.mixingFrom) {
+          entry.setAnimationLast(entry.getAnimationTime());
+        }
+      }
+    }
     this.state.apply(this.skeleton);
-    this.skeleton.update(dt / 1000);
+    this.skeleton.update(deltaTime);
     this.skeleton.updateWorldTransform(Physics.update);
+  }
+
+  private updateContent (): void {
     if (this.content) {
       this.content.update();
+      this.materials.length = this.content.meshGroups.length;
+      for (let i = 0; i < this.materials.length; i++) {
+        this.materials[i] = this.content.meshGroups[i].mesh.material;
+      }
     }
   }
 
   override render (renderer: Renderer) {
-    if (!this.content) {
+    if ((renderer.renderingData.drawPass & DrawPass.Default) === 0 || !this.content) {
       return;
     }
 
-    this.maskManager.drawStencilMask(renderer, this);
-
-    for (let i = 0; i < this.content.meshGroups.length; i++) {
-      const material = this.content.meshGroups[i].mesh.material;
-
-      material.setVector2('_Size', new Vector2(this.startSize * this.scaleFactor, this.startSize * this.scaleFactor));
-    }
-
+    this.updateMaterialSize();
+    this.maskProcessor.applyMasks(renderer, this);
     this.content.render(renderer);
   }
 
@@ -246,6 +306,7 @@ export class SpineComponent extends RendererComponent implements Maskable {
       return;
     }
 
+    this.updateMaterialSize();
     const worldMatrix = this.content.transform.getWorldMatrix();
 
     this.content.meshGroups.forEach(spineMesh => {
@@ -253,8 +314,16 @@ export class SpineComponent extends RendererComponent implements Maskable {
 
       mesh.worldMatrix = worldMatrix;
 
-      this.maskManager.drawGeometryMask(this.engine.renderer, mesh.geometry, worldMatrix, mesh.material, maskRef);
+      this.maskProcessor.drawStencilGeometry(this.engine.renderer, mesh.geometry, worldMatrix, mesh.material, maskRef);
     });
+  }
+
+  private updateMaterialSize (): void {
+    const size = this.startSize * this.scaleFactor;
+
+    for (const spineMesh of this.content?.meshGroups ?? []) {
+      spineMesh.mesh.material.setVector2('_Size', new Vector2(size, size));
+    }
   }
 
   override onDestroy () {
@@ -306,68 +375,43 @@ export class SpineComponent extends RendererComponent implements Maskable {
     });
   }
 
-  /**
-   * 返回当前 AABB 包围盒对应的三角形顶点数组
-   * @returns
-   */
-  getBoundingBox (): BoundingBoxTriangle {
+  override getBoundingBox (out = new Box3()): math.Box3 {
     const bounds = this.getBounds();
-    const res: BoundingBoxTriangle = {
-      type: HitTestType.triangle,
-      area: [],
-    };
+    const scale = this.startSize * this.scaleFactor;
 
-    if (!bounds) {
-      return res;
+    if (!bounds || !Number.isFinite(scale) || bounds.width < 0 || bounds.height < 0) {
+      return out.makeEmpty();
     }
     const { x, y, width, height } = bounds;
-    const wm = this.transform.getWorldMatrix();
-    const centerX = x + width / 2;
-    const centerY = y + height / 2;
-    const p0 = new Vector3(centerX - width / 2, centerY - height / 2, 0);
-    const p1 = new Vector3(centerX + width / 2, centerY - height / 2, 0);
-    const p2 = new Vector3(centerX + width / 2, centerY + height / 2, 0);
-    const p3 = new Vector3(centerX - width / 2, centerY + height / 2, 0);
 
-    // TODO: 优化 Spine 初始大小逻辑
-    const startSizeScaleFactor = this.startSize * this.scaleFactor;
-
-    p0.multiply(startSizeScaleFactor);
-    p1.multiply(startSizeScaleFactor);
-    p2.multiply(startSizeScaleFactor);
-    p3.multiply(startSizeScaleFactor);
-
-    wm.projectPoint(p0);
-    wm.projectPoint(p1);
-    wm.projectPoint(p2);
-    wm.projectPoint(p3);
-
-    res.area = [
-      { p0, p1, p2 },
-      { p0: p0, p1: p2, p2: p3 },
-    ];
-
-    return res;
+    return out.setFromCenterAndSize(
+      new Vector3((x + width / 2) * scale, (y + height / 2) * scale, 0),
+      new Vector3(width * Math.abs(scale), height * Math.abs(scale), 0),
+    );
   }
 
   getHitTestParams (force?: boolean): HitTestTriangleParams | void {
-    const box = this.getBoundingBox();
-    const env = this.engine.env;
-
-    if (!box.area.length) {
+    if (!force || this.engine.env !== PLAYER_OPTIONS_ENV_EDITOR) {
       return;
     }
+    const box = this.getBoundingBox();
 
-    // 包围盒的碰撞检测 只在编辑器用
-    if (force && env === PLAYER_OPTIONS_ENV_EDITOR) {
-      return {
-        type: HitTestType.triangle,
-        triangles: box.area,
-        clipMasks:this.frameClipMasks,
-        backfaceCulling: false,
-        behavior: spec.InteractBehavior.NOTIFY,
-      };
+    if (box.isEmpty()) {
+      return;
     }
+    const wm = this.transform.getWorldMatrix();
+    const p0 = wm.transformPoint(box.min.clone());
+    const p1 = wm.transformPoint(new Vector3(box.max.x, box.min.y, 0));
+    const p2 = wm.transformPoint(box.max.clone());
+    const p3 = wm.transformPoint(new Vector3(box.min.x, box.max.y, 0));
+
+    return {
+      type: HitTestType.triangle,
+      triangles: [{ p0, p1, p2 }, { p0, p1: p2, p2: p3 }],
+      clipMasks: this.frameClipMasks,
+      backfaceCulling: false,
+      behavior: spec.InteractBehavior.NOTIFY,
+    };
   }
 
   /**
@@ -383,11 +427,7 @@ export class SpineComponent extends RendererComponent implements Maskable {
       throw new Error('animationList is empty, check your spine file.');
     }
     const loop = this.item.endBehavior === spec.EndBehavior.restart;
-    const listener = this.state.tracks[0]?.listener;
 
-    if (listener) {
-      listener.end = () => { };
-    }
     this.state.setEmptyAnimation(0);
     if (!this.animationList.includes(animation)) {
       console.warn(`Animation ${JSON.stringify(animation)} not exists in animationList: ${this.animationList}, set to ${this.animationList[0]}.`);
@@ -410,49 +450,7 @@ export class SpineComponent extends RendererComponent implements Maskable {
    * @param speed - 播放速度
    */
   setAnimationList (animationList: string[], speed?: number) {
-    if (!this.skeleton || !this.state) {
-      throw new Error('Set animation before skeleton create.');
-    }
-    if (!this.animationList.length) {
-      throw new Error('animationList is empty, please check your setting.');
-    }
-    if (animationList.length === 1) {
-      this.setAnimation(animationList[0], speed);
-
-      return;
-    }
-    const listener = this.state.tracks[0]?.listener;
-
-    if (listener) {
-      listener.end = () => { };
-    }
-
-    for (let i = 0; i < animationList.length; i++) {
-      const animation = animationList[i];
-      let trackEntry: TrackEntry;
-
-      if (i === 0) {
-        trackEntry = this.state.setAnimation(0, animation, false);
-      } else {
-        trackEntry = this.state.addAnimation(0, animation, false);
-      }
-
-      if (this.item.endBehavior === spec.EndBehavior.restart) {
-        const listener: AnimationStateListener = {
-          end: () => {
-            const trackEntry = this.state.addAnimation(0, animation, false);
-
-            trackEntry.listener = listener;
-          },
-        };
-
-        trackEntry.listener = listener;
-      }
-    }
-    this.activeAnimation = animationList;
-    if (speed !== undefined && !isNaN(speed)) {
-      this.setSpeed(speed);
-    }
+    this.playAnimationList(animationList, false, speed);
   }
 
   /**
@@ -462,6 +460,10 @@ export class SpineComponent extends RendererComponent implements Maskable {
    * @since 1.6.0
    */
   setAnimationListLoopEnd (animationList: string[], speed?: number) {
+    this.playAnimationList(animationList, true, speed);
+  }
+
+  private playAnimationList (animationList: string[], loopEnd: boolean, speed?: number): void {
     if (!this.skeleton || !this.state) {
       throw new Error('Set animation before skeleton create.');
     }
@@ -473,33 +475,42 @@ export class SpineComponent extends RendererComponent implements Maskable {
 
       return;
     }
-    const listener = this.state.tracks[0]?.listener;
-
-    if (listener) {
-      listener.end = () => { };
+    this.activeAnimation = animationList.slice();
+    this.animationListMode = loopEnd
+      ? AnimationListMode.LoopEnd
+      : this.item.endBehavior === spec.EndBehavior.restart ? AnimationListMode.Loop : AnimationListMode.Once;
+    if (animationList.length > 0) {
+      this.queueAnimationList();
     }
 
-    for (let i = 0; i < animationList.length - 1; i++) {
-      const animation = animationList[i];
-      let trackEntry: TrackEntry;
-
-      if (i === 0) {
-        trackEntry = this.state.setAnimation(0, animation, false);
-      } else {
-        trackEntry = this.state.addAnimation(0, animation, false);
-      }
-
-      if (i === animationList.length - 2) {
-        trackEntry.listener = {
-          complete: () => {
-            this.state.addAnimation(0, animationList[animationList.length - 1], true);
-          },
-        };
-      }
-
+    if (speed !== undefined && !isNaN(speed)) {
+      this.setSpeed(speed);
     }
-    if (!isNaN(speed as number)) {
-      this.setSpeed(speed as number);
+  }
+
+  private queueAnimationList (append = false): void {
+    const { state, activeAnimation, animationListMode } = this;
+    const first = append
+      ? state.addAnimation(0, activeAnimation[0], false)
+      : state.setAnimation(0, activeAnimation[0], false);
+    let entry = first;
+    let cycleDelay = first.delay;
+    let maxDuration = first.animationEnd;
+
+    for (let i = 1; i < activeAnimation.length; i++) {
+      const loop = animationListMode === AnimationListMode.LoopEnd && i === activeAnimation.length - 1;
+
+      entry = state.addAnimation(0, activeAnimation[i], loop, loop ? entry.animationEnd : 0);
+      cycleDelay += entry.delay;
+      maxDuration = Math.max(maxDuration, entry.animationEnd);
+    }
+    if (animationListMode === AnimationListMode.Loop && maxDuration > 0) {
+      // 混合使整组动作同时开始时，等最长的动作播完再接下一轮。
+      if (append && decimalEqual(cycleDelay, 0)) {
+        first.delay = maxDuration;
+      }
+      // 末动作开始时接上下一轮，清空轨道时不会重新入队。
+      entry.listener = { start: () => this.queueAnimationList(true) };
     }
   }
 

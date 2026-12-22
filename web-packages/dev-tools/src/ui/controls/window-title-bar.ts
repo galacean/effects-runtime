@@ -18,8 +18,8 @@ export class EditorWindowTitleBar extends Container {
     this.setCustomMinimumSize(0, editorMetrics.windowTitleHeight);
     this.caption = append(this, new Label(engine)); this.caption.mouseFilter = MouseFilter.Ignore;
     this.caption.verticalAlignment = VerticalAlignment.Center; this.caption.textOverflow = TextOverflow.Ellipsis;
-    this.closeButton = append(this, new EditorIconButton(engine, 'close'));
-    this.closeButton.themeTypeVariation = 'EditorWindowClose'; this.closeButton.iconSize = 12;
+    this.closeButton = append(this, new EditorIconButton(engine, 'windowClose'));
+    this.closeButton.themeTypeVariation = 'EditorWindowClose'; this.closeButton.iconSize = 16;
     this.closeButton.on('pressed', close); setTooltip(this.closeButton, 'Close Window');
   }
   override draw (): void {

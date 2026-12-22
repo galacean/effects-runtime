@@ -7,7 +7,7 @@ export const DEFAULT_WINDOWS: Record<string, boolean> = {
 };
 
 export function defaultEditorLayout (width = window.innerWidth, height = window.innerHeight): DockSnapshot {
-  const w = Math.max(640, width), h = Math.max(400, height - editorMetrics.menuHeight);
+  const w = Math.max(640, width), h = Math.max(400, height - editorMetrics.menuHeight - editorMetrics.mainToolbarHeight);
   const details = Math.min(440, Math.max(280, w * .28));
   const bottom = Math.min(360, Math.max(280, h * .36), h * .5);
   const hierarchy = Math.max(200, Math.min(360, h * .4));

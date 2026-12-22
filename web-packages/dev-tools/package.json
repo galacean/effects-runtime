@@ -10,13 +10,16 @@
     "@galacean/effects": "workspace:*",
     "@galacean/effects-plugin-editor-gizmo": "workspace:*",
     "@galacean/effects-plugin-gui": "workspace:*",
+    "@galacean/effects-plugin-lightmap-baker": "workspace:*",
     "@galacean/effects-plugin-model": "workspace:*",
     "@galacean/effects-plugin-orientation-transformer": "workspace:*",
     "@galacean/effects-plugin-spine": "workspace:*",
     "@galacean/effects-plugin-ffd": "workspace:*",
-    "@vvfx/resource-detection": "^0.10.0"
+    "@vvfx/resource-detection": "^0.12.0",
+    "three": "^0.149.0"
   },
   "devDependencies": {
+    "@types/three": "^0.149.0",
     "vite": "5"
   }
 }

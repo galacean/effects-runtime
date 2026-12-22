@@ -2,7 +2,7 @@ import type {
   CanvasAndContext, Texture2DSourceOptionsCompressed, Texture2DSourceOptionsData,
   Texture2DSourceOptionsImage, Texture2DSourceOptionsImageMipmaps, Texture2DSourceOptionsVideo,
   TextureConfigOptions, TextureCubeSourceOptionsImage, TextureCubeSourceOptionsImageMipmaps,
-  TextureDataType, TextureSourceOptions, Texture2DSourceOptionsFramebuffer, spec,
+  TextureDataType, TextureSourceOptions, TextureFramebufferOptions, spec,
 } from '@galacean/effects-core';
 import {
   glContext, nearestPowerOfTwo, GPUTexture, TextureSourceType, isWebGL2,
@@ -31,6 +31,8 @@ const FORMAT_FLOAT: Record<string, number> = {
 export class GPUTextureWebGL extends GPUTexture {
   textureBuffer: WebGLTexture | null;
   target: GLenum = 0;
+  /** Internal format passed to the most recent texture upload. */
+  internalFormat: GLenum = 0;
 
   private sourceType?: TextureSourceType;
 
@@ -74,7 +76,7 @@ export class GPUTextureWebGL extends GPUTexture {
     const { video } = source as Texture2DSourceOptionsVideo;
     const { mipmaps } = source as Texture2DSourceOptionsImageMipmaps;
     const { mipmaps: cubeMipmaps } = source as TextureCubeSourceOptionsImageMipmaps;
-    const { data: optionsData } = sourceOptions as Texture2DSourceOptionsFramebuffer;
+    const { data: optionsData, mipLevelCount = 1 } = sourceOptions as TextureFramebufferOptions;
     const { cube: optionsCube } = sourceOptions as TextureCubeSourceOptionsImage;
     const { generateMipmap = false } = sourceOptions as Texture2DSourceOptionsImage | Texture2DSourceOptionsData;
     const { mipmaps: optionsMipmaps } = sourceOptions as Texture2DSourceOptionsCompressed;
@@ -119,6 +121,8 @@ export class GPUTextureWebGL extends GPUTexture {
       }
     }
 
+    this.internalFormat = internalFormat;
+
     // 处理是否RGB透明度相乘和Y轴反转, 默认值都为false。
     if (source.premultiplyAlpha === undefined) {
       source.premultiplyAlpha = false;
@@ -140,12 +144,71 @@ export class GPUTextureWebGL extends GPUTexture {
     };
 
     // 根据不同的 TextureSourceType 传输对应贴图数据到 GPU
-    if (sourceType === TextureSourceType.framebuffer) {
+    if (source.sourceType === TextureSourceType.layers && isWebGL2(gl)) {
+      const images = source.layers;
+      const alignment = gl.getParameter(gl.UNPACK_ALIGNMENT) as number;
+
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      width = images[0][0].width;
+      height = images[0][0].height;
+      for (let level = 0; level < images.length; level++) {
+        const layers = images[level];
+        const size = layers[0];
+
+        if (source.compressed) {
+          const compressedLayers = layers as TextureDataType[];
+          let byteLength = 0;
+
+          for (const image of compressedLayers) {
+            byteLength += image.data.byteLength;
+          }
+          const bytes = new Uint8Array(byteLength);
+          let offset = 0;
+
+          for (const image of compressedLayers) {
+            const data = image.data;
+
+            bytes.set(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), offset);
+            offset += data.byteLength;
+          }
+          gl.compressedTexImage3D(target, level, internalFormat, size.width, size.height, layers.length, 0, bytes);
+        } else {
+          gl.texImage3D(target, level, internalFormat, size.width, size.height, layers.length, 0, format, type, null);
+          for (let layer = 0; layer < layers.length; layer++) {
+            const image = layers[layer];
+
+            if ('data' in image) {
+              gl.texSubImage3D(target, level, 0, 0, layer, size.width, size.height, 1, format, type, image.data);
+            } else {
+              gl.texSubImage3D(target, level, 0, 0, layer, size.width, size.height, 1, format, type, image);
+            }
+          }
+        }
+      }
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, alignment);
+      if (source.generateMipmap && images.length === 1) {
+        createMipmap(width, height);
+      }
+    } else if (sourceType === TextureSourceType.framebuffer) {
       if (optionsData) {
         width = optionsData.width ?? 0;
         height = optionsData.height ?? 0;
         if (width && height && (this.width !== width || this.height !== height)) {
-          gl.texImage2D(target, 0, internalFormat, width, height, 0, format, type, null);
+          const faceCount = target === gl.TEXTURE_CUBE_MAP ? 6 : 1;
+
+          for (let level = 0; level < mipLevelCount; level++) {
+            const mipWidth = Math.max(1, width >> level);
+            const mipHeight = Math.max(1, height >> level);
+
+            for (let face = 0; face < faceCount; face++) {
+              const faceTarget = target === gl.TEXTURE_CUBE_MAP ? gl.TEXTURE_CUBE_MAP_POSITIVE_X + face : target;
+
+              gl.texImage2D(faceTarget, level, internalFormat, mipWidth, mipHeight, 0, format, type, null);
+            }
+          }
+          if (isWebGL2(gl)) {
+            gl.texParameteri(target, gl.TEXTURE_MAX_LEVEL, mipLevelCount - 1);
+          }
         }
       } else {
         // FIXME: warning有点多先注释掉，没有大小的update需要排查一下
@@ -247,8 +310,8 @@ export class GPUTextureWebGL extends GPUTexture {
       gpuCapability.setTextureAnisotropic(gl, this.target, anisotropic);
     }
     const isPot = isWebGL2(gl) || (isPowerOfTwo(this.width) && isPowerOfTwo(this.height));
-    const magFilter = options.magFilter ? options.magFilter : gl.NEAREST;
-    let minFilter = options.minFilter ? options.minFilter : gl.NEAREST;
+    const magFilter = options.magFilter ?? gl.LINEAR;
+    let minFilter = options.minFilter ?? gl.LINEAR;
 
     if (!isPot) {
       if (
@@ -396,12 +459,10 @@ export class GPUTextureWebGL extends GPUTexture {
 function resizeImageByCanvas (
   image: spec.HTMLImageLike,
   maxSize: number,
-  targetWidth?: number,
-  targetHeight?: number,
 ): CanvasAndContext | undefined {
   const { width, height } = image;
-  const nw = Math.min(maxSize, targetWidth || nearestPowerOfTwo(width));
-  const nh = Math.min(maxSize, targetHeight || nearestPowerOfTwo(height));
+  const nw = Math.min(maxSize, nearestPowerOfTwo(width));
+  const nh = Math.min(maxSize, nearestPowerOfTwo(height));
 
   if (nh !== height || nw !== width) {
     const canvasAndContext = canvasPool.getCanvasAndContext(nw, nh);

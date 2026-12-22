@@ -8,7 +8,7 @@ import { Material } from '../material';
 import { Geometry } from './geometry';
 import { VertexElementType } from './vertex-element-type';
 import { Mesh } from './mesh';
-import { getTextureSize } from './rendering-data';
+import { DrawPass, getTextureSize } from './rendering-data';
 import type { RenderingData } from './rendering-data';
 import type { RenderPassDestroyOptions } from './render-pass';
 import { RenderPass, RenderPassEvent } from './render-pass';
@@ -83,7 +83,7 @@ export class BloomPass extends RenderPass {
   override execute (renderer: Renderer, data: RenderingData): void {
     const resourceData = data.frameData.get(ResourceData);
 
-    if (!data.options?.globalVolume?.bloom?.active) {
+    if (!data.globalVolume?.bloom?.active) {
       return;
     }
     const sceneColor = resourceData.cameraColor!;
@@ -93,7 +93,7 @@ export class BloomPass extends RenderPass {
     const iterationCount = Math.max(1, Math.min(this.iterationCount, Math.floor(Math.log2(Math.min(baseWidth, baseHeight)))));
 
     // 1. Threshold pass - 提取高亮区域
-    const threshold = data.options?.globalVolume?.bloom?.threshold ?? 1.0;
+    const threshold = data.globalVolume?.bloom?.threshold ?? 1.0;
 
     const thresholdRT = renderer.getTemporaryRT('_BloomThreshold', baseWidth, baseHeight, 0, FilterMode.Linear, RenderTextureFormat.RGBAHalf);
 
@@ -232,12 +232,13 @@ export class ToneMappingPass extends RenderPass {
     });
   }
 
+  override onCameraSetup (renderer: Renderer, data: RenderingData): void {
+    this.configureTarget(data.cameraData!.targetTexture ?? null);
+  }
+
   override execute (renderer: Renderer, data: RenderingData): void {
     const resourceData = data.frameData.get(ResourceData);
-
-    renderer.setFramebuffer(data.options?.target ?? null);
-
-    const globalVolume = data.options?.globalVolume;
+    const globalVolume = data.globalVolume;
 
     const bloom: spec.Bloom = {
       threshold: 0,
@@ -284,10 +285,12 @@ export class ToneMappingPass extends RenderPass {
       this.screenMesh.material.setVector3('_VignetteColor', new Vector3(0.0, 0.0, 0.0));
     }
     this.screenMesh.material.setInt('_UseToneMapping', Number(tonemapping.active));
-    renderer.renderMeshes([this.screenMesh]);
+    data.drawPass = DrawPass.Forward;
+    renderer.drawRenderers([this.screenMesh]);
   }
 
   override onCameraCleanup (renderer: Renderer): void {
+    this.target = undefined;
     this.screenMesh.material.setTexture('_SceneTex', renderer.engine.assetServer.transparentTexture);
     this.screenMesh.material.setTexture('_GaussianTex', renderer.engine.assetServer.transparentTexture);
   }

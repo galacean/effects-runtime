@@ -1,11 +1,36 @@
 import { Vector3 } from '@galacean/effects-math/es/core/vector3';
-import { Quaternion } from '@galacean/effects-math/es/core/quaternion';
+import type { Quaternion } from '@galacean/effects-math/es/core/quaternion';
 import { Matrix4 } from '@galacean/effects-math/es/core/matrix4';
-import { Euler } from '@galacean/effects-math/es/core/euler';
+import type { Euler } from '@galacean/effects-math/es/core/euler';
 import { DEG2RAD } from '@galacean/effects-math/es/core/utils';
 import * as spec from '@galacean/effects-specification';
 import { Transform } from './transform';
 import type { Engine } from './engine';
+
+/** 相机的主视图模式，同一时间只使用一种。 */
+export enum ViewMode {
+  Lit = 0,
+  Unlit = 1,
+  /** 仅绘制模型线框。 */
+  Wireframe = 2,
+  /** 用统一的灰色材质显示光照。 */
+  Clay = 3,
+  BaseColor = 4,
+  WorldNormal = 5,
+  Metallic = 6,
+  Roughness = 7,
+  MaterialAO = 8,
+  Opacity = 9,
+  Emissive = 10,
+  UV = 11,
+}
+
+/** 可与主视图模式组合的渲染开关。 */
+export enum ViewFlags {
+  None = 0,
+  /** 在模型表面叠加线框，纯线框模式下跳过叠加。 */
+  MeshEdges = 1 << 0,
+}
 
 interface CameraOptionsBase {
   /**
@@ -31,9 +56,13 @@ interface CameraOptionsBase {
 }
 
 /**
- *
+ * 运行时相机配置。
  */
 export interface CameraOptions extends CameraOptionsBase {
+  /** @hidden */
+  renderMode?: ViewMode,
+  /** @hidden */
+  renderFlags?: ViewFlags,
   /**
    * 相机的位置
    */
@@ -49,6 +78,10 @@ export interface CameraOptions extends CameraOptionsBase {
 }
 
 export interface CameraOptionsEx extends CameraOptionsBase {
+  /** @hidden */
+  renderMode: ViewMode,
+  /** @hidden */
+  renderFlags: ViewFlags,
   /**
    * 相机的位置
    */
@@ -63,12 +96,14 @@ export interface CameraOptionsEx extends CameraOptionsBase {
   quat?: Quaternion,
 }
 
-const tmpScale = new Vector3(1, 1, 1);
-
 /**
  * 合成的相机对象，采用透视投影
  */
 export class Camera {
+  /** @hidden */
+  renderMode: ViewMode;
+  /** @hidden */
+  renderFlags: ViewFlags;
   engine: Engine;
   /**
    * @internal
@@ -102,18 +137,19 @@ export class Camera {
       fov = 60,
       aspect = 1,
       clipMode = spec.CameraClipMode.portrait,
+      renderMode = ViewMode.Lit,
+      renderFlags = ViewFlags.None,
       position = [0, 0, 8],
       rotation = [0, 0, 0],
     } = options;
 
-    const euler = new Euler(rotation[0], rotation[1], rotation[2]);
-    const quat = new Quaternion().setFromEuler(euler);
-
     this.options = { near, far, fov, aspect, clipMode };
-
-    this.transform.setPosition(position[0], position[1], position[2]);
-    this.transform.setQuaternion(quat.x, quat.y, quat.z, quat.w);
-    this.dirty = true;
+    this.renderMode = renderMode;
+    this.renderFlags = renderFlags;
+    this.transform.on('changed', () => {
+      this.dirty = true;
+    });
+    this.transform.setTransform({ position, rotation, quat: options.quat });
     this.updateMatrix();
   }
 
@@ -183,7 +219,7 @@ export class Camera {
       this.dirty = true;
     }
   }
-  get clipMode () {
+  get clipMode (): spec.CameraClipMode {
     return this.options.clipMode;
   }
 
@@ -192,10 +228,7 @@ export class Camera {
    * @param value
    */
   set position (value: Vector3) {
-    if (!this.transform.position.equals(value)) {
-      this.transform.setPosition(value.x, value.y, value.z);
-      this.dirty = true;
-    }
+    this.transform.setPosition(value.x, value.y, value.z);
   }
   /**
    * 获取相机的本地位置
@@ -217,10 +250,7 @@ export class Camera {
    * @param value
    */
   set rotation (value: Euler) {
-    if (!this.transform.rotation.equals(value)) {
-      this.transform.setRotation(value.x, value.y, value.z);
-      this.dirty = true;
-    }
+    this.transform.setRotation(value.x, value.y, value.z);
   }
   get rotation () {
     return this.transform.rotation.clone();
@@ -228,13 +258,13 @@ export class Camera {
 
   /**
    * 设置相机变换
-   * @since 2.3.0
    * @param transform
+   * @since 2.3.0
    */
   setTransform (transform: Transform) {
     this.transform.parentTransform = transform.parentTransform;
     this.transform.cloneFromMatrix(transform.getMatrix());
-    this.dirty = true;
+    this.transform.setScale(1, 1, 1);
   }
 
   setViewportMatrix (matrix: Matrix4) {
@@ -248,7 +278,7 @@ export class Camera {
 
   /**
    * 获取相机的视图变换矩阵
-   * @return
+   * @returns
    */
   getViewMatrix (): Matrix4 {
     this.updateMatrix();
@@ -267,7 +297,7 @@ export class Camera {
 
   /**
    * 获取相机的投影矩阵
-   * @return
+   * @returns
    */
   getProjectionMatrix (): Matrix4 {
     this.updateMatrix();
@@ -277,7 +307,7 @@ export class Camera {
 
   /**
    * 获取相机投影矩阵的逆矩阵
-   * @return
+   * @returns
    */
   getInverseProjectionMatrix (): Matrix4 {
     this.updateMatrix();
@@ -287,7 +317,7 @@ export class Camera {
 
   /**
    * 获取相机的 VP 矩阵
-   * @return
+   * @returns
    */
   getViewProjectionMatrix (): Matrix4 {
     this.updateMatrix();
@@ -297,7 +327,7 @@ export class Camera {
 
   /**
    * 获取相机 VP 矩阵的逆矩阵
-   * @return
+   * @returns
    */
   getInverseViewProjectionMatrix (): Matrix4 {
     this.updateMatrix();
@@ -315,6 +345,8 @@ export class Camera {
    * @param model - 模型变换矩阵
    */
   getModelViewProjection (out: Matrix4, model: Matrix4) {
+    this.updateMatrix();
+
     return out.multiplyMatrices(this.viewProjectionMatrix, model);
   }
 
@@ -346,10 +378,7 @@ export class Camera {
    * @param value - 旋转四元数
    */
   setQuat (value: Quaternion) {
-    if (!this.transform.getQuaternion().equals(value)) {
-      this.transform.setQuaternion(value.x, value.y, value.z, value.w);
-      this.dirty = true;
-    }
+    this.transform.setQuaternion(value.x, value.y, value.z, value.w);
   }
 
   /**
@@ -367,6 +396,8 @@ export class Camera {
   getOptions (): CameraOptionsEx {
     return {
       ...this.options,
+      renderMode: this.renderMode,
+      renderFlags: this.renderFlags,
       position: this.position.clone(),
       rotation: this.rotation.clone(),
     };
@@ -392,6 +423,8 @@ export class Camera {
     this.fov = fov;
     this.clipMode = clipMode;
     this.aspect = aspect;
+    this.renderMode = camera.renderMode;
+    this.renderFlags = camera.renderFlags;
     this.position = position;
     this.rotation = rotation;
     this.updateMatrix();
@@ -409,8 +442,7 @@ export class Camera {
         clipMode === spec.CameraClipMode.portrait
       );
       this.projectionMatrix.premultiply(this.viewportMatrix);
-      this.inverseViewMatrix.compose(this.position, this.getQuat(), tmpScale);
-      this.inverseViewMatrix.premultiply(this.transform.getParentMatrix() ?? Matrix4.IDENTITY);
+      this.inverseViewMatrix.copyFrom(this.transform.getWorldMatrix());
       this.viewMatrix.copyFrom(this.inverseViewMatrix).invert();
       this.viewProjectionMatrix.multiplyMatrices(this.projectionMatrix, this.viewMatrix);
       this.inverseViewProjectionMatrix = null;

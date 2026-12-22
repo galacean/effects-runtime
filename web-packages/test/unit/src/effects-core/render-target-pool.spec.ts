@@ -73,14 +73,14 @@ describe('effects-core/render-target-pool', () => {
     });
 
     it('keeps feather atlas textures separate from targets with anisotropic filtering', () => {
-      const atlas = pool.get('atlas', 64, 64, 0, FilterMode.Nearest, RenderTextureFormat.RGBA32, 1);
+      const atlas = pool.get('atlas', 64, 64, 0, FilterMode.Nearest, RenderTextureFormat.RGBA32, 1, 1);
 
       pool.release(atlas);
-      const filtered = pool.get('filtered', 64, 64, 0, FilterMode.Nearest, RenderTextureFormat.RGBA32, 4);
+      const filtered = pool.get('filtered', 64, 64, 0, FilterMode.Nearest, RenderTextureFormat.RGBA32, 1, 4);
 
       expect(filtered).not.equals(atlas);
       pool.release(filtered);
-      expect(pool.get('atlas-again', 64, 64, 0, FilterMode.Nearest, RenderTextureFormat.RGBA32, 1)).equals(atlas);
+      expect(pool.get('atlas-again', 64, 64, 0, FilterMode.Nearest, RenderTextureFormat.RGBA32, 1, 1)).equals(atlas);
     });
 
     it('should create framebuffer with different formats', () => {

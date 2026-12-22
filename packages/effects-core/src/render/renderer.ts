@@ -2,23 +2,22 @@ import { ResourceData } from './resource-data';
 import type { Matrix4, Vector3, Vector4 } from '@galacean/effects-math/es/core/index';
 import type { RendererComponent } from '../components';
 import type { Engine } from '../engine';
-import type { Composition } from '../composition';
-import { Material } from '../material';
-import { addItem, removeItem } from '../utils';
+import type { Camera } from '../camera';
+import { Material, type MaterialOverrides } from '../material';
 import { FilterMode, RenderTextureFormat } from './gpu-framebuffer';
 import type { GPUFramebuffer } from './gpu-framebuffer';
 import { Geometry } from './geometry';
 import { VertexElementType } from './vertex-element-type';
 import { RenderingData } from './rendering-data';
-import type { RenderOptions } from './rendering-data';
-import { DrawObjectPass } from './draw-object-pass';
+import { DrawOpaquePass } from './draw-opaque-pass';
+import { DrawTransparentPass } from './draw-transparent-pass';
 import { FEATHER_GROUP, FeatherOffscreenPass } from './feather-offscreen-pass';
 import { BloomPass, ToneMappingPass } from './post-process-pass';
-import type { SceneRendering } from './scene-rendering';
 import type { RendererFeature } from './renderer-feature';
 import type { RenderPass, RenderPassClearAction } from './render-pass';
+import { RenderPassEvent, RenderPassInput } from './render-pass';
 import type { ShaderLibrary } from './shader';
-import type { Texture } from '../texture';
+import { TextureLoadAction, type Texture } from '../texture';
 import { math } from '..';
 import { glContext } from '../gl';
 
@@ -40,14 +39,6 @@ void main(){
     gl_FragColor = texture2D(_MainTex, vTex);
 }`;
 
-/**
- * Draws screen-space content after all compositions. Ownership remains with the caller.
- * @hide
- */
-export interface OverlayRenderer {
-  render (): void,
-}
-
 export class Renderer {
   static create (engine: Engine): Renderer {
     return new Renderer(engine);
@@ -56,79 +47,32 @@ export class Renderer {
   /** Data for the current render invocation. */
   renderingData = new RenderingData();
 
+  /** Requested MSAA samples for the offscreen scene target. Use 1 to disable. */
+  msaaSamples: number;
+
   protected currentFramebuffer: GPUFramebuffer | null = null;
   protected disposed = false;
-  private readonly drawObjectPass: DrawObjectPass;
+  /** Default target for passes that do not specify their own framebuffer. */
+  private cameraTarget: GPUFramebuffer | null = null;
+  private readonly drawOpaquePass: DrawOpaquePass;
+  private readonly drawTransparentPass: DrawTransparentPass;
   private readonly featherOffscreenPass: FeatherOffscreenPass;
   private readonly bloomPass: BloomPass;
   private readonly toneMappingPass: ToneMappingPass;
   private readonly features: RendererFeature[] = [];
-  private readonly activeRenderPassQueue: RenderPass[] = [];
-
-  private readonly overlayRenderers: OverlayRenderer[] = [];
+  private readonly customRenderPassQueue: RenderPass[] = [];
 
   private blitGeometry: Geometry | null = null;
   private blitMaterial: Material | null = null;
+  private stencilMaterial: Material | null = null;
 
   constructor (public engine: Engine) {
-    this.drawObjectPass = new DrawObjectPass(this);
+    this.msaaSamples = engine.options.antialias === false ? 1 : 4;
+    this.drawOpaquePass = new DrawOpaquePass(this);
+    this.drawTransparentPass = new DrawTransparentPass(this);
     this.featherOffscreenPass = new FeatherOffscreenPass(this);
     this.bloomPass = new BloomPass(this, 7);
     this.toneMappingPass = new ToneMappingPass(this);
-  }
-
-  /**
-   * Prepare and draw the current scene state without advancing scene time.
-   * @internal
-   */
-  renderCompositions (compositions: readonly Composition[], clearAction: RenderPassClearAction): void {
-    for (const composition of compositions) {
-      composition.camera.updateMatrix();
-      composition.sceneTicking.preRender.tick(0);
-    }
-
-    this.setFramebuffer(null);
-    this.clear(clearAction);
-
-    for (const composition of compositions) {
-      this.renderComposition(composition);
-    }
-  }
-
-  /** Submits one scene without advancing its lifecycle or drawing screen-space UI. */
-  renderComposition (composition: Composition): void {
-    this.renderScene(composition.sceneRendering, {
-      camera: composition.camera,
-      target: null,
-      globalVolume: composition.globalVolume,
-      postProcessingEnabled: composition.postProcessingEnabled,
-    });
-  }
-
-  /**
-   * Register in drawing order. Repeated registration of the same object is ignored.
-   * @hide
-   */
-  addOverlayRenderer (renderer: OverlayRenderer): void {
-    if (this.disposed) {
-      return;
-    }
-    addItem(this.overlayRenderers, renderer);
-  }
-
-  /**
-   * Remove a registered overlay without disposing it.
-   * @hide
-   */
-  removeOverlayRenderer (renderer: OverlayRenderer): void {
-    removeItem(this.overlayRenderers, renderer);
-  }
-
-  /** @internal */
-  renderOverlays (): void {
-    for (const renderer of this.overlayRenderers) {
-      renderer.render();
-    }
   }
 
   setGlobalFloat (name: string, value: number) {
@@ -165,8 +109,8 @@ export class Renderer {
     globalUniforms.textures[name] = texture;
   }
 
-  getFramebuffer (): GPUFramebuffer {
-    return this.currentFramebuffer as GPUFramebuffer;
+  getFramebuffer (): GPUFramebuffer | null {
+    return this.currentFramebuffer;
   }
 
   setFramebuffer (framebuffer: GPUFramebuffer | null) {
@@ -225,81 +169,155 @@ export class Renderer {
     }
   }
 
-  /** Add a pass to the current render queue. */
+  /** Add a custom pass at its renderPassEvent insertion point. */
   enqueuePass (pass: RenderPass): void {
-    this.activeRenderPassQueue.push(pass);
+    this.customRenderPassQueue.push(pass);
   }
 
-  renderScene (scene: SceneRendering, options: RenderOptions): void {
+  /** Execute passes for one prepared camera view. The pipeline owns the rendering data. */
+  execute (data: RenderingData): void {
     if (this.disposed) {
       return;
     }
-    if (options.postProcessingEnabled) {
-      const { halfFloatTexture, halfFloatColorAttachment, halfFloatLinear } = this.engine.displayServer.renderingDevice.gpuCapability.detail;
 
-      if (!halfFloatTexture || !halfFloatColorAttachment || !halfFloatLinear) {
-        throw new Error('Post processing requires half float textures with color attachment and linear filtering support.');
+    const cameraData = data.cameraData!;
+
+    if (cameraData.postProcessEnabled) {
+      const { halfFloatTexture, halfFloatColorAttachment, halfFloatLinear, readableDepthStencilTextures, writableFragDepth } = this.engine.displayServer.renderingDevice.gpuCapability.detail;
+
+      if (!halfFloatTexture || !halfFloatColorAttachment || !halfFloatLinear || !readableDepthStencilTextures || !writableFragDepth) {
+        throw new Error('Post processing requires half float textures with color attachment and linear filtering support, readable depth stencil textures, and fragment depth writes.');
       }
     }
 
     const previousTarget = this.getFramebuffer();
+    const previousCameraTarget = this.cameraTarget;
     const previousViewport = this.getViewport();
 
     const previousData = this.renderingData;
-    const data = new RenderingData(options);
     const resourceData = data.frameData.get(ResourceData);
 
-    this.activeRenderPassQueue.length = 0;
+    this.customRenderPassQueue.length = 0;
     this.renderingData = data;
-    this.prepareRenderingData(scene, data);
+    data.outputLinearSpace = !!cameraData.postProcessEnabled;
+    this.setupCameraProperties(cameraData.camera);
+
     if (data.renderList.groups.get(FEATHER_GROUP)?.length) {
       this.enqueuePass(this.featherOffscreenPass);
     }
-    this.enqueuePass(this.drawObjectPass);
 
-    if (options.postProcessingEnabled) {
-      this.enqueuePass(this.bloomPass);
-      this.enqueuePass(this.toneMappingPass);
-    }
     for (const feature of this.features) {
       if (feature.active) {
         feature.addRenderPasses(this, data);
       }
     }
-    this.activeRenderPassQueue.sort((a, b) => a.renderPassEvent - b.renderPassEvent);
+
+    this.customRenderPassQueue.sort((a, b) => a.renderPassEvent - b.renderPassEvent);
     this.getShaderLibrary()?.compileAllShaders();
+    let passInputs = RenderPassInput.None;
+
+    for (const pass of this.customRenderPassQueue) {
+      passInputs |= pass.input;
+    }
+    const outputTarget = cameraData.targetTexture ?? null;
+    const requiresDepthTexture = (passInputs & RenderPassInput.Depth) !== 0;
     let sceneTarget: GPUFramebuffer | undefined;
 
-    if (options.postProcessingEnabled) {
-      const width = options.target?.viewport[2] ?? this.getWidth();
-      const height = options.target?.viewport[3] ?? this.getHeight();
+    if (cameraData.postProcessEnabled || (requiresDepthTexture && !outputTarget?.getDepthTexture())) {
+      const width = outputTarget?.viewport[2] ?? this.getWidth();
+      const height = outputTarget?.viewport[3] ?? this.getHeight();
+      const format = cameraData.postProcessEnabled || outputTarget?.getColorTextures()[0].source.type === glContext.HALF_FLOAT
+        ? RenderTextureFormat.RGBAHalf : RenderTextureFormat.RGBA32;
 
-      sceneTarget = this.getTemporaryRT('DrawObjectPass', width, height, 16, FilterMode.Linear, RenderTextureFormat.RGBAHalf);
+      sceneTarget = this.getTemporaryRT('_CameraColor', width, height, 24, FilterMode.Linear, format, this.msaaSamples);
       resourceData.cameraColor = sceneTarget.getColorTextures()[0];
     }
-    this.setFramebuffer(sceneTarget ?? options.target ?? null);
 
-    for (const pass of this.activeRenderPassQueue) {
-      this.renderRenderPass(pass);
+    this.cameraTarget = sceneTarget ?? outputTarget;
+    resourceData.cameraDepth = this.cameraTarget?.getDepthTexture();
+    this.setFramebuffer(this.cameraTarget);
+    this.drawOpaquePass.configureClear({
+      colorAction: sceneTarget ? TextureLoadAction.clear : undefined,
+      clearColor: [0, 0, 0, 0],
+      depthAction: TextureLoadAction.clear,
+      stencilAction: TextureLoadAction.clear,
+    });
+
+    for (const pass of this.customRenderPassQueue) {
+      pass.onCameraSetup(this, data);
     }
-    for (const pass of this.activeRenderPassQueue) {
+    this.drawOpaquePass.onCameraSetup(this, data);
+    this.drawTransparentPass.onCameraSetup(this, data);
+    if (cameraData.postProcessEnabled) {
+      this.bloomPass.onCameraSetup(this, data);
+      this.toneMappingPass.onCameraSetup(this, data);
+    }
+
+    this.executeCustomPasses(RenderPassEvent.BeforeRendering, RenderPassEvent.AfterRenderingOpaques);
+    this.executeRenderPass(this.drawOpaquePass);
+    this.executeCustomPasses(RenderPassEvent.AfterRenderingOpaques, RenderPassEvent.AfterRenderingTransparents);
+    this.executeRenderPass(this.drawTransparentPass);
+    this.executeCustomPasses(RenderPassEvent.AfterRenderingTransparents, RenderPassEvent.BeforeRenderingPostProcessing);
+
+    if (sceneTarget) {
+      this.resolveSceneTarget(sceneTarget);
+    } else if (resourceData.cameraDepth) {
+      outputTarget!.resolve(glContext.DEPTH_BUFFER_BIT);
+    }
+
+    this.executeCustomPasses(RenderPassEvent.BeforeRenderingPostProcessing, RenderPassEvent.AfterRenderingPostProcessing);
+
+    if (cameraData.postProcessEnabled) {
+      this.executeRenderPass(this.bloomPass);
+      this.executeRenderPass(this.toneMappingPass);
+    } else if (sceneTarget) {
+      this.blit(resourceData.cameraColor!, outputTarget);
+    }
+
+    this.cameraTarget = outputTarget;
+    data.outputLinearSpace = false;
+    this.executeCustomPasses(RenderPassEvent.AfterRenderingPostProcessing);
+
+    for (const pass of this.customRenderPassQueue) {
       pass.onCameraCleanup(this, data);
     }
-    this.activeRenderPassQueue.length = 0;
+
+    this.drawOpaquePass.onCameraCleanup(this, data);
+    this.drawTransparentPass.onCameraCleanup(this, data);
+
+    if (cameraData.postProcessEnabled) {
+      this.bloomPass.onCameraCleanup(this, data);
+      this.toneMappingPass.onCameraCleanup(this);
+    }
+
+    this.customRenderPassQueue.length = 0;
+
     if (sceneTarget) {
       this.releaseTemporaryRT(sceneTarget);
     }
-    data.frameData.dispose();
+
     this.renderingData = previousData;
+    this.cameraTarget = previousCameraTarget;
     this.setFramebuffer(previousTarget);
     this.setViewport(...previousViewport);
   }
 
-  /** Collects scene inputs and initializes uniforms for the current render. */
-  prepareRenderingData (scene: SceneRendering, data: RenderingData): void {
-    scene.collect(data);
-    const camera = data.options!.camera;
+  /** Executes custom passes from startEvent up to, but excluding, endEvent. */
+  private executeCustomPasses (startEvent: RenderPassEvent, endEvent: RenderPassEvent = Infinity): void {
+    for (const pass of this.customRenderPassQueue) {
+      if (pass.renderPassEvent >= startEvent && pass.renderPassEvent < endEvent) {
+        this.executeRenderPass(pass);
+      }
+    }
+  }
 
+  /** Resolve after all scene geometry, before any post-processing texture reads. */
+  private resolveSceneTarget (target: GPUFramebuffer): void {
+    target.resolve(glContext.COLOR_BUFFER_BIT | glContext.DEPTH_BUFFER_BIT);
+  }
+
+  /** Initialize the camera uniforms used by subsequent draw commands. */
+  setupCameraProperties (camera: Camera): void {
     this.setGlobalMatrix('effects_MatrixInvV', camera.getInverseViewMatrix());
     this.setGlobalMatrix('effects_MatrixV', camera.getViewMatrix());
     this.setGlobalMatrix('effects_MatrixVP', camera.getViewProjectionMatrix());
@@ -307,28 +325,38 @@ export class Renderer {
     this.setGlobalVector3('effects_WorldSpaceCameraPos', camera.position);
   }
 
-  renderRenderPass (pass: RenderPass): void {
+  executeRenderPass (pass: RenderPass): void {
+    const target = pass.target === undefined ? this.cameraTarget : pass.target;
+
+    if (target !== this.currentFramebuffer) {
+      this.setFramebuffer(target);
+    }
+    if (pass.clearAction) {
+      this.clear(pass.clearAction);
+    }
     pass.execute(this, this.renderingData);
   }
 
-  renderMeshes (meshes: RendererComponent[]) {
-    for (const mesh of meshes) {
-      mesh.render(this);
+  drawRenderers (renderers: RendererComponent[]) {
+    for (const component of renderers) {
+      component.render(this);
     }
   }
 
-  drawGeometry (geometry: Geometry, matrix: Matrix4, material: Material, subMeshIndex = 0) {
+  drawGeometry (geometry: Geometry, matrix: Matrix4, material: Material, subMeshIndex = 0, overrides?: MaterialOverrides) {
     if (!geometry || !material) {
       return;
     }
 
-    material.initialize();
+    material.enableMacro('OUTPUT_LINEAR_SPACE', this.renderingData.outputLinearSpace);
+    const variant = material.initialize(overrides);
+
     geometry.initialize();
     geometry.flush();
     material.setMatrix('effects_ObjectToWorld', matrix);
 
     try {
-      material.use(this, this.renderingData.globalUniforms);
+      material.use(this, this.renderingData.globalUniforms, variant, overrides);
     } catch (e) {
       console.error(e);
       this.engine.renderErrors.add(e as Error);
@@ -351,7 +379,7 @@ export class Renderer {
       return;
     }
 
-    geometry.bind(material.shaderVariant);
+    geometry.bind(variant);
     const instanceCount = geometry.instanceCount || undefined;
 
     if (indexBuffer) {
@@ -382,36 +410,64 @@ export class Renderer {
     depthBuffer: number,
     filter: FilterMode,
     format: RenderTextureFormat,
+    samples = 1,
     anisotropic?: number,
   ): GPUFramebuffer {
-    return this.engine.renderingServer.renderTargetPool.get(name, width, height, depthBuffer, filter, format, anisotropic);
+    return this.engine.renderingServer.renderTargetPool.get(name, width, height, depthBuffer, filter, format, samples, anisotropic);
   }
 
   releaseTemporaryRT (rt: GPUFramebuffer): void {
     this.engine.renderingServer.renderTargetPool.release(rt);
   }
 
+  /** Copy a framebuffer's color into a matching 2D texture without changing the render target. */
+  copyTexture (source: GPUFramebuffer | null, destination: Texture): void {
+    source?.resolve(glContext.COLOR_BUFFER_BIT);
+    this.engine.displayServer.renderingDevice.copyTexture(source, destination.getGPUTexture());
+  }
+
+  /**
+   * 更新当前视口内的 stencil，不写入颜色和深度。
+   * @internal
+   */
+  drawStencilInViewport (
+    readMask: number, reference: number, comparison: number, pass: number,
+    fail: number = glContext.KEEP, writeMask = 0xFF,
+  ): void {
+    if (!this.stencilMaterial) {
+      this.stencilMaterial = Material.create(this.engine, {
+        shader: {
+          vertex: BLIT_VERTEX_SHADER,
+          fragment: 'precision mediump float; void main() { gl_FragColor = vec4(0.0); }',
+        },
+      });
+      this.stencilMaterial.blending = false;
+      this.stencilMaterial.depthTest = false;
+      this.stencilMaterial.depthMask = false;
+      this.stencilMaterial.colorMask = false;
+      this.stencilMaterial.culling = false;
+      this.stencilMaterial.stencilTest = true;
+    }
+    const material = this.stencilMaterial;
+
+    material.stencilReadMask = [readMask, readMask];
+    material.stencilWriteMask = [writeMask, writeMask];
+    material.stencilRef = [reference, reference];
+    material.stencilFunc = [comparison, comparison];
+    material.stencilOpZPass = [pass, pass];
+    material.stencilOpFail = [fail, fail];
+    this.drawGeometry(this.getFullscreenGeometry(), math.Matrix4.IDENTITY, material);
+  }
+
   /**
    * 将源纹理复制到目标 GPUFramebuffer，可使用自定义材质进行处理
+   * 结束后恢复原 framebuffer 和视口。
    * @param source - 源纹理
    * @param destination - 目标 GPUFramebuffer，如果为 null 则渲染到屏幕
    * @param material - 可选的自定义材质，不传则使用默认复制材质
    */
   blit (source: Texture, destination: GPUFramebuffer | null, material?: Material): void {
-    // 懒加载创建 blit geometry
-    if (!this.blitGeometry) {
-      this.blitGeometry = Geometry.create(this.engine, {
-        mode: glContext.TRIANGLE_STRIP,
-        attributes: {
-          [VertexElementType.Position]: {
-            type: glContext.FLOAT,
-            size: 2,
-            data: new Float32Array([-1, 1, -1, -1, 1, 1, 1, -1]),
-          },
-        },
-        drawCount: 4,
-      });
-    }
+    const geometry = this.getFullscreenGeometry();
 
     // 懒加载创建默认 blit material
     if (!this.blitMaterial) {
@@ -431,25 +487,16 @@ export class Renderer {
     // 设置源纹理
     blitMat.setTexture('_MainTex', source);
 
-    // 保存当前 framebuffer
+    // 保存当前 framebuffer 和视口
     const prevFramebuffer = this.currentFramebuffer;
+    const prevViewport = this.getViewport();
 
-    // 设置目标
-    if (destination) {
-      const [x, y, width, height] = destination.viewport;
+    this.setFramebuffer(destination);
 
-      this.setFramebuffer(destination);
-      this.setViewport(x, y, width, height);
-    } else {
-      // 渲染到屏幕
-      this.setFramebuffer(null);
-      this.setViewport(0, 0, this.getWidth(), this.getHeight());
-    }
+    this.drawGeometry(geometry, math.Matrix4.IDENTITY, blitMat);
 
-    this.drawGeometry(this.blitGeometry, math.Matrix4.IDENTITY, blitMat);
-
-    // 恢复之前的 framebuffer
     this.setFramebuffer(prevFramebuffer);
+    this.setViewport(...prevViewport);
   }
 
   dispose (): void {
@@ -457,7 +504,8 @@ export class Renderer {
       return;
     }
 
-    this.drawObjectPass.dispose();
+    this.drawOpaquePass.dispose();
+    this.drawTransparentPass.dispose();
     this.featherOffscreenPass.dispose();
     this.bloomPass.dispose();
     this.toneMappingPass.dispose();
@@ -465,14 +513,34 @@ export class Renderer {
       feature.dispose();
     }
     this.features.length = 0;
-    this.activeRenderPassQueue.length = 0;
-    this.overlayRenderers.length = 0;
+    this.customRenderPassQueue.length = 0;
     this.blitGeometry?.dispose();
     this.blitGeometry = null;
     this.blitMaterial?.dispose();
     this.blitMaterial = null;
+    this.stencilMaterial?.dispose();
+    this.stencilMaterial = null;
 
     this.disposed = true;
+  }
+
+  private getFullscreenGeometry (): Geometry {
+    // 懒加载创建 blit geometry
+    if (!this.blitGeometry) {
+      this.blitGeometry = Geometry.create(this.engine, {
+        mode: glContext.TRIANGLE_STRIP,
+        attributes: {
+          [VertexElementType.Position]: {
+            type: glContext.FLOAT,
+            size: 2,
+            data: new Float32Array([-1, 1, -1, -1, 1, 1, 1, -1]),
+          },
+        },
+        drawCount: 4,
+      });
+    }
+
+    return this.blitGeometry;
   }
 
   private checkGlobalUniform (name: string) {

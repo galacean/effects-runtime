@@ -8,17 +8,24 @@ import type { ImageCutGizmo } from './gizmos/image-cut-gizmo';
 import type { ImageExpandGizmo } from './gizmos/image-expand-gizmo';
 import type { ViewportOverlayGizmo } from './gizmos/viewport-overlay-gizmo';
 import type { SpriteTextEditGizmo } from './gizmos/sprite-text-edit-gizmo';
+import type { RichTextGizmo } from './gizmos/rich-text-gizmo';
 import type { TextGizmo } from './gizmos/text-gizmo';
 import type { ResizeSelectionGizmo } from './gizmos/resize-selection-gizmo';
 import type { ChangeSelectionGizmo } from './gizmos/change-selection-gizmo';
 import type { MoveSelectionGizmo } from './gizmos/move-selection-gizmo';
 import type { BoxSelectionGizmo } from './gizmos/box-selection-gizmo';
 import type { ClickDragMultiplexGizmo } from './gizmos/click-drag-multiplex-gizmo';
-import { ConfigManager } from './configs/config-manager';
+import { ConfigManager } from '../configs/config-manager';
 import type { LeaveTextEditGizmo } from './gizmos/leave-text-edit-gizmo';
 import type { EnterEditModeGizmo } from './gizmos/enter-edit-mode-gizmo';
 import type { LeaveEffectsEditGizmo } from './gizmos/leave-effects-edit-gizmo';
 import type { CornerRotationGizmo } from './gizmos/corner-rotation-gizmo';
+import type { RulerGizmo } from './gizmos/ruler-gizmo';
+import type { FFDWireframeGizmo } from './gizmos/ffd-wireframe-gizmo';
+import type { CrystalLatticeGizmo } from './gizmos/crystal-lattice-gizmo';
+import type { CurveGizmo } from './gizmos/curve-gizmo';
+import type { GradientGizmo } from './gizmos/gradient-gizmo';
+import type { TransformHandlesGizmo } from './gizmos/transform-handles-gizmo';
 
 /** 当前交互图中可按类型查询的内置 Gizmo 映射。 */
 export type GizmoTypeMap = {
@@ -52,6 +59,8 @@ export type GizmoTypeMap = {
   'sprite-text-edit': SpriteTextEditGizmo,
   /** 文本编辑 Gizmo。 */
   text: TextGizmo,
+  /** 富文本编辑 Gizmo。 */
+  'rich-text': RichTextGizmo,
   /** 选区缩放 Gizmo。 */
   'resize-selection': ResizeSelectionGizmo,
   /** 文本编辑退出 Gizmo。 */
@@ -60,6 +69,13 @@ export type GizmoTypeMap = {
   'enter-edit-mode': EnterEditModeGizmo,
   /** 动效编辑退出 Gizmo。 */
   'leave-effects-edit': LeaveEffectsEditGizmo,
+  /** 标尺与参考线 Gizmo。 */
+  ruler: RulerGizmo,
+  'ffd-wireframe': FFDWireframeGizmo,
+  'crystal-lattice': CrystalLatticeGizmo,
+  curve: CurveGizmo,
+  gradient: GradientGizmo,
+  'transform-handles': TransformHandlesGizmo,
 };
 
 /** Gizmo 错误上报阶段。 */
@@ -85,10 +101,9 @@ export type GizmoDispatchErrorHandler = (
 
 /** 管理当前交互图中的 Gizmo 实例和配置。 */
 export class GizmoManager {
-  /** Gizmo 配置管理器。 */
-  readonly configs = new ConfigManager();
-
   private _activeGizmos: Gizmo[] = [];
+
+  constructor (readonly configs = new ConfigManager()) {}
 
   /** 当前交互图的顶层 Gizmo。 */
   get activeGizmos (): Gizmo[] {

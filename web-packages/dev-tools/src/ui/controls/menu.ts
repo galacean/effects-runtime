@@ -318,7 +318,7 @@ export class EditorMenuButton extends Button {
   protected override getContentInsets (): ContentInsets {
     const insets = super.getContentInsets();
 
-    return { ...insets, left: insets.left + (this.iconName ? this.iconSize + (this.text ? 4 : 0) : 0), right: insets.right + (this.showArrow ? 14 : 0) };
+    return { ...insets, left: insets.left + (this.iconName ? this.iconSize + (this.text ? 4 : 0) : 0), right: insets.right + (this.showArrow ? 10 : 0) };
   }
   protected override drawDecoration (mode: ButtonDrawMode): void {
     const highlighted = mode === ButtonDrawMode.Hover || mode === ButtonDrawMode.Pressed || mode === ButtonDrawMode.HoverPressed;
@@ -326,7 +326,7 @@ export class EditorMenuButton extends Button {
     const insets = super.getContentInsets(), contentHeight = this.height - insets.top - insets.bottom;
 
     if (this.iconName) { paintIcon(this, this.iconName, insets.left, insets.top + (contentHeight - this.iconSize) / 2, this.iconSize, tint); }
-    if (this.showArrow) { paintIcon(this, 'chevronDown', this.width - insets.right - 12, insets.top + (contentHeight - 12) / 2, 12, tint); }
+    if (this.showArrow) { paintIcon(this, 'dropdownArrow', this.width - insets.right - 6, insets.top + (contentHeight - 6) / 2, 6, tint); }
   }
   override onDestroy (): void { this.menu.dispose(); super.onDestroy(); }
 }

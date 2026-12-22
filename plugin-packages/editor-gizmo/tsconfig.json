@@ -11,6 +11,9 @@
   ],
   "references": [
     {
+      "path": "../model"
+    },
+    {
       "path": "../../packages/effects"
     },
     {
@@ -21,6 +24,9 @@
     },
     {
       "path": "../rich-text"
+    },
+    {
+      "path": "../ffd"
     }
   ]
 }

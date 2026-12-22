@@ -24,7 +24,6 @@ interface LoadSceneOptions {
 
 interface LoadSceneResult {
   source: string,
-  items: any[],
   sceneAABB: {
     min: spec.vec3,
     max: spec.vec3,
@@ -76,8 +75,7 @@ export async function oldLoadGLTFScene (options: LoadGLTFSceneOptions) {
     gltf: {
       resource: options.url,
       compatibleMode: 'tiny3d',
-      skyboxType: 'NFT',
-      skyboxVis: true,
+      ignoreSkybox: true,
     },
     effects: {
       renderer: options.player.renderer,
@@ -87,7 +85,6 @@ export async function oldLoadGLTFScene (options: LoadGLTFSceneOptions) {
       playAllAnimation: options.playAllAnimation,
     },
   }).then(result => {
-    const items = result.items;
     const sceneMin = math.Vector3.fromArray(result.sceneAABB.min);
     const sceneMax = math.Vector3.fromArray(result.sceneAABB.max);
     const sceneAABB = new math.Box3(sceneMin, sceneMax);
@@ -97,17 +94,26 @@ export async function oldLoadGLTFScene (options: LoadGLTFSceneOptions) {
     const cameraPosition = options.camera?.position ?? position.toArray();
     const cameraRotation = options.camera?.rotation ?? [0, 0, 0];
 
-    loader.loaderImpl.addCamera({
+    const camera = {
       near: 0.2,
       far: 500,
       fov: 60,
       clipMode: 0,
-      name: 'extra-camera',
-      endBehavior: 5,
-      duration: duration,
       position: cameraPosition,
       rotation: cameraRotation,
-    });
+    };
+
+    if (typeof loader.loaderImpl.addCamera === 'function') {
+      loader.loaderImpl.addCamera({
+        ...camera,
+        name: 'extra-camera',
+        endBehavior,
+        duration,
+      });
+    } else {
+      // Newer baselines store the camera on the composition instead of a camera item.
+      loader.loaderImpl.composition.camera = camera;
+    }
 
     loader.loaderImpl.addLight({
       lightType: 'ambient',
@@ -123,6 +129,10 @@ export async function oldLoadGLTFScene (options: LoadGLTFSceneOptions) {
     });
 
     const loadResult = loader.loaderImpl.getLoadResult();
+    const timeline = loadResult.jsonScene.miscs.find((asset: spec.EffectsObjectData) => asset.id === loader.loaderImpl.timelineAssetId);
+
+    // The legacy loader omits the track list for its empty timeline.
+    timeline.tracks ??= [];
 
     return loadResult.jsonScene;
   });

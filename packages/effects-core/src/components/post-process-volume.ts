@@ -2,12 +2,15 @@ import * as spec from '@galacean/effects-specification';
 import { effectsClass } from '../decorators';
 import { Component } from './component';
 import type { Engine } from '../engine';
+import { PLAYER_OPTIONS_ENV_EDITOR } from '../constants';
+import { BillboardComponent } from './billboard-component';
 
 /**
  * @since 2.1.0
  */
 @effectsClass(spec.DataType.PostProcessVolume)
 export class PostProcessVolume extends Component {
+  private billboard?: BillboardComponent;
 
   bloom: spec.Bloom;
 
@@ -43,6 +46,18 @@ export class PostProcessVolume extends Component {
       contrast: 0,
       active: false,
     };
+  }
+
+  override onAwake (): void {
+    if (this.engine.env !== PLAYER_OPTIONS_ENV_EDITOR) { return; }
+    this.billboard = this.item.addComponent(BillboardComponent);
+    this.billboard.isVisualizationComponent = true;
+    this.billboard.icon = 'post-process-volume';
+  }
+
+  override onDestroy (): void {
+    this.billboard?.dispose();
+    this.billboard = undefined;
   }
 
   override fromData (data: spec.PostProcessVolumeData): void {

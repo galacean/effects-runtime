@@ -11,7 +11,7 @@ export function colorToArr (hex: string | number[], normalized?: boolean): numbe
 
   if (isString(hex)) {
     hex = hex.replace(/[\s\t\r\n]/g, '');
-    let m = /rgba?\(([.\d]+),([.\d]+),([.\d]+),?([.\d]+)?\)/.exec(hex);
+    let m = /rgba?\(([.\d]+),([.\d]+),([.\d]+)(?:,([.\d]+)?)?\)/.exec(hex);
 
     if (m) {
       const a = +m[4];

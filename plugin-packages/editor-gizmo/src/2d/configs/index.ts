@@ -2,18 +2,18 @@ export {
   cloneConfigValue,
   defineConfig,
   freezeConfigValue,
-} from './config-definition';
+} from '../../configs/config-definition';
 export type {
   AnyConfigDefinition,
   ConfigChange,
   ConfigDefinition,
   ConfigValue,
-} from './config-definition';
-export { ConfigManager } from './config-manager';
+} from '../../configs/config-definition';
+export { ConfigManager } from '../../configs/config-manager';
 export type {
   AnyConfigChange,
   ConfigManagerEvents,
-} from './config-manager';
+} from '../../configs/config-manager';
 export {
   effectsEditModeConfig,
   iconConfig,
@@ -24,11 +24,20 @@ export {
   imageCutConfig,
   imageExpandConfig,
   resizeSelectionConfig,
+  transformHandlesConfig,
+  curveConfig,
+  gradientConfig,
+  crystalLatticeConfig,
+  ffdWireframeConfig,
+  selectionBehaviorConfig,
   selectionPreviewConfig,
   selectionSnapConfig,
+  penConfig,
+  shapeConfig,
   spriteTextEditConfig,
   viewportNavigationConfig,
   viewportOverlayConfig,
+  rulerConfig,
 } from './builtin-configs';
 export type {
   EffectsEditModeConfig,
@@ -40,9 +49,20 @@ export type {
   ImageExpandConfig,
   ResizeSelectionBehavior,
   ResizeSelectionConfig,
+  TransformHandlesConfig,
+  CurveConfig,
+  GradientConfig,
+  CrystalLatticeConfig,
+  FFDWireframeConfig,
+  SelectionBehaviorConfig,
   SelectionPreviewConfig,
   SnapConfig,
+  PenConfig,
+  ShapeConfig,
+  ShapeCreationProperties,
   SpriteTextEditConfig,
   ViewportNavigationConfig,
   ViewportOverlayConfig,
+  RulerConfig,
+  RulerGuideSelectionMode,
 } from './types';

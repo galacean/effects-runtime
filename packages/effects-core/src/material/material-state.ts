@@ -1,5 +1,6 @@
 import { glContext } from '../gl';
 import type { Engine } from '../engine';
+import type { MaterialOverrides } from './types';
 
 export class MaterialState {
   // Blend相关设置
@@ -20,7 +21,8 @@ export class MaterialState {
 
   // stencil相关
   stencilTest: boolean;
-  stencilMask: [front: number, back: number];
+  stencilReadMask: [front: number, back: number];
+  stencilWriteMask: [front: number, back: number];
   stencilRef: [front: number, back: number];
   stencilFunc: [front: number, back: number];
   stencilOpFail: [front: number, back: number];
@@ -157,13 +159,30 @@ export class MaterialState {
     this.stencilTest = value;
   }
 
-  setStencilMask (value: [front: number, back: number]) {
-    if (this.stencilMask[0] === value[0] && this.stencilMask[1] === value[1]) {
+  /**
+   * @deprecated 2.11 起请分别使用 `setStencilReadMask` 与 `setStencilWriteMask`。
+   */
+  setStencilMask (value: [front: number, back: number]): void {
+    this.setStencilReadMask(value);
+    this.setStencilWriteMask(value);
+  }
+
+  setStencilReadMask (value: [front: number, back: number]) {
+    if (this.stencilReadMask[0] === value[0] && this.stencilReadMask[1] === value[1]) {
       return;
     }
 
-    this.stencilMask[0] = value[0];
-    this.stencilMask[1] = value[1];
+    this.stencilReadMask[0] = value[0];
+    this.stencilReadMask[1] = value[1];
+  }
+
+  setStencilWriteMask (value: [front: number, back: number]): void {
+    if (this.stencilWriteMask[0] === value[0] && this.stencilWriteMask[1] === value[1]) {
+      return;
+    }
+
+    this.stencilWriteMask[0] = value[0];
+    this.stencilWriteMask[1] = value[1];
   }
 
   setStencilRef (value: [front: number, back: number]) {
@@ -246,7 +265,8 @@ export class MaterialState {
     this.sampleAlphaToCoverage = false;
     this.colorMask = [true, true, true, true];
     this.stencilTest = false;
-    this.stencilMask = [0xFF, 0xFF];
+    this.stencilReadMask = [0xFF, 0xFF];
+    this.stencilWriteMask = [0xFF, 0xFF];
     this.stencilRef = [0, 0];
     this.stencilFunc = [glContext.ALWAYS, glContext.ALWAYS];
     this.stencilOpFail = [glContext.KEEP, glContext.KEEP];
@@ -257,26 +277,28 @@ export class MaterialState {
     this.cullFace = glContext.FRONT;
   }
 
-  apply (engine: Engine) {
+  apply (engine: Engine, overrides?: MaterialOverrides) {
     const device = engine.displayServer.renderingDevice;
+    const blending = overrides?.blending ?? this.blending;
+    const depthTest = overrides?.depthTest ?? this.depthTest;
 
     device.setSampleAlphaToCoverage(this.sampleAlphaToCoverage);
-    device.setBlending(this.blending);
-    device.setDepthTest(this.depthTest);
+    device.setBlending(blending);
+    device.setDepthTest(depthTest);
     device.setStencilTest(this.stencilTest);
     device.setCulling(this.culling);
     device.setPolygonOffsetFill(this.polygonOffsetFill);
 
     if (this.stencilTest) {
-      device.stencilMaskSeparate(glContext.BACK, this.stencilMask[1]);
-      device.stencilMaskSeparate(glContext.FRONT, this.stencilMask[0]);
-      device.stencilFuncSeparate(glContext.BACK, this.stencilFunc[0], this.stencilRef[0], this.stencilMask[0]);
-      device.stencilFuncSeparate(glContext.FRONT, this.stencilFunc[1], this.stencilRef[1], this.stencilMask[1]);
+      device.stencilMaskSeparate(glContext.BACK, this.stencilWriteMask[1]);
+      device.stencilMaskSeparate(glContext.FRONT, this.stencilWriteMask[0]);
+      device.stencilFuncSeparate(glContext.BACK, this.stencilFunc[0], this.stencilRef[0], this.stencilReadMask[1]);
+      device.stencilFuncSeparate(glContext.FRONT, this.stencilFunc[1], this.stencilRef[1], this.stencilReadMask[0]);
       device.stencilOpSeparate(glContext.BACK, this.stencilOpFail[0], this.stencilOpZFail[0], this.stencilOpZPass[0]);
       device.stencilOpSeparate(glContext.FRONT, this.stencilOpFail[1], this.stencilOpZFail[1], this.stencilOpZPass[1]);
     }
 
-    if (this.blending) {
+    if (blending) {
       const {
         blendColor,
         blendEquationParameters,
@@ -290,9 +312,9 @@ export class MaterialState {
 
     device.colorMask(this.colorMask[0], this.colorMask[1], this.colorMask[2], this.colorMask[3]);
 
-    if (this.depthTest) {
-      device.depthMask(this.depthMask);
-      device.depthFunc(this.depthFunc);
+    if (depthTest) {
+      device.depthMask(overrides?.depthMask ?? this.depthMask);
+      device.depthFunc(overrides?.depthFunc ?? this.depthFunc);
       device.depthRange(this.depthRange[0], this.depthRange[1]);
     }
 

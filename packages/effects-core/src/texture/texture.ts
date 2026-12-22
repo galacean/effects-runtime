@@ -2,20 +2,24 @@ import type { GPUTexture } from './gpu-texture';
 import { getDefaultTextureFactory } from './texture-factory';
 import * as spec from '@galacean/effects-specification';
 import { Asset } from '../asset';
+import { effectsClass } from '../decorators';
 import { TextureSourceType } from './types';
-import type { TextureFactorySourceFrom, TextureSourceOptions, TextureDataType, TextureOptionsBase } from './types';
+import { getTextureLayerSource, getTextureSourceSize } from './utils';
+import type { TextureFactorySourceFrom, TextureSourceOptions, TextureDataType, TextureOptionsBase, EnvironmentTextureData } from './types';
 import { glContext } from '../gl';
 import type { Engine } from '../engine';
 import { loadImage, loadVideo } from '../downloader';
 import { generateGUID, throwDestroyedError } from '../utils';
 import { logger } from '../utils/logger';
 import { VideoFrameTracker } from './video-frame-tracker';
+import { expandRGBDTexture } from './rgbd-texture';
 
 let seed = 1;
 
 /**
  * Texture 资产，组合后端 GPUTexture。
  */
+@effectsClass(spec.DataType.Texture)
 export class Texture extends Asset {
   /**
    * Texture 名称
@@ -24,13 +28,20 @@ export class Texture extends Asset {
   sourceFrom?: TextureFactorySourceFrom;
   sourceType?: TextureSourceType;
   source: TextureSourceOptions;
+  /** Owned single-level cubemaps for environment sampling without shader texture LOD. */
+  lodTextureHigh?: Texture;
+  lodTextureMid?: Texture;
+  lodTextureLow?: Texture;
+  private layerCount = 0;
+  /** Individual layers requested by renderers without array texture support. */
+  private layerTextures?: Texture[];
 
   /**
-   * Texture 高度
+   * Texture 源数据宽度，不随 GPU 缩放或卸载改变。
    */
   width: number;
   /**
-   * Texture 宽度
+   * Texture 源数据高度，不随 GPU 缩放或卸载改变。
    */
   height: number;
   /**
@@ -41,6 +52,11 @@ export class Texture extends Asset {
   protected destroyed = false;
   protected offloaded: boolean;
   private gpuTexture?: GPUTexture;
+  private rgbd = false;
+  /**
+   * 仅持有 fromVideo 创建的视频源，外部传入和克隆的视频源由原所有者释放。
+   */
+  private ownedVideo?: HTMLVideoElement;
   private videoFrameTracker?: VideoFrameTracker;
 
   /**
@@ -76,11 +92,12 @@ export class Texture extends Asset {
 
   /**
    * 通过视频 URL 创建 Texture 对象。
+   * 创建的视频源在纹理换源或销毁时释放。
    * @param url - 要创建的 Texture URL
    * @param engine - 引擎对象
    * @param options - 可选的 Texture 选项
-   * @since 2.1.0
    * @returns
+   * @since 2.1.0
    */
   static async fromVideo (
     url: string,
@@ -88,6 +105,7 @@ export class Texture extends Asset {
     options?: TextureOptionsBase,
   ): Promise<Texture> {
     const video = await loadVideo(url);
+
     const texture = Texture.create(engine, {
       sourceType: TextureSourceType.video,
       video,
@@ -96,6 +114,7 @@ export class Texture extends Asset {
       ...options,
     });
 
+    texture.ownedVideo = video;
     texture.initialize();
 
     return texture;
@@ -124,6 +143,33 @@ export class Texture extends Asset {
     return this.destroyed;
   }
 
+  /** Whether the uploaded texture still requires RGBD decoding when sampled. */
+  get isRGBD (): boolean {
+    this.initialize();
+
+    return this.rgbd;
+  }
+
+  /** @hidden Whether sampling the texture performs hardware sRGB decoding. */
+  get useSRGBBuffer (): boolean {
+    const { internalFormat } = this.source;
+
+    return internalFormat === glContext.SRGB8_ALPHA8 || internalFormat === glContext.SRGB8;
+  }
+
+  /** @hidden Whether environment samples require shader gamma decoding. */
+  get gammaSpace (): boolean {
+    const { isRGBD, gammaSpace, type } = this.source;
+
+    // RGBD decoding already returns linear radiance, including after GPU expansion.
+    return !isRGBD && !this.useSRGBBuffer && (gammaSpace ?? (type === glContext.UNSIGNED_BYTE && !this.environment));
+  }
+
+  get environment (): EnvironmentTextureData | undefined {
+    return this.source.target === glContext.TEXTURE_CUBE_MAP && 'environment' in this.source
+      ? this.source.environment : undefined;
+  }
+
   /**
    * 获取 Texture 的宽度。
    */
@@ -136,6 +182,36 @@ export class Texture extends Asset {
    */
   getHeight () {
     return this.height || 0;
+  }
+
+  /** @hidden */
+  getLayers (): number {
+    return this.layerCount;
+  }
+
+  /** @hidden */
+  getLayerData (layer: number): Texture | null {
+    const existing = this.layerTextures?.[layer];
+
+    if (existing) {
+      return existing;
+    }
+    const source = this.source;
+
+    if (source.sourceType !== TextureSourceType.layers || !source.layers?.[0][layer]) {
+      return null;
+    }
+    const texture = new Texture(this.engine, getTextureLayerSource(source, layer));
+
+    this.layerTextures ??= [];
+    this.layerTextures[layer] = texture;
+
+    return texture;
+  }
+
+  /** @hidden */
+  hasLayerTexture (texture: Texture): boolean {
+    return this.layerTextures?.includes(texture) ?? false;
   }
 
   /**
@@ -172,7 +248,11 @@ export class Texture extends Asset {
 
   private markVideoFrameUploaded (): void {
     if (this.source.sourceType === TextureSourceType.video && this.source.video) {
-      this.getVideoFrameTracker(this.source.video).markUploaded();
+      const { video } = this.source;
+
+      this.width = video.videoWidth;
+      this.height = video.videoHeight;
+      this.getVideoFrameTracker(video).markUploaded();
     }
   }
 
@@ -191,7 +271,6 @@ export class Texture extends Asset {
       return;
     }
     this.gpuTexture?.offloadData();
-    this.syncSize();
     this.offloaded = true;
   }
 
@@ -212,20 +291,99 @@ export class Texture extends Asset {
   updateSource (options: TextureSourceOptions): void {
     this.disposeVideoFrameTracker();
     this.source = this.assembleOptions({ ...this.source, ...options } as TextureSourceOptions);
+    this.disposeOwnedVideo(this.source);
     this.sourceType = this.source.sourceType;
     this.sourceFrom = this.source.sourceFrom;
+    [this.width, this.height] = getTextureSourceSize(this.source);
+    this.updateLayerTextures();
+    this.updateLodTextures();
     this.update(this.source);
   }
 
   update (options: TextureSourceOptions): void {
-    if (!this.gpuTexture) {
-      this.width = this.height = 0;
-
+    if (!this.gpuTexture?.isInitialized) {
       return;
     }
-    this.gpuTexture.update(this.source, options);
-    this.syncSize();
+    if (!this.prepareSource()) {
+      this.gpuTexture.update(this.source, options);
+    }
     this.markVideoFrameUploaded();
+  }
+
+  private prepareSource (): boolean {
+    const source = this.source;
+    const isRGBD = source.isRGBD === true;
+    const expanded = isRGBD
+      && (source.target === glContext.TEXTURE_CUBE_MAP && source.sourceType === TextureSourceType.mipmaps
+        || source.target === glContext.TEXTURE_2D && source.sourceType === TextureSourceType.image)
+      && expandRGBDTexture(this, source);
+
+    this.rgbd = isRGBD && !expanded;
+
+    return expanded;
+  }
+
+  private updateLayerTextures (): void {
+    const source = this.source;
+
+    // Keep the depth available after release() drops the CPU pixels.
+    this.layerCount = source.sourceType === TextureSourceType.layers ? source.layers[0].length : 0;
+    if (!this.layerTextures) {
+      return;
+    }
+    for (let i = 0; i < this.layerTextures.length; i++) {
+      const texture = this.layerTextures[i];
+
+      if (!texture) {
+        continue;
+      }
+      if (source.sourceType === TextureSourceType.layers && i < this.layerCount) {
+        texture.updateSource(getTextureLayerSource(source, i));
+      } else {
+        texture.dispose();
+      }
+    }
+    this.layerTextures.length = Math.min(this.layerTextures.length, this.layerCount);
+  }
+
+  private updateLodTextures (): void {
+    this.disposeLodTextures();
+    const source = this.source;
+
+    if (source.target !== glContext.TEXTURE_CUBE_MAP || source.sourceType !== TextureSourceType.mipmaps
+      || !source.environment || this.engine.displayServer.renderingDevice.gpuCapability.detail.shaderTextureLod) {
+      return;
+    }
+    const { lodGenerationScale, lodGenerationOffset } = source.environment;
+    const maxLod = Math.floor(Math.log2(this.width)) * lodGenerationScale + lodGenerationOffset;
+
+    const createLodTexture = (roughness: number) => {
+      const mipLevel = lodGenerationOffset + (maxLod - lodGenerationOffset) * roughness;
+      const lod = Math.round(Math.max(0, Math.min(maxLod, mipLevel)));
+
+      return Texture.create(this.engine, {
+        ...source,
+        id: generateGUID(),
+        sourceFrom: undefined,
+        gammaSpace: this.gammaSpace,
+        environment: undefined,
+        mipmaps: [source.mipmaps[lod]],
+        minFilter: glContext.LINEAR,
+      });
+    };
+
+    this.lodTextureHigh = createLodTexture(0);
+    this.lodTextureMid = createLodTexture(0.5);
+    this.lodTextureLow = createLodTexture(1);
+  }
+
+  private disposeLodTextures (): void {
+    this.lodTextureHigh?.dispose();
+    this.lodTextureMid?.dispose();
+    this.lodTextureLow?.dispose();
+    this.lodTextureHigh = undefined;
+    this.lodTextureMid = undefined;
+    this.lodTextureLow = undefined;
   }
 
   /**
@@ -236,11 +394,17 @@ export class Texture extends Asset {
     if (this.gpuTexture?.isInitialized) {
       return;
     }
-    this.engine.effectsObjectServer.addTexture(this);
-    const gpuTexture = this.getGPUTexture();
+    if (this.source.sourceType === TextureSourceType.layers && this.engine.displayServer.renderingDevice.gpuCapability.level !== 2) {
+      for (let i = 0; i < this.layerCount; i++) {
+        this.getLayerData(i)!.initialize();
+      }
 
-    gpuTexture.initialize(this.source);
-    this.syncSize();
+      return;
+    }
+    this.engine.effectsObjectServer.addTexture(this);
+    if (!this.prepareSource()) {
+      this.getGPUTexture().initialize(this.source);
+    }
     this.markVideoFrameUploaded();
     this.release();
   }
@@ -248,23 +412,15 @@ export class Texture extends Asset {
   getGPUTexture (): GPUTexture {
     if (!this.gpuTexture) {
       this.gpuTexture = this.engine.displayServer.renderingDevice.createTexture();
-      this.gpuTexture.width = this.width;
-      this.gpuTexture.height = this.height;
     }
 
     return this.gpuTexture;
   }
 
-  private syncSize (): void {
-    if (this.gpuTexture) {
-      this.width = this.gpuTexture.width;
-      this.height = this.gpuTexture.height;
-    }
-  }
-
   restore (): void {
-    this.getGPUTexture().restore(this.source);
-    this.syncSize();
+    if (!this.prepareSource()) {
+      this.getGPUTexture().restore(this.source);
+    }
     this.markVideoFrameUploaded();
   }
 
@@ -272,11 +428,30 @@ export class Texture extends Asset {
     this.disposeVideoFrameTracker();
     super.fromData(data);
     this.source = this.assembleOptions(data as unknown as TextureSourceOptions);
+    this.disposeOwnedVideo(this.source);
     this.sourceType = this.source.sourceType;
     this.sourceFrom = this.source.sourceFrom;
     this.name = this.source.name ?? '';
+    [this.width, this.height] = getTextureSourceSize(this.source);
+    this.updateLayerTextures();
+    this.updateLodTextures();
   }
 
+  private disposeOwnedVideo (nextSource?: TextureSourceOptions): void {
+    const video = this.ownedVideo;
+
+    if (!video || (nextSource?.sourceType === TextureSourceType.video && nextSource.video === video)) {
+      return;
+    }
+    this.ownedVideo = undefined;
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+  }
+
+  /**
+   * 克隆纹理并共享源数据。视频源仍由原所有者管理，克隆纹理须在其释放或换源前停止使用。
+   */
   clone (): Texture {
     const texture = new Texture(this.engine, this.source);
 
@@ -310,12 +485,28 @@ export class Texture extends Asset {
         delete source.mipmaps;
 
         break;
+      case TextureSourceType.layers:
+        delete source.layers;
+
+        break;
     }
   }
 
   override dispose (): void {
     this.disposeVideoFrameTracker();
+    this.disposeLodTextures();
+    if (this.layerTextures) {
+      for (const texture of this.layerTextures) {
+        texture?.dispose();
+      }
+      this.layerTextures = undefined;
+    }
+    if (this.layerCount) {
+      this.source = { sourceType: TextureSourceType.none };
+      this.layerCount = 0;
+    }
     this.gpuTexture?.dispose();
+    this.disposeOwnedVideo();
     this.width = this.height = 0;
     this.destroyed = true;
     this.update = () => {
@@ -329,7 +520,7 @@ export class Texture extends Asset {
   }
 
   protected assembleOptions (options: TextureSourceOptions): TextureSourceOptions {
-    const { target = glContext.TEXTURE_2D, format: internalFormat = glContext.RGBA } = options;
+    const { target = glContext.TEXTURE_2D, format = glContext.RGBA } = options;
 
     if (!options.sourceType) {
       if ('image' in options) {
@@ -344,15 +535,15 @@ export class Texture extends Asset {
     }
 
     return {
-      minFilter: glContext.NEAREST,
-      magFilter: glContext.NEAREST,
       wrapS: glContext.CLAMP_TO_EDGE,
       wrapT: glContext.CLAMP_TO_EDGE,
       target: target as WebGLRenderingContext['TEXTURE_2D'],
-      format: glContext.RGBA,
-      internalFormat,
-      type: glContext.UNSIGNED_BYTE,
       ...options,
+      format,
+      internalFormat: options.internalFormat || format,
+      type: options.type ?? glContext.UNSIGNED_BYTE,
+      minFilter: options.minFilter ?? glContext.LINEAR,
+      magFilter: options.magFilter ?? glContext.LINEAR,
     };
   }
 }
@@ -381,6 +572,8 @@ export function generateHalfFloatTexture (engine: Engine, data: Uint16Array, wid
       type: glContext.HALF_FLOAT,
       format,
       internalFormat,
+      minFilter: glContext.NEAREST,
+      magFilter: glContext.NEAREST,
       wrapS: glContext.CLAMP_TO_EDGE,
       wrapT: glContext.CLAMP_TO_EDGE,
     });

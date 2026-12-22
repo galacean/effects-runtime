@@ -1,28 +1,21 @@
-import type { spec } from '@galacean/effects';
-import { Behaviour, effectsClass } from '@galacean/effects';
-import type { CompositionTransformerAcceler } from './composition-transformer-acceler';
-
-// TODO: Move to spec
-interface OrientationComponentData extends spec.ComponentData {
-  options: {
-    targets?: spec.PluginGyroscopeTarget[],
-  },
-}
+import { Behaviour, effectsClass, spec } from '@galacean/effects';
+import type { CompositionTransformerAcceler, OrientationTarget } from './composition-transformer-acceler';
 
 /**
  * Orientation component class
  */
-@effectsClass('OrientationComponent')
+@effectsClass(spec.DataType.OrientationComponent)
 export class OrientationComponent extends Behaviour {
-  private targets: spec.PluginGyroscopeTarget[];
+  private targets: OrientationTarget[];
 
-  override fromData (data: OrientationComponentData): void {
+  override fromData (data: spec.OrientationComponentData): void {
     super.fromData(data);
 
     const { targets } = data.options;
 
     if (targets) {
-      this.targets = targets.map(t => ({
+      this.targets = targets.map((t: OrientationTarget) => ({
+        rotationAxes: t.rotationAxes,
         name: t.name,
         xMin: +t.xMin || 0,
         yMin: +t.yMin || 0,

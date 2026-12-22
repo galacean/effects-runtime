@@ -11,6 +11,7 @@ import { append, column, expand, label, margin, row, screenPosition } from '../.
 import { EditorMenu, EditorMenuButton, type MenuAction } from '../../ui/controls/menu';
 import { EditorPositiveActionButton } from '../../ui/controls/positive-action-button';
 import { EditorToolbar } from '../../ui/controls/toolbar';
+import { setTooltip } from '../../ui/controls/tooltip';
 import { EditorTextField } from '../../ui/controls/text-field';
 import { EditorDialog } from '../../ui/controls/dialog';
 import { EditorSplitContainer } from '../../ui/controls/split-container';
@@ -21,13 +22,16 @@ import { assetLibrary as library } from '../assets/asset-library';
 import { setContentBrowserActions, openContentAsset, openTextureAsset, isContentAssetDirty } from '../assets/editors/asset-editor-registry';
 import type { AssetEntry, AssetKind } from '../assets/model/asset-types';
 import { ASSET_PRESENTATION } from '../assets/ui/asset-presentation';
-import { ASSET_ROOT } from '../assets/model/asset-types';
+import { ASSET_KINDS, ASSET_ROOT } from '../assets/model/asset-types';
 import { AssetThumbnailCache } from '../assets/preview/asset-thumbnail-cache';
 import { CONTENT_ASSET_PAYLOAD } from '../assets/ui/asset-drag';
 import { projectWorkspace } from '../projects/project-workspace';
 import { sceneWorkspace } from '../scene/scene-workspace';
 import { ContentAssetSource } from './content-asset-source';
 import { ContentImportController } from './content-import';
+import { showModelImport } from './model-import-dialog';
+import { isModelFile } from '../assets/importers/model-files';
+import { placeModels } from '../scene/operations/place-models';
 import { ContentSourcesView, navigateContentSources, type ContentSourceGroup, type SourceItem } from './content-sources-view';
 import { EditorBreadcrumbBar } from '../../ui/controls/breadcrumb-bar';
 
@@ -36,8 +40,39 @@ export class ContentBrowserPanel extends EditorWindow {
   private readonly thumbnails = new AssetThumbnailCache();
   private readonly assetSource = new ContentAssetSource(this.thumbnails);
   private readonly selection = new ListSelection<string>();
-  private readonly importer = new ContentImportController((files, folder, replacement) => {
-    void library.importImages(files, folder, replacement).then(ids => { this.thumbnails.clear(); if (ids?.length) { this.selected = new Set(ids); this.selection.anchor = ids[0]; } this.refresh(); });
+  private readonly importer = new ContentImportController((batch, folder, replacement) => {
+    const models: File[] = [];
+    const entry = replacement ? library.entry(replacement) : undefined;
+    const imported = (ids: string[]) => {
+      this.assetType = this.extension = '';
+      this.navigate(folder);
+      this.selected = new Set(ids);
+      this.selection.anchor = ids[0];
+      this.assetView.revealAsset(ids[0]);
+    };
+
+    for (const file of batch.files) {
+      if (entry?.kind !== 'texture' && isModelFile(file.name)) {
+        models.push(file);
+      }
+    }
+    if (entry?.kind === 'model' && models.length !== 1) {
+      library.report('Select one FBX, GLB, glTF or OBJ model and its resource files.');
+
+      return;
+    }
+    if (models.length) {
+      void showModelImport(this.dialog, this.content!, models, batch, folder, imported, entry).catch(error => library.report(error));
+    } else {
+      void library.importImages(batch.files, folder, replacement).then(ids => {
+        this.thumbnails.clear();
+        if (ids?.length) {
+          this.selected = new Set(ids);
+          this.selection.anchor = ids[0];
+        }
+        this.refresh();
+      });
+    }
   }, () => library.projectId);
   private projectId = '';
   private revision = -1;
@@ -52,7 +87,7 @@ export class ContentBrowserPanel extends EditorWindow {
   private historyIndex = 0;
   private historyBack!: EditorIconButton;
   private historyForward!: EditorIconButton;
-  private expanded = new Set([ASSET_ROOT, 'favorites', 'collections', 'project']);
+  private expanded = new Set([ASSET_ROOT, 'project']);
   private clipboard?: { ids: string[], cut: boolean };
   private preferencesTimer?: number;
   private sourceList!: ContentSourcesView;
@@ -74,6 +109,10 @@ export class ContentBrowserPanel extends EditorWindow {
   constructor () {
     super(); this.title = 'Content Browser'; this.open();
     setContentBrowserActions({ selected: () => [...this.selected],
+      reimport: id => {
+        this.open();
+        this.importer.choose(library.entry(id)!.parentId, id);
+      },
       reveal: id => {
         const entry = library.entry(id);
 
@@ -86,7 +125,7 @@ export class ContentBrowserPanel extends EditorWindow {
   @menuItem('Window/Content Browser')
   static showWindow (): void { EditorWindow.getWindow(ContentBrowserPanel).open(); }
   protected override createContent (engine: Engine): Control {
-    const root = column(engine), nav = new EditorToolbar(engine, 26);
+    const root = column(engine), assets = column(engine), nav = new EditorToolbar(engine, 26);
 
     this.context = new EditorMenu(engine); this.dialog = new EditorDialog(engine);
     const add = append(nav, new EditorPositiveActionButton(engine, 'Add'));
@@ -96,34 +135,38 @@ export class ContentBrowserPanel extends EditorWindow {
     const importButton = append(nav, new EditorIconButton(engine, 'import', 'Import'));
     const save = append(nav, new EditorIconButton(engine, 'save', 'Save All'));
 
+    importButton.themeTypeVariation = save.themeTypeVariation = 'EditorToolbarAction';
+    setTooltip(importButton, 'Import images or models (FBX, GLB, glTF, OBJ) with their resource files'); setTooltip(save, 'Save all modified assets');
     importButton.on('pressed', () => this.importer.choose(this.folder)); save.on('pressed', () => { void sceneWorkspace.saveAll().catch(error => library.report(error)); });
+    nav.separator();
     const back = this.historyBack = append(nav, new EditorIconButton(engine, 'historyBack'));
     const forward = this.historyForward = append(nav, new EditorIconButton(engine, 'historyForward'));
 
+    setTooltip(back, 'Back'); setTooltip(forward, 'Forward');
     back.on('pressed', () => { if (this.historyIndex > 0) { this.navigate(this.history[--this.historyIndex], false); } });
     forward.on('pressed', () => { if (this.historyIndex < this.history.length - 1) { this.navigate(this.history[++this.historyIndex], false); } });
-    this.breadcrumbs = append(nav, expand(new EditorBreadcrumbBar(engine), true, false));
-    this.breadcrumbs.rootActions = () => [{ label: 'Content', icon: 'folder', action: () => this.navigate(ASSET_ROOT) }, ...this.folderActions(ASSET_ROOT)];
+    this.breadcrumbs = append(nav, expand(new EditorBreadcrumbBar(engine, null), true, false));
+    this.breadcrumbs.showBackground = true;
     this.breadcrumbs.readPath = () => library.pathText(this.folder);
     this.breadcrumbs.navigatePath = path => {
       const id = [ASSET_ROOT, ...library.entries.filter(entry => entry.kind === 'folder' && !entry.deletedAt).map(entry => entry.id)].find(id => library.pathText(id).toLocaleLowerCase() === path.replace(/\/$/, '').toLocaleLowerCase());
 
       if (id) { this.navigate(id); }
     };
-    const settings = append(nav, new EditorMenuButton(engine, 'Settings'));
+    const settings = append(nav, new EditorMenuButton(engine, ''));
 
-    settings.iconName = 'settings'; settings.showArrow = true; settings.actions = () => this.settingsActions();
-    append(root, margin(engine, nav, 6, 3));
+    settings.iconName = 'settings'; settings.actions = () => this.settingsActions(); setTooltip(settings, 'Content browser settings');
+    append(assets, margin(engine, nav, 6, 3));
     const sources = this.sourceList = new ContentSourcesView(engine, this, (group, query) => { this.sourceQueries[group] = query; this.refreshSources(); }, () => this.newCollection());
-    const assets = column(engine), searchBar = row(engine), filters = append(searchBar, new EditorMenuButton(engine, 'Filters'));
+    const searchBar = row(engine), filters = append(searchBar, new EditorMenuButton(engine, ''));
 
     filters.iconName = 'filter'; filters.showArrow = true;
-    filters.actions = () => this.filterActions();
+    filters.actions = () => this.filterActions(); setTooltip(filters, 'Filter assets');
     this.searchEdit = append(searchBar, expand(new EditorSearchField(engine), true, false)); this.searchEdit.placeholderText = 'Search assets';
     this.searchEdit.on('textChanged', value => { this.search = value; this.refreshAssets(); });
     const sort = append(searchBar, new EditorMenuButton(engine, ''));
 
-    sort.iconName = 'sort'; sort.showArrow = true;
+    sort.iconName = 'sort'; sort.showArrow = true; setTooltip(sort, 'Sort assets');
     sort.actions = () => this.sortActions(); append(assets, margin(engine, searchBar, 6, 4));
     this.assetView = append(assets, expand(new AssetView(engine, {
       selected: id => this.selected.has(id),
@@ -151,7 +194,7 @@ export class ContentBrowserPanel extends EditorWindow {
     this.assetView.parent = null; append(assets, this.headers); append(assets, this.assetView);
     const sourcePanel = new PanelContainer(engine), assetPanel = new PanelContainer(engine);
 
-    sourcePanel.setThemeStyleBoxOverride('panel', editorBox(editorColors.recessed)); assetPanel.setThemeStyleBoxOverride('panel', editorBox(editorColors.panel));
+    sourcePanel.setThemeStyleBoxOverride('panel', editorBox(editorColors.panel, 4)); assetPanel.setThemeStyleBoxOverride('panel', editorBox(editorColors.panel));
     append(sourcePanel, sources); append(assetPanel, assets);
     this.split = append(root, expand(new EditorSplitContainer(engine, sourcePanel, assetPanel, false, .2)));
     this.split.on('sizeChanged', () => this.layoutSources());
@@ -175,7 +218,7 @@ export class ContentBrowserPanel extends EditorWindow {
     if (dirty !== this.dirtySignature) { this.dirtySignature = dirty; this.refreshAssets(); }
     const count = entries.length;
 
-    this.assetView.emptyText = !library.ready ? 'Loading content…' : this.showTrash ? 'Trash is empty' : this.search ? 'No assets match your search' : 'Drop files here or use Add to create content';
+    this.assetView.emptyText = !library.ready ? 'Loading content…' : this.showTrash ? 'Trash is empty' : this.search ? 'No assets match your search' : 'Drop models or images here, or use Import';
 
     this.footer.text = count + ' items' + (this.selected.size ? ' (' + this.selected.size + ' selected)' : '') + '   ' + (library.busy ? library.progress || 'Saving content...' : library.notice);
     this.split.first.visible = library.preferences.sources;
@@ -200,7 +243,7 @@ export class ContentBrowserPanel extends EditorWindow {
     this.projectId = library.projectId; this.folder = library.preferences.folder; this.collection = undefined;
     this.history = [this.folder]; this.historyIndex = 0; this.selected.clear(); this.selection.anchor = undefined;
     this.search = this.assetType = this.extension = ''; this.sourceQueries = { favorites: '', project: '', collections: '' }; this.showTrash = false; this.clipboard = undefined;
-    this.expanded = new Set([ASSET_ROOT, 'project', 'favorites', 'collections', ...library.path(this.folder).map(entry => entry.id)]);
+    this.expanded = new Set([ASSET_ROOT, 'project', ...library.path(this.folder).map(entry => entry.id)]);
     this.thumbnails.clear();
     if (this.searchEdit) { this.searchEdit.text = ''; }
     this.sourceList?.resetFilters();
@@ -277,6 +320,7 @@ export class ContentBrowserPanel extends EditorWindow {
   private refreshSources (): void {
     if (!this.sourceList) { return; }
     const values: SourceItem[] = []; let query = this.sourceQueries.favorites.toLocaleLowerCase();
+    const selectionPath = new Set([ASSET_ROOT, ...library.path(this.folder).map(entry => entry.id)]);
     const toggle = (id: string): void => { if (this.expanded.has(id)) { this.expanded.delete(id); } else { this.expanded.add(id); } this.refreshSources(); };
     const heading = (id: string, name: string): boolean => {
       values.push({ id, name, icon: 'sources', depth: 0, selected: false, expanded: this.expanded.has(id), toggle: () => toggle(id), action: () => toggle(id) });
@@ -291,6 +335,7 @@ export class ContentBrowserPanel extends EditorWindow {
 
       if (!shown) { return; }
       values.push({ id: prefix + entry.id, name: entry.name, icon: 'folder', depth, folder: entry.id, selected: !this.collection && !this.showTrash && this.folder === entry.id,
+        selectionAncestor: tree && !this.collection && !this.showTrash && this.folder !== entry.id && selectionPath.has(entry.id),
         expanded: this.expanded.has(entry.id), toggle: tree && children.length ? () => toggle(entry.id) : undefined, action: () => this.navigate(entry.id),
         context: position => { this.navigate(entry.id); if (entry.id !== ASSET_ROOT) { this.selected = new Set([entry.id]); this.showContext(entry.id, position); } else { this.showContext(undefined, position); } },
       });
@@ -333,9 +378,11 @@ export class ContentBrowserPanel extends EditorWindow {
         if (!collection.assets.includes(entry.id)) { return false; }
       } else if ((!library.preferences.showFolders || (query || this.assetType || this.extension) && library.preferences.recursive) ? !descendants.has(entry.id) : entry.parentId !== this.folder) { return false; }
       if (!library.preferences.showFolders && entry.kind === 'folder' || this.assetType && entry.kind !== this.assetType) { return false; }
-      if (this.extension && (entry.mime?.split('/')[1] ?? '').replace('svg+xml', 'svg').toUpperCase() !== this.extension) { return false; }
+      if (this.extension && this.format(entry) !== this.extension) {
+        return false;
+      }
 
-      return !query || query.split(/\s+/).every(word => (entry.name + ' ' + entry.kind + ' ' + library.pathText(entry.parentId)).toLowerCase().includes(word));
+      return !query || query.split(/\s+/).every(word => (entry.name + ' ' + entry.kind + ' ' + (entry.sourceName ?? '') + ' ' + library.pathText(entry.parentId)).toLowerCase().includes(word));
     });
     const direction = library.preferences.descending ? -1 : 1;
 
@@ -361,7 +408,7 @@ export class ContentBrowserPanel extends EditorWindow {
       ...(['material', 'shader', 'sprite'] as const).map(kind => ({ label: ASSET_PRESENTATION[kind].label, icon: ASSET_PRESENTATION[kind].menuIcon, action: () => this.createAsset(kind, folder) })),
     ];
   }
-  private createAsset (kind: Exclude<AssetKind, 'texture'>, folder = this.folder, reference?: string): void {
+  private createAsset (kind: Exclude<AssetKind, 'texture' | 'model'>, folder = this.folder, reference?: string): void {
     this.navigate(folder); this.assetType = this.extension = ''; library.preferences.showFolders = true;
     const project = library.projectId, request = kind === 'folder' ? library.newFolder(folder) : kind === 'scene' ? library.newScene(folder) : library.newObject(kind, folder, reference);
 
@@ -401,6 +448,13 @@ export class ContentBrowserPanel extends EditorWindow {
         } });
       }
       if (entry.kind === 'texture') { actions.push({ label: 'Create Sprite', action: () => this.createAsset('sprite', entry.parentId, entry.id) }, { label: 'Reimport…', action: () => this.importer.choose(entry.parentId, entry.id) }); }
+      if (entry.kind === 'model') {
+        const models = this.selectedEntries;
+
+        actions.push({ label: 'Add to Scene', icon: 'mesh', enabled: !!sceneWorkspace.current && !sceneWorkspace.busy && models.every(model => model.kind === 'model'),
+          action: () => placeModels(models) },
+        { label: 'Reimport…', icon: 'import', enabled: this.selected.size === 1, action: () => this.importer.choose(entry.parentId, entry.id) });
+      }
       if (entry.kind === 'shader') { actions.push({ label: 'Create Material', action: () => this.createAsset('material', entry.parentId, entry.id) }); }
       actions.push({ label: 'Copy', shortcut: 'Ctrl+C', action: () => this.clipboard = { ids: [...this.selected], cut: false } },
         { label: 'Cut', shortcut: 'Ctrl+X', action: () => this.clipboard = { ids: [...this.selected], cut: true } },
@@ -458,14 +512,45 @@ export class ContentBrowserPanel extends EditorWindow {
     } else { return; }
     event.accept();
   }
+  private format (entry: AssetEntry): string | undefined {
+    return entry.kind === 'model' ? entry.sourceName?.split('.').pop()?.toUpperCase() : entry.mime?.split('/')[1].replace('svg+xml', 'svg').toUpperCase();
+  }
   private filterActions (): MenuAction[] {
-    return [{ label: 'Clear All', enabled: !!this.assetType || !!this.extension, action: () => { this.assetType = this.extension = ''; this.refreshAssets(); } },
-      { label: 'All Assets', checked: !this.assetType && !this.extension, action: () => { this.assetType = this.extension = ''; this.refreshAssets(); } },
-      ...(['scene', 'texture', 'material', 'shader', 'sprite'] as const).map(kind => ({ label: ASSET_PRESENTATION[kind].label, checked: this.assetType === kind,
-        action: () => { this.assetType = this.assetType === kind ? '' : kind; this.refreshAssets(); } })),
-      { label: 'Texture Formats', children: [...new Set(library.entries.filter(entry => entry.mime).map(entry => entry.mime!.split('/')[1].replace('svg+xml', 'svg').toUpperCase()))].map(extension => ({
-        label: extension, checked: this.extension === extension, action: () => { this.extension = this.extension === extension ? '' : extension; this.refreshAssets(); },
-      })) }];
+    const select = (kind: typeof this.assetType, extension = '') => {
+      this.assetType = kind;
+      this.extension = extension;
+      this.refreshAssets();
+    };
+    const actions: MenuAction[] = [
+      { label: 'Clear All', enabled: !!this.assetType || !!this.extension, action: () => select('') },
+      { label: 'All Assets', checked: !this.assetType && !this.extension, action: () => select('') },
+    ];
+
+    for (const kind of ASSET_KINDS) {
+      if (kind !== 'folder') {
+        actions.push({ label: ASSET_PRESENTATION[kind].label, checked: this.assetType === kind,
+          action: () => select(this.assetType === kind && !this.extension ? '' : kind) });
+      }
+    }
+    for (const kind of ['model', 'texture'] as const) {
+      const formats = new Set<string>();
+      const children: MenuAction[] = [];
+
+      for (const entry of library.entries) {
+        const extension = this.format(entry);
+
+        if (entry.kind === kind && extension && !formats.has(extension)) {
+          formats.add(extension);
+          children.push({ label: extension, checked: this.extension === extension,
+            action: () => select(kind, this.extension === extension ? '' : extension) });
+        }
+      }
+      if (children.length) {
+        actions.push({ label: ASSET_PRESENTATION[kind].label + ' Formats', children });
+      }
+    }
+
+    return actions;
   }
   private sortActions (): MenuAction[] {
     return [{ label: 'Sort By', heading: true }, ...(['name', 'type', 'size', 'modified'] as const).map(key => ({ label: key, checked: library.preferences.sort === key,

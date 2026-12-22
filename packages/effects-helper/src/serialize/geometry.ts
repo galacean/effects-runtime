@@ -131,8 +131,8 @@ const ctrlMap: Record<string, Float32ArrayConstructor | Uint8ArrayConstructor | 
 
 /**
  * 重构 TypedArray，返回的 TypedArray 如果修改，会反映到原始的 ArrayBuffer 中
- * @param binaries
- * @param pointer
+ * @param binary - 二进制资源数组
+ * @param pointer - 待解析的二进制数据指针
  */
 export function typedArrayFromBinary (binary: ArrayBuffer[], pointer: spec.BinaryPointer): spec.TypedArray | ArrayBuffer {
   if (pointer.length != 2 || pointer[0] !== spec.ValueType.BINARY || !(pointer[1] instanceof Array)) {

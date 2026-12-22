@@ -37,6 +37,63 @@ export function sameData (a: unknown, b: unknown): boolean {
   return left.length === right.length && left.every(key => key in b && sameData((a as Data)[key], (b as Data)[key]));
 }
 
+export interface DataChange {
+  path: string[],
+  before: unknown,
+  after: unknown,
+}
+
+/** Keep only changed values in history, including when assets are appended to a large scene. */
+export function diffData (before: Data, after: Data): DataChange[] | undefined {
+  const changes: DataChange[] = [];
+  const path: string[] = [];
+
+  function visit (left: Data, right: Data): void {
+    const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+
+    // Apply length last so removing trailing indices also shrinks the array on undo or redo.
+    if (Array.isArray(left) && left.length !== right.length) {
+      keys.add('length');
+    }
+    for (const key of keys) {
+      const a = left[key], b = right[key];
+
+      if (a === b) {
+        continue;
+      }
+      path.push(key);
+      if (a && b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b)) {
+        visit(a, b);
+      } else {
+        changes.push({ path: path.slice(), before: a, after: b });
+      }
+      path.pop();
+    }
+  }
+
+  visit(before, after);
+
+  return changes.length ? changes : undefined;
+}
+
+export function applyDataChanges (target: Data, changes: DataChange[], redo: boolean): void {
+  for (const { path, before, after } of changes) {
+    let parent = target;
+
+    for (let i = 0; i < path.length - 1; i++) {
+      parent = parent[path[i]];
+    }
+    const key = path[path.length - 1];
+    const value = redo ? after : before;
+
+    if (value === undefined) {
+      delete parent[key];
+    } else {
+      parent[key] = jsonData(value);
+    }
+  }
+}
+
 /** Apply only edited fields, leaving sampled animation values in other fields out of the document. */
 export function patchData (target: Data, before: Data, after: Data): void {
   for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {

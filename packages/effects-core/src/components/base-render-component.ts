@@ -1,3 +1,4 @@
+import { Box3 } from '@galacean/effects-math/es/core/box3';
 import { Color } from '@galacean/effects-math/es/core/color';
 import { Matrix4 } from '@galacean/effects-math/es/core/matrix4';
 import { Vector4 } from '@galacean/effects-math/es/core/vector4';
@@ -6,30 +7,19 @@ import type { Engine } from '../engine';
 import { glContext } from '../gl';
 import type { Maskable } from '../material';
 import { Material, getPreMultiAlpha, setBlendMode, setSideMode } from '../material';
-import type { BoundingBoxInfo, BoundingBoxTriangle, HitTestTriangleParams } from '../plugins';
+import type { HitTestTriangleParams } from '../plugins/interact/click-handler';
+import { HitTestType } from '../plugins/interact/click-handler';
 import type { Renderer } from '../render';
-import { Geometry, VertexElementType } from '../render';
+import { DrawPass, Geometry, VertexElementType, getWorldTriangles } from '../render';
 import { itemFrag, itemVert } from '../shader';
 import { Texture } from '../texture';
 import { RendererComponent } from './renderer-component';
-import { extractMinAndMax } from '../math';
 
 /**
  * 图层元素渲染属性, 经过处理后的 spec.SpriteContent.renderer
  */
-export interface ItemRenderer extends Required<Omit<spec.RendererOptions, 'texture' | 'shape' | 'anchor' | 'particleOrigin' | 'mask'>> {
+export interface ItemRenderer extends Required<Omit<spec.RendererOptions, 'texture' | 'shape' | 'anchor' | 'particleOrigin'>> {
   texture: Texture,
-  /**
-   * @deprecated 2.10 起此字段无实际意义，仅为兼容老版本读取保留；
-   * 请使用 `MaskProcessor.getMaskReferences()` 获取当前蒙版引用列表
-   */
-  mask: number,
-}
-
-// TODO: Add to spec
-interface MaskableGraphicData extends spec.ComponentData {
-  renderer: spec.RendererOptions,
-  mask?: spec.MaskOptions,
 }
 
 /**
@@ -47,7 +37,6 @@ export class MaskableGraphic extends RendererComponent implements Maskable {
   private _color = new Color(1, 1, 1, 1);
 
   /**
-   *
    * @param engine
    */
   constructor (engine: Engine) {
@@ -60,7 +49,6 @@ export class MaskableGraphic extends RendererComponent implements Maskable {
       occlusion: false,
       transparentOcclusion: false,
       side: spec.SideMode.DOUBLE,
-      mask: 0,
     };
 
     this.defaultGeometry = Geometry.create(this.engine, {
@@ -93,7 +81,6 @@ export class MaskableGraphic extends RendererComponent implements Maskable {
       shader: {
         fragment: itemFrag,
         vertex: itemVert,
-        shared: true,
       },
     });
 
@@ -199,13 +186,11 @@ export class MaskableGraphic extends RendererComponent implements Maskable {
   }
 
   override render (renderer: Renderer) {
-    if (!this.getVisible()) {
+    if ((renderer.renderingData.drawPass & DrawPass.Default) === 0 || !this.getVisible()) {
       return;
     }
-    this.maskManager.drawStencilMask(renderer, this);
-
+    this.maskProcessor.applyMasks(renderer, this);
     this.draw(renderer);
-
   }
 
   /**
@@ -217,7 +202,7 @@ export class MaskableGraphic extends RendererComponent implements Maskable {
     }
 
     for (let i = 0; i < this.materials.length; i++) {
-      this.maskManager.drawGeometryMask(this.engine.renderer, this.geometry, this.transform.getWorldMatrix(), this.materials[i], maskRef, i);
+      this.maskProcessor.drawStencilGeometry(this.engine.renderer, this.geometry, this.transform.getWorldMatrix(), this.materials[i], maskRef, i);
     }
   }
 
@@ -227,52 +212,26 @@ export class MaskableGraphic extends RendererComponent implements Maskable {
 
   // TODO 点击测试后续抽象一个 Collider 组件
   getHitTestParams = (force?: boolean): HitTestTriangleParams | undefined => {
+    if (!force && !this.interaction) {
+      return;
+    }
+
     const sizeMatrix = Matrix4.fromScale(this.transform.size.x, this.transform.size.y, 1);
     const worldMatrix = sizeMatrix.premultiply(this.transform.getWorldMatrix());
-    const ui = this.interaction;
 
-    if (force || ui) {
-      this.boundingBoxInfo.setGeometry(this.geometry, worldMatrix);
-      const area = this.boundingBoxInfo.getRawBoundingBoxTriangle();
-
-      if (area) {
-        return {
-          behavior: this.interaction?.behavior || 0,
-          type: area.type,
-          triangles: area.area,
-          backfaceCulling: this.renderer.side === spec.SideMode.FRONT,
-          clipMasks:this.frameClipMasks,
-        };
-      }
-    }
+    return {
+      behavior: this.interaction?.behavior || 0,
+      type: HitTestType.triangle,
+      triangles: getWorldTriangles(this.geometry, worldMatrix),
+      backfaceCulling: this.renderer.side === spec.SideMode.FRONT,
+      clipMasks: this.frameClipMasks,
+    };
   };
 
-  /**
-   * @deprecated 2.9.0 Please use getBoundingBoxInfo
-   */
-  getBoundingBox (): BoundingBoxTriangle {
-    const worldMatrix = this.transform.getWorldMatrix();
+  override getBoundingBox (out = new Box3()): Box3 {
+    const { size } = this.transform;
 
-    this.boundingBoxInfo.setGeometry(this.geometry, worldMatrix);
-    const boundingBox = this.boundingBoxInfo.getBoundingBoxTriangle(this.transform.size);
-
-    return boundingBox;
-  }
-
-  override getBoundingBoxInfo (): BoundingBoxInfo {
-    const positionArray = this.geometry.getAttributeData(VertexElementType.Position) as Float32Array;
-
-    if (positionArray) {
-      const minMaxResult = extractMinAndMax(positionArray, 0, positionArray.length / 3,);
-
-      minMaxResult.minimum.x *= this.transform.size.x;
-      minMaxResult.minimum.y *= this.transform.size.y;
-      minMaxResult.maximum.x *= this.transform.size.x;
-      minMaxResult.maximum.y *= this.transform.size.y;
-      this.boundingBoxInfo.reConstruct(minMaxResult.minimum, minMaxResult.maximum, this.transform.getWorldMatrix());
-    }
-
-    return this.boundingBoxInfo;
+    return this.geometry.getBoundingBox(out).applyMatrix4(Matrix4.fromScale(size.x, size.y, 1));
   }
 
   private configureMaterial (renderer: ItemRenderer): Material {
@@ -298,7 +257,7 @@ export class MaskableGraphic extends RendererComponent implements Maskable {
     texParams.z = renderer.renderMode;
     material.setVector4('_TexParams', texParams);
 
-    if (texParams.x === 0 || (this.maskManager.alphaMaskEnabled)) {
+    if (texParams.x === 0 || (this.maskProcessor.alphaMaskEnabled)) {
       material.enableMacro('ALPHA_CLIP');
     } else {
       material.disableMacro('ALPHA_CLIP');
@@ -313,25 +272,18 @@ export class MaskableGraphic extends RendererComponent implements Maskable {
     }
   }
 
-  override fromData (data: MaskableGraphicData): void {
+  override fromData (data: spec.MaskableGraphicData): void {
     super.fromData(data);
 
     const renderer = data.renderer ?? {};
-
-    const maskOptions = data.mask;
-
-    if (maskOptions) {
-      this.maskManager.setMaskOptions(this.engine, maskOptions);
-    }
 
     this.renderer = {
       renderMode: renderer.renderMode ?? spec.RenderMode.MESH,
       blending: renderer.blending ?? spec.BlendingMode.ALPHA,
       texture: renderer.texture ? this.findObject<Texture>(renderer.texture) : this.engine.assetServer.whiteTexture,
       occlusion: !!renderer.occlusion,
-      transparentOcclusion: !!renderer.transparentOcclusion || this.maskManager.isMask,
+      transparentOcclusion: !!renderer.transparentOcclusion || this.maskProcessor.isTrackMatte,
       side: renderer.side ?? spec.SideMode.DOUBLE,
-      mask: 1,
     };
 
     this.configureMaterial(this.renderer);

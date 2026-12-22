@@ -1,6 +1,9 @@
 import type { RenderingDevice } from '../rendering-device';
 import * as spec from '@galacean/effects-specification';
+import { Box3 } from '@galacean/effects-math/es/core/box3';
+import { Vector3 } from '@galacean/effects-math/es/core/vector3';
 import { Asset } from '../asset';
+import { effectsClass } from '../decorators';
 import type { Engine } from '../engine';
 import type { GPUBuffer, GPUBufferOptions, IndexData, IndicesArray } from './gpu-buffer';
 import {
@@ -68,20 +71,22 @@ interface VertexArrayObjectDevice {
 /**
  * 几何数据、属性布局和绘制范围的后端无关实现。
  */
+@effectsClass(spec.DataType.Geometry)
 export class Geometry extends Asset {
   static create = (engine: Engine, props?: GeometryProps): Geometry => new Geometry(engine, props);
 
   name = '';
   subMeshes: spec.SubMesh[] = [];
-  /** @hide */
+  /** @hidden */
   mode: GeometryDrawMode = 4;
-  /** @hide */
+  /** @hidden */
   instanceCount = 0;
 
   private vertexBuffers: Readonly<Record<string, VertexBuffer>> = {};
   private readonly ownedBuffers = new Set<GPUBuffer>();
   private readonly bufferData = new Map<GPUBuffer, GeometryBufferData>();
   private indices: IndexData = new Uint16Array(0);
+  private _indexVersion = 0;
   private drawCount = 0;
   private drawStart = 0;
   private skin: SkinProps = {};
@@ -92,7 +97,7 @@ export class Geometry extends Asset {
   private bufferUsage = BufferUsage.Static;
   private vertexArrayObjects?: Record<string, VertexArrayObject>;
 
-  /** @hide */
+  /** @hidden */
   constructor (engine: Engine, props?: GeometryProps) {
     super(engine);
     if (supportsVertexArrayObjects(engine.displayServer.renderingDevice)) {
@@ -103,7 +108,7 @@ export class Geometry extends Asset {
     }
   }
 
-  /** @hide */
+  /** @hidden */
   isDisposed (): boolean {
     return this.disposed;
   }
@@ -122,19 +127,19 @@ export class Geometry extends Asset {
     return this.options ? { ...this.options } : undefined;
   }
 
-  /** @hide */
+  /** @hidden */
   getVertexBuffer (kind: string): VertexBuffer | undefined {
     return this.vertexBuffers[kind];
   }
 
-  /** @hide */
+  /** @hidden */
   getVertexBuffers (): Readonly<Record<string, VertexBuffer>> {
     return this.vertexBuffers;
   }
 
   /**
    * Bind one attribute view by kind. External buffers are borrowed by default.
-   * @hide
+   * @hidden
    */
   setVerticesBuffer (
     view: VertexBuffer,
@@ -156,7 +161,7 @@ export class Geometry extends Asset {
   /**
    * Creates or replaces an attribute's owned buffer and vertex format.
    * Retains its CPU data for queries and rebuilding.
-   * @hide
+   * @hidden
    */
   setVerticesData (
     kind: string,
@@ -183,6 +188,52 @@ export class Geometry extends Asset {
     const buffer = this.getVertexBuffer(name)?.buffer;
 
     return buffer ? this.bufferData.get(buffer)?.data : undefined;
+  }
+
+  /** 由绘制范围内的顶点计算几何体的局部边界。 */
+  getBoundingBox (out = new Box3()): Box3 {
+    out.makeEmpty();
+    const position = this.getVertexBuffer(VertexElementType.Position);
+    const data = this.getAttributeData(VertexElementType.Position);
+
+    if (!position || !data) { return out; }
+    const bytes = getBytesPerElement(position.type);
+    const stride = position.byteStride || position.size * bytes;
+
+    if (!bytes || !stride || !position.size) { return out; }
+    const vertexCount = 1 + Math.floor((data.byteLength - position.byteOffset - position.size * bytes) / stride);
+    const read = vertexValueReader(new DataView(data.buffer, data.byteOffset, data.byteLength), position);
+    const indexed = this.indices.length > 0;
+    const point = new Vector3();
+    const expandRange = (offset: number, count: number) => {
+      // Indexed draw offsets are bytes. Non-indexed draw offsets are vertex numbers.
+      const start = indexed ? offset / this.indices.BYTES_PER_ELEMENT : offset;
+      const end = Math.min(start + count, indexed ? this.indices.length : vertexCount);
+
+      for (let i = start; i < end; i++) {
+        const vertex = indexed ? this.indices[i] : i;
+
+        if (vertex < 0 || vertex >= vertexCount) { continue; }
+        const at = position.byteOffset + vertex * stride;
+
+        point.set(
+          read(at),
+          position.size > 1 ? read(at + bytes) : 0,
+          position.size > 2 ? read(at + 2 * bytes) : 0,
+        );
+        out.expandByPoint(point);
+      }
+    };
+
+    if (this.subMeshes.length) {
+      for (const subMesh of this.subMeshes) {
+        expandRange(subMesh.offset, indexed ? subMesh.indexCount ?? 0 : subMesh.vertexCount);
+      }
+    } else {
+      expandRange(this.drawStart, this.drawCount);
+    }
+
+    return out;
   }
 
   /** Updates an existing dynamic buffer, preserving its vertex format and capacity. */
@@ -231,13 +282,18 @@ export class Geometry extends Asset {
     return Object.keys(this.vertexBuffers);
   }
 
-  /** @hide */
+  /** @hidden */
   getIndexBuffer (): GPUBuffer | undefined {
     return this.indexBuffer;
   }
 
   getIndexData (): IndexData {
     return this.indices;
+  }
+
+  /** @hidden Changes on full and in-place index updates so derived geometry can be reused. */
+  get indexVersion (): number {
+    return this._indexVersion;
   }
 
   setIndexData (data: IndicesArray): void {
@@ -248,6 +304,7 @@ export class Geometry extends Asset {
     this.indices = Array.isArray(data)
       ? shouldUse32Bits(data) ? new Uint32Array(data) : new Uint16Array(data)
       : data;
+    this._indexVersion++;
     this.releaseIndexBuffer();
     this.disposeVertexArrayObjects();
     if (this.initialized) {
@@ -262,6 +319,7 @@ export class Geometry extends Asset {
       throw new RangeError(`Buffer '${this.name}##index' update is out of range.`);
     }
     indices.set(data, offset);
+    this._indexVersion++;
     if (this.indexBuffer) {
       const updatedData = indices.slice(offset, offset + data.length) as IndicesArray;
 
@@ -294,7 +352,7 @@ export class Geometry extends Asset {
     return this.skin;
   }
 
-  /** @hide */
+  /** @hidden */
   bind (shader: ShaderVariant): void {
     const vertexArrayObjects = this.vertexArrayObjects;
     const device = this.engine.displayServer.renderingDevice;
@@ -354,7 +412,7 @@ export class Geometry extends Asset {
     this.initialize();
   }
 
-  /** @hide */
+  /** @hidden */
   restore (): void {
     if (!this.initialized || this.disposed) {
       return;
@@ -372,59 +430,17 @@ export class Geometry extends Asset {
 
   override fromData (data: spec.GeometryData): void {
     super.fromData(data);
-    this.subMeshes = data.subMeshes;
-    let buffer: Uint8Array | undefined;
+    this.subMeshes = data.subMeshes?.map(subMesh => ({ ...subMesh })) ?? [];
+    const props = getGeometryProps(data);
 
-    if (data.buffer) {
-      buffer = new Uint8Array(decodeBase64ToArrayBuffer(data.buffer));
-    } else if (data.binaryData) {
-      buffer = data.binaryData;
-    }
-    if (!buffer) {
+    if (!props) {
       return;
-    }
-    const vertexCount = data.vertexData.vertexCount;
-    const props: GeometryProps = {
-      name: data.name,
-      mode: 4,
-      attributes: {},
-    };
-
-    if (hasSemantic(data)) {
-      data.vertexData.channels.forEach(channel => {
-        const attributeName = vertexBufferSemanticMap[channel.semantic] ?? channel.semantic;
-
-        props.attributes[attributeName] = {
-          type: vertexFormatToDataType(channel.format),
-          size: channel.dimension,
-          data: createVertexTypedArray(channel, buffer, vertexCount),
-          normalize: channel.normalize,
-        };
-      });
-    } else {
-      const positionChannel = data.vertexData.channels[0];
-      const uvChannel = data.vertexData.channels[1];
-      const normalChannel = data.vertexData.channels[2];
-
-      props.attributes = {
-        [VertexElementType.Position]: createAttributeFromChannel(positionChannel, buffer, vertexCount, 3),
-        [VertexElementType.TexCoord0]: createAttributeFromChannel(uvChannel, buffer, vertexCount, 2),
-        [VertexElementType.Normal]: createAttributeFromChannel(normalChannel, buffer, vertexCount, 3),
-      };
-    }
-    if (data.indexFormat !== spec.IndexFormatType.None) {
-      const indices = createIndexTypedArray(data.indexFormat, buffer, data.indexOffset);
-
-      props.indices = { data: indices };
-      props.drawCount = indices.length;
-    } else {
-      props.drawCount = vertexCount;
     }
     this.processProps(props);
     this.skin = {
-      boneNames: data.boneNames,
+      boneNames: data.boneNames?.slice(),
       rootBoneName: data.rootBoneName,
-      inverseBindMatrices: data.inverseBindMatrices,
+      inverseBindMatrices: data.inverseBindMatrices?.slice(),
     };
   }
 
@@ -520,6 +536,7 @@ export class Geometry extends Asset {
     this.instanceCount = props.instanceCount ?? 0;
     this.bufferUsage = usage;
     this.options = props;
+    this._indexVersion++;
     if (props.indices) {
       const data = props.indices.data;
 
@@ -611,6 +628,25 @@ export class Geometry extends Asset {
 
 }
 
+function vertexValueReader (data: DataView, { type, normalized }: VertexBuffer): (offset: number) => number {
+  switch (type as BufferDataType) {
+    case BufferDataType.Byte:
+      return normalized ? i => Math.max(-1, data.getInt8(i) / 127) : i => data.getInt8(i);
+    case BufferDataType.UnsignedByte:
+      return normalized ? i => data.getUint8(i) / 255 : i => data.getUint8(i);
+    case BufferDataType.Short:
+      return normalized ? i => Math.max(-1, data.getInt16(i, true) / 32767) : i => data.getInt16(i, true);
+    case BufferDataType.UnsignedShort:
+      return normalized ? i => data.getUint16(i, true) / 65535 : i => data.getUint16(i, true);
+    case BufferDataType.Int:
+      return normalized ? i => Math.max(-1, data.getInt32(i, true) / 2147483647) : i => data.getInt32(i, true);
+    case BufferDataType.UnsignedInt:
+      return normalized ? i => data.getUint32(i, true) / 4294967295 : i => data.getUint32(i, true);
+    default:
+      return i => data.getFloat32(i, true);
+  }
+}
+
 function isTypedArray (value: unknown): value is spec.TypedArray {
   return ArrayBuffer.isView(value) && !(value instanceof DataView);
 }
@@ -649,6 +685,59 @@ function shouldUse32Bits (data: IndicesArray): boolean {
   }
 
   return false;
+}
+
+/** Decode the vertex channels without creating rendering resources. */
+export function getGeometryProps (data: spec.GeometryData): GeometryProps | undefined {
+  let buffer: Uint8Array | undefined;
+
+  if (data.buffer) {
+    buffer = new Uint8Array(decodeBase64ToArrayBuffer(data.buffer));
+  } else if (data.binaryData) {
+    buffer = data.binaryData.slice();
+  }
+  if (!buffer) {
+    return;
+  }
+  const vertexCount = data.vertexData.vertexCount;
+  const props: GeometryProps = {
+    name: data.name,
+    mode: 4,
+    attributes: {},
+  };
+
+  if (hasSemantic(data)) {
+    for (const channel of data.vertexData.channels) {
+      const attributeName = vertexBufferSemanticMap[channel.semantic] ?? channel.semantic;
+
+      props.attributes[attributeName] = {
+        type: vertexFormatToDataType(channel.format),
+        size: channel.dimension,
+        data: createVertexTypedArray(channel, buffer, vertexCount),
+        normalize: channel.normalize,
+      };
+    }
+  } else {
+    const positionChannel = data.vertexData.channels[0];
+    const uvChannel = data.vertexData.channels[1];
+    const normalChannel = data.vertexData.channels[2];
+
+    props.attributes = {
+      [VertexElementType.Position]: createAttributeFromChannel(positionChannel, buffer, vertexCount, 3),
+      [VertexElementType.TexCoord0]: createAttributeFromChannel(uvChannel, buffer, vertexCount, 2),
+      [VertexElementType.Normal]: createAttributeFromChannel(normalChannel, buffer, vertexCount, 3),
+    };
+  }
+  if (data.indexFormat !== spec.IndexFormatType.None) {
+    const indices = createIndexTypedArray(data.indexFormat, buffer, data.indexOffset);
+
+    props.indices = { data: indices };
+    props.drawCount = indices.length;
+  } else {
+    props.drawCount = vertexCount;
+  }
+
+  return props;
 }
 
 function createAttributeFromChannel (

@@ -2,7 +2,7 @@ import type {
   Composition, GPUBuffer, IndicesArray, spec,
 } from '@galacean/effects-core';
 import {
-  RenderingData, RenderingDevice, GPUCapability, toBufferView,
+  DrawPass, RenderingData, RenderingDevice, GPUCapability, ViewMode, toBufferView,
 } from '@galacean/effects-core';
 import type * as THREE from 'three';
 import { GPUBufferThree } from './gpu-buffer-three';
@@ -43,23 +43,24 @@ export class RenderingDeviceThree extends RenderingDevice {
     this.composition = composition;
   }
 
-  renderComposition (composition: Composition): void {
+  drawComposition (composition: Composition): void {
     const { engine } = this;
     const { renderer } = engine;
     const previousData = renderer.renderingData;
     const previousComposition = this.composition;
     const data = new RenderingData({
       camera: composition.camera,
-      target: null,
-      globalVolume: composition.globalVolume,
-      postProcessingEnabled: false,
+      targetTexture: null,
+      postProcessEnabled: false,
     });
 
     renderer.renderingData = data;
     this.composition = composition;
     try {
-      renderer.prepareRenderingData(composition.sceneRendering, data);
-      renderer.renderMeshes(data.renderList.objects);
+      composition.sceneRendering.collect(data);
+      renderer.setupCameraProperties(composition.camera);
+      data.drawPass = composition.camera.renderMode === ViewMode.Wireframe ? DrawPass.Wireframe : DrawPass.Forward;
+      renderer.drawRenderers(data.renderList.objects);
     } finally {
       data.frameData.dispose();
       renderer.renderingData = previousData;

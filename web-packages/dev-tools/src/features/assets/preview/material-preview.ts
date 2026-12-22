@@ -1,5 +1,6 @@
 import type { Shader } from '@galacean/effects';
 import { EffectsObject, Material, Texture, spec } from '@galacean/effects';
+import { getPBRShaderData } from '@galacean/effects-plugin-model';
 import { EditorRuntimeSession } from '../../../platform/effects-runtime/editor-runtime-session';
 import { sceneWorkspace } from '../../scene/scene-workspace';
 import { assetLibrary } from '../asset-library';
@@ -89,7 +90,8 @@ class MaterialPreviews {
   private async loadDraft (draft: AssetObject, state: DraftState): Promise<void> {
     const engine = EditorRuntimeSession.player.engine, data = this.data(draft);
     const owned = draft.objects.find(object => object.id === data.shader.id);
-    const shader = owned ?? (await assetLibrary.loadAsset(engine, data.shader.id) as Shader).shaderData;
+    const shader = owned ?? (data.shader.id === spec.BuiltinObjectGUID.PBRShader
+      ? getPBRShaderData() : (await assetLibrary.loadAsset(engine, data.shader.id) as Shader).shaderData);
     const textures = await Promise.all(Object.entries(data.textures).map(async ([name, value]) => {
       const id = value.texture.id;
       const texture = id === spec.BuiltinObjectGUID.WhiteTexture ? engine.assetServer.whiteTexture : await assetLibrary.loadTexture(engine, id);

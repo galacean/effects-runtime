@@ -58,6 +58,7 @@ describe('core/composition/camera/item', () => {
   });
 
   it('camera 2D item affected by parent', async () => {
+    const angles: spec.vec3 = [23, -41, 70];
     const json = {
       'images': [],
       'spines': [],
@@ -102,11 +103,7 @@ describe('core/composition/camera/item', () => {
                   0,
                   0,
                 ],
-                'rotation': [
-                  0,
-                  0,
-                  0,
-                ],
+                'rotation': angles,
                 'scale': [
                   1,
                   1,
@@ -182,6 +179,17 @@ describe('core/composition/camera/item', () => {
     expect(camera.worldPosition).to.deep.equals(new Vector3(0, 0, 8));
     player.gotoAndStop(2.2);
     expect(camera.worldPosition).to.deep.equals(new Vector3(0, 0, 12));
+    const parent = comp.getItemByName('null_3')!.transform;
+    const item = comp.getItemByName('camera_2')!.transform;
+    const lens = math.Quaternion.fromEuler(new math.Euler(...angles));
+
+    expect(Math.abs(item.quat.dot(lens))).closeTo(1, 1e-8);
+    for (const angle of [30, 75]) {
+      parent.setRotation(10, angle, 20);
+      const identity = camera.getViewMatrix().multiply(item.getWorldMatrix());
+
+      identity.elements.forEach((value, index) => expect(value).closeTo(index % 5 === 0 ? 1 : 0, 1e-5));
+    }
   });
 });
 

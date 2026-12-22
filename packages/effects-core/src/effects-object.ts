@@ -1,5 +1,6 @@
 import type * as spec from '@galacean/effects-specification';
 import type { Engine } from './engine';
+import type { AbstractConstructor } from './utils';
 import { generateGUID } from './utils';
 
 /**
@@ -7,7 +8,6 @@ import { generateGUID } from './utils';
  */
 export abstract class EffectsObject {
   /**
-   *
    * @param obj
    * @returns
    */
@@ -15,7 +15,7 @@ export abstract class EffectsObject {
     return obj instanceof EffectsObject && 'guid' in obj;
   }
 
-  protected guid: string;
+  protected readonly guid: string;
   private _isRegistered = false;
   /**
    * 存储需要序列化的数据
@@ -23,7 +23,6 @@ export abstract class EffectsObject {
   definition: Record<string, any>;
 
   /**
-   *
    * @param engine
    */
   constructor (
@@ -39,9 +38,9 @@ export abstract class EffectsObject {
     return this._isRegistered;
   }
 
-  /** Resolve an object reference in this engine, loading serialized data if needed. */
-  findObject<T> (dataPath: spec.DataPath): T {
-    return this.engine.effectsObjectServer.findObject<T>(dataPath);
+  /** Resolve an object reference. Returns undefined if the object is missing or the type does not match. */
+  findObject<T> (dataPath: spec.DataPath, type?: AbstractConstructor<T>): T {
+    return this.engine.effectsObjectServer.findObject<T>(dataPath, type);
   }
 
   /** @internal */
@@ -62,48 +61,22 @@ export abstract class EffectsObject {
     this.engine.effectsObjectServer.unregisterObject(this);
   }
 
-  /**
-   *
-   * @returns
-   */
+  /** Returns the runtime ID assigned when this object was constructed. */
   getInstanceId () {
     return this.guid;
   }
 
   /**
-   *
-   * @param guid
-   */
-  setInstanceId (guid: string) {
-    if (this.guid === guid) {
-      return;
-    }
-    const wasRegistered = this.isRegistered;
-
-    if (wasRegistered) {
-      this.unregisterObject();
-    }
-    this.guid = guid;
-    if (wasRegistered) {
-      this.registerObject();
-    }
-  }
-
-  /**
-   *
+   * 序列化对象数据的扩展入口，由子类实现。
    */
   toData () { }
 
   /**
    * 反序列化函数
    *
-   * @param data - 对象的序列化的数据
+   * @param _data - 对象的序列化数据
    */
-  fromData (data: spec.EffectsObjectData) {
-    if (data.id !== undefined) {
-      this.setInstanceId(data.id);
-    }
-  }
+  fromData (_data: spec.EffectsObjectData): void { }
 
   /**
    * 销毁当前对象

@@ -1,8 +1,9 @@
 import { restoreTestState } from '../helpers/spies';
 import { createPixelCamera, TEST_VIEW_SIZE } from '../helpers/items';
 
-import { FrameComponent, spec, type VFXItem } from '@galacean/effects';
-import { Euler, Matrix4, Quaternion, Vector2, Vector3, getBoxCorners, getTransformedBoxCorners, transformedBoxContainsPoint } from '../../../../../../plugin-packages/editor-gizmo/src/2d/math';
+import { FrameComponent, ShapeComponent, spec, type VFXItem } from '@galacean/effects';
+import { Box3 } from '@galacean/effects-math/es/core/box3';
+import { Euler, Matrix4, Quaternion, Vector2, Vector3, getBoxCorners, getTransformedBoxCorners, transformedBoxContainsPoint } from '../../../../../../plugin-packages/editor-gizmo/src/math';
 import { getItemViewBox, getItemViewTransform } from '../../../../../../plugin-packages/editor-gizmo/src/2d/items/item-geometry';
 
 const { expect } = chai;
@@ -18,6 +19,7 @@ describe('plugin-editor-gizmo/item-geometry', () => {
     rotation?: number,
     children?: VFXItem[],
     frameComponent?: boolean,
+    pathBounds?: Box3,
     visible?: boolean,
   } = {}): VFXItem {
     const matrix = new Matrix4().compose(
@@ -32,7 +34,16 @@ describe('plugin-editor-gizmo/item-geometry', () => {
       name: options.name ?? '',
       isVisible: options.visible ?? true,
       children: options.children ?? [],
-      getComponent: (component: unknown) => component === FrameComponent && frameComponent ? {} : undefined,
+      getComponent: (component: unknown) => {
+        if (component === FrameComponent && frameComponent) {
+          return {};
+        }
+        if (component === ShapeComponent && options.pathBounds) {
+          return { getBoundingBox: () => options.pathBounds };
+        }
+
+        return undefined;
+      },
       transform: {
         size: options.size ?? new Vector2(100, 40),
         updateLocalMatrix: chai.spy(),
@@ -89,5 +100,37 @@ describe('plugin-editor-gizmo/item-geometry', () => {
       expect(bounds.min.x).to.be.closeTo(-50, 0.5 * 10 ** -(2));
       expect(bounds.max.x).to.be.closeTo(50, 0.5 * 10 ** -(2));
     });
+
+    it('uses ShapeComponent bounds instead of transform.size for custom paths', () => {
+      const item = createItem({
+        type: spec.ItemType.shape,
+        size: new Vector2(20, 20),
+        pathBounds: new Box3(new Vector3(-80, -20, 0), new Vector3(40, 40, 0)),
+      });
+      const bounds = getItemViewBox(item, TEST_VIEW_SIZE.clone());
+
+      expect(bounds.min.x).to.be.closeTo(-80, 0.5 * 10 ** -(2));
+      expect(bounds.max.x).to.be.closeTo(40, 0.5 * 10 ** -(2));
+      expect(bounds.min.y).to.be.closeTo(-20, 0.5 * 10 ** -(2));
+      expect(bounds.max.y).to.be.closeTo(40, 0.5 * 10 ** -(2));
+    });
+
+    for (const axis of ['x', 'y'] as const) {
+      it(`keeps a straight ${axis} path selectable after rotation`, () => {
+        const pathBounds = axis === 'x'
+          ? new Box3(new Vector3(-80, 0, 0), new Vector3(40, 0, 0))
+          : new Box3(new Vector3(0, -80, 0), new Vector3(0, 40, 0));
+        const item = createItem({ type: spec.ItemType.shape, pathBounds, rotation: 45 });
+        const transform = getItemViewTransform(item, TEST_VIEW_SIZE.clone())!;
+        const bounds = getItemViewBox(item, TEST_VIEW_SIZE.clone());
+        const corners = getTransformedBoxCorners(transform);
+
+        expect(bounds.isEmpty()).equals(false);
+        expect(corners[0].distance(corners[axis === 'x' ? 3 : 1])).lessThan(1e-8);
+        expect(corners[0].distance(corners[2])).closeTo(120, 1e-8);
+        expect(transformedBoxContainsPoint(transform, corners[0])).equals(true);
+        expect(transformedBoxContainsPoint(transform, bounds.max.clone().add(new Vector2(10, 10)))).equals(false);
+      });
+    }
   });
 });

@@ -1,5 +1,9 @@
 import type { Composition, Scene, VFXItem, spec } from '@galacean/effects';
-import { generateGUID } from '@galacean/effects';
+import { RichTextComponent } from '@galacean/effects-plugin-rich-text';
+import { generateGUID, loadBlob } from '@galacean/effects';
+import type { LightingBake } from '@galacean/effects-plugin-lightmap-baker';
+import { blobDataURL } from '../../platform/browser-files/blob-data-url';
+import { downloadBlob } from '../../platform/browser-files/file-dialog';
 import { assetLibrary } from '../assets/asset-library';
 import { ASSET_ROOT } from '../assets/model/asset-types';
 import { SceneDocument } from './document/scene-document';
@@ -9,7 +13,17 @@ import { isTextComponent } from './serialization/scene-serializer';
 import { jsonData } from './serialization/scene-values';
 import { SceneRepository } from './storage/scene-repository';
 
-type OpenRequest = { source: Scene.LoadType, stored?: StoredScene, created?: boolean };
+interface OpenRequest {
+  source: Scene.LoadType,
+  stored?: StoredScene,
+  created?: boolean,
+}
+
+interface SceneExportBuild {
+  bake: LightingBake,
+  revision: number,
+}
+
 type Loader = (source: Scene.LoadType) => Promise<{ composition: Composition, source: spec.JSONScene }>;
 
 export class SceneWorkspace {
@@ -160,6 +174,29 @@ export class SceneWorkspace {
     this.nameBuffer[0] = this.current.name; this.dialog = 'save';
   }
 
+  async exportScene (build?: SceneExportBuild): Promise<void> {
+    this.flushEdits();
+    const document = this.current!;
+
+    document.commit(true);
+    if (build && build.revision !== document.bakeRevision) {
+      return;
+    }
+    document.validate();
+    const scene = document.snapshot(build?.bake).scene;
+    const name = document.name.replace(/[/\\:*?"<>|]/g, '_');
+    const bins: spec.BinaryFile[] = [];
+
+    // Embed geometry and environment binaries so the JSON can be opened independently.
+    for (const bin of scene.bins ?? []) {
+      const url = bin.url.startsWith('data:') ? bin.url : await blobDataURL(await loadBlob(bin.url));
+
+      bins.push({ ...bin, url });
+    }
+
+    downloadBlob(new Blob([JSON.stringify({ ...scene, bins })], { type: 'application/json' }), name + '.json');
+  }
+
   save (saveAs = false): Promise<boolean> {
     const document = this.current;
 
@@ -292,14 +329,15 @@ export class SceneWorkspace {
     if (!document) { return; }
     for (const component of item.components) {
       if (!isTextComponent(component)) { continue; }
+      if (component instanceof RichTextComponent) { component.ensureLayout(); }
       const after = document.serializer.read(component);
       const source = document.scene.components.find(entry => entry.id === after.data.id) as any;
 
       if (!source) { continue; }
       const before = { ...after, data: jsonData(after.data) };
 
-      before.data.options.text = source.options.text;
-      if (source.options.textHeight !== undefined) { before.data.options.textHeight = source.options.textHeight; }
+      // 从文档恢复全部旧约束，输入引起的自动尺寸变化也必须进入同一条记录。
+      before.data.options = jsonData(source.options);
       document.recordObject('Edit text', before, after);
     }
   }

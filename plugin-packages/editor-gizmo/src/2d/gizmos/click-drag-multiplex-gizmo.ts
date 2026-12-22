@@ -1,11 +1,13 @@
 import { Gizmo } from '../gizmo';
+import { GizmoType } from '../gizmo-type';
 import type { GizmoOwner } from '../gizmo-owner';
 import type {
   InputEventMouseButton,
   InputEventMouse,
   InputEventMouseMotion,
+  InputEventKey,
 } from '@galacean/effects';
-import { Matrix3 } from '../math';
+import { Matrix3 } from '../../math';
 import type { Control } from '@galacean/effects-plugin-gui';
 
 /**
@@ -66,7 +68,7 @@ export type ClickDragMultiplexOptions = {
 
 /** 在同一指针序列中延迟仲裁点击与拖拽候选。 */
 export class ClickDragMultiplexGizmo extends Gizmo {
-  readonly type = 'click-drag-multiplex';
+  readonly type = GizmoType.CLICK_DRAG_MULTIPLEX;
 
   /** 点击阶段的候选列表。 */
   private readonly clickCandidateList: readonly Gizmo[];
@@ -204,6 +206,11 @@ export class ClickDragMultiplexGizmo extends Gizmo {
     for (const candidate of [...this.clickCandidateList, ...this.dragCandidateList]) {
       candidate.onUpdate();
     }
+  }
+
+  /** 捕获仍由父 Gizmo 持有，取消键交给当前实际拖拽者处理。 */
+  override onKeyDown (event: InputEventKey): void {
+    this.dragWinner?.onKeyDown(event);
   }
 
   /**

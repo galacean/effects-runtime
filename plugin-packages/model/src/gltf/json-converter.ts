@@ -60,7 +60,6 @@ export class JSONConverter {
 
     const newScene: spec.JSONScene = {
       ...oldScene,
-      version: spec.JSONSceneVersion['3_0'],
       playerVersion: {
         web: '3.0',
         native: '3.0',
@@ -159,20 +158,15 @@ export class JSONConverter {
     const newComponents = newScene.components;
 
     for (const comp of oldScene.components) {
-      if (comp.dataType === spec.DataType.SkyboxComponent) {
-        newComponents.push(this.createSkyboxComponent(comp, newScene));
-      } else if (comp.dataType === spec.DataType.LightComponent) {
+      if (comp.dataType === spec.DataType.LightComponent) {
         newComponents.push(this.createLightComponent(comp, newScene));
-      } else if (comp.dataType === spec.DataType.CameraComponent) {
-        newComponents.push(comp);
-        console.warn(`Camera component found: ${comp}.`);
       } else if (comp.dataType === spec.DataType.TreeComponent) {
         const treeComp = comp as unknown as ModelTreeContent;
 
         this.createItemsFromTreeComponent(comp, newScene, oldScene);
         treeComp.options.tree.animation = undefined;
         treeComp.options.tree.animations = undefined;
-      } else if (comp.dataType !== spec.DataType.MeshComponent) {
+      } else if (comp.dataType !== spec.DataType.MeshComponent && comp.dataType !== spec.DataType.SkyboxComponent) {
         newComponents.push(comp);
       }
     }
@@ -189,15 +183,27 @@ export class JSONConverter {
   }
 
   setComposition (newScene: spec.JSONScene, oldScene: spec.JSONScene) {
-    newScene.items = oldScene.items;
+    newScene.items = oldScene.items.filter(item => item.type !== spec.ItemType.skybox);
     newScene.items.push(...this.treeInfo.getAllTreeNodeList());
     newScene.compositionId = oldScene.compositionId;
     newScene.compositions = oldScene.compositions;
 
-    //@ts-expect-error
-    newScene.compositions[0].items = newScene.items.map(item => {
-      return { id: item.id } as spec.DataPath;
-    });
+    const itemChildren = new Map<string, spec.DataPath[]>();
+    const componentIds = new Set(newScene.components.map(component => component.id));
+
+    for (const item of newScene.items) {
+      item.children = [];
+      itemChildren.set(item.id, item.children);
+      item.components = item.components?.filter(component => componentIds.has(component.id));
+    }
+    for (const item of newScene.items) {
+      if (item.parentId) {
+        itemChildren.get(item.parentId)?.push({ id: item.id });
+      }
+    }
+    for (const composition of newScene.compositions) {
+      composition.children = composition.children?.filter(child => itemChildren.has(child.id));
+    }
   }
 
   private async loadJSON (url: string) {
@@ -231,42 +237,6 @@ export class JSONConverter {
     }
 
     return URL.createObjectURL((new Blob([new Uint8Array(bin, start, length)])));
-  }
-
-  private createSkyboxComponent (component: spec.ComponentData, scene: spec.JSONScene): spec.SkyboxComponentData {
-    const skyboxOptions = (component as unknown as spec.SkyboxContent<'json'>).options;
-    let irradianceCoeffs;
-
-    if (skyboxOptions.irradianceCoeffs) {
-      irradianceCoeffs = [];
-      skyboxOptions.irradianceCoeffs.forEach(coeffs => irradianceCoeffs.push(...coeffs));
-    }
-
-    let diffuseImage;
-
-    if (skyboxOptions.diffuseImage) {
-      // @ts-expect-error
-      diffuseImage = { id: scene.textures[skyboxOptions.diffuseImage].id } as spec.DataPath;
-    }
-
-    const skyboxComponent: spec.SkyboxComponentData = {
-      id: component.id,
-      dataType: component.dataType,
-      item: component.item,
-      renderable: skyboxOptions.renderable,
-      intensity: skyboxOptions.intensity,
-      reflectionsIntensity: skyboxOptions.reflectionsIntensity,
-      irradianceCoeffs: irradianceCoeffs,
-      diffuseImage,
-      specularImage: {
-        // @ts-expect-error
-        id: scene.textures[skyboxOptions.specularImage].id,
-      },
-      specularImageSize: skyboxOptions.specularImageSize,
-      specularMipCount: skyboxOptions.specularMipCount + 1,
-    };
-
-    return skyboxComponent;
   }
 
   private createMeshComponent (component: spec.ComponentData, newScene: spec.JSONScene, oldScene: spec.JSONScene): spec.ModelMeshComponentData {
@@ -373,12 +343,15 @@ export class JSONConverter {
         duration: treeItem.duration,
         type: spec.ItemType.tree,
         dataType: spec.DataType.VFXItemData,
+        // @ts-expect-error 旧版模型元素保留 visible 字段。
         visible: treeItem.visible,
         endBehavior: treeItem.endBehavior,
         delay: treeItem.delay,
         content: {},
         renderLevel: treeItem.renderLevel,
+        // @ts-expect-error 旧版模型元素保留插件索引。
         pn: treeItem.pn,
+        // @ts-expect-error 旧版模型元素保留插件名。
         pluginName: treeItem.pluginName,
         transform: this.getTransformData(node.transform),
         components: [],
@@ -472,14 +445,6 @@ export class JSONConverter {
           floatCurves: [],
         };
 
-        let totalAnimationTime = 0;
-
-        anim.tracks.forEach(track => {
-          const inputArray = typedArrayFromBinary(bins, track.input) as Float32Array;
-
-          totalAnimationTime = Math.max(totalAnimationTime, inputArray[inputArray.length - 1]);
-        });
-
         anim.tracks.forEach(track => {
           const inputArray = typedArrayFromBinary(bins, track.input);
           const outputArray = typedArrayFromBinary(bins, track.output) as Float32Array;
@@ -569,7 +534,7 @@ export class JSONConverter {
 
               clipData.floatCurves?.push({
                 path,
-                className: 'ModelMeshComponent',
+                className: spec.DataType.MeshComponent,
                 property: `morphWeights.${c}`,
                 keyFrames,
               });

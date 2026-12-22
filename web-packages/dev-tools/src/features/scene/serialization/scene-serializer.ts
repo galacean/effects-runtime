@@ -1,12 +1,15 @@
-import type { Composition, TextComponentBase, spec } from '@galacean/effects';
+import type { Asset, Composition, Scene, TextComponentBase, spec } from '@galacean/effects';
 import {
-  Component, CompositionComponent, EffectsObject, InteractComponent, MaskableGraphic, Material, ParticleSystem, ParticleSystemRenderer, PostProcessVolume, RendererComponent, ShapeComponent,
+  CameraController, Component, CompositionComponent, EffectsObject, InteractComponent, MaskableGraphic, Material, ParticleSystem, ParticleSystemRenderer, PostProcessVolume, RendererComponent, ShapeComponent,
   SpriteComponent, TimelineAsset, TimelineClip, TrackAsset, VFXItem, effectsClassStore, math,
 } from '@galacean/effects';
 import { UICanvas, UIControl } from '@galacean/effects-plugin-gui';
+import type { AppliedLighting } from '@galacean/effects-plugin-lightmap-baker';
+import { AnimationComponent, LightComponent, MeshComponent, SkyboxComponent } from '@galacean/effects-plugin-model';
+import type { Resource, ResourceKind } from '../../assets/model/resource-identity';
 import { isPersistentResource, isResource, resourceIdentity } from '../../assets/model/resource-identity';
+import { applyMaterialData, applyMaterialSlot } from '../../assets/runtime/apply-material-data';
 import type { SceneEditorData } from '../document/scene-types';
-import { getEditorRotation } from '../operations/editor-transform';
 import type { Data } from './scene-values';
 import { jsonData, patchData, sameData } from './scene-values';
 import { readShapeComponentData } from './shape-component-data';
@@ -23,10 +26,14 @@ function propertyField (data: Data, path: string): { parent: Data, key: string }
   const keys = path.split('.'), key = keys.pop()!;
 
   for (const part of keys) {
-    if (!data || typeof data !== 'object') { return; }
+    if (!data || typeof data !== 'object') {
+      return;
+    }
     data = data[part];
   }
-  if (data && typeof data === 'object' && key in data) { return { parent: data, key }; }
+  if (data && typeof data === 'object' && key in data) {
+    return { parent: data, key };
+  }
 }
 
 export function isTextComponent (object: EffectsObject): object is Component & TextComponentBase {
@@ -35,31 +42,51 @@ export function isTextComponent (object: EffectsObject): object is Component & T
 
 const TABLES = ['items', 'components', 'materials', 'shaders', 'geometries', 'textures', 'animations', 'miscs'] as const;
 const TRANSIENT = new Set(['engine', 'item', 'guid', 'definition', 'id', 'name', 'type', 'duration', 'endBehavior', 'transform',
-  'parent', 'parentId', 'children', 'components', 'composition', 'items', 'sceneBindings', 'timelineAsset', 'time', 'visible', 'enabled', 'isActive', 'active',
-  'disposed', 'isRegistered', 'isAwakeCalled', 'isStartCalled', 'isEnableCalled', 'isEnabled', 'isDuringPlay', 'isEnded', 'isEndCalled',
+  'parent', 'parentId', 'children', 'components', 'composition', 'items', 'sceneBindings', 'sourceScene', 'timelineAsset', 'time', 'visible', 'enabled', 'isActive', 'active',
+  'disposed', 'isRegistered', 'isAwakeCalled', 'isStartCalled', 'isEnableCalled', 'isEnabled', 'isDuringPlay', 'isEnded', 'isEndCalled', 'isVisualizationComponent',
   'isDirty', 'renderer', 'geometry', 'defaultGeometry', 'boundingBoxInfo', 'material', 'materials', 'canvas', 'context',
-  'text', 'textStyle', 'textLayout', 'maxLineWidth', 'ALPHA_FIX_VALUE', 'eventEmitter', 'eventProcessor', 'maskManager',
-  'frameClipMasks', 'control', 'controlNode', 'linkedItemTransform', 'linkedControl', 'syncingLocation', 'timelineDirty']);
+  'text', 'textStyle', 'textLayout', 'maxLineWidth', 'ALPHA_FIX_VALUE', 'eventEmitter', 'eventProcessor', 'maskProcessor',
+  'frameClipMasks', 'control', 'controlNode', 'linkedItemTransform', 'linkedControl', 'syncingLocation', 'timelineDirty', 'cacheFlattenedTracks']);
 
 function isRuntimeField (object: EffectsObject, key: string): boolean {
-  return key.startsWith('_') || TRANSIENT.has(key) || object instanceof ParticleSystem ||
+  return key.startsWith('_') || TRANSIENT.has(key) || object instanceof ParticleSystem || object instanceof TimelineClip ||
     object instanceof ParticleSystemRenderer || object instanceof ShapeComponent || object instanceof InteractComponent ||
-    object instanceof VFXItem && key === 'props';
+    object instanceof VFXItem && key === 'props' ||
+    object instanceof CameraController && ['near', 'far', 'fov', 'clipMode'].includes(key) ||
+    object instanceof MeshComponent && [
+      'rootBone', 'hide', 'defaultMorphWeights', 'skin', 'morph', 'subMeshes', 'bounding', 'isBuilt', 'visBoundingBox', 'lightmapBinding',
+    ].includes(key) ||
+    object instanceof AnimationComponent && ['data', 'clips', 'elapsedTime'].includes(key) ||
+    (object instanceof LightComponent || object instanceof SkyboxComponent) && key === 'data';
 }
 
-function editableValue (value: any, depth = 0, visited = new Set<object>()): any {
-  if (typeof value === 'number') { return Number.isFinite(value) ? value : undefined; }
-  if (typeof value === 'string' || typeof value === 'boolean' || value === null) { return value; }
-  if (!value || depth > 4 || visited.has(value) || ArrayBuffer.isView(value)) { return undefined; }
-  if (value instanceof EffectsObject) { return isResource(value) && !isPersistentResource(value, value.engine) ? undefined : { id: value.getInstanceId() }; }
-  if (typeof value !== 'object') { return undefined; }
+function editableValue (value: any, scene?: Scene, depth = 0, visited = new Set<object>()): any {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : undefined;
+  }
+  if (typeof value === 'string' || typeof value === 'boolean' || value === null) {
+    return value;
+  }
+  if (!value || depth > 4 || visited.has(value) || ArrayBuffer.isView(value)) {
+    return undefined;
+  }
+  if (value instanceof EffectsObject) {
+    if (value instanceof Component && value.isVisualizationComponent) { return undefined; }
+
+    return isResource(value) && !isPersistentResource(value, value.engine, undefined, scene) ? undefined : { id: value.getInstanceId() };
+  }
+  if (typeof value !== 'object') {
+    return undefined;
+  }
   const keys = Object.keys(value);
   const vector = keys.length > 0 && keys.every(key => ['x', 'y', 'z', 'w', 'r', 'g', 'b', 'a'].includes(key));
 
-  if (!vector && !Array.isArray(value) && Object.getPrototypeOf(value) !== Object.prototype) { return undefined; }
+  if (!vector && !Array.isArray(value) && Object.getPrototypeOf(value) !== Object.prototype) {
+    return undefined;
+  }
   visited.add(value);
-  const result = Array.isArray(value) ? value.map(entry => editableValue(entry, depth + 1, visited)) : Object.fromEntries(keys
-    .filter(key => !key.startsWith('_') && !TRANSIENT.has(key)).map(key => [key, editableValue(value[key], depth + 1, visited)])
+  const result = Array.isArray(value) ? value.map(entry => editableValue(entry, scene, depth + 1, visited)) : Object.fromEntries(keys
+    .filter(key => !key.startsWith('_')).map(key => [key, editableValue(value[key], scene, depth + 1, visited)])
     .filter(([, entry]) => entry !== undefined));
 
   visited.delete(value);
@@ -67,21 +94,68 @@ function editableValue (value: any, depth = 0, visited = new Set<object>()): any
   return result;
 }
 
+/** Keep vector instances and animation bindings when restoring editable arrays. */
+function restoreEditableValue (current: unknown, next: unknown): unknown {
+  if (Array.isArray(current) && Array.isArray(next)) {
+    next.forEach((value, index) => { current[index] = restoreEditableValue(current[index], value); });
+    current.length = next.length;
+
+    return current;
+  }
+  if (current && next && typeof current === 'object' && typeof next === 'object'
+    && !Array.isArray(current) && !Array.isArray(next) && !(current instanceof EffectsObject) && !(next instanceof EffectsObject)) {
+    const fields = current as Record<string, unknown>;
+    const plain = Object.getPrototypeOf(current) === Object.prototype || Object.getPrototypeOf(current) === null;
+
+    if (plain) {
+      for (const key of Object.keys(fields)) {
+        if (!Object.prototype.hasOwnProperty.call(next, key)) {
+          delete fields[key];
+        }
+      }
+    }
+    for (const [key, value] of Object.entries(next)) {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+        continue;
+      }
+      const own = Object.prototype.hasOwnProperty.call(fields, key);
+
+      if (plain || own) {
+        fields[key] = restoreEditableValue(own ? fields[key] : undefined, value);
+      }
+    }
+
+    return current;
+  }
+
+  return next;
+}
+
 export class SceneSerializer {
+  lighting?: AppliedLighting;
+  readonly modelAssets = new WeakMap<VFXItem, string>();
   private readonly ids = new Map<EffectsObject, string>();
   private readonly objects = new Map<string, EffectsObject>();
   private readonly defaultMaterials = new WeakMap<RendererComponent, Material[]>();
 
   constructor (readonly composition: Composition) { }
 
+  private isPersistentResource (value: unknown, kind?: ResourceKind): value is Resource {
+    return isPersistentResource(value, this.composition.engine, kind, this.composition.sceneRoot.sourceScene);
+  }
+
   id (object: EffectsObject): string {
     const cached = this.ids.get(object);
 
-    if (cached) { return cached; }
+    if (cached) {
+      return cached;
+    }
     const type = object instanceof UICanvas ? 'UICanvas' : this.componentType(object) ?? object.constructor.name;
     let id: string = object.definition.id || (object instanceof Component && object.item ? this.id(object.item) + ':' + type : object.getInstanceId());
 
-    if (this.objects.get(id)?.isRegistered && this.objects.get(id) !== object) { id = object.getInstanceId(); }
+    if (!isResource(object) && this.objects.get(id)?.isRegistered && this.objects.get(id) !== object) {
+      id = object.getInstanceId();
+    }
     this.ids.set(object, id); this.objects.set(id, object);
 
     return id;
@@ -94,7 +168,9 @@ export class SceneSerializer {
     const defaults = this.defaultMaterials.get(component) ?? [];
 
     component.materials.forEach((material, index) => {
-      if (!isPersistentResource(material, component.engine, 'material')) { defaults[index] = material; }
+      if (!this.isPersistentResource(material, 'material')) {
+        defaults[index] = material;
+      }
     });
     this.defaultMaterials.set(component, defaults);
   }
@@ -110,34 +186,64 @@ export class SceneSerializer {
       if (reference) {
         const material = this.object(reference.id);
 
-        if (!(material instanceof Material) || !isPersistentResource(material, component.engine, 'material')) { throw new Error('The referenced material is no longer available: ' + reference.id); }
+        if (!(material instanceof Material) || !this.isPersistentResource(material, 'material')) {
+          throw new Error('The referenced material is no longer available: ' + reference.id);
+        }
         materials[index] = material;
-      } else if (defaults[index]?.isRegistered) { materials[index] = defaults[index]; }
+      } else if (defaults[index]?.isRegistered) {
+        materials[index] = defaults[index];
+      }
     }
-    component.materials = materials;
+    materials.forEach((material, index) => {
+      if (component.materials[index] !== material) { applyMaterialSlot(component, index, material); }
+    });
+    component.materials.length = materials.length;
   }
 
   object (id: string): EffectsObject | undefined {
     const cached = this.objects.get(id);
 
-    if (cached?.isRegistered) { return cached; }
-    let live = Object.values(this.composition.engine.effectsObjectServer.objectInstance)
-      .find(object => object.getInstanceId() === id || object.definition.id === id);
-
-    if (!live && resourceIdentity(this.composition.engine, id) && this.composition.engine.assetServer.findEffectsObjectData(id)) {
-      live = this.composition.engine.effectsObjectServer.findObject<EffectsObject>({ id });
+    if (cached?.isRegistered) {
+      return cached;
     }
-    if (live) { this.ids.set(live, id); this.objects.set(id, live); }
+    const { engine, sceneRoot } = this.composition;
+    const { effectsObjectServer, assetServer } = engine;
+    const scene = sceneRoot.sourceScene;
+    const sceneData = scene?.objectsDataCache;
+    let live: EffectsObject | undefined = effectsObjectServer.objectsCache[id];
+
+    if (!live && resourceIdentity(engine, id, scene)) {
+      if (sceneData?.has(id)) {
+        const sceneAssets = new Set<Asset>();
+
+        live = assetServer.withSceneData(sceneData, () =>
+          effectsObjectServer.withDeserializationContext({ root: sceneRoot, idsMapping: new Map(), sceneAssets },
+            () => effectsObjectServer.findObject<EffectsObject>({ id })));
+        sceneRoot.addSceneAssets(sceneAssets);
+      } else if (assetServer.findEffectsObjectData(id)) {
+        live = effectsObjectServer.findObject<EffectsObject>({ id });
+      }
+    }
+    if (live) {
+      if (!this.ids.has(live)) {
+        this.ids.set(live, id);
+      }
+      this.objects.set(id, live);
+    }
 
     return live;
   }
 
   normalize<T> (value: T): T {
-    const ids = new Map([...this.ids].map(([object, id]) => [object.getInstanceId(), id]));
+    const ids = new Map(Array.from(this.ids, ([object, id]) => [object.getInstanceId(), id] as const));
     const result = jsonData(value);
     const visit = (entry: any): void => {
-      if (!entry || typeof entry !== 'object') { return; }
-      if (Object.keys(entry).length === 1 && typeof entry.id === 'string') { entry.id = ids.get(entry.id) ?? entry.id; } else {
+      if (!entry || typeof entry !== 'object') {
+        return;
+      }
+      if (Object.keys(entry).length === 1 && typeof entry.id === 'string') {
+        entry.id = ids.get(entry.id) ?? entry.id;
+      } else {
         Object.values(entry).forEach(visit);
       }
     };
@@ -149,36 +255,83 @@ export class SceneSerializer {
 
   sceneObjects (): EffectsObject[] {
     const result: EffectsObject[] = [];
+    const timelineObjects = new Set<TimelineAsset | TrackAsset | TimelineClip>();
     const visit = (item: VFXItem): void => {
-      if (item !== this.composition.sceneRoot && !item.definition.id) { return; }
+      if (item !== this.composition.sceneRoot && !item.definition.id) {
+        return;
+      }
       this.id(item); result.push(item);
       for (const component of item.components) {
+        if (component.isVisualizationComponent) { continue; }
         this.id(component); result.push(component);
-        if (component instanceof RendererComponent) { this.rememberDefaultMaterials(component); }
+        if (component instanceof RendererComponent) {
+          this.rememberDefaultMaterials(component);
+        }
+        const timeline = component instanceof CompositionComponent && component.timelineAsset;
+
+        if (timeline) {
+          timelineObjects.add(timeline);
+          for (const track of timeline.flattenedTracks) {
+            timelineObjects.add(track);
+            track.getClips().forEach(clip => timelineObjects.add(clip));
+          }
+        }
       }
       item.children.forEach(visit);
     };
 
     visit(this.composition.sceneRoot);
-    for (const object of Object.values(this.composition.engine.effectsObjectServer.objectInstance)) {
+    timelineObjects.forEach(object => { this.id(object); result.push(object); });
+    for (const object of Object.values(this.composition.engine.effectsObjectServer.objectsCache)) {
       if (object.definition.id && !(object instanceof VFXItem) && !(object instanceof Component) &&
-        (!isResource(object) || isPersistentResource(object, this.composition.engine))) { this.id(object); result.push(object); }
+        !(object instanceof TimelineAsset) && !(object instanceof TrackAsset) && !(object instanceof TimelineClip) &&
+        (!isResource(object) || this.isPersistentResource(object))) {
+        this.id(object);
+        result.push(object);
+      }
     }
 
     return result;
   }
 
-  bootstrap (scene: spec.JSONScene): void {
+  bootstrap (scene: spec.JSONScene, editor?: SceneEditorData): void {
     const objects = this.sceneObjects();
 
     for (const object of objects) {
-      if (object === this.composition.sceneRoot) { continue; }
+      if (object === this.composition.sceneRoot) {
+        continue;
+      }
       if (!(object instanceof VFXItem) && !(object instanceof Component) && !(object instanceof TimelineAsset) &&
-        !(object instanceof TrackAsset) && !(object instanceof TimelineClip)) { continue; }
-      if (object instanceof Component && !object.definition.id) { continue; }
+        !(object instanceof TrackAsset) && !(object instanceof TimelineClip)) {
+        continue;
+      }
+      if (object instanceof Component && !object.definition.id) {
+        continue;
+      }
       const data = this.structure(object);
+      const fields = editor?.objects[data.id]?.fields;
 
-      if (!data.dataType) { continue; }
+      if (object instanceof CameraController && fields?.options) {
+        data.options = { ...data.options, ...fields.options };
+        this.apply({ object, data: { ...data, enabled: object.enabled }, extras: {} });
+        delete fields.options;
+      }
+
+      // Older inspectors stored light edits as partial overrides of the component data.
+      if (object instanceof LightComponent && fields?.data) {
+        const overrides = fields.data;
+
+        for (const key of ['lightType', 'intensity', 'range', 'innerConeAngle', 'outerConeAngle', 'followCamera']) {
+          if (key in overrides) { data[key] = overrides[key]; }
+        }
+        if (overrides.color) { data.color = { ...data.color, ...overrides.color }; }
+        this.apply({ object, data, extras: {} });
+        delete fields.data;
+      }
+
+      if (!data.dataType) {
+        continue;
+      }
 
       if (object instanceof VFXItem && object.definition.refId) {
         const original = scene.compositions.find(entry => entry.id === object.definition.refId);
@@ -186,17 +339,24 @@ export class SceneSerializer {
         if (original) {
           const id = this.id(object) + ':composition';
 
-          data.refId = id; delete data.children;
+          data.refId = id;
+          delete data.children;
           const composition = { ...jsonData(original), id, children: object.children.filter(child => child.definition.id).map(child => this.reference(child)),
             components: object.components.filter(component => component.definition.id).map(component => this.reference(component)) };
           const index = scene.compositions.findIndex(entry => entry.id === id);
 
-          if (index < 0) { scene.compositions.push(composition); } else { scene.compositions[index] = composition; }
+          if (index < 0) {
+            scene.compositions.push(composition);
+          } else {
+            scene.compositions[index] = composition;
+          }
         }
       }
-      if (data.dataType || object instanceof Component || object instanceof VFXItem) { this.put(scene, data, object); }
+      if (data.dataType || object instanceof Component || object instanceof VFXItem) {
+        this.put(scene, data, object);
+      }
     }
-    const root = scene.compositions.find(entry => entry.id === this.composition.id) ?? scene.compositions[0];
+    const root = scene.compositions.find(entry => entry.id === this.composition.sceneRoot.definition.id) ?? scene.compositions[0];
 
     root.children = this.composition.sceneRoot.children.filter(item => item.definition.id).map(item => this.reference(item));
     root.components = this.composition.sceneRoot.components.filter(component => component.definition.id).map(component => this.reference(component));
@@ -211,15 +371,28 @@ export class SceneSerializer {
     if (object instanceof VFXItem) {
       data.components = object.components.filter(component => component.definition.id).map(component => this.reference(component));
       data.children = object.children.filter(child => child.definition.id).map(child => this.reference(child));
-      if (object.parent && object.parent !== this.composition.sceneRoot) { data.parentId = this.id(object.parent); } else { delete data.parentId; }
+      if (object.parent && object.parent !== this.composition.sceneRoot) {
+        data.parentId = this.id(object.parent);
+      } else {
+        delete data.parentId;
+      }
       const interaction = this.syncInteractionContent(object);
 
-      if (interaction) { data.content = interaction; }
+      if (interaction) {
+        data.content = interaction;
+      }
     }
-    if (object instanceof Component && object.item) { data.item = this.reference(object.item); }
+    if (object instanceof Component && object.item) {
+      data.item = this.reference(object.item);
+    }
+    if (object instanceof CameraController) {
+      const { near, far, fov, clipMode } = object;
+
+      data.options = { ...data.options, near, far, fov, clipMode };
+    }
     if (object instanceof CompositionComponent) {
-      data.items = object.items.filter(item => item.definition.id).map(item => this.reference(item));
-      const timeline = object.definition.timelineAsset ? object.findObject<TimelineAsset>(object.definition.timelineAsset) : undefined;
+      delete data.items;
+      const timeline = object.timelineAsset;
 
       if (timeline) {
         data.timelineAsset = this.reference(timeline);
@@ -230,7 +403,9 @@ export class SceneSerializer {
         });
       }
     }
-    if (object instanceof TimelineAsset) { data.tracks = object.tracks.map(track => this.reference(track)); }
+    if (object instanceof TimelineAsset) {
+      data.tracks = object.tracks.map(track => this.reference(track));
+    }
     if (object instanceof TrackAsset) {
       data.name = object.name;
       data.children = object.getChildTracks().map(track => this.reference(track));
@@ -250,7 +425,9 @@ export class SceneSerializer {
   private syncInteractionContent (item: VFXItem): Data | undefined {
     const component = item.getComponent(InteractComponent);
 
-    if (!component) { return; }
+    if (!component) {
+      return;
+    }
     const content = this.normalize(component.interactData);
 
     item.props.content = content;
@@ -259,26 +436,51 @@ export class SceneSerializer {
   }
 
   read (object: EffectsObject): ObjectState {
-    if (isResource(object) && !isPersistentResource(object, this.composition.engine)) { throw new Error('Temporary resources cannot be serialized.'); }
-    if (object instanceof RendererComponent) { this.rememberDefaultMaterials(object); }
+    if (isResource(object) && !this.isPersistentResource(object)) {
+      throw new Error('Temporary resources cannot be serialized.');
+    }
+    if (object instanceof RendererComponent) {
+      this.rememberDefaultMaterials(object);
+    }
     const data = this.structure(object), extras: Data = { fields: {} };
 
     for (const [key, value] of Object.entries(object)) {
-      if (object instanceof Material || isRuntimeField(object, key)) { continue; }
-      const field = editableValue(value);
+      if (object instanceof Material || isRuntimeField(object, key)) {
+        continue;
+      }
+      const field = editableValue(value, this.composition.sceneRoot.sourceScene);
 
-      if (field !== undefined) { extras.fields[key] = this.normalize(field); }
-      if (key in data && field !== undefined && !['dataType', 'clips', 'tracks', 'options', 'renderer'].includes(key)) { data[key] = this.normalize(field); }
+      if (field !== undefined) {
+        extras.fields[key] = this.normalize(field);
+      }
+      if (key in data && field !== undefined && !['dataType', 'clips', 'tracks', 'options', 'renderer'].includes(key)) {
+        data[key] = this.normalize(field);
+      }
     }
     if (object instanceof VFXItem) {
+      const { x, y, z } = object.transform.rotation;
+
+      if (object.getComponent(MeshComponent)) {
+        data.staticFlags = object.staticFlags;
+      }
       Object.assign(data, { name: object.name, type: object.type, duration: object.duration, endBehavior: object.endBehavior,
         transform: { ...jsonData(object.definition.transform ?? {}), position: jsonData(object.transform.position),
-          eulerHint: jsonData(getEditorRotation(object.transform)), scale: jsonData(object.transform.scale),
+          eulerHint: { x, y, z }, scale: jsonData(object.transform.scale),
           size: jsonData(object.transform.size), anchor: jsonData(object.transform.anchor) } });
-      extras.active = object.isActive; extras.renderOrder = object.renderOrder; extras.visible = object.isVisible;
+      if (data.transform.quat) { data.transform.quat = jsonData(object.transform.quat); }
+      extras.active = object.isActive;
+      extras.renderOrder = object.renderOrder;
+      extras.visible = object.isVisible;
+      const modelAssetId = this.modelAssets.get(object);
+
+      if (modelAssetId) {
+        extras.modelAssetId = modelAssetId;
+      }
     }
     if (object instanceof Component) {
-      if (object.definition.id) { data._enabled = object.enabled; }
+      if (object.definition.id) {
+        data.enabled = object.enabled;
+      }
       extras.enabled = object.enabled;
     }
     if (object instanceof PostProcessVolume) {
@@ -286,20 +488,52 @@ export class SceneSerializer {
         data[key] = jsonData(object[key]); extras.fields[key] = data[key];
       }
     }
+    if (object instanceof AnimationComponent) { data.animation = object.animation; }
+    if (object instanceof LightComponent) {
+      data.lightBakeMode = object.lightBakeMode;
+      if (object.isAreaLight) {
+        data.areaSize = { x: object.areaSize.x, y: object.areaSize.y };
+        data.range = object.range;
+      }
+    }
+    if (object instanceof SkyboxComponent) { data.backgroundIntensity = object.backgroundIntensity; }
+    if (object instanceof MeshComponent) {
+      // Keep ordinary edits and their history independent of the generated UV buffers.
+      const geometry = this.lighting?.originals.get(object) ?? object.geometry;
+
+      data.name = object.name;
+      data.geometry = geometry && this.reference(geometry);
+      data.rootBone = object.rootBone && this.reference(object.rootBone);
+      data.hide = object.hide;
+      data.interaction = object.interaction;
+      data.morph = object.defaultMorphWeights && { weights: object.defaultMorphWeights };
+    }
     if (object instanceof RendererComponent) {
       extras.priority = object.priority;
-      const materials = object.materials.map(material => isPersistentResource(material, object.engine, 'material') ? this.reference(material) : null);
+      const materials = object.materials.map(material => this.isPersistentResource(material, 'material') ? this.reference(material) : null);
 
-      if (materials.some(Boolean)) { extras.materials = materials; }
-      if (materials.length && materials.every(Boolean)) { data.materials = materials; } else { delete data.materials; }
+      if (materials.some(Boolean)) {
+        extras.materials = materials;
+      }
+      if (materials.length && materials.every(Boolean)) {
+        data.materials = materials;
+      } else {
+        delete data.materials;
+      }
     }
     if (object instanceof SpriteComponent) {
       const color = object.material.getColor('_Color') ?? object.color;
 
       data.options = { ...data.options, startColor: [color.r, color.g, color.b, color.a] };
-      if (isPersistentResource(object.sprite, object.engine, 'sprite')) { data.sprite = this.reference(object.sprite); } else { delete data.sprite; }
+      if (this.isPersistentResource(object.sprite, 'sprite')) {
+        data.sprite = this.reference(object.sprite);
+      } else {
+        delete data.sprite;
+      }
     }
-    if (object instanceof MaskableGraphic) { extras.graphicColor = jsonData(object.material.getColor('_Color') ?? object.color); }
+    if (object instanceof MaskableGraphic) {
+      extras.graphicColor = jsonData(object.material.getColor('_Color') ?? object.color);
+    }
     if (isTextComponent(object)) {
       const style = object.textStyle, layout = object.textLayout as any;
 
@@ -316,10 +550,13 @@ export class SceneSerializer {
     if (object instanceof ShapeComponent) {
       const shape = this.normalize(readShapeComponentData(object));
 
-      shape.id = data.id; shape.item = data.item;
+      shape.id = data.id;
+      shape.item = data.item;
       Object.assign(data, shape);
       for (const key of ['fillTrimPath', 'strokeTrimPath'] as const) {
-        if (!object[key]) { delete data[key]; }
+        if (!object[key]) {
+          delete data[key];
+        }
       }
     }
     if (object instanceof UIControl && object.control) {
@@ -334,7 +571,8 @@ export class SceneSerializer {
       object.definition = jsonData(definition);
       const material = object.toData();
 
-      object.definition = definition; Object.assign(data, this.normalize(material));
+      object.definition = definition;
+      Object.assign(data, this.normalize(material));
       data.id = this.id(object);
       extras.material = Object.fromEntries(['floats', 'ints', 'vector4s', 'colors', 'textures', 'stringTags'].map(key => [key, data[key] ?? {}]));
     }
@@ -345,22 +583,44 @@ export class SceneSerializer {
   capture (targets?: unknown[]): Map<EffectsObject, ObjectState> {
     const objects = new Set<EffectsObject>();
     const visit = (object: unknown): void => {
-      if (!(object instanceof EffectsObject) || objects.has(object) || isResource(object) && !isPersistentResource(object, this.composition.engine)) { return; }
+      if (!(object instanceof EffectsObject) || objects.has(object) || isResource(object) && !this.isPersistentResource(object)) {
+        return;
+      }
+      if (object instanceof Component && object.isVisualizationComponent) { return; }
       objects.add(object);
-      if (object instanceof VFXItem) { object.components.forEach(visit); object.children.forEach(visit); }
-      if (object instanceof RendererComponent) { object.materials.forEach(visit); }
+      if (object instanceof VFXItem) {
+        object.components.forEach(visit);
+        object.children.forEach(visit);
+      }
+      if (object instanceof RendererComponent) {
+        object.materials.forEach(visit);
+      }
     };
 
-    if (targets) { targets.forEach(visit); } else { this.sceneObjects().filter(object => object instanceof VFXItem || object instanceof Component).forEach(visit); }
+    if (targets) {
+      targets.forEach(visit);
+    } else {
+      this.sceneObjects().filter(object => object instanceof VFXItem || object instanceof Component).forEach(visit);
+    }
 
-    return new Map([...objects].filter(object => object !== this.composition.sceneRoot).map(object => [object, this.read(object)]));
+    return new Map(Array.from(objects).filter(object => object !== this.composition.sceneRoot).map(object => [object, this.read(object)]));
   }
 
   readProperty (states: ReadonlyMap<EffectsObject, ObjectState>, property: ObjectProperty): unknown {
+    const stop = property.target instanceof ShapeComponent && /^(fills|strokes)\.(\d+)\.gradientStops\.stops\.(\d+)\.(color|time)$/.exec(property.path);
+
+    if (stop) {
+      const data = states.get(property.target)?.data;
+      const value = data?.[stop[1]]?.[Number(stop[2])]?.gradientStops?.[1]?.[Number(stop[3])];
+
+      return value && (stop[4] === 'time' ? value[0] : { r: value[1], g: value[2], b: value[3], a: value[4] });
+    }
     for (const { data, path } of this.propertySources(states, property)) {
       const field = propertyField(data, path);
 
-      if (field) { return field.parent[field.key]; }
+      if (field) {
+        return field.parent[field.key];
+      }
     }
   }
 
@@ -371,7 +631,14 @@ export class SceneSerializer {
     current.forEach(({ data, path }, index) => {
       const old = previous[index] && propertyField(previous[index].data, previous[index].path), next = propertyField(data, path);
 
-      if (old && next) { next.parent[next.key] = jsonData(old.parent[old.key]); }
+      if (old && next) {
+        next.parent[next.key] = jsonData(old.parent[old.key]);
+        if (data.transform?.quat && path.startsWith('transform.eulerHint.')) {
+          const { x, y, z } = data.transform.eulerHint;
+
+          data.transform.quat = jsonData(math.Quaternion.fromEuler(new math.Euler(x, y, z)));
+        }
+      }
     });
   }
 
@@ -382,14 +649,27 @@ export class SceneSerializer {
 
     if (component && target instanceof MaskableGraphic && materialIndex === 0 && path === 'colors._Color') {
       sources.push({ data: component.extras, path: 'graphicColor' });
-      if (target instanceof SpriteComponent) { sources.push({ data: component.data, path: 'options.startColor' }); }
+      if (target instanceof SpriteComponent) {
+        sources.push({ data: component.data, path: 'options.startColor' });
+      }
     }
     const object = materialIndex === undefined ? target : target instanceof RendererComponent ? target.materials[materialIndex] : undefined;
     const state = object && states.get(object);
 
     if (state) {
-      sources.push({ data: state.extras, path: 'fields.' + path }, { data: state.data, path });
-      if (object instanceof Material) { sources.push({ data: state.extras, path: 'material.' + path }); }
+      const storedPath = object instanceof ShapeComponent ? path.replace(/^shape\./, '')
+        : object instanceof VFXItem ? path.replace(/^transform\.rotation\./, 'transform.eulerHint.') : path;
+      const stop = object instanceof ShapeComponent && /^(fills|strokes)\.(\d+)\.gradientStops\.stops\.(\d+)\.(color|time)$/.exec(path);
+
+      sources.push({ data: state.extras, path: 'fields.' + path });
+      if (stop) {
+        for (const axis of stop[4] === 'time' ? [0] : [1, 2, 3, 4]) { sources.push({ data: state.data, path: `${stop[1]}.${stop[2]}.gradientStops.1.${stop[3]}.${axis}` }); }
+      } else {
+        sources.push({ data: state.data, path: storedPath });
+      }
+      if (object instanceof Material) {
+        sources.push({ data: state.extras, path: 'material.' + path });
+      }
     }
 
     return sources;
@@ -402,7 +682,11 @@ export class SceneSerializer {
     const entries: Data[] = (scene as any)[table] ??= [];
     const index = entries.findIndex(entry => entry.id === data.id);
 
-    if (index < 0) { entries.push(jsonData(data)); } else { entries[index] = jsonData(data); }
+    if (index < 0) {
+      entries.push(jsonData(data));
+    } else {
+      entries[index] = jsonData(data);
+    }
   }
 
   patch (scene: spec.JSONScene, editor: SceneEditorData, before: ObjectState, after: ObjectState): void {
@@ -410,35 +694,47 @@ export class SceneSerializer {
     const current = table ? (scene[table] as Data[]).find(entry => entry.id === after.data.id)! : jsonData(before.data);
 
     if (after.data.dataType && !((after.object instanceof Material || after.object instanceof Component) && !after.object.definition.id)) {
-      patchData(current, before.data, after.data); this.put(scene, current, after.object);
+      patchData(current, before.data, after.data);
+      this.put(scene, current, after.object);
     }
     const extra = editor.objects[after.data.id] ??= {};
 
     patchData(extra, before.extras, after.extras);
-    if (!Object.keys(extra).length) { delete editor.objects[after.data.id]; }
+    if (!Object.keys(extra).length) {
+      delete editor.objects[after.data.id];
+    }
     this.includeDependencies(scene, current);
     this.includeDependencies(scene, extra);
   }
 
   includeDependencies (scene: spec.JSONScene, value: any, visited = new Set<string>()): void {
-    if (!value || typeof value !== 'object') { return; }
+    if (!value || typeof value !== 'object') {
+      return;
+    }
     if (Object.keys(value).length === 1 && typeof value.id === 'string') {
       const id = value.id;
 
-      if (visited.has(id) || scene.compositions.some(entry => entry.id === id) || TABLES.some(table => (scene[table] as Data[] | undefined)?.some(entry => entry.id === id))) { return; }
+      if (visited.has(id) || scene.compositions.some(entry => entry.id === id) || TABLES.some(table => (scene[table] as Data[] | undefined)?.some(entry => entry.id === id))) {
+        return;
+      }
       visited.add(id);
-      const object = this.objects.get(id) ?? this.composition.engine.effectsObjectServer.objectInstance[id];
+      const object = this.objects.get(id) ?? this.composition.engine.effectsObjectServer.objectsCache[id];
 
-      if (object?.definition.id && object.definition.dataType && (!isResource(object) || isPersistentResource(object, this.composition.engine))) {
+      if (object?.definition.id && object.definition.dataType && (!isResource(object) || this.isPersistentResource(object))) {
         const data = object instanceof Material ? this.read(object).data : this.normalize(object.definition);
 
-        this.put(scene, data, object); this.includeDependencies(scene, data, visited);
+        this.put(scene, data, object);
+        this.includeDependencies(scene, data, visited);
       }
-    } else { Object.values(value).forEach(entry => this.includeDependencies(scene, entry, visited)); }
+    } else {
+      Object.values(value).forEach(entry => this.includeDependencies(scene, entry, visited));
+    }
   }
 
   private runtimeData (value: any): any {
-    if (!value || typeof value !== 'object') { return value; }
+    if (!value || typeof value !== 'object') {
+      return value;
+    }
     if (Object.keys(value).length === 1 && typeof value.id === 'string') {
       return { id: this.objects.get(value.id)?.getInstanceId() ?? value.id };
     }
@@ -447,8 +743,12 @@ export class SceneSerializer {
   }
 
   private editorValue (value: any): any {
-    if (!value || typeof value !== 'object') { return value; }
-    if (Object.keys(value).length === 1 && typeof value.id === 'string') { return this.object(value.id); }
+    if (!value || typeof value !== 'object') {
+      return value;
+    }
+    if (Object.keys(value).length === 1 && typeof value.id === 'string') {
+      return this.object(value.id);
+    }
 
     return Array.isArray(value) ? value.map(entry => this.editorValue(entry)) : Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, this.editorValue(entry)]));
   }
@@ -457,18 +757,36 @@ export class SceneSerializer {
     const { object, extras } = state;
     const data = this.runtimeData(state.data);
 
+    if (object instanceof Material && object.definition.id) {
+      applyMaterialData(object, data);
+
+      return;
+    }
     data.id = object.getInstanceId();
     if (object instanceof VFXItem) {
-      object.name = data.name; object.transform.name = data.name; object.duration = data.duration; object.endBehavior = data.endBehavior;
+      object.name = data.name;
+      object.transform.name = data.name;
+      object.duration = data.duration;
+      object.endBehavior = data.endBehavior;
       object.transform.fromData(data.transform);
     } else if (object instanceof Component && object.definition.id) {
       const enabled = object.enabled;
+      const dataChanged = !other || !sameData({ ...state.data, enabled: other.data.enabled }, other.data);
 
-      if (object instanceof RendererComponent && !data.materials) { this.restoreMaterials(object, extras.materials ?? []); }
-      object.definition = jsonData(data); object.fromData({ ...data, _enabled: enabled });
-      object.enabled = data._enabled;
+      object.definition = jsonData(state.data);
+      if (dataChanged) {
+        if (object instanceof RendererComponent && !data.materials) {
+          this.restoreMaterials(object, extras.materials ?? []);
+        }
+        if (object instanceof MeshComponent && this.lighting?.originals.has(object)) {
+          data.geometry = object.geometry;
+        }
+        object.fromData({ ...data, enabled });
+      }
+      object.enabled = data.enabled;
     } else if (data.dataType && !(object instanceof Material && !object.definition.id)) {
-      object.definition = jsonData(data); object.fromData(data);
+      object.definition = jsonData(state.data);
+      object.fromData(data);
     }
     this.applyExtras(object, extras, other?.extras);
   }
@@ -476,20 +794,37 @@ export class SceneSerializer {
   applyResolved (state: ObjectState, other?: ObjectState): void {
     const object = this.object(state.data.id);
 
-    if (!object) { throw new Error('The edited object is no longer available: ' + state.data.id); }
+    if (!object) {
+      throw new Error('The edited object is no longer available: ' + state.data.id);
+    }
     this.apply({ ...state, object }, other);
   }
 
   applyExtras (object: EffectsObject, extras: Data, other?: Data): void {
-    if (object instanceof Component && 'enabled' in extras) { object.enabled = extras.enabled; }
+    if (object instanceof Component && 'enabled' in extras) {
+      object.enabled = extras.enabled;
+    }
     if (object instanceof VFXItem) {
-      if ('active' in extras) { object.setActive(extras.active); }
-      if ('renderOrder' in extras && extras.fields?.isManuallySetRenderOrder !== false) { object.renderOrder = extras.renderOrder; }
-      if ('visible' in extras && object.isVisible !== extras.visible) { object.setVisible(extras.visible); }
+      if (extras.modelAssetId) {
+        this.modelAssets.set(object, extras.modelAssetId);
+      }
+      if ('active' in extras) {
+        object.setActive(extras.active);
+      }
+      if ('renderOrder' in extras && extras.fields?.isManuallySetRenderOrder !== false) {
+        object.renderOrder = extras.renderOrder;
+      }
+      if ('visible' in extras && object.isVisible !== extras.visible) {
+        object.setVisible(extras.visible);
+      }
     }
     if (object instanceof RendererComponent) {
-      if ('priority' in extras) { object.priority = extras.priority; }
-      if (extras.materials || other?.materials) { this.restoreMaterials(object, extras.materials ?? []); }
+      if ('priority' in extras) {
+        object.priority = extras.priority;
+      }
+      if (extras.materials || other?.materials) {
+        this.restoreMaterials(object, extras.materials ?? []);
+      }
     }
     if (object instanceof MaskableGraphic && extras.graphicColor) {
       const color = extras.graphicColor;
@@ -497,8 +832,8 @@ export class SceneSerializer {
 
       object.color = new math.Color(color.r ?? current.r, color.g ?? current.g, color.b ?? current.b, color.a ?? current.a);
     }
-    if (object instanceof Material && isPersistentResource(object, this.composition.engine, 'material') && extras.material) {
-      const data = object.toData() as any;
+    if (object instanceof Material && this.isPersistentResource(object, 'material') && extras.material) {
+      const data: Data = object.toData();
 
       for (const [key, entries] of Object.entries<Data>(extras.material)) {
         for (const [name, value] of Object.entries(entries)) {
@@ -509,62 +844,78 @@ export class SceneSerializer {
           }
         }
       }
-      object.fromData(data);
+      applyMaterialData(object, data as spec.MaterialData);
     }
     for (const [key, value] of Object.entries(extras.fields ?? {})) {
-      if (isRuntimeField(object, key)) { continue; }
-      if (other && sameData(other.fields?.[key], value)) { continue; }
+      if (isRuntimeField(object, key)) {
+        continue;
+      }
+      if (other && sameData(other.fields?.[key], value)) {
+        continue;
+      }
       const current = (object as any)[key];
       const next = this.editorValue(value);
 
-      if (Array.isArray(current) && Array.isArray(next)) {
-        current.splice(0, current.length, ...next);
-      } else if (current && typeof current === 'object' && next && typeof next === 'object' && !(current instanceof EffectsObject) && !(next instanceof EffectsObject)) {
-        Object.assign(current, next);
-      } else { (object as any)[key] = next; }
+      (object as any)[key] = restoreEditableValue(current, next);
     }
     if (object instanceof UIControl && object.control && extras.layout) {
       const c = object.control, layout = extras.layout;
 
-      c.setAnchorMin(layout.anchorMin.x, layout.anchorMin.y); c.setAnchorMax(layout.anchorMax.x, layout.anchorMax.y);
-      c.setOffsetMin(layout.offsetMin.x, layout.offsetMin.y); c.setOffsetMax(layout.offsetMax.x, layout.offsetMax.y);
+      c.setAnchorMin(layout.anchorMin.x, layout.anchorMin.y);
+      c.setAnchorMax(layout.anchorMax.x, layout.anchorMax.y);
+      c.setOffsetMin(layout.offsetMin.x, layout.offsetMin.y);
+      c.setOffsetMax(layout.offsetMax.x, layout.offsetMax.y);
       c.setPivot(layout.pivot.x, layout.pivot.y);
-      c.setSize(layout.size.x, layout.size.y); c.setPosition(layout.position.x, layout.position.y);
+      c.setSize(layout.size.x, layout.size.y);
+      c.setPosition(layout.position.x, layout.position.y);
     }
   }
 
   restoreEditor (editor: SceneEditorData): void {
     this.removeTemporaryResourceState(editor);
-    // Item visibility is applied after component data by the loader; restore authored component switches afterward.
-    for (const object of this.objects.values()) {
-      if (object instanceof Component && object.item.isVisible && typeof object.definition._enabled === 'boolean') {
-        object.enabled = object.definition._enabled;
-      }
-    }
     for (const [id, extras] of Object.entries(editor.objects)) {
       const object = this.object(id);
 
-      if (object) { this.applyExtras(object, extras); }
+      if (object) {
+        this.applyExtras(object, extras);
+      }
     }
-    for (const object of this.objects.values()) { if (object instanceof VFXItem) { this.syncInteractionContent(object); } }
+    for (const object of this.objects.values()) {
+      if (object instanceof VFXItem) {
+        this.syncInteractionContent(object);
+      }
+    }
   }
 
   /** Discard legacy snapshots of resources that are recreated by their components. */
   private removeTemporaryResourceState (editor: SceneEditorData): void {
+    const { engine, sceneRoot } = this.composition;
+
     for (const [id, extras] of Object.entries(editor.objects)) {
       const component = this.object(id);
 
-      if (extras.material && resourceIdentity(this.composition.engine, id)?.kind !== 'material') { delete editor.objects[id]; continue; }
-      if (!(component instanceof RendererComponent) || !extras.materials) { continue; }
+      if (extras.material && resourceIdentity(engine, id, sceneRoot.sourceScene)?.kind !== 'material') {
+        delete editor.objects[id];
+        continue;
+      }
+      if (!(component instanceof RendererComponent) || !extras.materials) {
+        continue;
+      }
       const legacy = extras.materials.every(Boolean);
       const materials = extras.materials.map((reference: { id: string } | null, index: number) => {
-        if (!reference || !legacy || resourceIdentity(this.composition.engine, reference.id) || component.definition.materials?.[index]) { return reference; }
+        if (!reference || !legacy || resourceIdentity(engine, reference.id, sceneRoot.sourceScene) || component.definition.materials?.[index]) {
+          return reference;
+        }
         delete editor.objects[reference.id];
 
         return null;
       });
 
-      if (materials.some(Boolean)) { extras.materials = materials; } else { delete extras.materials; }
+      if (materials.some(Boolean)) {
+        extras.materials = materials;
+      } else {
+        delete extras.materials;
+      }
     }
   }
 
@@ -581,7 +932,7 @@ export class SceneSerializer {
         group.push(component); groups.set(component.priority, group);
       }
     }
-    const priorities = [...groups.keys()].sort((a, b) => a - b);
+    const priorities = Array.from(groups.keys()).sort((a, b) => a - b);
 
     for (let index = 0; index < priorities.length; index++) {
       const priority = priorities[index], group = groups.get(priority)!;

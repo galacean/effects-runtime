@@ -1,3 +1,4 @@
+import type { Box3 } from '@galacean/effects-math/es/core/box3';
 import { Matrix4 } from '@galacean/effects-math/es/core/matrix4';
 import { Vector2 } from '@galacean/effects-math/es/core/vector2';
 import * as spec from '@galacean/effects-specification';
@@ -9,6 +10,7 @@ import type { Texture } from '../../texture';
 import { glContext } from '../../gl';
 import type { ItemRenderer } from '../../components';
 import type { ShapeContour } from '../../plugins/shape/shape-path';
+import type { ShapeComponentData } from '../../plugins/shape/shape-component';
 import type { Paint } from '../../plugins/shape/paint';
 import { applyPaintRenderState, updatePaintMaterial } from '../../plugins/shape/paint';
 import type { FeatherBBox, FeatherMeshData } from './feather-mesh-builder';
@@ -59,14 +61,15 @@ const FEATHER_SIDES: readonly FeatherSide[] = ['fill', 'stroke'];
 
 export type FeatherAtlasLayers = Record<FeatherSide, FeatherAtlasInfo | null>;
 
-type FeatherShapeData = {
+interface FeatherShapeData {
   fillContours: readonly ShapeContour[],
-  strokeOutlines: readonly ShapeContour[],
+  strokeOutlines: number[][],
+  renderBounds: Box3,
   fills: readonly Paint[],
   strokes: readonly Paint[],
   rendererOptions: ItemRenderer,
-  isMask: boolean,
-};
+  isTrackMatte: boolean,
+}
 
 type InstanceAttributeLayout = {
   name: string,
@@ -241,14 +244,14 @@ export class VectorFeatherRenderer {
   /**
    * 读取配置；具体的 paint 支持条件在 update 中判断。
    */
-  fromData (data: spec.ShapeComponentData & { featherRadius?: number }): void {
+  fromData (data: ShapeComponentData): void {
     this.featherRadius = data.featherRadius ?? 0;
     this.atlasLayers = null;
     this._enabled = false;
   }
 
   update (data: FeatherShapeData): void {
-    this._enabled = this.featherRadius > 0 && !data.isMask
+    this._enabled = this.featherRadius > 0 && !data.isTrackMatte
       && data.fills.length <= 1 && data.strokes.length <= 1
       && data.fills.every(paint => paint.type !== spec.FillType.Texture)
       && data.strokes.every(paint => paint.type !== spec.FillType.Texture);
@@ -272,18 +275,25 @@ export class VectorFeatherRenderer {
       buildFeatherMeshData(contour.points, meshes.fill);
     }
 
-    buildContoursFeatherMeshData(data.strokeOutlines.map(contour => contour.points), meshes.stroke);
+    buildContoursFeatherMeshData(data.strokeOutlines, meshes.stroke);
 
     this.updateMeshData(meshes);
   }
 
   private updateMaterials (data: FeatherShapeData): void {
+    // 与普通网格的 UV 共用渲染边界，切换羽化时保持渐变位置不变。
+    const { min, max } = data.renderBounds;
+    const gradientMin = new Vector2(min.x, min.y);
+    const gradientSize = new Vector2(max.x - min.x, max.y - min.y);
+
     for (const side of FEATHER_SIDES) {
       const material = this.upsampleMaterials[side];
       const paint = (side === 'fill' ? data.fills : data.strokes)[0];
 
       applyPaintRenderState(material, data.rendererOptions);
       if (paint) {
+        material.setVector2('_GradientMin', gradientMin);
+        material.setVector2('_GradientSize', gradientSize);
         updatePaintMaterial(material, paint, Vector2.ONE);
       }
     }
@@ -323,17 +333,6 @@ export class VectorFeatherRenderer {
     this.indicatorGeometry.subMeshes[INDICATOR_SUBMESH.fill].vertexCount = fillTriangles.length / 2;
     this.indicatorGeometry.subMeshes[INDICATOR_SUBMESH.stroke].offset = fillTriangles.length / 2;
     this.indicatorGeometry.subMeshes[INDICATOR_SUBMESH.stroke].vertexCount = strokeTriangles.length / 2;
-
-    const [gradientMinX, gradientMinY, gradientWidth, gradientHeight] = unionFeatherRect(
-      this.sideMeshes.fill.bbox, this.sideMeshes.stroke.bbox,
-    );
-
-    for (const side of FEATHER_SIDES) {
-      const material = this.upsampleMaterials[side];
-
-      material.setVector2('uGradientMin', new Vector2(gradientMinX, gradientMinY));
-      material.setVector2('uGradientSize', new Vector2(gradientWidth, gradientHeight));
-    }
   }
 
   /**
@@ -347,7 +346,7 @@ export class VectorFeatherRenderer {
       return layers;
     }
 
-    const vpMatrix = renderer.renderingData.options!.camera.getViewProjectionMatrix();
+    const vpMatrix = renderer.renderingData.cameraData!.camera.getViewProjectionMatrix();
     const mvp = new Matrix4().multiplyMatrices(vpMatrix, worldMatrix);
     const [, , screenW, screenH] = renderer.getViewport();
     const featherRadiusScreen = this.computeScreenRadius(
@@ -664,7 +663,6 @@ export class VectorFeatherRenderer {
         vertex: vertexShader,
         fragment: fragmentShader,
         glslVersion: GLSLVersion.GLSL1,
-        shared: true,
       },
     });
 
@@ -691,25 +689,6 @@ function toFeatherRect (bbox: FeatherBBox): FeatherRect {
   }
 
   return [bbox.minX, bbox.minY, bbox.maxX - bbox.minX, bbox.maxY - bbox.minY];
-}
-
-function unionFeatherRect (fill: FeatherRect, stroke: FeatherRect): FeatherRect {
-  const fillEmpty = fill[2] <= 0 || fill[3] <= 0;
-  const strokeEmpty = stroke[2] <= 0 || stroke[3] <= 0;
-
-  if (fillEmpty) {
-    return stroke;
-  }
-  if (strokeEmpty) {
-    return fill;
-  }
-
-  const minX = Math.min(fill[0], stroke[0]);
-  const minY = Math.min(fill[1], stroke[1]);
-  const maxX = Math.max(fill[0] + fill[2], stroke[0] + stroke[2]);
-  const maxY = Math.max(fill[1] + fill[3], stroke[1] + stroke[3]);
-
-  return [minX, minY, maxX - minX, maxY - minY];
 }
 
 /**

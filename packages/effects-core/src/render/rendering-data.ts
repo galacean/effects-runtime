@@ -2,20 +2,22 @@ import type { Matrix4 } from '@galacean/effects-math/es/core/matrix4';
 import { Vector2 } from '@galacean/effects-math/es/core/vector2';
 import type { Vector3 } from '@galacean/effects-math/es/core/vector3';
 import type { Vector4 } from '@galacean/effects-math/es/core/vector4';
-import type { Camera } from '../camera';
 import type { PostProcessVolume } from '../components';
 import type { Texture } from '../texture';
-import type { GPUFramebuffer } from './gpu-framebuffer';
+import type { CameraData } from './camera-data';
 import { RenderList } from './scene-rendering';
 import { ContextContainer } from './context-container';
 import { ResourceData } from './resource-data';
 
-/** Inputs for one scene render. The caller retains ownership of the target. */
-export interface RenderOptions {
-  camera: Camera,
-  target?: GPUFramebuffer | null,
-  postProcessingEnabled?: boolean,
-  globalVolume?: PostProcessVolume,
+/** 绘制用途的位标记。执行一次绘制时选择其中一种。 */
+export enum DrawPass {
+  /** 空掩码，未选择绘制用途。 */
+  None = 0,
+  Depth = 1 << 0,
+  Forward = 1 << 1,
+  Wireframe = 1 << 2,
+  /** 常规场景绘制用途。 */
+  Default = Depth | Forward,
 }
 
 /** Data scoped to one render invocation, never stored on a shared pass. */
@@ -23,8 +25,14 @@ export class RenderingData {
   readonly renderList = new RenderList();
   readonly globalUniforms = new GlobalUniforms();
   readonly frameData = new ContextContainer();
+  /** 调用 drawRenderers 前选择本次绘制用途。 */
+  drawPass = DrawPass.None;
+  /** Scene-selected post-processing volume for this render invocation. */
+  globalVolume?: PostProcessVolume;
+  /** Whether scene shaders output linear color. */
+  outputLinearSpace = false;
 
-  constructor (readonly options?: RenderOptions) {
+  constructor (readonly cameraData?: CameraData) {
     this.frameData.create(ResourceData);
   }
 }

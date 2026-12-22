@@ -19,7 +19,7 @@ import {
 import { FrameLayoutMode, type FrameInfo } from './types';
 import type { Box2 } from '@galacean/effects-math/es/extension/index';
 import { Line2 } from '@galacean/effects-math/es/extension/index';
-import { Vector2, getBoxCorners } from '../math';
+import { Vector2, getBoxCorners } from '../../math';
 import { GizmoViewportUtils } from '../viewport';
 
 /** 选区拖拽产生的层级位置变更。 */
@@ -329,7 +329,7 @@ export class AssistedLayout {
       const targetFrameInfo = this.owner.getFrameManager().getViewInfo(this.targetFrameId);
 
       if (targetFrameInfo?.box && !targetFrameInfo.box.isEmpty()) {
-        drawCorners(control, getBoxCorners(targetFrameInfo.box), toColor(0xFF0000, 1), 1);
+        drawCorners(control, getBoxCorners(targetFrameInfo.box), toColor(0xFF0000FF), 1);
       }
     }
 
@@ -338,7 +338,7 @@ export class AssistedLayout {
     if (!indicator || indicator.line.distanceSq() === 0) {
       return;
     }
-    const lineColor = toColor(0x3b82f6, 1);
+    const lineColor = toColor(0x3b82f6ff);
     const { start, end } = indicator.line;
 
     control.drawLine(start.x, start.y, end.x, end.y, lineColor, 2);

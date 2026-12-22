@@ -180,8 +180,10 @@ export class InputServer extends EngineServer implements Disposable {
     const continuationTarget = typeof ownerDocument?.addEventListener === 'function' ? ownerDocument : target;
     const pointerEnter = this.usePointerEvents ? 'pointerenter' : 'mouseenter';
     const pointerMove = this.usePointerEvents ? 'pointermove' : 'mousemove';
+    const pointerUp = this.usePointerEvents ? 'pointerup' : 'mouseup';
 
     this.addNativeHandler(target, this.usePointerEvents ? 'pointerdown' : 'mousedown', this.onNativePointerDown as EventListener);
+    this.addNativeHandler(target, pointerUp, this.onNativePointerUp as EventListener);
     this.addNativeHandler(target, pointerEnter, this.onNativePointerEnter as EventListener);
     // Hover stays on the canvas. A press that started there continues across the document.
     this.addNativeHandler(target, pointerMove, event => {
@@ -194,9 +196,12 @@ export class InputServer extends EngineServer implements Disposable {
       this.addNativeHandler(continuationTarget, pointerMove, event => {
         if (this.hasNativePointerPress()) { this.onNativePointingMove(event as MouseEvent); }
       }, true);
+      this.addNativeHandler(continuationTarget, pointerUp, event => {
+        // In-canvas releases are consumed at the canvas, after reaching their target.
+        if (event.target !== target) { this.onNativePointerUp(event as MouseEvent); }
+      }, true);
     }
     this.addNativeHandler(target, this.usePointerEvents ? 'pointerleave' : 'mouseout', this.onNativePointerLeave as EventListener);
-    this.addNativeHandler(continuationTarget, this.usePointerEvents ? 'pointerup' : 'mouseup', this.onNativePointerUp as EventListener, true);
     // Touch events stay targeted at the start element even when the touch moves off the canvas.
     this.addNativeHandler(target, 'touchstart', this.onNativeTouchStart as EventListener, { passive: false });
     this.addNativeHandler(target, 'touchmove', this.onNativeTouchMove as EventListener, { passive: false });
@@ -311,7 +316,13 @@ export class InputServer extends EngineServer implements Disposable {
 
   private readonly onNativePointerUp = (event: MouseEvent): void => {
     if (!this.enabled || !this.target || this.isTouchPointer(event) || !this.hasNativePointerPress()) { return; }
-    this.preventAcceptedDefault(event, this.releaseNativePointer(event));
+    const handled = this.releaseNativePointer(event);
+
+    if (event.currentTarget === this.target) {
+      this.consumeNativeEvent(event, handled || !this.allowPropagation);
+    } else {
+      this.preventAcceptedDefault(event, handled);
+    }
   };
 
   private readonly onNativePointerEnter = (event: MouseEvent): void => {

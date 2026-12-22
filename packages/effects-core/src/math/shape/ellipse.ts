@@ -111,7 +111,7 @@ export class Ellipse extends ShapePrimitive {
     return innerEllipse > 1 && outerEllipse <= 1;
   }
 
-  /**
+  /*
    * Returns the framing rectangle of the ellipse as a Rectangle object
    * @param out
    * @returns The framing rectangle

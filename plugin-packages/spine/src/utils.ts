@@ -141,8 +141,6 @@ export function getSpineVersion (skeleton: Uint8Array) {
 /**
  * 从二进制数据中解析 atlas 数据
  * @param buffer - atlas 文件对应的二进制数据
- * @param start - buffer 中的起始索引
- * @param length - buffer 的长度
  */
 export function getAtlasFromBuffer (buffer: Uint8Array): TextureAtlas {
   return new TextureAtlas(decodeText(buffer));

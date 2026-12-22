@@ -6,6 +6,7 @@ import { append, place } from './layout';
 import { EditorMenuButton } from './menu';
 import type { MenuAction } from './menu';
 import { EditorTextField } from './text-field';
+import { editorBox, editorColors } from '../theme/control-theme';
 
 export interface EditorBreadcrumb {
   id: string,
@@ -15,6 +16,8 @@ export interface EditorBreadcrumb {
 }
 
 export class EditorBreadcrumbBar extends Container {
+  private readonly background = editorBox(editorColors.input, 0, 4, editorColors.outline);
+  showBackground: boolean;
   rootActions: () => MenuAction[] = () => [];
   readPath?: () => string;
   navigatePath?: (path: string) => void;
@@ -29,6 +32,7 @@ export class EditorBreadcrumbBar extends Container {
 
   constructor (engine: Engine, private readonly rootIcon: EditorIcon | null = 'folder') {
     super(engine); this.focusMode = FocusMode.All; this.clipContents = true;
+    this.showBackground = !!rootIcon;
     this.rootButton = append(this, new EditorMenuButton(engine, '', () => this.rootActions())); this.rootButton.iconName = rootIcon ?? undefined;
     this.overflow = append(this, new EditorMenuButton(engine, '', () => this.entries.slice(0, this.hiddenCount).map(entry => ({ label: entry.label, icon: this.rootIcon ?? undefined, action: entry.select }))));
     this.overflow.iconName = 'more'; this.overflow.visible = false;
@@ -56,6 +60,9 @@ export class EditorBreadcrumbBar extends Container {
     this.queueSort();
   }
   override getMinimumSize (): math.Vector2 { return new math.Vector2(72, 24); }
+  override draw (): void {
+    if (this.showBackground && !this.editing) { this.drawStyleBox(this.background, 0, 0, this.width, this.height); }
+  }
   protected override sortChildren (): void {
     this.rootButton.visible = !!this.rootIcon && !this.editing; this.edit.visible = this.editing;
     place(this.edit, 0, 0, this.width, this.height);
@@ -67,12 +74,12 @@ export class EditorBreadcrumbBar extends Container {
     const widths = this.parts.map((part, index) => this.partWidth(part) + (index < this.parts.length - 1 || part.entry.children?.().length ? 16 : 0));
     let total = widths.reduce((sum, width) => sum + width, 0), first = 0;
 
-    const rootWidth = this.rootIcon ? 24 : 0;
+    const padding = this.showBackground ? 4 : 0, rootWidth = this.rootIcon ? 24 : 0;
 
-    while (first < this.parts.length - 1 && total > this.width - rootWidth - 46) { total -= widths[first++]; }
+    while (first < this.parts.length - 1 && total > this.width - rootWidth - padding * 2 - 46) { total -= widths[first++]; }
     this.hiddenCount = first; this.overflow.visible = first > 0;
-    place(this.rootButton, 0, 0, rootWidth, this.height); place(this.overflow, rootWidth, 0, 24, this.height);
-    let x = rootWidth + (first ? 24 : 0);
+    place(this.rootButton, padding, 1, rootWidth, this.height - 2); place(this.overflow, padding + rootWidth, 1, 24, this.height - 2);
+    let x = padding + rootWidth + (first ? 24 : 0);
 
     this.parts.forEach((part, index) => {
       part.button.visible = index >= first;
@@ -80,8 +87,8 @@ export class EditorBreadcrumbBar extends Container {
       if (index < first) { return; }
       const arrow = part.delimiter.visible ? 16 : 0, width = Math.min(this.partWidth(part), Math.max(0, this.width - x - arrow - 12));
 
-      place(part.button, x, 0, width, this.height); x += width;
-      place(part.delimiter, x, 0, arrow, this.height); x += arrow;
+      place(part.button, x, 1, width, this.height - 2); x += width;
+      place(part.delimiter, x, 1, arrow, this.height - 2); x += arrow;
     });
   }
   private partWidth (part: { entry: EditorBreadcrumb, button: Button }): number {

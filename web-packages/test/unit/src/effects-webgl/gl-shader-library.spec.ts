@@ -75,19 +75,16 @@ describe('webgl/gl-shader-library', () => {
     expect(shader).not.eql(undefined);
   });
 
-  it('shader cache by string hash', async () => {
+  it('shares programs by final source', async () => {
     const shaderLib = (rendererGL2.engine.displayServer.renderingDevice as RenderingDeviceWebGL).shaderLibrary;
     const sameShader: ShaderWithSource = {
       vertex: vs,
       fragment: fs,
       macros: [['HAS_TEXTURE', 1.0]],
     };
-    const cacheId = shaderLib.addShader(sameShader);
+    const key = shaderLib.addShader(sameShader);
 
-    expect(cacheId).not.to.eql(shaderLib.addShader(sameShader));
-    sameShader.shared = true;
-    expect(cacheId).not.to.eql(shaderLib.addShader(sameShader));
-    expect(shaderLib.addShader(sameShader)).to.eql(shaderLib.addShader(sameShader));
+    expect(shaderLib.addShader({ ...sameShader })).to.eql(key);
   });
 
   // it('compile shader after destroy program with ShaderLib::deleteShader(cacheId: number)', async () => {
@@ -218,7 +215,7 @@ describe('webgl/gl-shader-library', () => {
       macros: [['HAS_TEXTURE', 33.0]],
     });
     //@ts-expect-error
-    shaderLib._glAsyncCompileExt = null;
+    shaderLib.glAsyncCompileExt = null;
     shaderLib.compileAllShaders(results => {
       expect(results.length).to.eql(2);
       renderer.dispose();

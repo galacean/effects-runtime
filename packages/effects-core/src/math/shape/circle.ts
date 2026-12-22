@@ -26,7 +26,6 @@ import { ShapePrimitive } from './shape-primitive';
  * - Supports point containment tests
  * - Can check stroke intersections
  * @see {@link Rectangle} For rectangular shapes
- * @standard
  */
 export class Circle extends ShapePrimitive {
   /**

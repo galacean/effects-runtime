@@ -8,7 +8,7 @@ export class ThreeRenderPass extends RenderPass {
 
   /**
    * 构造函数
-   * @param options - 设置 RenderPass 的参数选项
+   * @param renderer - 渲染器
    */
   constructor (renderer: any) {
     super(renderer);

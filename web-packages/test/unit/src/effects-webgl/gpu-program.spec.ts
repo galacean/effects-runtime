@@ -121,29 +121,26 @@ describe('webgl/gpu-program', () => {
     expect(deletions).equals(1);
   });
 
-  it('keeps the existing shared and private variant disposal behavior', () => {
+  it('releases a shared program after the last variant is disposed', () => {
     const library = device.shaderLibrary;
-    const shared = library.createShader({ vertex, fragment, shared: true });
+    const first = library.createShader({ vertex, fragment });
+    const second = library.createShader({ vertex, fragment });
 
-    expect(library.createShader({ vertex, fragment, shared: true })).equals(shared);
-    shared.initialize();
-    const sharedNative = (shared.program as GPUProgramWebGL).program;
+    expect(second).not.equals(first);
+    expect(second.program).equals(first.program);
+    first.initialize();
+    const native = (first.program as GPUProgramWebGL).program;
 
-    shared.dispose();
-    expect(gl.isProgram(sharedNative)).equals(true);
-    const privateVariant = library.createShader({ vertex, fragment });
-
-    privateVariant.initialize();
-    const privateNative = (privateVariant.program as GPUProgramWebGL).program;
-
-    privateVariant.dispose();
-    expect(gl.isProgram(privateNative)).equals(false);
-    library.dispose();
-    expect(gl.isProgram(sharedNative)).equals(false);
+    first.dispose();
+    first.dispose();
+    expect(gl.isProgram(native)).equals(true);
+    expect(second.initialized).equals(true);
+    second.dispose();
+    expect(gl.isProgram(native)).equals(false);
     expect(device['resources'].filter(resource => resource instanceof GPUProgram)).length(0);
   });
 
-  it('keeps asset identity and shared uniform/sampler ordering when delegating to the program', () => {
+  it('keeps variant identity and stable uniform/sampler bindings on a shared program', () => {
     const source = {
       vertex,
       fragment: `precision mediump float;
@@ -153,7 +150,6 @@ describe('webgl/gpu-program', () => {
         void main() {
           gl_FragColor = (texture2D(uFirst, vec2(0.0)) + texture2D(uSecond, vec2(0.0))) * uValue;
         }`,
-      shared: true,
     };
     const variant = device.shaderLibrary.createShader(source);
     const shared = device.shaderLibrary.createShader(source);
@@ -161,32 +157,32 @@ describe('webgl/gpu-program', () => {
 
     expect(variant).instanceOf(ShaderVariant);
     expect(variant).instanceOf(Asset);
-    expect(shared).equals(variant);
+    expect(shared).not.equals(variant);
+    expect(shared.program).equals(variant.program);
     variant.initialize();
     variant.bind();
     const program = (variant.program as GPUProgramWebGL).program!;
     const texture = engine.assetServer.whiteTexture;
 
     texture.initialize();
-    const samplers = ['unused', 'uSecond', 'uFirst'];
+    const firstLocation = gl.getUniformLocation(program, 'uFirst')!;
+    const secondLocation = gl.getUniformLocation(program, 'uSecond')!;
+    const firstChannel = gl.getUniform(program, firstLocation);
+    const secondChannel = gl.getUniform(program, secondLocation);
 
-    variant.fillShaderInformation(['uValue'], samplers);
-    expect(samplers).deep.equals(['unused', 'uSecond', 'uFirst']);
+    expect(firstChannel).not.equals(secondChannel);
     variant.setFloat('uValue', 0.5);
-    variant.setTexture('uFirst', texture);
     variant.setTexture('uSecond', texture);
+    variant.setTexture('uFirst', texture);
     expect(gl.getUniform(program, gl.getUniformLocation(program, 'uValue')!)).equals(0.5);
-    expect(gl.getUniform(program, gl.getUniformLocation(program, 'uSecond')!)).equals(0);
-    expect(gl.getUniform(program, gl.getUniformLocation(program, 'uFirst')!)).equals(1);
+    expect(gl.getUniform(program, firstLocation)).equals(firstChannel);
+    expect(gl.getUniform(program, secondLocation)).equals(secondChannel);
 
-    // A later fill still updates sampler order while retaining previously queried uniforms.
-    shared.fillShaderInformation([], ['uFirst', 'uSecond']);
     shared.setFloat('uValue', 0.25);
-    shared.setTexture('uFirst', texture);
     shared.setTexture('uSecond', texture);
     expect(gl.getUniform(program, gl.getUniformLocation(program, 'uValue')!)).equals(0.25);
-    expect(gl.getUniform(program, gl.getUniformLocation(program, 'uFirst')!)).equals(0);
-    expect(gl.getUniform(program, gl.getUniformLocation(program, 'uSecond')!)).equals(1);
+    expect(gl.getUniform(program, firstLocation)).equals(firstChannel);
+    expect(gl.getUniform(program, secondLocation)).equals(secondChannel);
     variant.toData();
     expect(variant.definition).deep.equals({
       dataType: spec.DataType.Shader,
@@ -196,7 +192,7 @@ describe('webgl/gpu-program', () => {
     });
   });
 
-  it('unregisters a linked resource when the existing validation path fails', () => {
+  it('releases a failed program when its variant is disposed', () => {
     const count = device['resources'].length;
     const getProgramParameter = gl.getProgramParameter.bind(gl);
 
@@ -207,7 +203,7 @@ describe('webgl/gpu-program', () => {
     shader.initialize();
     expect(shader.compileResult.status).equals(ShaderCompileResultStatus.fail);
     expect(shader.initialized).equals(false);
-    expect(device['resources'].length).equals(count);
     shader.dispose();
+    expect(device['resources'].length).equals(count);
   });
 });

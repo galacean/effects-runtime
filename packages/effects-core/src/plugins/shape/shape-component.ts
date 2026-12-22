@@ -1,35 +1,45 @@
+import { Box3 } from '@galacean/effects-math/es/core/box3';
 import { Color } from '@galacean/effects-math/es/core/color';
 import { Vector2 } from '@galacean/effects-math/es/core/vector2';
 import { Vector3 } from '@galacean/effects-math/es/core/vector3';
 import { Matrix4 } from '@galacean/effects-math/es/core/matrix4';
+import type { Box2 } from '@galacean/effects-math/es/extension/box2';
 import * as spec from '@galacean/effects-specification';
 import { effectsClass } from '../../decorators';
 import type { Engine } from '../../engine';
 import type { Maskable, Material } from '../../material';
 import type { Renderer } from '../../render';
-import { BufferUsage, Geometry, VertexElementType } from '../../render';
-import type { StrokeAttributes, VariableWidthPoint } from '../../math';
-import { extractMinAndMax, StarType } from '../../math';
+import { BufferUsage, DrawPass, Geometry, VertexElementType, getWorldTriangles } from '../../render';
+import type { StrokeAttributes } from '../../math';
+import { StarType } from '../../math';
 import type { ItemRenderer } from '../../components';
 import { RendererComponent } from '../../components';
 import type { Texture } from '../../texture/texture';
 import { glContext } from '../../gl';
 import type { Paint, SolidPaint } from './paint';
-import { applyPaintRendererOptions, createPaint, createPaintMaterial, updatePaintMaterial } from './paint';
+import {
+  applyPaintRendererOptions,
+  createPaint,
+  createPaintMaterial,
+  updatePaintMaterial,
+} from './paint';
 import { TrimPath } from './trim-path';
 import { TrimmedPathResult } from './trimmed-path-result';
 import { GraphicsPath } from './graphics-path';
-import type { ShapeContour } from './shape-path';
-import { Transform } from '../../transform';
-import { makeStrokeContourPath } from './contour-path';
+import { appendBezierPath, appendTransformedPath, buildPathGeometry } from './path-geometry';
+import { getContourPathBounds, makeStrokeContourPath } from './contour-path';
 import { expandStrokePath, flattenStrokePath } from '../../math/shape/stroke-expansion';
 import { triangulate } from '../../math/shape/triangulate';
-import type { BoundingBoxInfo } from '../interact/mesh-collider';
-import type { BoundingBoxTriangle, HitTestTriangleParams } from '../interact/click-handler';
+import type { HitTestTriangleParams } from '../interact/click-handler';
+import { HitTestType } from '../interact/click-handler';
 import { VectorFeatherRenderer } from '../../math/shape/vector-feather-renderer';
 import { FEATHER_GROUP } from '../../render/feather-offscreen-pass';
 
 export * from './paint';
+
+export interface ShapeComponentData extends spec.ShapeComponentData {
+  featherRadius?: number,
+}
 
 interface ShapeAttributes {
   /**
@@ -42,7 +52,7 @@ interface ShapeAttributes {
 /**
  * 自定义图形参数
  */
-interface CustomShapeAttribute extends ShapeAttributes {
+interface CustomShapeAttribute extends ShapeAttributes, spec.MaskPathData {
   type: spec.ShapePrimitiveType.Custom,
   /**
    * 路径点
@@ -56,10 +66,6 @@ interface CustomShapeAttribute extends ShapeAttributes {
    * 入射控制点
    */
   easingOuts: Vector2[],
-  /**
-   * 自定义形状
-   */
-  shapes: spec.CustomShape[],
 }
 
 /**
@@ -151,7 +157,7 @@ const SUBMESH_COUNT = 2;
  * 图形组件
  * @since 2.1.0
  */
-@effectsClass('ShapeComponent')
+@effectsClass(spec.DataType.ShapeComponent)
 export class ShapeComponent extends RendererComponent implements Maskable {
 
   private static readonly tempMVP = Matrix4.fromIdentity();
@@ -161,12 +167,15 @@ export class ShapeComponent extends RendererComponent implements Maskable {
    */
   readonly featherRenderer: VectorFeatherRenderer;
 
-  private dirty = true;
+  private shapeDirty = true;
+  private materialDirty = true;
   private graphicsPath = new GraphicsPath();
+  private pathBounds?: Box2;
+  private readonly renderBounds = new Box3();
   private readonly fillPathResult = new TrimmedPathResult();
   private readonly strokePathResult = new TrimmedPathResult();
 
-  private fills: Paint[] = [];
+  private _fills: Paint[] = [];
   private readonly strokeAttributes: StrokeAttributes = {
     width: 1,
     alignment: 0.5,
@@ -175,7 +184,7 @@ export class ShapeComponent extends RendererComponent implements Maskable {
     miterLimit: 10,
   };
 
-  private strokes: Paint[] = [];
+  private _strokes: Paint[] = [];
   private shapeAttributes: ShapeAttributes;
   private _strokeTrimPath: TrimPath | null = null;
   private _fillTrimPath: TrimPath | null = null;
@@ -189,6 +198,34 @@ export class ShapeComponent extends RendererComponent implements Maskable {
     return this.shapeAttributes;
   }
 
+  /** 填充 Paint 列表，修改后赋回以刷新材质。 */
+  get fills (): Paint[] {
+    return this._fills;
+  }
+
+  set fills (value: Paint[]) {
+    this._fills = value;
+    this.markPaintDirty();
+  }
+
+  /** 描边 Paint 列表，修改后赋回以刷新材质。 */
+  get strokes (): Paint[] {
+    return this._strokes;
+  }
+
+  set strokes (value: Paint[]) {
+    this._strokes = value;
+    this.markPaintDirty();
+  }
+
+  private markPaintDirty (): void {
+    this.materialDirty = true;
+    // 填充和描边的数量与类型决定是否生成对应的羽化网格。
+    if (this.featherRenderer.featherRadius > 0) {
+      this.shapeDirty = true;
+    }
+  }
+
   get strokeWidth (): number {
     return this.strokeAttributes.width;
   }
@@ -196,7 +233,7 @@ export class ShapeComponent extends RendererComponent implements Maskable {
   set strokeWidth (value: number) {
     if (this.strokeAttributes.width !== value) {
       this.strokeAttributes.width = value;
-      this.dirty = true;
+      this.shapeDirty = true;
     }
   }
 
@@ -207,7 +244,7 @@ export class ShapeComponent extends RendererComponent implements Maskable {
   set strokeAlignment (value: number) {
     if (this.strokeAttributes.alignment !== value) {
       this.strokeAttributes.alignment = value;
-      this.dirty = true;
+      this.shapeDirty = true;
     }
   }
 
@@ -218,7 +255,7 @@ export class ShapeComponent extends RendererComponent implements Maskable {
   set strokeCap (value: spec.LineCap) {
     if (this.strokeAttributes.cap !== value) {
       this.strokeAttributes.cap = value;
-      this.dirty = true;
+      this.shapeDirty = true;
     }
   }
 
@@ -229,7 +266,7 @@ export class ShapeComponent extends RendererComponent implements Maskable {
   set strokeJoin (value: spec.LineJoin) {
     if (this.strokeAttributes.join !== value) {
       this.strokeAttributes.join = value;
-      this.dirty = true;
+      this.shapeDirty = true;
     }
   }
 
@@ -240,7 +277,7 @@ export class ShapeComponent extends RendererComponent implements Maskable {
   set strokeMiterLimit (value: number) {
     if (this.strokeAttributes.miterLimit !== value) {
       this.strokeAttributes.miterLimit = value;
-      this.dirty = true;
+      this.shapeDirty = true;
     }
   }
 
@@ -250,7 +287,7 @@ export class ShapeComponent extends RendererComponent implements Maskable {
 
   set strokeTrimPath (value: TrimPath | null) {
     this._strokeTrimPath = value;
-    this.dirty = true;
+    this.shapeDirty = true;
   }
 
   get fillTrimPath (): TrimPath | null {
@@ -259,11 +296,10 @@ export class ShapeComponent extends RendererComponent implements Maskable {
 
   set fillTrimPath (value: TrimPath | null) {
     this._fillTrimPath = value;
-    this.dirty = true;
+    this.shapeDirty = true;
   }
 
   /**
-   *
    * @param engine
    */
   constructor (engine: Engine) {
@@ -276,7 +312,6 @@ export class ShapeComponent extends RendererComponent implements Maskable {
       occlusion: false,
       transparentOcclusion: false,
       side: spec.SideMode.DOUBLE,
-      mask: 0,
     };
 
     // Create Shape Attrributes
@@ -346,6 +381,8 @@ export class ShapeComponent extends RendererComponent implements Maskable {
 
   override onStart (): void {
     this.item.getHitTestParams = this.getHitTestParams;
+    // Bounds can be queried before attachment, when no viewport scale is available.
+    this.shapeDirty = true;
   }
 
   override onEnable (): void {
@@ -364,36 +401,18 @@ export class ShapeComponent extends RendererComponent implements Maskable {
   }
 
   override onUpdate (dt: number): void {
-    if (!this.dirty) {
-      return;
+    this.updateGeometry();
+    if (this.materialDirty) {
+      this.updateMaterials();
+      this.materialDirty = false;
     }
-    const screenScale = this.computeScreenScale();
-
-    this.buildPath(this.shapeAttributes, screenScale);
-
-    const fillResult = this._fillTrimPath?.createTrimmedPath(this.graphicsPath, screenScale, this.fillPathResult)
-      ?? this.fillPathResult.reset(this.graphicsPath);
-    const strokeResult = this._strokeTrimPath?.createTrimmedPath(this.graphicsPath, screenScale, this.strokePathResult)
-      ?? this.strokePathResult.reset(this.graphicsPath);
-
-    const { fillContours, strokeOutlines } = this.buildGeometryFromPath(fillResult.path, strokeResult, screenScale);
-
-    this.updateMaterials();
-
-    this.featherRenderer.update({
-      fillContours,
-      strokeOutlines,
-      fills: this.fills,
-      strokes: this.strokes,
-      rendererOptions: this.rendererOptions,
-      isMask: this.maskManager.isMask,
-    });
-    this.materials = [...this.fillMaterials, ...this.strokeMaterials, ...this.featherRenderer.materials];
-    this.dirty = false;
   }
 
   override render (renderer: Renderer) {
-    this.maskManager.drawStencilMask(renderer, this);
+    if ((renderer.renderingData.drawPass & DrawPass.Default) === 0) {
+      return;
+    }
+    this.maskProcessor.applyMasks(renderer, this);
 
     if (!this.featherRenderer.render(renderer, this.transform.getWorldMatrix())) {
       this.draw(renderer);
@@ -409,11 +428,11 @@ export class ShapeComponent extends RendererComponent implements Maskable {
     }
 
     for (let i = 0; i < this.fillMaterials.length; i++) {
-      this.maskManager.drawGeometryMask(this.engine.renderer, this.geometry, this.transform.getWorldMatrix(), this.fillMaterials[i], maskRef, SHAPE_SUBMESH.fill);
+      this.maskProcessor.drawStencilGeometry(this.engine.renderer, this.geometry, this.transform.getWorldMatrix(), this.fillMaterials[i], maskRef, SHAPE_SUBMESH.fill);
     }
 
     for (let i = 0; i < this.strokeMaterials.length; i++) {
-      this.maskManager.drawGeometryMask(this.engine.renderer, this.geometry, this.transform.getWorldMatrix(), this.strokeMaterials[i], maskRef, SHAPE_SUBMESH.stroke);
+      this.maskProcessor.drawStencilGeometry(this.engine.renderer, this.geometry, this.transform.getWorldMatrix(), this.strokeMaterials[i], maskRef, SHAPE_SUBMESH.stroke);
     }
   }
 
@@ -428,82 +447,95 @@ export class ShapeComponent extends RendererComponent implements Maskable {
   }
 
   getHitTestParams = (force?: boolean): HitTestTriangleParams | undefined => {
+    if (!force || (this.fills.length === 0 && this.strokes.length === 0)) {
+      return;
+    }
+
     const sizeMatrix = Matrix4.fromScale(this.transform.size.x, this.transform.size.y, 1);
     const worldMatrix = sizeMatrix.premultiply(this.transform.getWorldMatrix());
+    const fillTriangleCount = (this.geometry.subMeshes[SHAPE_SUBMESH.fill].indexCount ?? 0) / 3;
+    const start = this.fills.length > 0 ? 0 : fillTriangleCount;
+    const end = this.strokes.length > 0 ? undefined : fillTriangleCount;
 
-    if (force) {
-      this.boundingBoxInfo.setGeometry(this.geometry, worldMatrix);
-      const area = this.boundingBoxInfo.getRawBoundingBoxTriangle();
-
-      if (area) {
-        return {
-          behavior: 0,
-          type: area.type,
-          triangles: area.area,
-          backfaceCulling: this.rendererOptions.side === spec.SideMode.FRONT,
-          clipMasks: this.frameClipMasks,
-        };
-      }
-    }
+    return {
+      behavior: 0,
+      type: HitTestType.triangle,
+      triangles: getWorldTriangles(this.geometry, worldMatrix).slice(start, end),
+      backfaceCulling: this.rendererOptions.side === spec.SideMode.FRONT,
+      clipMasks: this.frameClipMasks,
+    };
   };
 
-  getBoundingBox (): BoundingBoxTriangle {
-    const worldMatrix = this.transform.getWorldMatrix();
-
-    this.boundingBoxInfo.setGeometry(this.geometry, worldMatrix);
-    const boundingBox = this.boundingBoxInfo.getBoundingBoxTriangle();
-
-    return boundingBox;
-  }
-
-  override getBoundingBoxInfo (): BoundingBoxInfo {
-    const positionArray = this.geometry.getAttributeData(VertexElementType.Position) as Float32Array;
-
-    if (positionArray) {
-      const minMaxResult = extractMinAndMax(positionArray, 0, positionArray.length / 3,);
-
-      minMaxResult.minimum.x *= this.transform.size.x;
-      minMaxResult.minimum.y *= this.transform.size.y;
-      minMaxResult.maximum.x *= this.transform.size.x;
-      minMaxResult.maximum.y *= this.transform.size.y;
-      this.boundingBoxInfo.reConstruct(minMaxResult.minimum, minMaxResult.maximum, this.transform.getWorldMatrix());
+  /** 原始路径在元素局部坐标系中的几何边界，包含贝塞尔曲线段内极值。 */
+  override getBoundingBox (out = new Box3()): Box3 {
+    if (!this.pathBounds) {
+      // An editor can request the new bounds before the next rendering update.
+      if (this.shapeDirty) {
+        this.buildPath(this.shapeAttributes);
+      }
+      this.pathBounds = getContourPathBounds(makeStrokeContourPath(this.graphicsPath));
     }
 
-    return this.boundingBoxInfo;
+    const { min, max } = this.pathBounds;
+
+    if (this.pathBounds.isEmpty()) { return out.makeEmpty(); }
+    out.min.set(min.x, min.y, 0);
+    out.max.set(max.x, max.y, 0);
+
+    return out;
+  }
+
+  /** 填充和描边网格在同一局部坐标系中实际覆盖的边界。 */
+  override getRenderBounds (out = new Box3()): Box3 {
+    this.updateGeometry();
+
+    return out.copyFrom(this.renderBounds);
+  }
+
+  private updateGeometry (): void {
+    if (!this.shapeDirty) {
+      return;
+    }
+    const screenScale = this.computeScreenScale();
+
+    this.buildPath(this.shapeAttributes, screenScale);
+    const fillResult = this._fillTrimPath?.createTrimmedPath(this.graphicsPath, screenScale, this.fillPathResult)
+      ?? this.fillPathResult.reset(this.graphicsPath);
+    const strokeResult = this._strokeTrimPath?.createTrimmedPath(this.graphicsPath, screenScale, this.strokePathResult)
+      ?? this.strokePathResult.reset(this.graphicsPath);
+
+    const { fillContours, strokeOutlines } = this.buildGeometryFromPath(fillResult.path, strokeResult, screenScale);
+
+    this.featherRenderer.update({
+      fillContours: this.fills.length > 0 ? fillContours : [],
+      strokeOutlines: this.strokes.length > 0 ? strokeOutlines : [],
+      renderBounds: this.renderBounds,
+      fills: this.fills,
+      strokes: this.strokes,
+      rendererOptions: this.rendererOptions,
+      isTrackMatte: this.maskProcessor.isTrackMatte,
+    });
+    this.shapeDirty = false;
+    this.materialDirty = true;
   }
 
   private buildGeometryFromPath (fillPath: GraphicsPath, strokeResult: TrimmedPathResult, screenScale: number) {
-    const vertices: number[] = [];
-    const indices: number[] = [];
+    const { vertices, indices, contours: fillContours } = buildPathGeometry(fillPath.shapePath, screenScale, 'separate');
     const lineStyle = this.strokeAttributes;
-    const fillContours: ShapeContour[] = [];
-    let strokeOutlines: ShapeContour[] = [];
-
-    // Triangulate shapePrimitives, build fill and stroke shape geometry
-    if (this.fills.length > 0) {
-      for (const shapePrimitive of fillPath.shapePath.shapePrimitives) {
-        const shape = shapePrimitive.shape;
-        const points: number[] = [];
-        const indexOffset = indices.length;
-        const vertOffset = vertices.length / 2;
-
-        shape.build(points, screenScale);
-        fillContours.push({ points, closed: true });
-        shape.triangulate(points, vertices, vertOffset, indices, indexOffset);
-      }
-    }
-
     const fillIndexCount = indices.length;
+    const strokeOutlines: number[][] = [];
 
-    if (this.strokes.length > 0 && this.strokeWidth > 0) {
+    if (this.strokeWidth > 0) {
       const strokePath = strokeResult.path;
       const strokeContourPath = makeStrokeContourPath(strokePath);
       const maskPath = lineStyle.alignment === 0.5 || strokePath === this.graphicsPath
         ? strokeContourPath : makeStrokeContourPath(this.graphicsPath);
       const expanded = expandStrokePath(strokeContourPath, lineStyle, screenScale, maskPath, strokeResult);
 
-      strokeOutlines = flattenStrokePath(expanded, screenScale);
-      const triangles = triangulate(strokeOutlines.map(contour => contour.points), 'nonzero');
+      for (const contour of flattenStrokePath(expanded, screenScale)) {
+        strokeOutlines.push(contour.points);
+      }
+      const triangles = triangulate(strokeOutlines, 'nonzero');
       const vertexOffset = vertices.length / 2;
 
       for (let i = 0; i < triangles.length; i++) {
@@ -535,11 +567,9 @@ export class ShapeComponent extends RendererComponent implements Maskable {
       indexArray = new IndexArray(indices.length);
     }
 
-    // Set position attribute array, calculate bounding box for uv scaling
-    let minX = Number.MAX_VALUE;
-    let minY = Number.MAX_VALUE;
-    let maxX = -Number.MAX_VALUE;
-    let maxY = -Number.MAX_VALUE;
+    // The buffers may retain vertices from a larger mesh. Only measure this build.
+    this.renderBounds.makeEmpty();
+    const point = new Vector3();
 
     for (let i = 0; i < vertexCount; i++) {
       const positionArrayOffset = i * 3;
@@ -552,24 +582,19 @@ export class ShapeComponent extends RendererComponent implements Maskable {
       positionArray[positionArrayOffset + 1] = y;
       positionArray[positionArrayOffset + 2] = 0;
 
-      minX = Math.min(minX, x);
-      minY = Math.min(minY, y);
-      maxX = Math.max(maxX, x);
-      maxY = Math.max(maxY, y);
+      this.renderBounds.expandByPoint(point.set(x, y, 0));
     }
 
     // Set uv attribute array
-    const sizeX = maxX - minX;
-    const sizeY = maxY - minY;
-    const safeSizeX = sizeX || 1;
-    const safeSizeY = sizeY || 1;
+    const { min } = this.renderBounds;
+    const size = this.renderBounds.getSize();
 
     for (let i = 0; i < vertexCount; i++) {
       const positionArrayOffset = i * 3;
       const uvOffset = i * 2;
 
-      uvArray[uvOffset] = (positionArray[positionArrayOffset] - minX) / safeSizeX;
-      uvArray[uvOffset + 1] = (positionArray[positionArrayOffset + 1] - minY) / safeSizeY;
+      uvArray[uvOffset] = size.x ? (positionArray[positionArrayOffset] - min.x) / size.x : 0;
+      uvArray[uvOffset + 1] = size.y ? (positionArray[positionArrayOffset + 1] - min.y) / size.y : 0;
     }
 
     // Set index array
@@ -605,7 +630,7 @@ export class ShapeComponent extends RendererComponent implements Maskable {
 
   private computeScreenScale (): number {
     const defaultPpu = 1;
-    const composition = this.item.composition;
+    const composition = this.item?.composition;
 
     if (!composition) {
       return defaultPpu;
@@ -653,46 +678,14 @@ export class ShapeComponent extends RendererComponent implements Maskable {
     switch (shapeAttribute.type) {
       case spec.ShapePrimitiveType.Custom: {
         const customShapeAtribute = this.shapeAttributes as CustomShapeAttribute;
-        const points = customShapeAtribute.points;
-        const easingIns = customShapeAtribute.easingIns;
-        const easingOuts = customShapeAtribute.easingOuts;
 
         for (const shape of customShapeAtribute.shapes) {
-          const indices = shape.indexes.filter(index => points[index.point]);
+          const indexes = shape.indexes.filter(index => customShapeAtribute.points[index.point]);
 
-          if (indices.length < 2) {
+          if (indexes.length < 2) {
             continue;
           }
-          const startPoint = points[indices[0].point];
-          const path = shape.transform ? new GraphicsPath() : this.graphicsPath;
-
-          path.moveTo(startPoint.x, startPoint.y);
-
-          for (let i = 1; i < indices.length; i++) {
-            const pointIndex = indices[i];
-            const lastPointIndex = indices[i - 1];
-            const point = points[pointIndex.point];
-            const lastPoint = points[lastPointIndex.point];
-            const control1 = easingOuts[lastPointIndex.easingOut];
-            const control2 = easingIns[pointIndex.easingIn];
-
-            path.bezierCurveTo((control1?.x ?? 0) + lastPoint.x, (control1?.y ?? 0) + lastPoint.y, (control2?.x ?? 0) + point.x, (control2?.y ?? 0) + point.y, point.x, point.y, undefined, ppu);
-          }
-
-          if (shape.close) {
-            const pointIndex = indices[0];
-            const lastPointIndex = indices[indices.length - 1];
-            const point = points[pointIndex.point];
-            const lastPoint = points[lastPointIndex.point];
-            const control1 = easingOuts[lastPointIndex.easingOut];
-            const control2 = easingIns[pointIndex.easingIn];
-
-            path.bezierCurveTo((control1?.x ?? 0) + lastPoint.x, (control1?.y ?? 0) + lastPoint.y, (control2?.x ?? 0) + point.x, (control2?.y ?? 0) + point.y, point.x, point.y, undefined, ppu);
-            path.closePath();
-          }
-          if (shape.transform) {
-            this.appendTransformedPath(path, shape.transform);
-          }
+          appendBezierPath(this.graphicsPath, customShapeAtribute, { ...shape, indexes }, ppu);
         }
 
         break;
@@ -727,58 +720,22 @@ export class ShapeComponent extends RendererComponent implements Maskable {
       }
     }
     if (shapeAttribute.transform) {
-      this.appendTransformedPath(this.graphicsPath, shapeAttribute.transform);
-    }
-  }
-
-  private appendTransformedPath (path: GraphicsPath, data: spec.TransformData): void {
-    const commands = makeStrokeContourPath(path);
-    const transform = new Transform();
-
-    transform.fromData(data);
-    transform.setScale(transform.scale.x * (data.size?.x ?? 1), transform.scale.y * (data.size?.y ?? 1), transform.scale.z);
-    const matrix = transform.getMatrix();
-    const point = new Vector3();
-
-    if (path === this.graphicsPath) {
-      this.graphicsPath.clear();
-    }
-    for (const command of commands) {
-      for (const control of command.data) {
-        point.set(control.x, control.y, 0);
-        matrix.transformPoint(point, point); control.set(point.x, point.y);
-      }
-      switch (command.action) {
-        case 'moveTo':
-          this.graphicsPath.moveTo(command.data[0].x, command.data[0].y);
-
-          break;
-        case 'lineTo':
-          this.graphicsPath.lineTo(command.data[0].x, command.data[0].y);
-
-          break;
-        case 'bezierCurveTo':
-          this.graphicsPath.bezierCurveTo(command.data[0].x, command.data[0].y, command.data[1].x, command.data[1].y,
-            command.data[2].x, command.data[2].y, command.smoothness, command.scale);
-
-          break;
-        case 'closePath':
-          this.graphicsPath.closePath();
-
-          break;
-      }
+      appendTransformedPath(this.graphicsPath, this.graphicsPath, shapeAttribute.transform);
     }
   }
 
   private updateMaterials () {
     const destSize = new Vector2(1, 1);
 
-    if (this.fills.some(paint => paint.type === spec.FillType.Texture) || this.strokes.some(paint => paint.type === spec.FillType.Texture)) {
-      const boundingBox = this.getBoundingBox();
-      const topRight = boundingBox.area[0].p1;
-      const bottomLeft = boundingBox.area[1].p2;
+    if (this.fillMaterials.length !== this.fills.length || this.strokeMaterials.length !== this.strokes.length) {
+      this.syncPaintMaterials(this.fillMaterials, this.fills.length);
+      this.syncPaintMaterials(this.strokeMaterials, this.strokes.length);
+    }
 
-      destSize.set(topRight.x - bottomLeft.x, topRight.y - bottomLeft.y);
+    if (this.fills.some(paint => paint.type === spec.FillType.Texture) || this.strokes.some(paint => paint.type === spec.FillType.Texture)) {
+      const size = this.getRenderBounds().getSize();
+
+      destSize.set(size.x, size.y);
     }
     for (let i = 0; i < this.fills.length; i++) {
       updatePaintMaterial(this.fillMaterials[i], this.fills[i], destSize);
@@ -786,19 +743,13 @@ export class ShapeComponent extends RendererComponent implements Maskable {
     for (let i = 0; i < this.strokes.length; i++) {
       updatePaintMaterial(this.strokeMaterials[i], this.strokes[i], destSize);
     }
+    this.materials = [...this.fillMaterials, ...this.strokeMaterials, ...this.featherRenderer.materials];
   }
 
-  override fromData (data: spec.ShapeComponentData & {
-    strokeAlignment?: number,
-    strokeMiterLimit?: number,
-    variableWidthPoints?: VariableWidthPoint[],
-    transform?: spec.TransformData,
-    featherRadius?: number,
-  }): void {
+  override fromData (data: ShapeComponentData): void {
     super.fromData(data);
-    this.dirty = true;
-
-    this.maskManager.setMaskOptions(this.engine, data.mask ?? {});
+    this.shapeDirty = true;
+    this.pathBounds = undefined;
 
     const renderer = data.renderer ?? {};
 
@@ -807,9 +758,8 @@ export class ShapeComponent extends RendererComponent implements Maskable {
       blending: renderer.blending ?? spec.BlendingMode.ALPHA,
       texture: renderer.texture ? this.findObject<Texture>(renderer.texture) : this.engine.assetServer.whiteTexture,
       occlusion: !!renderer.occlusion,
-      transparentOcclusion: !!renderer.transparentOcclusion || this.maskManager.isMask,
+      transparentOcclusion: !!renderer.transparentOcclusion || this.maskProcessor.isTrackMatte,
       side: renderer.side ?? spec.SideMode.DOUBLE,
-      mask: 1,
     };
 
     this.strokeCap = data.strokeCap ?? spec.LineCap.Butt;
@@ -822,17 +772,13 @@ export class ShapeComponent extends RendererComponent implements Maskable {
     this._strokeTrimPath = null;
     this._fillTrimPath = null;
 
-    //@ts-expect-error TODO: Update spec.
     if (data.strokeTrimPath) {
       this._strokeTrimPath = new TrimPath();
-      //@ts-expect-error TODO: Update spec.
       this._strokeTrimPath.fromData(data.strokeTrimPath);
     }
 
-    //@ts-expect-error TODO: Update spec.
     if (data.fillTrimPath) {
       this._fillTrimPath = new TrimPath();
-      //@ts-expect-error TODO: Update spec.
       this._fillTrimPath.fromData(data.fillTrimPath);
     }
 
@@ -896,7 +842,7 @@ export class ShapeComponent extends RendererComponent implements Maskable {
           type: spec.ShapePrimitiveType.Rectangle,
           width: rectangleData.width,
           height: rectangleData.height,
-          roundness: rectangleData.roundness,
+          roundness: rectangleData.roundness ?? 0,
         };
 
         this.shapeAttributes = rectangleAttribute;
@@ -936,7 +882,9 @@ export class ShapeComponent extends RendererComponent implements Maskable {
   }
 
   override onApplyAnimationProperties (): void {
-    this.dirty = true;
+    this.shapeDirty = true;
+    this.pathBounds = undefined;
+    this.materialDirty = true;
   }
 
   private syncPaintMaterials (materials: Material[], count: number): void {
@@ -945,9 +893,9 @@ export class ShapeComponent extends RendererComponent implements Maskable {
     }
     for (let i = 0; i < count; i++) {
       if (!materials[i]) {
-        materials.push(createPaintMaterial(this.engine, this.rendererOptions, this.maskManager.alphaMaskEnabled));
+        materials.push(createPaintMaterial(this.engine, this.rendererOptions, this.maskProcessor.alphaMaskEnabled));
       } else {
-        applyPaintRendererOptions(materials[i], this.rendererOptions, this.maskManager.alphaMaskEnabled);
+        applyPaintRendererOptions(materials[i], this.rendererOptions, this.maskProcessor.alphaMaskEnabled);
       }
     }
   }

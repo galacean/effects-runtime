@@ -1,6 +1,7 @@
 import type { math } from '@galacean/effects';
 import type { PoseNodeDebugInfo } from '@galacean/effects';
 import { GraphColors } from '../../../../ui/graph-editor/graph-colors';
+import { color } from '../../../../ui/theme/control-theme';
 import type { GraphViewGeometry } from '../../../../ui/graph-editor/graph-view-geometry';
 import type { GraphEditorContext } from '../../../../ui/graph-editor/graph-editor-context';
 import { add, subtract } from '../../../../ui/graph-editor/graph-math';
@@ -58,11 +59,11 @@ export function GetValueTypeForID (ID: string): GraphValueType {
 
 const colors: math.Color[] = [
   GraphColors.GhostWhite.clone(),      // unknown
-  GraphColors.LightPink.clone(),       // bool
-  GraphColors.MediumPurple.clone(),    // ID
-  GraphColors.LightSteelBlue.clone(),  // float
-  GraphColors.SkyBlue.clone(),         // vector
-  GraphColors.CornflowerBlue.clone(),  // target
+  color('950000'),                    // bool
+  color('CD82FF'),                    // ID
+  color('A1FF45'),                    // float
+  color('FFCA23'),                    // vector
+  color('00AAF5'),                    // target
   GraphColors.Thistle.clone(),         // bone mask
   GraphColors.MediumSeaGreen.clone(),  // pose
   GraphColors.White.clone(),           // special

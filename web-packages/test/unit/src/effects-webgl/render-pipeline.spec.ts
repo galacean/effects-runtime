@@ -1,9 +1,9 @@
 import {
   Engine, RenderingDevice, ContextContainer, ContextItem, Composition, Player, PostProcessVolume, RenderPass, RendererComponent, TextureLoadAction,
-  FilterMode, Material, RendererFeature, RenderPassEvent, RenderTextureFormat, VFXItem,
+  DrawPass, FilterMode, Material, RendererFeature, RenderPassEvent, RenderTextureFormat, VFXItem,
   Camera, FEATHER_GROUP, SceneRendering, ShapeComponent, spec,
 } from '@galacean/effects';
-import type { Geometry, GPUFramebuffer, Renderer, RenderingData, TrimPathData, VariableWidthPoint } from '@galacean/effects';
+import type { Geometry, Renderer, RenderingData } from '@galacean/effects';
 import type { RenderingDeviceWebGL } from '@galacean/effects-webgl';
 import { RenderingDeviceThree } from '../../../../../packages/effects-threejs/src/rendering-device-three';
 import { ThreeComposition } from '../../../../../packages/effects-threejs/src/three-composition';
@@ -69,6 +69,13 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       return component;
     }
 
+    function renderCamera (composition: Composition) {
+      player.engine.renderingServer.renderCamera(composition.sceneRendering, {
+        camera: composition.camera,
+        postProcessEnabled: composition.postProcessingEnabled,
+      });
+    }
+
     describe('shape feather delegation', () => {
       let indicatorSoS: boolean;
 
@@ -79,22 +86,30 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
         VectorFeatherRenderer.indicatorSoS = indicatorSoS;
       });
 
-      function createShape (overrides: Partial<spec.RectangleData & {
-        featherRadius: number,
-        strokeTrimPath: TrimPathData,
-        strokeAlignment: number,
-        variableWidthPoints: VariableWidthPoint[],
-      }> = {}) {
+      interface ShapeOverrides {
+        width?: number,
+        fills?: spec.PaintData[],
+        strokes?: spec.PaintData[],
+        featherRadius?: number,
+        strokeWidth?: number,
+        strokeCap?: spec.LineCap,
+        strokeTrimPath?: spec.TrimPathData,
+        strokeAlignment?: number,
+        variableWidthPoints?: spec.VariableWidthPoint[],
+      }
+
+      function createShape (overrides: ShapeOverrides = {}) {
         const item = new VFXItem(player.engine);
         const shape = item.addComponent(ShapeComponent);
-
-        shape.fromData({
+        const data = {
           id: shape.getInstanceId(), item: { id: item.getInstanceId() },
           dataType: spec.DataType.ShapeComponent,
           type: spec.ShapePrimitiveType.Rectangle, width: 4, height: 4, roundness: 0,
-          fills: [{ type: spec.FillType.Solid, color: { r: 1, g: 0, b: 0, a: 1 } }], strokes: [],
+          fills: [{ type: spec.FillType.Solid as const, color: { r: 1, g: 0, b: 0, a: 1 } }], strokes: [],
           featherRadius: 0.25, ...overrides,
-        });
+        };
+
+        shape.fromData(data);
         item.setActive(true);
         shape.initialize();
         shape.onUpdate(0);
@@ -111,7 +126,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
           scene.addRenderer(shape, FEATHER_GROUP);
         }
         renderer.clear({ colorAction: TextureLoadAction.clear, depthAction: TextureLoadAction.clear, clearColor: [0, 0, 0, 0] });
-        renderer.renderScene(scene, { camera: new Camera('shape-feather') });
+        player.engine.renderingServer.renderCamera(scene, { camera: new Camera('shape-feather') });
       }
 
       function readPixel (x: number, y: number) {
@@ -205,12 +220,12 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
         const mask = createShape({ width: 2 });
 
         mask.transform.setPosition(1, 0, 0);
-        mask.maskManager.isMask = true;
+        mask.maskProcessor.isTrackMatte = true;
         mask.onApplyAnimationProperties();
         mask.onUpdate(0);
         const shape = createShape();
 
-        shape.maskManager.addMaskReference(mask);
+        shape.maskProcessor.addTrackMatteReference(mask);
         renderShape(shape);
         expect(mask.featherRenderer.enabled).equals(false);
         expect(readPixel(12, 17)[3]).equals(0);
@@ -224,30 +239,32 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       const seen: RenderPass[] = [];
       const renderer = player.renderer;
       const idle = renderer.renderingData;
-      const execute = renderer.renderRenderPass.bind(renderer);
+      const execute = renderer.executeRenderPass.bind(renderer);
 
-      renderer.renderRenderPass = pass => {
-        seen.push(pass);
+      renderer.executeRenderPass = pass => {
+        if (pass.name !== 'DrawScreenSpaceUIPass') {
+          seen.push(pass);
+        }
         execute(pass);
       };
 
       first.camera.position = first.camera.position.set(2, 0, 8);
       second.camera.position = second.camera.position.set(-3, 0, 8);
       addDraw(first, renderer => {
-        expect(renderer.renderingData.options!.camera).equals(first.camera);
+        expect(renderer.renderingData.cameraData!.camera).equals(first.camera);
         expect(renderer.renderingData.renderList.objects).has.length(1);
         expect(renderer.renderingData.globalUniforms.floats.firstOnly).equals(undefined);
         renderer.setGlobalFloat('firstOnly', 42);
       });
       addDraw(second, renderer => {
-        expect(renderer.renderingData.options!.camera).equals(second.camera);
+        expect(renderer.renderingData.cameraData!.camera).equals(second.camera);
         expect(renderer.renderingData.globalUniforms.vector3s.effects_WorldSpaceCameraPos.x).equals(-3);
         expect(renderer.renderingData.globalUniforms.floats.firstOnly).equals(undefined);
         expect(renderer.renderingData.renderList.objects).has.length(1);
       });
-      renderer.renderCompositions([first, second], {});
-      renderer.renderCompositions([second, first], {});
-      expect(new Set(seen).size).equals(1);
+      player.engine.renderingServer.render([first, second]);
+      player.engine.renderingServer.render([second, first]);
+      expect(new Set(seen).size).equals(2);
       expect(renderer.renderingData).equals(idle);
     });
 
@@ -298,8 +315,8 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
           expect(Array.from(position)).deep.equals([camera.position.x, camera.position.y, camera.position.z]);
         });
       }
-      player.renderer.renderCompositions([first, second], {});
-      player.renderer.renderCompositions([second, first], {});
+      player.engine.renderingServer.render([first, second]);
+      player.engine.renderingServer.render([second, first]);
       material.dispose();
     });
 
@@ -307,17 +324,17 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       const first = new Composition(player.engine);
       const second = new Composition(player.engine);
       const renderer = player.renderer;
-      const execute = renderer.renderRenderPass.bind(renderer);
+      const execute = renderer.executeRenderPass.bind(renderer);
       const seen: RenderPass[][] = [[], []];
       let index = 0;
 
       first.postProcessingEnabled = second.postProcessingEnabled = true;
-      renderer.renderRenderPass = pass => { seen[index].push(pass); execute(pass); };
-      first.renderer.renderComposition(first);
+      renderer.executeRenderPass = pass => { seen[index].push(pass); execute(pass); };
+      renderCamera(first);
       first.dispose();
       index = 1;
-      second.renderer.renderComposition(second);
-      expect(seen[0]).has.length(3);
+      renderCamera(second);
+      expect(seen[0]).has.length(4);
       expect(seen[1]).deep.equals(seen[0]);
       for (const pass of seen[0]) {
         expect(pass.isDisposed).equals(false);
@@ -332,14 +349,15 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       const first = new Composition(player.engine);
       const second = new Composition(player.engine);
       const renderer = player.renderer;
-      const draws: string[] = [];
+      const draws: DrawPass[] = [];
       let creations = 0;
       let callbacks = 0;
       let disposals = 0;
 
       class Extension extends RenderPass {
         override execute (renderer: Renderer, data: RenderingData) {
-          renderer.renderMeshes(data.renderList.groups.get('extension') ?? []);
+          data.drawPass = DrawPass.Forward;
+          renderer.drawRenderers(data.renderList.groups.get('extension') ?? []);
         }
       }
       class Feature extends RendererFeature {
@@ -352,7 +370,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
 
         override addRenderPasses (renderer: Renderer, data: RenderingData) {
           callbacks++;
-          if (data.options!.camera === first.camera) {
+          if (data.cameraData!.camera === first.camera) {
             renderer.enqueuePass(this.pass);
           }
         }
@@ -368,25 +386,30 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       renderer.addRendererFeature(feature);
       const mesh = new RendererComponent(player.engine);
 
-      mesh.render = () => draws.push('extension');
+      mesh.render = target => draws.push(target.renderingData.drawPass);
+      renderer.drawRenderers([mesh]);
+      renderer.renderingData.drawPass = DrawPass.Wireframe;
+      renderer.drawRenderers([mesh]);
+      expect(draws).deep.equals([DrawPass.None, DrawPass.Wireframe]);
+      draws.length = 0;
       first.sceneRendering.addRenderer(mesh, 'extension');
       second.sceneRendering.addRenderer(mesh, 'extension');
-      first.renderer.renderComposition(first);
-      second.renderer.renderComposition(second);
+      renderCamera(first);
+      renderCamera(second);
       expect(creations).equals(1);
       expect(callbacks).equals(2);
-      expect(draws).deep.equals(['extension']);
+      expect(draws).deep.equals([DrawPass.Forward]);
       feature.active = false;
-      first.renderer.renderComposition(first);
+      renderCamera(first);
       expect(draws).has.length(1);
       expect(callbacks).equals(2);
       feature.active = true;
-      first.renderer.renderComposition(first);
-      expect(draws).deep.equals(['extension', 'extension']);
+      renderCamera(first);
+      expect(draws).deep.equals([DrawPass.Forward, DrawPass.Forward]);
       expect(creations).equals(1);
       renderer.enqueuePass(feature.pass);
-      second.renderer.renderComposition(second);
-      expect(draws).deep.equals(['extension', 'extension']);
+      renderCamera(second);
+      expect(draws).deep.equals([DrawPass.Forward, DrawPass.Forward]);
       renderer.dispose();
       renderer.dispose();
       expect(disposals).equals(1);
@@ -397,7 +420,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       const composition = new Composition(player.engine);
       const renderer = player.renderer;
       const executed: string[] = [];
-      const execute = renderer.renderRenderPass.bind(renderer);
+      const execute = renderer.executeRenderPass.bind(renderer);
 
       class Feature extends RendererFeature {
         passes: RenderPass[] = [];
@@ -406,9 +429,11 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
           const events: [string, RenderPassEvent][] = [
             ['overlay', RenderPassEvent.AfterRendering],
             ['after-post', RenderPassEvent.AfterRenderingPostProcessing],
-            ['after-objects-first', RenderPassEvent.AfterRenderingObjects],
+            ['after-transparents-first', RenderPassEvent.AfterRenderingTransparents],
+            ['skybox', RenderPassEvent.BeforeRenderingSkybox],
             ['background', RenderPassEvent.BeforeRendering],
-            ['after-objects-second', RenderPassEvent.AfterRenderingObjects],
+            ['after-opaques', RenderPassEvent.AfterRenderingOpaques],
+            ['after-transparents-second', RenderPassEvent.AfterRenderingTransparents],
           ];
 
           this.passes = events.map(([name, event]) => {
@@ -435,14 +460,15 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       }
 
       renderer.addRendererFeature(new Feature());
-      renderer.renderRenderPass = pass => {
+      renderer.executeRenderPass = pass => {
         executed.push(pass.name);
         execute(pass);
       };
       composition.postProcessingEnabled = true;
-      composition.renderer.renderComposition(composition);
+      renderCamera(composition);
       expect(executed).deep.equals([
-        'background', 'DrawObjectPass', 'after-objects-first', 'after-objects-second',
+        'background', 'DrawOpaquePass', 'after-opaques', 'skybox', 'DrawTransparentPass',
+        'after-transparents-first', 'after-transparents-second',
         'BloomPass', 'ToneMappingPass', 'after-post', 'overlay',
       ]);
     });
@@ -468,13 +494,13 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
 
       renderer.setFramebuffer(null);
       player.engine.displayServer.renderingDevice.setViewport(1, 2, 8, 12);
-      composition.renderer.renderComposition(composition);
+      renderCamera(composition);
       expect(acquired.size).equals(0);
       expect(renderer.renderingData).equals(idle);
       expect(renderer.getFramebuffer()).equals(null);
       expect(renderer.getViewport()).deep.equals([1, 2, 8, 12]);
       composition.sceneRendering.removeRenderer(component);
-      expect(() => composition.renderer.renderComposition(composition)).not.to.throw();
+      expect(() => renderCamera(composition)).not.to.throw();
       expect(acquired.size).equals(0);
     });
 
@@ -487,6 +513,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       const release = renderer.releaseTemporaryRT.bind(renderer);
       const volume = new PostProcessVolume(player.engine);
 
+      composition.globalVolume = volume;
       volume.bloom.active = true;
       renderer.getTemporaryRT = (...args) => {
         expect(args[1]).at.most(8);
@@ -502,8 +529,8 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
         expect(renderer.getViewport()).deep.equals([0, 0, 8, 16]);
         renderer.clear({ colorAction: TextureLoadAction.clear, clearColor: [0, 1, 0, 1] });
       });
-      renderer.renderScene(composition.sceneRendering, {
-        camera: composition.camera, target, postProcessingEnabled: true, globalVolume: volume,
+      player.engine.renderingServer.renderCamera(composition.sceneRendering, {
+        camera: composition.camera, targetTexture: target, postProcessEnabled: true,
       });
       expect(acquired.size).equals(0);
       expect(target.getColorTextures()[0].isDestroyed).equals(false);
@@ -517,18 +544,18 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       const component = item.addComponent(RendererComponent);
       const cameras: unknown[] = [];
 
-      component.render = renderer => cameras.push(renderer.renderingData.options!.camera);
+      component.render = renderer => cameras.push(renderer.renderingData.cameraData!.camera);
       first.addItem(item);
-      first.renderer.renderComposition(first);
-      second.renderer.renderComposition(second);
+      renderCamera(first);
+      renderCamera(second);
       expect(cameras).deep.equals([first.camera]);
       second.addItem(item);
       cameras.length = 0;
-      first.renderer.renderComposition(first);
-      second.renderer.renderComposition(second);
+      renderCamera(first);
+      renderCamera(second);
       expect(cameras).deep.equals([second.camera]);
       component.enabled = false;
-      second.renderer.renderComposition(second);
+      renderCamera(second);
       expect(cameras).has.length(1);
     });
 
@@ -546,19 +573,19 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       const renderer = player.renderer;
       const volume = new PostProcessVolume(player.engine);
       const passes = new Set<RenderPass>();
-      const execute = renderer.renderRenderPass.bind(renderer);
+      const execute = renderer.executeRenderPass.bind(renderer);
 
       composition.postProcessingEnabled = true;
       composition.globalVolume = volume;
       volume.bloom.active = true;
-      renderer.renderRenderPass = pass => { passes.add(pass); execute(pass); };
+      renderer.executeRenderPass = pass => { passes.add(pass); execute(pass); };
       addDraw(composition, renderer => renderer.clear({
         colorAction: TextureLoadAction.clear, clearColor: [0, 1, 0, 1],
       }));
-      composition.renderer.renderComposition(composition);
+      renderCamera(composition);
       player.canvas.width = 17;
       player.canvas.height = 9;
-      composition.renderer.renderComposition(composition);
+      renderCamera(composition);
       const restored = new Promise<void>(resolve => player.engine.once('contextrestored', () => resolve()));
 
       player.canvas.addEventListener('webglcontextlost', () => {
@@ -566,8 +593,8 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       }, { once: true });
       extension.loseContext();
       await restored;
-      composition.renderer.renderComposition(composition);
-      expect(passes.size).equals(3);
+      renderCamera(composition);
+      expect(passes.size).equals(4);
       expect(player.engine.renderErrors.size).equals(0);
       expect(engine.gl.getError()).equals(engine.gl.NO_ERROR);
       const pixel = new Uint8Array(4);
@@ -578,34 +605,38 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
 
     it('provides the same isolated inputs to the Three.js backend without native passes', () => {
       const createDevice = RenderingDevice.create;
+      const context = (player.engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;
       let engine: Engine;
 
       try {
         RenderingDevice.create = owner => new RenderingDeviceThree(owner);
-        engine = new Engine(document.createElement('canvas'), { manualRender: true, ownsCanvas: false });
+        engine = new Engine(player.canvas, { manualRender: true, ownsCanvas: false });
       } finally {
         RenderingDevice.create = createDevice;
       }
+      const device = engine.displayServer.renderingDevice as RenderingDeviceThree;
+
+      device.setContext(context);
       const composition = new ThreeComposition(engine);
       const renderer = engine.renderer;
       let calls = 0;
 
-      renderer.renderRenderPass = () => { throw new Error('unexpected native pass'); };
+      renderer.executeRenderPass = () => { throw new Error('unexpected native pass'); };
       addDraw(composition, render => {
         expect(render).equals(renderer);
-        expect(render.renderingData.options!.camera).equals(composition.camera);
+        expect(render.renderingData.drawPass).equals(DrawPass.Forward);
+        expect(render.renderingData.cameraData!.camera).equals(composition.camera);
         calls++;
       });
       const previousData = engine.renderer.renderingData;
-      const device = engine.displayServer.renderingDevice as RenderingDeviceThree;
 
-      device.renderComposition(composition);
+      device.drawComposition(composition);
       expect(engine.renderer.renderingData).equals(previousData);
       expect(calls).equals(1);
       const previousComposition = device.composition;
 
-      renderer.renderMeshes = () => { throw new Error('render failed'); };
-      expect(() => device.renderComposition(composition)).to.throw('render failed');
+      renderer.drawRenderers = () => { throw new Error('render failed'); };
+      expect(() => device.drawComposition(composition)).to.throw('render failed');
       expect(engine.renderer.renderingData).equals(previousData);
       expect(device.composition).equals(previousComposition);
       engine.dispose();

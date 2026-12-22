@@ -10,7 +10,6 @@ import type { FrameContext } from './playable';
 import type { ClipEvaluationData, TrackMixerPlayable } from './playables';
 import type { TimelineAsset } from './timeline-asset';
 import type { TrackAsset } from './track';
-import { ObjectBindingTrack } from './tracks';
 
 export class TimelineInstance {
   /**
@@ -30,7 +29,6 @@ export class TimelineInstance {
 
   private readonly cachedOrderedBoundItems: VFXItem[] = [];
   private readonly objectCache: ObjectBindingCache;
-  private readonly compatibilityTracks: TrackAsset[] = [];
   private readonly evaluationField = new EvaluationField();
   /** Compiled track lookup, including stale tracks until their entities have been torn down. */
   private readonly evaluationTracks = new Map<number, TrackMixerPlayable>();
@@ -247,13 +245,6 @@ export class TimelineInstance {
   }
 
   private clearTracks (): void {
-    for (const track of this.compatibilityTracks) {
-      for (const clip of track.getClips()) {
-        clip.dispose();
-      }
-      track.dispose();
-    }
-    this.compatibilityTracks.length = 0;
     this.masterTracks.length = 0;
     this.tracks.length = 0;
     this.trackIdentifiers.length = 0;
@@ -281,14 +272,6 @@ export class TimelineInstance {
     this.objectCache.addTrack(track);
     for (const child of track.getChildTracks()) {
       this.compileTrack(child);
-    }
-    if (track instanceof ObjectBindingTrack) {
-      const compatibilityTracks = track.createCompatibilityTracks();
-
-      this.compatibilityTracks.push(...compatibilityTracks);
-      for (const child of compatibilityTracks) {
-        this.compileTrack(child);
-      }
     }
 
     return mixer;

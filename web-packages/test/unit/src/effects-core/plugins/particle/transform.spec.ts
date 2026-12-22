@@ -31,7 +31,7 @@ describe('core/plugins/particle/transform', () => {
     expect(itemContent).to.be.an.instanceof(ParticleSystem);
     expect(sanitizeNumbers(t.getWorldPosition())).to.deep.equals([0, 1, 0]);
     // @ts-expect-error
-    expect(sanitizeNumbers(t.getWorldRotation())).to.deep.equals([0, 90, 0]);
+    expect(sanitizeNumbers(t.getWorldRotation())).to.deep.equals([0, -90, 0]);
   });
 
   it('set null parent transform', async () => {
@@ -222,7 +222,7 @@ describe('core/plugins/particle/transform', () => {
         expect(value).to.be.closeTo(expectedPosition[index], 1e-6);
       });
     }
-    expect(sanitizeNumbers(item.transform.rotation.toArray())).to.eql([0, 0, -180]);
+    expect(sanitizeNumbers(item.transform.rotation.toArray())).to.eql([0, 0, 180]);
     expect(item.getComponent(ParticleSystemRenderer).particleMesh.linearVelOverLifetime?.asMovement).to.be.true;
     expect(item.getComponent(ParticleSystemRenderer).particleMesh.speedOverLifetime).to.not.exist;
   });

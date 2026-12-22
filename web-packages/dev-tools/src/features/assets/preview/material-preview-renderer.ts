@@ -1,12 +1,12 @@
-import type { Engine, GPUFramebuffer, spec, Geometry, Renderer } from '@galacean/effects';
-import { Material, RenderPassAttachmentStorageType, RenderingData, SerializationHelper, Shader, ShaderCompileResultStatus,
-  Texture, TextureLoadAction, TextureSourceType, TextureStoreAction, glContext, math } from '@galacean/effects';
+import type { Engine, Geometry } from '@galacean/effects';
+import { Material, RenderingData, SerializationHelper, Shader, ShaderCompileResultStatus,
+  Texture, glContext, math, spec } from '@galacean/effects';
+import { PMaterialPBR } from '@galacean/effects-plugin-model';
 import { GLShaderLibrary } from '@galacean/effects-webgl';
 import type { GPUProgramWebGL } from '@galacean/effects-webgl';
-import { createGeometry, GeometryType } from '@galacean/effects-plugin-editor-gizmo';
+import { createPrimitiveGeometry, PrimitiveType } from '@galacean/effects-plugin-editor-gizmo';
 import type { EditorRenderingDevice } from '../../../platform/effects-runtime/editor-rendering-device';
-import { EditorRenderTarget } from '../../../platform/effects-runtime/editor-render-target';
-import type { RenderedPreview } from './texture-preview-cache';
+import { AssetPreviewRenderer } from './asset-preview-renderer';
 import { materialPreviewCamera, thumbnailMaterialView, type MaterialPreviewSettings, type PreviewPrimitive } from './material-preview-settings';
 
 export interface MaterialPreviewInput {
@@ -34,7 +34,7 @@ const uniformTypeNames = new Map<number, string>([
 ]);
 
 function previewShader (shader: spec.ShaderData, lit: boolean): spec.ShaderData {
-  if (!lit || !shader.fragment.includes('gl_FragColor')) { return shader; }
+  if (shader.id === spec.BuiltinObjectGUID.PBRShader || !lit || !shader.fragment.includes('gl_FragColor')) { return shader; }
   const main = /\bvoid\s+main\s*\(\s*(?:void)?\s*\)/;
   const code = shader.fragment.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, comment => ' '.repeat(comment.length));
   const match = main.exec(code);
@@ -51,7 +51,7 @@ function previewShader (shader: spec.ShaderData, lit: boolean): spec.ShaderData 
     }
   }
   if (closing < 0) { return shader; }
-  const attribute = '\\b(?:attribute|in)\\s+(?:(?:lowp|mediump|highp)\\s+)?vec3\\s+';
+  const attribute = '\\b(?:attribute|in)\\s+(?:(?:lowp|mediump|highp)\\s+)?vec[34]\\s+';
   const normal = new RegExp(attribute + 'a_Normal\\b').test(shader.vertex) ? 'a_Normal' : 'aNormal';
   const declaration = new RegExp(attribute + normal + '\\b').test(shader.vertex) ? '' : 'attribute vec3 ' + normal + ';';
   const lighting = `
@@ -67,115 +67,98 @@ function previewShader (shader: spec.ShaderData, lit: boolean): spec.ShaderData 
 ${declaration}
 uniform mat4 _AssetPreviewWorld;
 varying vec3 assetPreviewNormal;
-void main() { assetPreviewVertex(); assetPreviewNormal = mat3(_AssetPreviewWorld) * ${normal}; }
+void main() { assetPreviewVertex(); assetPreviewNormal = mat3(_AssetPreviewWorld) * ${normal}.xyz; }
 `,
     fragment: shader.fragment.slice(0, match.index) + 'varying vec3 assetPreviewNormal;\nuniform vec3 _AssetPreviewLight;\nuniform vec3 _AssetPreviewView;\n'
       + shader.fragment.slice(match.index, closing) + lighting + shader.fragment.slice(closing),
   };
 }
 
-/** Owns preview shader programs without adding them to the scene's shader library. */
-class MaterialPreviewShader extends Shader {
-  constructor (engine: Engine, private readonly library: GLShaderLibrary, data: spec.ShaderData) {
-    super(engine); this.unregisterObject();
-    this.shaderData = { ...data };
+function configurePBRPreview (material: Material, lit: boolean, source?: Material): void {
+  const pbr = new PMaterialPBR();
+
+  pbr.create(material);
+  pbr.setMaterialStates(material);
+  pbr.updateUniforms(material);
+  for (const { name, value } of pbr.getShaderMacros()) { material.enableMacro(name, value); }
+  material.enableMacro('HAS_NORMALS');
+  material.enableMacro('HAS_UV_SET1');
+  if (!lit) {
+    material.enableMacro('MATERIAL_UNLIT');
+
+    return;
   }
-
-  override createVariant (macros?: Record<string, number | boolean>) {
-    const variant = this.library.createShader({ ...this.shaderData, shared: true, cacheId: undefined }, Object.entries(macros ?? {}));
-
-    variant.unregisterObject();
-    if (!variant.initialized && variant.compileResult?.status !== ShaderCompileResultStatus.fail) { this.library.compileShader(variant); }
-
-    return variant;
+  if (source?.enabledMacros.USE_IBL) {
+    for (const name of ['USE_IBL', 'USE_TEX_LOD', 'ENVIRONMENT_LOD_FALLBACK', 'REFLECTION_RGBD', 'REFLECTION_GAMMA']) {
+      if (source.enabledMacros[name]) { material.enableMacro(name); }
+    }
   }
+  material.enableMacro('USE_PUNCTUAL');
+  material.enableMacro('LIGHT_COUNT', 0);
+  material.setVector3('_MainLightColor', new math.Vector3(2, 2, 2));
+  material.setVector3('_AmbientColor', new math.Vector3(.25, .25, .25));
 }
 
-/** Renders an isolated material preview using the editor's existing graphics device. */
-export class MaterialPreviewRenderer implements RenderedPreview {
-  get texture (): Texture | (() => Texture | undefined) { return () => this.ready && !this.disposed ? this.color : undefined; }
-  readonly flipY = true;
-  error?: string;
-  private readonly renderer: Renderer;
+export class MaterialPreviewRenderer extends AssetPreviewRenderer {
   private readonly renderingData = new RenderingData();
   private geometry?: Geometry;
   private primitive?: PreviewPrimitive;
-  private readonly target: GPUFramebuffer;
-  private readonly color: Texture;
   private material?: Material;
-  private shader?: MaterialPreviewShader;
+  private shader?: Shader;
   private library?: GLShaderLibrary;
   private shaderVersion = '';
   private version = '';
   private validatedProgram?: WebGLProgram | null;
-  private ready = false;
-  private disposed = false;
 
-  get byteSize (): number { return this.target instanceof EditorRenderTarget ? this.target.byteSize : this.width * this.height * 8; }
+  constructor (engine: Engine, width: number, height: number, private readonly source: () => MaterialPreviewInput) {
+    super(engine, width, height);
+  }
 
-  get statistics (): string {
+  override get statistics (): string {
     const vertices = this.geometry?.getAttributeData('a_Position')?.length ?? 0;
 
     return Math.floor((this.geometry?.getDrawCount() ?? 0) / 3) + ' triangles  |  ' + Math.floor(vertices / 3) + ' vertices';
   }
 
-  constructor (private readonly engine: Engine, public width: number, public height: number, private readonly source: () => MaterialPreviewInput) {
-    const device = engine.displayServer.renderingDevice;
-
-    this.renderer = engine.renderer;
-    this.color = Texture.create(engine, {
-      name: 'MaterialPreviewColor', sourceType: TextureSourceType.framebuffer, data: { width, height },
-      minFilter: glContext.LINEAR, magFilter: glContext.LINEAR, wrapS: glContext.CLAMP_TO_EDGE, wrapT: glContext.CLAMP_TO_EDGE,
-    });
-    this.color.unregisterObject();
-    this.target = device.createFramebuffer({
-      name: 'MaterialPreview', attachments: [this.color], viewport: [0, 0, width, height],
-      depthStencilAttachment: { storageType: RenderPassAttachmentStorageType.depth_stencil_opaque },
-      storeAction: { colorAction: TextureStoreAction.store },
-    });
-  }
-
-  resize (width: number, height: number): void {
-    this.width = width; this.height = height;
-  }
-
-  render (time: number): void {
-    const device = this.engine.displayServer.renderingDevice as EditorRenderingDevice;
-
-    if (this.disposed || device.contextWasLost || device.gl.isContextLost()) { return; }
+  protected override draw (time: number): void {
     const previousData = this.renderer.renderingData;
 
-    this.ready = false;
     this.renderer.renderingData = this.renderingData;
-    try { this.renderPreview(time, device); } finally { this.renderer.renderingData = previousData; }
+    try {
+      this.drawMaterial(time);
+    } finally {
+      this.renderer.renderingData = previousData;
+    }
   }
 
-  private renderPreview (time: number, device: EditorRenderingDevice): void {
-    device.prepareFrame();
+  private drawMaterial (time: number): void {
     const input = this.source(), view = input.view ?? thumbnailMaterialView;
-    const material = this.sync(input, view);
-
-    this.prepareGeometry(view.primitive);
-    const camera = materialPreviewCamera(view), model = math.Matrix4.IDENTITY;
+    const camera = materialPreviewCamera(view);
     const world = camera.world.elements;
+    const position = new math.Vector3(world[12], world[13], world[14]);
+    const light = new math.Vector3(Math.sin(view.lightYaw) * Math.cos(view.lightPitch), Math.sin(view.lightPitch), Math.cos(view.lightYaw) * Math.cos(view.lightPitch));
+    const material = this.sync(input, view);
+    const model = math.Matrix4.IDENTITY;
 
     this.renderer.setGlobalMatrix('effects_MatrixVP', camera.viewProjection);
     this.renderer.setGlobalMatrix('effects_MatrixV', camera.view);
     this.renderer.setGlobalMatrix('effects_MatrixInvV', camera.world);
     this.renderer.setGlobalMatrix('_MatrixP', camera.projection);
-    this.renderer.setGlobalVector3('effects_WorldSpaceCameraPos', new math.Vector3(world[12], world[13], world[14]));
-    material.setMatrix('_AssetPreviewWorld', model);
-    material.setVector3('_AssetPreviewView', new math.Vector3(world[8], world[9], world[10]));
-    material.setVector3('_AssetPreviewLight', new math.Vector3(Math.sin(view.lightYaw) * Math.cos(view.lightPitch), Math.sin(view.lightPitch), Math.cos(view.lightYaw) * Math.cos(view.lightPitch)));
+    this.renderer.setGlobalVector3('effects_WorldSpaceCameraPos', position);
+    this.prepareGeometry(view.primitive);
+    if (input.shader.id === spec.BuiltinObjectGUID.PBRShader) {
+      material.setMatrix('_NormalMatrix', model);
+      material.setVector3('_Camera', position);
+      material.setVector3('_MainLightDirection', light);
+    } else {
+      material.setMatrix('_AssetPreviewWorld', model);
+      material.setVector3('_AssetPreviewView', new math.Vector3(world[8], world[9], world[10]));
+      material.setVector3('_AssetPreviewLight', light);
+    }
 
     this.validateShader(material);
     material.setVector4('_Time', new math.Vector4(time / 20, time, time * 2, time * 3));
     material.setFloat('uTime', time);
-    this.target.initialize();
-    this.target.resize(0, 0, this.width, this.height);
-    this.renderer.setFramebuffer(this.target);
-    this.renderer.clear({ colorAction: TextureLoadAction.clear, clearColor: [0, 0, 0, 0],
-      depthAction: TextureLoadAction.clear, clearDepth: 1, stencilAction: TextureLoadAction.clear, clearStencil: 0 });
     const doubleSided = !material.culling && view.primitive !== 'plane';
 
     if (doubleSided) {
@@ -185,8 +168,6 @@ export class MaterialPreviewRenderer implements RenderedPreview {
     }
     this.renderer.drawGeometry(this.geometry!, model, material);
     if (doubleSided) { material.culling = false; }
-    device.resolveFramebuffer();
-    this.ready = true;
   }
 
   private sync (input: MaterialPreviewInput, view: MaterialPreviewSettings): Material {
@@ -199,7 +180,9 @@ export class MaterialPreviewRenderer implements RenderedPreview {
       const device = this.engine.displayServer.renderingDevice as EditorRenderingDevice;
 
       this.library = new GLShaderLibrary(device);
-      this.shader = new MaterialPreviewShader(this.engine, this.library, previewShader(input.shader, view.lit));
+      this.shader = new Shader(this.engine, this.library);
+      this.shader.unregisterObject();
+      this.shader.fromData(previewShader(input.shader, view.lit));
       this.material = new Material(this.engine); this.material.unregisterObject();
       this.shaderVersion = shaderVersion;
     }
@@ -219,8 +202,12 @@ export class MaterialPreviewRenderer implements RenderedPreview {
       material.blendEquation = input.material.blendEquation;
       material.culling = input.material.culling; material.cullFace = input.material.cullFace; material.frontFace = input.material.frontFace;
     }
-    for (const name of Object.keys(material.enabledMacros)) { material.disableMacro(name); }
-    for (const [name, value] of Object.entries(input.material?.enabledMacros ?? Object.fromEntries((input.data.macros ?? []).map(name => [name, true])))) { material.enableMacro(name, value); }
+    if (input.shader.id === spec.BuiltinObjectGUID.PBRShader) {
+      configurePBRPreview(material, view.lit, input.material);
+    } else {
+      for (const [name, value] of Object.entries(input.material?.enabledMacros ?? {})) { material.enableMacro(name, value); }
+      material.depthTest = true; material.depthMask = true;
+    }
     this.validateShader(material);
     material.setVector2('_Size', new math.Vector2(1, 1));
     material.setVector3('_Scale', new math.Vector3(1, 1, 1));
@@ -231,7 +218,6 @@ export class MaterialPreviewRenderer implements RenderedPreview {
     if (!material.getVector4('_TexOffset')) { material.setVector4('_TexOffset', new math.Vector4(0, 0, 1, 1)); }
     if (!material.getTexture('_MainTex')) { material.setTexture('_MainTex', this.engine.assetServer.whiteTexture); }
     material.stencilTest = false;
-    material.depthTest = true; material.depthMask = true;
     this.version = input.version;
 
     return material;
@@ -239,6 +225,8 @@ export class MaterialPreviewRenderer implements RenderedPreview {
 
   private validateShader (material: Material): void {
     material.createShaderVariant();
+    material.shaderVariant.unregisterObject();
+    material.shaderVariant.initialize();
     if (material.shaderVariant.compileResult?.status !== ShaderCompileResultStatus.success) {
       throw new Error(material.shaderVariant.compileResult?.error || 'The material shader could not be compiled.');
     }
@@ -270,8 +258,8 @@ export class MaterialPreviewRenderer implements RenderedPreview {
   private prepareGeometry (primitive: PreviewPrimitive): void {
     if (this.primitive === primitive && this.geometry) { return; }
     this.geometry?.dispose();
-    const type = { sphere: GeometryType.Sphere, plane: GeometryType.Plane, cube: GeometryType.Box, cylinder: GeometryType.Cylinder }[primitive];
-    const geometry = createGeometry(this.engine, type, { radius: 1, width: 1.7, height: 1.7, depth: 1.7, widthSegments: 48, heightSegments: 32, radialSegments: 48 });
+    const type = { sphere: PrimitiveType.Sphere, plane: PrimitiveType.Plane, cube: PrimitiveType.Box, cylinder: PrimitiveType.Cylinder }[primitive];
+    const geometry = createPrimitiveGeometry(this.engine, type, { radius: 1, width: 1.7, height: 1.7, depth: 1.7, widthSegments: 48, heightSegments: 32, radialSegments: 48 });
     const aliases = { a_Position: 'aPos', a_Normal: 'aNormal', a_UV1: 'aUV' };
 
     for (const [name, alias] of Object.entries(aliases)) {
@@ -290,9 +278,8 @@ export class MaterialPreviewRenderer implements RenderedPreview {
     this.validatedProgram = undefined;
   }
 
-  dispose (): void {
-    if (this.disposed) { return; }
-    this.disposed = true; this.ready = false;
-    this.disposeMaterial(); this.geometry?.dispose(); this.target.dispose();
+  protected override release (): void {
+    this.disposeMaterial();
+    this.geometry?.dispose();
   }
 }

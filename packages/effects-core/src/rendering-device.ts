@@ -123,7 +123,7 @@ export class RenderingDevice implements Disposable {
     throw new Error('The active rendering backend cannot update index buffers.');
   }
 
-  /** @hide */
+  /** @hidden */
   bindBuffers (
     vertexBuffers: Readonly<Record<string, VertexBuffer>>,
     indexBuffer: GPUBuffer | null,
@@ -138,7 +138,7 @@ export class RenderingDevice implements Disposable {
    * @param indexOffset - 索引缓冲区中的字节偏移
    * @param indexCount - 索引数量
    * @param instanceCount - 实例数量
-   * @hide
+   * @hidden
    */
   drawElementsType (
     mode: number,
@@ -155,7 +155,7 @@ export class RenderingDevice implements Disposable {
    * @param vertexStart - 起始顶点
    * @param vertexCount - 顶点数量
    * @param instanceCount - 实例数量
-   * @hide
+   * @hidden
    */
   drawArraysType (
     mode: number,
@@ -181,14 +181,21 @@ export class RenderingDevice implements Disposable {
     // OVERRIDE
   }
 
+  /** Copy color to an allocated 2D texture with matching dimensions and format. Null reads the screen. */
+  copyTexture (source: GPUFramebuffer | null, destination: GPUTexture): void {
+    throw new Error('The active rendering backend cannot copy framebuffer color.');
+  }
+
   /**
    * 用来设置视口，即指定从标准设备到窗口坐标的x、y仿射变换。
    * @param x
    * @param y
    * @param width
    * @param height
-   * example:
+   * @example
+   * ```ts
    * gl.viewport(0, 0, width, height);
+   * ```
    */
   setViewport (x: number, y: number, width: number, height: number) {
     this.viewport = [x, y, width, height];
@@ -209,8 +216,9 @@ export class RenderingDevice implements Disposable {
     // OVERRIDE
   }
 
-  /*** 渲染状态控制 ***/
+  /* 渲染状态控制 */
 
+  /** 设置是否启用 Alpha 到采样覆盖率的转换。 */
   setSampleAlphaToCoverage (enable: boolean) {
     // OVERRIDE
   }

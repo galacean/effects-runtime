@@ -1,29 +1,26 @@
-import { spec, generateGUID, glContext, addItem, loadImage, Transform, Geometry } from '@galacean/effects';
-import type { TextureSourceOptions, TextureCubeSourceOptionsImageMipmaps, math, TransformProps, Engine, Texture, Attribute } from '@galacean/effects';
+import { spec, generateGUID, glContext, loadImage, Transform, Geometry } from '@galacean/effects';
+import type { TextureSourceOptions, math, TransformProps, Engine, Texture, Attribute } from '@galacean/effects';
 import type {
-  SkyboxType, LoadSceneOptions, LoadSceneResult, Loader, ModelCamera, ModelLight, ModelSkybox, ModelImageLike,
+  LoadSceneOptions, LoadSceneResult, Loader, ModelLight, ModelImageLike,
 } from './protocol';
 import type {
-  ModelMeshComponentData,
-  ModelSkyboxComponentData,
-  ModelLightComponentData,
-  ModelCameraComponentData,
+  MeshComponentData,
+  LightComponentData,
   ModelAnimationOptions,
   ModelAnimTrackOptions,
   ModelMaterialOptions,
-  ModelSkyboxOptions,
   ModelTextureTransform,
 } from '../index';
 import {
-  Vector3, Box3, Euler, PSkyboxCreator, PSkyboxType, UnlitShaderGUID, PBRShaderGUID,
+  Vector3, Box3, Euler, UnlitShaderGUID, PBRShaderGUID,
 } from '../runtime';
 import { LoaderHelper } from './loader-helper';
 import { WebGLHelper } from '../utility';
-import type { PImageBufferData, PSkyboxBufferParams, PSkyboxURLParams } from '../runtime/skybox';
+import type { PImageBufferData } from '../utility';
 import type {
   GLTFMesh, GLTFImage, GLTFMaterial, GLTFTexture, GLTFLight,
-  GLTFCamera, GLTFAnimation, GLTFResources, GLTFImageBasedLight, GLTFPrimitive,
-  GLTFBufferAttribute, GLTFBounds, GLTFTextureInfo,
+  GLTFAnimation, GLTFResources, GLTFPrimitive,
+  GLTFBufferAttribute, GLTFTextureInfo,
 } from '@vvfx/resource-detection';
 import type { CubeImage } from '@vvfx/resource-detection/dist/src/gltf-tools/gltf-image-based-light';
 
@@ -53,10 +50,6 @@ export class LoaderImpl implements Loader {
   private sceneOptions: LoadSceneOptions;
   private loaderOptions: LoaderOptions;
   private gltfMeshs: GLTFMesh[] = [];
-  private gltfTextures: GLTFTexture[] = [];
-  private gltfMaterials: GLTFMaterial[] = [];
-  private gltfAnimations: GLTFAnimation[] = [];
-  private gltfImageBasedLights: GLTFImageBasedLight[] = [];
 
   composition: spec.CompositionData;
   timelineAssetId: string = '';
@@ -124,12 +117,8 @@ export class LoaderImpl implements Loader {
 
     this.processGLTFResource(gltfResource, this.imageElements);
     this.gltfMeshs = gltfResource.meshes;
-    this.gltfTextures = gltfResource.textures;
-    this.gltfMaterials = gltfResource.materials;
-    this.gltfAnimations = gltfResource.animations;
-    this.gltfImageBasedLights = gltfResource.imageBasedLights;
 
-    this.textures = this.gltfTextures.map(texture => {
+    this.textures = gltfResource.textures.map(texture => {
       const textureOptions = texture.textureOptions;
       const source = textureOptions.source;
 
@@ -141,7 +130,7 @@ export class LoaderImpl implements Loader {
 
       return textureOptions;
     });
-    this.materials = this.gltfMaterials.map(material => {
+    this.materials = gltfResource.materials.map(material => {
       return material.materialData;
     });
 
@@ -152,7 +141,6 @@ export class LoaderImpl implements Loader {
 
     gltfScene.meshesComponentData.forEach(mesh => this.checkMeshComponentData(mesh, gltfResource));
 
-    this.components.push(...gltfScene.camerasComponentData);
     this.components.push(...gltfScene.lightsComponentData);
     this.components.push(...gltfScene.meshesComponentData);
     if (gltfScene.animationsComponentData.length === 1) {
@@ -174,25 +162,24 @@ export class LoaderImpl implements Loader {
     }
 
     this.animations = [];
-    this.gltfAnimations.forEach(anim => {
+    gltfResource.animations.forEach(anim => {
       this.animations.push(anim.animationClipData);
     });
 
-    this.items = [];
+    const componentIds = new Set(this.components.map(component => component.id));
 
-    await this.tryAddSkybox({
-      skyboxType: options.gltf.skyboxType,
-      renderable: options.gltf.skyboxVis,
-    });
-
-    this.items.push(...gltfResource.scenes[0].vfxItemData);
+    this.items = gltfScene.vfxItemData.filter(item => item.type !== spec.ItemType.skybox).map(item => ({
+      ...item,
+      type: item.type === spec.ItemType.camera ? spec.ItemType.null : item.type,
+      components: item.components?.filter(component => componentIds.has(component.id)),
+    }));
 
     return this.getLoadResult();
   }
 
   processGLTFResource (resource: GLTFResources, imageElements: ModelImageLike[]): void {
     const textureDataMap: Record<string, TextureSourceOptions> = {};
-    const { textures, materials, scenes, imageBasedLights } = resource;
+    const { textures, materials, scenes } = resource;
 
     textures.forEach(tex => {
       const texData = tex.textureOptions;
@@ -272,104 +259,24 @@ export class LoaderImpl implements Loader {
 
     const gltfScene = scenes[0];
 
-    gltfScene.camerasComponentData.forEach(comp => this.processCameraComponentData(comp));
     gltfScene.lightsComponentData.forEach(comp => this.processLightComponentData(comp));
-
-    const cubeTextures: TextureSourceOptions[] = [];
-
-    imageBasedLights.forEach(ibl => {
-      const data = ibl.imageBaseLightData;
-
-      if (data.reflectionsIntensity === undefined) {
-        data.reflectionsIntensity = data.intensity;
-      }
-
-      if (data.diffuseImage) {
-        const diffuseTexture = textureDataMap[data.diffuseImage.id];
-
-        addItem(cubeTextures, diffuseTexture);
-      }
-      if (data.specularImage) {
-        const specularImage = textureDataMap[data.specularImage.id];
-
-        addItem(cubeTextures, specularImage);
-      }
-    });
-
-    cubeTextures.forEach(tex => {
-      if (tex.target === glContext.TEXTURE_CUBE_MAP) {
-        const cube = tex as TextureCubeSourceOptionsImageMipmaps;
-
-        cube.mipmaps.forEach(mipmap => {
-          [mipmap[4], mipmap[5]] = [mipmap[5], mipmap[4]];
-        });
-
-        if (cube.mipmaps.length === 1) {
-          cube.minFilter = glContext.LINEAR;
-          cube.magFilter = glContext.LINEAR;
-        } else {
-          cube.minFilter = glContext.LINEAR_MIPMAP_LINEAR;
-          cube.magFilter = glContext.LINEAR;
-        }
-      }
-    });
   }
 
   processComponentData (components: spec.EffectComponentData[]): void {
     components.forEach(comp => {
       if (comp.dataType === spec.DataType.LightComponent) {
-        this.processLightComponentData(comp as unknown as ModelLightComponentData);
-      } else if (comp.dataType === spec.DataType.CameraComponent) {
-        this.processCameraComponentData(comp as unknown as ModelCameraComponentData);
-      } else if (comp.dataType === spec.DataType.SkyboxComponent) {
-        this.processSkyboxComponentData(comp as unknown as ModelSkyboxComponentData);
+        this.processLightComponentData(comp as unknown as LightComponentData);
       }
     });
   }
 
-  processLightComponentData (light: ModelLightComponentData): void {
-    if (!light.color) {
-      light.color = { r: 1, g: 1, b: 1, a: 1 };
-    }
+  processLightComponentData (light: LightComponentData): void {
+    light.color ??= { r: 1, g: 1, b: 1, a: 1 };
+    light.intensity ??= 1;
 
-    if (!light.intensity) {
-      light.intensity = 1;
-    }
-
-    if (light.lightType === spec.LightType.point) {
-      if (!light.range) {
-        light.range = 0;
-      }
-    } else if (light.lightType === spec.LightType.spot) {
-      if (!light.range) {
-        light.range = 0;
-      }
-
-      if (!light.innerConeAngle) {
-        light.innerConeAngle = 0;
-      }
-
-      if (!light.outerConeAngle) {
-        light.outerConeAngle = Math.PI / 4;
-      }
-    }
-  }
-
-  processCameraComponentData (camera: ModelCameraComponentData): void {
-    if (camera.type === spec.CameraType.perspective) {
-      if (camera.fov) {
-        camera.fov *= Math.PI / 180;
-      }
-    }
-  }
-
-  processSkyboxComponentData (skybox: ModelSkyboxComponentData): void {
-    if (skybox.intensity === undefined) {
-      skybox.intensity = 1;
-    }
-
-    if (skybox.reflectionsIntensity === undefined) {
-      skybox.reflectionsIntensity = 1;
+    if (light.lightType === spec.LightType.spot) {
+      light.innerConeAngle ??= 0;
+      light.outerConeAngle ??= Math.PI / 4;
     }
   }
 
@@ -489,7 +396,7 @@ export class LoaderImpl implements Loader {
     this.loaderOptions = options ?? {};
   }
 
-  checkMeshComponentData (mesh: ModelMeshComponentData, resource: GLTFResources): void {
+  checkMeshComponentData (mesh: MeshComponentData, resource: GLTFResources): void {
     if (mesh.materials.length <= 0) {
       throw new Error(`Submesh array is empty for mesh with ID: ${mesh.id}.`);
     }
@@ -562,7 +469,8 @@ export class LoaderImpl implements Loader {
         {
           id: this.timelineAssetId,
           dataType: spec.DataType.TimelineAsset,
-        },
+          tracks: [],
+        } as spec.TimelineAssetData,
       ],
     };
 
@@ -598,6 +506,7 @@ export class LoaderImpl implements Loader {
       name: data.name,
       duration: data.duration,
       type: spec.ItemType.light,
+      // @ts-expect-error 旧版模型元素保留插件索引。
       pn: 0,
       visible: true,
       endBehavior: data.endBehavior,
@@ -629,177 +538,6 @@ export class LoaderImpl implements Loader {
     this.components.push(component);
   }
 
-  addCamera (camera: ModelCamera) {
-    const itemId = generateGUID();
-    const component: spec.ModelCameraComponentData = {
-      id: generateGUID(),
-      item: { id: itemId },
-      dataType: spec.DataType.CameraComponent,
-      fov: camera.fov,
-      near: camera.near,
-      far: camera.far,
-      clipMode: camera.clipMode,
-    };
-    const item: spec.VFXItemData = {
-      id: itemId,
-      name: camera.name,
-      duration: camera.duration,
-      // @ts-expect-error
-      type: 'camera',
-      pn: 0,
-      visible: true,
-      endBehavior: camera.endBehavior,
-      transform: {
-        position: {
-          x: camera.position[0],
-          y: camera.position[1],
-          z: camera.position[2],
-        },
-        eulerHint: {
-          x: camera.rotation[0],
-          y: camera.rotation[1],
-          z: camera.rotation[2],
-        },
-        scale: {
-          x: 1,
-          y: 1,
-          z: 1,
-        },
-      },
-      components: [
-        { id: component.id },
-      ],
-      content: {},
-      dataType: spec.DataType.VFXItemData,
-    };
-
-    this.items.push(item);
-    this.components.push(component);
-  }
-
-  addSkybox (skybox: PSkyboxURLParams) {
-    const itemId = generateGUID();
-    const skyboxInfo = PSkyboxCreator.createSkyboxComponentData(skybox);
-    const { imageList, textureOptionsList, component } = skyboxInfo;
-
-    component.item.id = itemId;
-    if (skybox.intensity !== undefined) {
-      component.intensity = skybox.intensity;
-    }
-    if (skybox.reflectionsIntensity !== undefined) {
-      component.reflectionsIntensity = skybox.reflectionsIntensity;
-    }
-    component.renderable = skybox.renderable ?? false;
-
-    const item: spec.VFXItemData = {
-      id: itemId,
-      name: 'Skybox-Customize',
-      duration: 999,
-      type: spec.ItemType.skybox,
-      pn: 0,
-      visible: true,
-      endBehavior: spec.EndBehavior.freeze,
-      transform: {
-        position: {
-          x: 0,
-          y: 0,
-          z: 0,
-        },
-        eulerHint: {
-          x: 0,
-          y: 0,
-          z: 0,
-        },
-        scale: {
-          x: 1,
-          y: 1,
-          z: 1,
-        },
-      },
-      components: [
-        { id: component.id },
-      ],
-      content: {},
-      dataType: spec.DataType.VFXItemData,
-    };
-
-    this.images.push(...imageList);
-    // @ts-expect-error
-    this.textures.push(...textureOptionsList);
-    this.items.push(item);
-    this.components.push(component);
-  }
-
-  private async tryAddSkybox (skybox: ModelSkybox) {
-    if (this.gltfImageBasedLights.length > 0 && !this.ignoreSkybox()) {
-      const ibl = this.gltfImageBasedLights[0];
-
-      this.components.push(ibl.imageBaseLightData);
-    } else if (skybox.skyboxType !== undefined) {
-      const itemId = generateGUID();
-      const skyboxInfo = this.createSkyboxComponentData(skybox.skyboxType as SkyboxType);
-      const { imageList, textureOptionsList, component } = skyboxInfo;
-
-      component.item.id = itemId;
-      if (skybox.intensity !== undefined) {
-        component.intensity = skybox.intensity;
-      }
-      if (skybox.reflectionsIntensity !== undefined) {
-        component.reflectionsIntensity = skybox.reflectionsIntensity;
-      }
-      component.renderable = skybox.renderable ?? false;
-
-      const item: spec.VFXItemData = {
-        id: itemId,
-        name: `Skybox-${skybox.skyboxType}`,
-        duration: skybox.duration ?? 999,
-        type: spec.ItemType.skybox,
-        pn: 0,
-        visible: true,
-        endBehavior: spec.EndBehavior.freeze,
-        transform: {
-          position: {
-            x: 0,
-            y: 0,
-            z: 0,
-          },
-          eulerHint: {
-            x: 0,
-            y: 0,
-            z: 0,
-          },
-          scale: {
-            x: 1,
-            y: 1,
-            z: 1,
-          },
-        },
-        components: [
-          { id: component.id },
-        ],
-        content: {},
-        dataType: spec.DataType.VFXItemData,
-      };
-
-      this.images.push(...imageList);
-      // @ts-expect-error
-      this.textures.push(...textureOptionsList);
-      this.items.push(item);
-      this.components.push(component);
-    }
-  }
-
-  createSkyboxComponentData (typeName: SkyboxType) {
-    if (typeName !== 'NFT' && typeName !== 'FARM') {
-      throw new Error(`Invalid skybox type specified: '${typeName}'. Valid types are: 'NFT', 'FARM'.`);
-    }
-    //
-    const typ = typeName === 'NFT' ? PSkyboxType.NFT : PSkyboxType.FARM;
-    const params = PSkyboxCreator.getSkyboxParams(typ);
-
-    return PSkyboxCreator.createSkyboxComponentData(params);
-  }
-
   dispose () {
     this.clear();
     // @ts-expect-error
@@ -808,10 +546,6 @@ export class LoaderImpl implements Loader {
 
   clear () {
     this.gltfMeshs = [];
-    this.gltfTextures = [];
-    this.gltfMaterials = [];
-    this.gltfAnimations = [];
-    this.gltfImageBasedLights = [];
 
     this.images = [];
     this.imageElements = [];
@@ -909,23 +643,6 @@ export class LoaderImpl implements Loader {
     return this.sceneOptions.effects.endBehavior ?? spec.EndBehavior.restart;
   }
 
-  getSkyboxType (): PSkyboxType | undefined {
-    const typeName = this.sceneOptions.gltf.skyboxType;
-
-    switch (typeName) {
-      case 'NFT': return PSkyboxType.NFT;
-      case 'FARM': return PSkyboxType.FARM;
-    }
-  }
-
-  isSkyboxVis (): boolean {
-    return this.sceneOptions.gltf.skyboxVis === true;
-  }
-
-  ignoreSkybox (): boolean {
-    return this.sceneOptions.gltf.ignoreSkybox === true;
-  }
-
   isEnvironmentTest (): boolean {
     if (typeof this.sceneOptions.gltf.remark === 'string') {
       return this.sceneOptions.gltf.remark.includes('EnvironmentTest');
@@ -947,16 +664,6 @@ export class LoaderImpl implements Loader {
         l.color[1] = this.scaleColorVal(l.color[1], fromGLTF);
         l.color[2] = this.scaleColorVal(l.color[2], fromGLTF);
         l.color[3] = this.scaleColorVal(l.color[3], fromGLTF);
-      }
-    });
-  }
-
-  processCamera (cameras: GLTFCamera[], fromGLTF: boolean): void {
-    const scale = fromGLTF ? 180.0 / Math.PI : Math.PI / 180.0;
-
-    cameras.forEach(camera => {
-      if (camera.perspective !== undefined) {
-        camera.perspective.yfov *= scale;
       }
     });
   }
@@ -1017,7 +724,7 @@ export class LoaderImpl implements Loader {
   }
 
   createMaterial (material: GLTFMaterial): ModelMaterialOptions {
-    const proxy = new MaterialProxy(material, [], this.isTiny3dMode());
+    const proxy = new MaterialProxy(material);
 
     return proxy.material;
   }
@@ -1060,59 +767,6 @@ export class LoaderImpl implements Loader {
       // has mipmaps
       return WebGLHelper.createTextureCubeMipmapFromBuffer(this.engine, mipmaps, level0Size ?? Math.pow(2, mipmaps.length - 1));
     }
-  }
-
-  createSkybox (ibl: GLTFImageBasedLight): Promise<ModelSkyboxOptions> {
-    const reflectionsIntensity = ibl.reflectionsIntensity ?? ibl.intensity;
-    const irradianceCoeffs = ibl.irradianceCoefficients as number[][];
-    const inSpecularImages = ibl.specularImages as CubeImage[];
-    const specularImages = inSpecularImages.map(images => {
-      const newImages = images.map(img => {
-        const outImg: PImageBufferData = {
-          type: 'buffer',
-          data: img.imageData,
-          mimeType: img.mimeType,
-        };
-
-        return outImg;
-      });
-
-      if (this.isTiny3dMode()) {
-        [newImages[4], newImages[5]] = [newImages[5], newImages[4]];
-      }
-
-      return newImages;
-    });
-    const specularMipCount = specularImages.length - 1;
-    const specularImageSize = ibl.specularImageSize ?? Math.pow(2, specularMipCount);
-
-    const newIrradianceCoeffs: number[] = [];
-
-    irradianceCoeffs.forEach(coeffs => {
-      newIrradianceCoeffs.push(...coeffs);
-    });
-
-    const params: PSkyboxBufferParams = {
-      type: 'buffer',
-      renderable: this.isSkyboxVis(),
-      intensity: ibl.intensity,
-      reflectionsIntensity: reflectionsIntensity,
-      irradianceCoeffs: newIrradianceCoeffs,
-      specularImage: specularImages,
-      specularMipCount: specularMipCount,
-      specularImageSize: specularImageSize,
-    };
-
-    return PSkyboxCreator.createSkyboxOptions(this.engine, params);
-  }
-
-  createDefaultSkybox (typeName: SkyboxType): Promise<ModelSkyboxOptions> {
-    if (typeName !== 'NFT' && typeName !== 'FARM') { throw new Error(`Invalid skybox type name ${typeName}`); }
-    //
-    const typ = typeName === 'NFT' ? PSkyboxType.NFT : PSkyboxType.FARM;
-    const params = PSkyboxCreator.getSkyboxParams(typ);
-
-    return PSkyboxCreator.createSkyboxOptions(this.engine, params);
   }
 
   scaleColorVal (val: number, fromGLTF: boolean): number {
@@ -1396,26 +1050,6 @@ class GeometryProxy {
     return this.tangentAttrib !== undefined;
   }
 
-  get hasTexCoord (): boolean {
-    return this.texCoordCount > 0;
-  }
-
-  get texCoordCount (): number {
-    for (let i = 0; i < 10; i++) {
-      if (this.texCoordAttrib(i) === undefined) { return i; }
-    }
-
-    return 0;
-  }
-
-  get hasJointAttribute (): boolean {
-    return this.jointAttribute !== undefined;
-  }
-
-  get hasWeightAttribute (): boolean {
-    return this.weightAttribute !== undefined;
-  }
-
   get indexArray (): Uint8Array | Uint16Array | Uint32Array | undefined {
     if (this.gltfGeometry.indices === undefined) { return undefined; }
 
@@ -1429,10 +1063,6 @@ class GeometryProxy {
     }
 
     return undefined;
-  }
-
-  get indexCount (): number {
-    if (this.gltfGeometry.indices !== undefined) { return this.gltfGeometry.indices.array.length; } else { return 0; }
   }
 
   get texCoordList (): number[] {
@@ -1465,14 +1095,9 @@ class GeometryProxy {
 
 class MaterialProxy {
   private gltfMaterial: GLTFMaterial;
-  private textures: Texture[];
-  // TODO: 待移除？
-  private tiny3dMode: boolean;
 
-  constructor (material: GLTFMaterial, textures: Texture[], tiny3dMode: boolean) {
+  constructor (material: GLTFMaterial) {
     this.gltfMaterial = material;
-    this.textures = textures;
-    this.tiny3dMode = tiny3dMode;
   }
 
   get material (): ModelMaterialOptions {
@@ -1508,7 +1133,7 @@ class MaterialProxy {
       return {
         name: name,
         type: spec.MaterialType.unlit,
-        baseColorTexture: this.baseColorTextureObj,
+        baseColorTexture: undefined,
         baseColorTextureCoordinate: this.baseColorTextureCoord,
         baseColorTextureTransform: this.baseColorTextureTransfrom,
         baseColorFactor: this.baseColorFactor,
@@ -1522,30 +1147,30 @@ class MaterialProxy {
       return {
         name: name,
         type: spec.MaterialType.pbr,
-        baseColorTexture: this.baseColorTextureObj,
+        baseColorTexture: undefined,
         baseColorTextureCoordinate: this.baseColorTextureCoord,
         baseColorTextureTransform: this.baseColorTextureTransfrom,
         baseColorFactor: this.baseColorFactor,
         //
         useSpecularAA: this.getSpecularAA(),
         //
-        metallicRoughnessTexture: this.metallicRoughnessTextureObj,
+        metallicRoughnessTexture: undefined,
         metallicRoughnessTextureCoordinate: this.metallicRoughnessTextureCoord,
         metallicRoughnessTextureTransform: this.metallicRoughnessTextureTransfrom,
         metallicFactor: this.metalicFactor,
         roughnessFactor: this.roughnessFactor,
         //
-        normalTexture: this.normalTextureObj,
+        normalTexture: undefined,
         normalTextureCoordinate: this.normalTextureCoord,
         normalTextureTransform: this.normalTextureTransfrom,
         normalTextureScale: this.normalTextureScale,
         //
-        occlusionTexture: this.occlusionTextureObj,
+        occlusionTexture: undefined,
         occlusionTextureCoordinate: this.occlusionTextureCoord,
         occlusionTextureTransform: this.occlusionTextureTransfrom,
         occlusionTextureStrength: this.occlusionTextureStrength,
         //
-        emissiveTexture: this.emissiveTextureObj,
+        emissiveTexture: undefined,
         emissiveTextureCoordinate: this.emissiveTextureCoord,
         emissiveTextureTransform: this.emissiveTextureTransfrom,
         emissiveFactor: this.emissiveFactor,
@@ -1558,16 +1183,6 @@ class MaterialProxy {
         enableShadow: enableShadow,
       };
     }
-  }
-
-  private getTextureObject (index: number): Texture | undefined {
-    if (index < 0 || index >= this.textures.length) { return; }
-
-    return this.textures[index];
-  }
-
-  getTextureObj (texInfo?: GLTFTextureInfo): Texture | undefined {
-    return texInfo ? this.getTextureObject(texInfo.index) : undefined;
   }
 
   getTextureCoord (texInfo?: GLTFTextureInfo): number | undefined {
@@ -1592,20 +1207,12 @@ class MaterialProxy {
     };
   }
 
-  get baseColorTextureObj (): Texture | undefined {
-    return this.getTextureObj(this.gltfMaterial.baseColorTexture);
-  }
-
   get baseColorTextureCoord (): number | undefined {
     return this.getTextureCoord(this.gltfMaterial.baseColorTexture);
   }
 
   get baseColorTextureTransfrom (): ModelTextureTransform | undefined {
     return this.getTextureTransform(this.gltfMaterial.baseColorTexture);
-  }
-
-  get metallicRoughnessTextureObj (): Texture | undefined {
-    return this.getTextureObj(this.gltfMaterial.metallicRoughnessTexture);
   }
 
   get metallicRoughnessTextureCoord (): number | undefined {
@@ -1616,20 +1223,12 @@ class MaterialProxy {
     return this.getTextureTransform(this.gltfMaterial.metallicRoughnessTexture);
   }
 
-  get normalTextureObj (): Texture | undefined {
-    return this.getTextureObj(this.gltfMaterial.normalTexture);
-  }
-
   get normalTextureCoord (): number | undefined {
     return this.getTextureCoord(this.gltfMaterial.normalTexture);
   }
 
   get normalTextureTransfrom (): ModelTextureTransform | undefined {
     return this.getTextureTransform(this.gltfMaterial.normalTexture);
-  }
-
-  get occlusionTextureObj (): Texture | undefined {
-    return this.getTextureObj(this.gltfMaterial.occlusionTexture);
   }
 
   get occlusionTextureCoord (): number | undefined {
@@ -1640,22 +1239,12 @@ class MaterialProxy {
     return this.getTextureTransform(this.gltfMaterial.occlusionTexture);
   }
 
-  get emissiveTextureObj (): Texture | undefined {
-    return this.getTextureObj(this.gltfMaterial.emissiveTexture);
-  }
-
   get emissiveTextureCoord (): number | undefined {
     return this.getTextureCoord(this.gltfMaterial.emissiveTexture);
   }
 
   get emissiveTextureTransfrom (): ModelTextureTransform | undefined {
     return this.getTextureTransform(this.gltfMaterial.emissiveTexture);
-  }
-
-  get hasEmissive (): boolean {
-    const factor = this.emissiveFactor;
-
-    return factor[0] + factor[1] + factor[2] > 0;
   }
 
   get baseColorFactor (): [number, number, number, number] {
@@ -1699,12 +1288,5 @@ class MaterialProxy {
 class GLTFHelper {
   static isUnlitMaterial (mat: GLTFMaterial): boolean {
     return mat.extensions?.KHR_materials_unlit !== undefined;
-  }
-
-  static createBoxFromGLTFBound (bound: GLTFBounds): Box3 {
-    const boxMin = Vector3.fromArray(bound.box.min as number[]);
-    const boxMax = Vector3.fromArray(bound.box.max as number[]);
-
-    return new Box3(boxMin, boxMax);
   }
 }

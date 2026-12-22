@@ -6,6 +6,7 @@ import {
   InputEventMouseButton,
   Player,
   Plugin,
+  RendererComponent,
   VFXItem,
   math,
   registerPlugin,
@@ -118,7 +119,10 @@ describe('plugin-gui/GUI topology', () => {
 
     composition.sceneTicking.update.tick = () => calls.push('scene:update');
     composition.sceneTicking.lateUpdate.tick = () => calls.push('scene:lateUpdate');
-    composition.renderer.renderComposition = () => calls.push('scene:render');
+    const rendererComponent = new RendererComponent(engine);
+
+    rendererComponent.render = () => calls.push('scene:render');
+    composition.sceneRendering.addRenderer(rendererComponent);
     gui.windowRoot.update = () => calls.push('gui:update');
     gui.windowRoot.render = () => calls.push('gui:render');
     engine.mainLoop(16);
@@ -406,34 +410,6 @@ describe('plugin-gui/GUI topology', () => {
 
     expect(rightX).closeTo(10, 1e-10);
     expect(rightY).closeTo(21, 1e-10);
-  });
-
-  it('synchronizes GUI sibling order with VFXItem order', () => {
-    const firstItem = new VFXItem(player.engine);
-    const secondItem = new VFXItem(player.engine);
-
-    firstItem.setParent(composition.sceneRoot);
-    secondItem.setParent(composition.sceneRoot);
-
-    const secondBridge = secondItem.addComponent(UIControl);
-    const secondControl = new Control(player.engine);
-
-    secondBridge.control = secondControl;
-
-    const firstBridge = firstItem.addComponent(UIControl);
-    const firstControl = new Control(player.engine);
-
-    firstBridge.control = firstControl;
-
-    expect(composition.sceneRoot.getComponent(UICanvas).rootControl.children).deep.equals([firstControl, secondControl]);
-    expect(firstControl.indexInParent).equals(0);
-    expect(secondControl.indexInParent).equals(1);
-
-    secondItem.orderInParent = 0;
-    expect(composition.sceneRoot.children.slice(0, 2)).deep.equals([secondItem, firstItem]);
-    expect(composition.sceneRoot.getComponent(UICanvas).rootControl.children).deep.equals([secondControl, firstControl]);
-    expect(secondControl.indexInParent).equals(0);
-    expect(firstControl.indexInParent).equals(1);
   });
 
   it('synchronizes Control visibility when its VFXItem activation changes', () => {

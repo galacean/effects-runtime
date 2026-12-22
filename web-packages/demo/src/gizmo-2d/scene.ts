@@ -1,10 +1,14 @@
-import { CompositionComponent, EventEmitter, FrameComponent, PlayState, SpriteComponent, TextComponent, Texture, TextureSourceType, glContext, math, spec } from '@galacean/effects';
+import { CompositionComponent, EventEmitter, FrameComponent, PlayState, ShapeComponent, SpriteComponent, TextComponent, Texture, TextureSourceType, glContext, math, spec } from '@galacean/effects';
 import type { Composition, Player, VFXItem } from '@galacean/effects';
-import { DefaultVFXItems, VFXItemFactory, pauseVideoComponent, playVideoComponent, resizeSelectionConfig } from '@galacean/effects-plugin-editor-gizmo';
+import { RichTextComponent } from '@galacean/effects-plugin-rich-text';
+import { DefaultVFXItems, VFXItemFactory, cloneGeometry, creationShape, pauseVideoComponent, playVideoComponent, resizeSelectionConfig, shapeConfig, shapePaint, shapeProperties } from '@galacean/effects-plugin-editor-gizmo';
+import type { PenPathData, ShapeConfig, ShapeCreation, ShapeCreationProperties, ShapeGeometry } from '@galacean/effects-plugin-editor-gizmo';
 import { VideoComponent } from '@galacean/effects-plugin-multimedia';
+import { createGizmoReference, gizmoExampleNames, type GizmoExampleKind } from './reference-examples';
 
 export type Point2D = [number, number];
 export type MediaKind = 'Video' | 'Effects';
+export type GeometryKind = 'Vector' | 'CustomShape';
 
 const VIDEO_URL = 'https://mass-office.alipay.com/huamei_koqzbu/afts/file/fYhsTZMNQ00AAAAAgIAAABgAenV5AQBr';
 const EFFECTS_URL = 'https://mdn.alipayobjects.com/mars/afts/file/A*sq53SZTqNQkAAAAAR7AAAAgAelB4AQ';
@@ -13,8 +17,9 @@ const EFFECTS_URL = 'https://mdn.alipayobjects.com/mars/afts/file/A*sq53SZTqNQkA
 export interface DemoItem {
   item: VFXItem,
   name: string,
-  kind: 'Frame' | 'Text' | 'Sprite' | MediaKind,
+  kind: 'Frame' | 'Text' | 'RichText' | 'Sprite' | GeometryKind | MediaKind,
   status?: 'loading' | 'ready' | 'error',
+  editRoot?: VFXItem,
 }
 
 export interface MediaState {
@@ -34,16 +39,67 @@ interface TextOptions {
   fontSize?: number,
   width?: number,
   parent?: VFXItem,
-  id?: string,
+}
+
+/** 在 Demo 场景中创建富文本元素的参数。 */
+interface CreateRichTextOptions extends Pick<spec.RichTextContentOptions, 'maxTextWidth' | 'autoResize'> {
+  markup?: string,
+  defaultFontSize?: number,
+  name?: string,
+  parent?: VFXItem,
+}
+
+type VectorShapeAttributes = {
+  type?: spec.ShapePrimitiveType,
+  width?: number,
+  height?: number,
+  xRadius?: number,
+  yRadius?: number,
+  radius?: number,
+  outerRadius?: number,
+};
+
+function vectorShapeData (type: ShapeGeometry['shapeType'], width: number, height: number, config: Readonly<ShapeConfig>): { type: spec.ShapePrimitiveType, [key: string]: number } {
+  switch (type) {
+    case 'ellipse':
+      return { type: spec.ShapePrimitiveType.Ellipse, xRadius: width / 2, yRadius: height / 2 };
+    case 'polygon':
+      return { type: spec.ShapePrimitiveType.Polygon, pointCount: config.polygonPointCount, radius: config.polygonRadius, roundness: config.polygonRoundness };
+    case 'star':
+      return { type: spec.ShapePrimitiveType.Star, pointCount: config.starPointCount, innerRadius: config.starInnerRadius, outerRadius: config.starOuterRadius,
+        innerRoundness: config.starInnerRoundness, outerRoundness: config.starOuterRoundness };
+    case 'rect':
+    default:
+      return { type: spec.ShapePrimitiveType.Rectangle, width, height, roundness: config.rectangleRoundness };
+  }
+}
+
+function vectorShapeBaseSize (shape: VectorShapeAttributes): Point2D | undefined {
+  switch (shape.type) {
+    case spec.ShapePrimitiveType.Rectangle:
+      return [Math.abs(shape.width ?? 0), Math.abs(shape.height ?? 0)];
+    case spec.ShapePrimitiveType.Ellipse:
+      return [Math.abs(shape.xRadius ?? 0) * 2, Math.abs(shape.yRadius ?? 0) * 2];
+    case spec.ShapePrimitiveType.Polygon:
+      return [Math.abs(shape.radius ?? 0) * 2, Math.abs(shape.radius ?? 0) * 2];
+    case spec.ShapePrimitiveType.Star:
+      return [Math.abs(shape.outerRadius ?? 0) * 2, Math.abs(shape.outerRadius ?? 0) * 2];
+    default:
+      return undefined;
+  }
 }
 
 /** 管理示例场景、元素工厂和图层登记，不依赖编辑器 DOM 或工具状态。 */
 export class DemoScene extends EventEmitter<SceneEvents> {
   private readonly items: DemoItem[] = [];
+  private richTextCount = 0;
+  private readonly shapeStyles = new WeakMap<DemoItem, ShapeCreationProperties>();
   private frameCount = 0;
   private textCount = 0;
   private videoCount = 0;
   private effectsCount = 0;
+  private vectorCount = 0;
+  private customShapeCount = 0;
   private defaultFrame?: VFXItem;
   private frameIcon?: Promise<Texture>;
   private frameIconTexture?: Texture;
@@ -93,12 +149,55 @@ export class DemoScene extends EventEmitter<SceneEvents> {
     });
 
     this.createText([0, 2.45], { name: 'Text 1 · 标题', value: '2D Gizmo Playground', fontSize: 28, width: 640, parent: frame.item });
-    this.createText([0, -2.65], { name: 'Text 2 · 可编辑说明', value: '拖动、缩放、旋转；双击修改文字。', fontSize: 16, width: 600, parent: frame.item });
+    this.createRichText([0, -2.65], { name: 'RichText 1 · 可编辑说明', markup: '双击编辑 <b>富文本</b>，支持 <color=#2563eb>局部样式</color>。', defaultFontSize: 16, maxTextWidth: 600, parent: frame.item });
     this.createText([-1.95, 0.05], { name: 'Video · 说明', value: 'Video · 视频', fontSize: 14, width: 300, parent: frame.item });
     this.createText([1.95, 0.05], { name: 'Effects · 说明', value: 'Effects · 动效', fontSize: 14, width: 300, parent: frame.item });
     this.createFrameExamples();
 
     return sprites[0];
+  }
+
+  /** 从固定 JSON 样本加载案例，保留原始控制点、网格和动画绑定。 */
+  async createGizmoExample (kind: GizmoExampleKind): Promise<{ frame: VFXItem, item: VFXItem } | undefined> {
+    const name = gizmoExampleNames[kind];
+    const index = ['ffd', 'path', 'gradient'].indexOf(kind);
+    const frame = this.createFrame([-12 + index * 12, -12], [10, 10]);
+
+    frame.name = name;
+    frame.item.name = name;
+    frame.status = 'loading';
+    this.emit('change');
+    try {
+      const { root, item } = await createGizmoReference(this.composition, kind);
+
+      if (this.disposed || !this.items.includes(frame)) {
+        root.dispose();
+
+        return;
+      }
+      root.setParent(frame.item);
+      root.setPosition(0, kind === 'path' ? 2.5 : 0, 0);
+      // 原始场景使用透明占位图；只替换可视纹理，保留几何、晶格和路径数据。
+      if (kind !== 'gradient') {
+        item.getComponent(SpriteComponent).setTexture(this.createCardTexture(
+          kind === 'ffd'
+            ? 'FFD'
+            : '路径',
+          kind === 'ffd'
+            ? '#3478e5'
+            : '#8861d8'
+        ));
+      }
+      this.register({ item: root, name: '原始场景', kind: 'Effects' });
+      this.register({ item, name: kind === 'ffd' ? 'FFD 晶格 · 5 × 5' : kind === 'path' ? '运动路径 · 拖动点或控制柄' : '渐变色 · 编辑填充',
+        kind: kind === 'gradient' ? 'Vector' : 'Sprite', editRoot: frame.item });
+      frame.status = 'ready';
+      this.emit('change');
+
+      return { frame: frame.item, item };
+    } catch (error) {
+      this.reportResourceError(frame, error);
+    }
   }
 
   /** 异步加载媒体，保留已就绪的画板和基础交互。 */
@@ -109,7 +208,7 @@ export class DemoScene extends EventEmitter<SceneEvents> {
     ]);
   }
 
-  createFrame (position: Point2D, size: Point2D, id?: string): DemoItem {
+  createFrame (position: Point2D, size: Point2D): DemoItem {
     const data = this.createContainer(position, size, 'Frame', `Frame ${++this.frameCount}`);
 
     const frame = data.item.getComponent(FrameComponent);
@@ -118,9 +217,6 @@ export class DemoScene extends EventEmitter<SceneEvents> {
     frame.titleRenderer.visible = true;
     frame.strokes = [{ type: spec.FillType.Solid, color: new math.Color(0.65, 0.68, 0.72, 1) }];
     frame.strokeWidth = 1;
-    if (id) {
-      data.item.setInstanceId(id);
-    }
     void this.setFrameTitleIcon(data, frame);
 
     return data;
@@ -250,6 +346,41 @@ export class DemoScene extends EventEmitter<SceneEvents> {
     item.children[0]?.transform.setScale(scale, scale, 1);
   }
 
+  createRichText (position: Point2D, options: CreateRichTextOptions = {}): DemoItem {
+    const name = options.name ?? `RichText ${++this.richTextCount}`;
+    const fontSize = options.defaultFontSize ?? 24;
+    const item = DefaultVFXItems.createRichText(this.composition, null, name);
+    const rich = item.getComponent(RichTextComponent);
+
+    rich.fromData({
+      id: rich.getInstanceId(), dataType: spec.DataType.RichTextComponent,
+      item: { id: item.getInstanceId() }, renderer: {},
+      options: {
+        text: options.markup ?? '输入文字',
+        fontSize,
+        fontFamily: 'sans-serif',
+        lineHeight: Math.round(fontSize * 1.35),
+        maxTextWidth: options.maxTextWidth ?? 200,
+        wrapEnabled: true,
+        autoResize: options.autoResize ?? spec.TextSizeMode.autoHeight,
+        textVerticalAlign: spec.TextVerticalAlign.top,
+        textOverflow: spec.TextOverflow.visible,
+        textColor: [0.12, 0.12, 0.12, 1],
+      },
+    });
+    const data: DemoItem = { item, name, kind: 'RichText' };
+
+    if (options.parent) {
+      item.setParent(options.parent);
+    }
+    item.setPosition(...position, 0);
+    rich.setFontScale(4);
+    rich.priority = this.items.length;
+    this.register(data);
+
+    return data;
+  }
+
   createText (position: Point2D, options: TextOptions = {}): DemoItem {
     const index = ++this.textCount;
     const name = options.name ?? `Text ${index}`;
@@ -261,9 +392,6 @@ export class DemoScene extends EventEmitter<SceneEvents> {
 
     if (options.parent) {
       item.setParent(options.parent);
-    }
-    if (options.id) {
-      item.setInstanceId(options.id);
     }
     item.setPosition(...position, 0);
     text.setText(value);
@@ -279,6 +407,110 @@ export class DemoScene extends EventEmitter<SceneEvents> {
     this.register(data);
 
     return data;
+  }
+
+  createShape (create: ShapeCreation): DemoItem {
+    const pen = create.kind === 'pen';
+    const name = pen ? `钢笔形状 ${++this.customShapeCount}` : `矢量形状 ${++this.vectorCount}`;
+    const item = DefaultVFXItems.createShapeItem(this.composition, null, name);
+    const data: DemoItem = { item, name, kind: pen ? 'CustomShape' : 'Vector' };
+    const origin = pen ? create.path.points[0] ?? { x: 0, y: 0 } : create.geometry.center;
+    const geometry = creationShape(create);
+
+    if ('points' in geometry) {
+      geometry.points = geometry.points.map(point => ({ x: point.x - origin.x, y: point.y - origin.y }));
+    }
+    this.shapeStyles.set(data, create.properties);
+    item.setPosition(origin.x, origin.y, 0);
+    item.transform.setSize(1, 1);
+    item.getComponent(ShapeComponent).fromData({ ...geometry, ...shapePaint(create.properties) } as unknown as spec.ShapeComponentData);
+
+    return this.register(data);
+  }
+
+  updateCustomShape (data: DemoItem, path: PenPathData): void {
+    if (data.kind !== 'CustomShape' && data.kind !== 'Vector') { return; }
+    data.item.getComponent(ShapeComponent).fromData({
+      type: spec.ShapePrimitiveType.Custom, ...cloneGeometry(path),
+      ...shapePaint(this.shapeStyles.get(data) ?? shapeProperties(shapeConfig.defaults)),
+    } as unknown as spec.CustomShapeData);
+    this.emit('change');
+  }
+
+  snapshotVectorShape (data: DemoItem): ShapeComponent['shape'] | undefined {
+    if (data.kind !== 'Vector') {
+      return undefined;
+    }
+
+    return cloneGeometry(data.item.getComponent(ShapeComponent).shape);
+  }
+
+  restoreVectorShape (data: DemoItem, snapshot: ShapeComponent['shape']): void {
+    if (data.kind !== 'Vector') {
+      return;
+    }
+    // 节点编辑只写形状属性；恢复原始属性，保留元素的镜像、旋转和位置。
+    data.item.getComponent(ShapeComponent).fromData({
+      ...shapePaint(this.shapeStyles.get(data) ?? shapeProperties(shapeConfig.defaults)),
+      ...cloneGeometry(snapshot),
+    } as unknown as spec.ShapeComponentData);
+    this.emit('change');
+  }
+
+  readVectorGeometry (data: DemoItem): ShapeGeometry | undefined {
+    if (data.kind !== 'Vector') {
+      return undefined;
+    }
+    const shape = data.item.getComponent(ShapeComponent).shape as VectorShapeAttributes;
+    const center = data.item.transform.position;
+    const baseSize = vectorShapeBaseSize(shape);
+
+    if (!baseSize) {
+      return undefined;
+    }
+    const width = baseSize[0] * Math.abs(data.item.transform.scale.x);
+    const height = baseSize[1] * Math.abs(data.item.transform.scale.y);
+    let shapeType: ShapeGeometry['shapeType'];
+
+    switch (shape.type) {
+      case spec.ShapePrimitiveType.Ellipse: shapeType = 'ellipse';
+
+        break;
+      case spec.ShapePrimitiveType.Polygon: shapeType = 'polygon';
+
+        break;
+      case spec.ShapePrimitiveType.Star: shapeType = 'star';
+
+        break;
+      case spec.ShapePrimitiveType.Rectangle: shapeType = 'rect';
+
+        break;
+      default: return undefined;
+    }
+
+    return { shapeType, center: { x: center.x, y: center.y }, width, height };
+  }
+
+  updateVectorShape (data: DemoItem, geometry: ShapeGeometry, config: Readonly<ShapeConfig> = shapeConfig.defaults): void {
+    if (data.kind !== 'Vector') {
+      return;
+    }
+    const width = Math.max(Math.abs(geometry.width), config.minWidth);
+    const height = Math.max(Math.abs(geometry.height), config.minHeight);
+    const shapeData = vectorShapeData(geometry.shapeType, width, height, config);
+    const shape = data.item.getComponent(ShapeComponent);
+    const independentSize = geometry.shapeType === 'rect' || geometry.shapeType === 'ellipse';
+
+    data.item.setPosition(geometry.center.x, geometry.center.y, 0);
+    data.item.transform.setSize(1, 1);
+    const base = independentSize ? undefined : vectorShapeBaseSize(shapeData);
+
+    data.item.transform.setScale(base?.[0] ? width / base[0] : 1, base?.[1] ? height / base[1] : 1, 1);
+    shape.fromData({
+      ...shapeData,
+      ...shapePaint(this.shapeStyles.get(data) ?? shapeProperties(config, true, config[`${geometry.shapeType}InitProperty`])),
+    } as unknown as spec.ShapeComponentData);
+    this.emit('change');
   }
 
   removeItem (data: DemoItem): void {

@@ -1,6 +1,7 @@
 precision highp float;
 precision highp int;
 
+#include "../../../shader/color-space.glsl"
 #include "./gradient.glsl"
 
 uniform sampler2D uAtlasTex;
@@ -9,8 +10,8 @@ uniform vec2 uAtlasSize;
 uniform vec2 uTextureOffset;
 uniform vec2 uExpandedMin;   // upsample 四边形在局部空间的最小点
 uniform vec2 uExpandedSize;  // upsample 四边形的宽高
-uniform vec2 uGradientMin;   // 紧包围盒最小点，渐变 UV 的原点
-uniform vec2 uGradientSize;  // 紧包围盒宽高
+uniform vec2 _GradientMin;   // 渲染边界最小点，渐变 UV 的原点
+uniform vec2 _GradientSize;  // 渲染边界宽高
 
 uniform float uIndicatorSoS;  // 1：indicator 与积分一致，直接相加；0：用 fixSingleLayer 消除不一致
 
@@ -118,8 +119,8 @@ void main() {
   opacity = clamp(opacity, 0.0, 1.0);
 
   vec2 localPos = uExpandedMin + vTexCoord * uExpandedSize;
-  vec2 gradientUV = (localPos - uGradientMin) / max(uGradientSize, vec2(1e-6));
+  vec2 gradientUV = (localPos - _GradientMin) / max(_GradientSize, vec2(1e-6));
   vec4 color = evalGradient(gradientUV);
 
-  gl_FragColor = vec4(color.rgb * color.a * opacity, color.a * opacity);
+  gl_FragColor = vec4(sRGBToOutput(color.rgb) * color.a * opacity, color.a * opacity);
 }

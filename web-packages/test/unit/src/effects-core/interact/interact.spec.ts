@@ -560,29 +560,33 @@ describe('core/interact/item', () => {
     expect(cvsBounding.height).to.be.closeTo(200, 0.0001);
     const clickSpy = chai.spy();
 
-    container.addEventListener('mouseup', clickSpy);
-    const createMouseEvent = (type: 'mousedown' | 'mouseup') => {
-      // Focusing the canvas on mousedown may scroll a long Mocha report, so
+    container.addEventListener('pointerup', clickSpy);
+    const createPointerEvent = (type: 'pointerdown' | 'pointerup') => {
+      // Focusing the canvas on pointerdown may scroll a long Mocha report, so
       // read its current position for every synthetic event.
       const bounding = player.canvas.getBoundingClientRect();
 
-      return new MouseEvent(type, {
+      return new PointerEvent(type, {
         cancelable: true,
         bubbles: true,
+        pointerId: 1,
+        pointerType: 'mouse',
+        button: 0,
+        buttons: type === 'pointerdown' ? 1 : 0,
         clientX: bounding.left + bounding.width / 2,
         clientY: bounding.top + bounding.height / 2,
       });
     };
 
-    player.canvas.dispatchEvent(createMouseEvent('mouseup'));
+    player.canvas.dispatchEvent(createPointerEvent('pointerup'));
     expect(clickSpy).to.has.been.called.once;
     player.gotoAndPlay(0.01);
-    player.canvas.dispatchEvent(createMouseEvent('mousedown'));
-    const mouseUpEvent = createMouseEvent('mouseup');
+    player.canvas.dispatchEvent(createPointerEvent('pointerdown'));
+    const pointerUpEvent = createPointerEvent('pointerup');
 
-    player.canvas.dispatchEvent(mouseUpEvent);
+    player.canvas.dispatchEvent(pointerUpEvent);
     expect(spy).to.has.been.called.once;
-    expect(mouseUpEvent.defaultPrevented).to.be.true;
+    expect(pointerUpEvent.defaultPrevented).to.be.true;
     expect(clickSpy).to.has.been.called.once;
     container.remove();
   });

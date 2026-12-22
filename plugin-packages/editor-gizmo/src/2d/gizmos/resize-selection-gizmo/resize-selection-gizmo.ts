@@ -1,10 +1,13 @@
+import { beginDataEdit, updateDataEdit, transformEditTargets, type DataEditState } from '../../data-editing';
 import type { VFXItem } from '@galacean/effects';
-import { FrameComponent, MouseButton, MouseButtonMask, spec, TextComponent, Texture, type FrameTitle, type InputEventKey, type InputEventMouseButton, type InputEventMouseMotion } from '@galacean/effects';
+import { RichTextComponent } from '@galacean/effects-plugin-rich-text';
+import { applyRichTextResize, createRichTextResizeSnapshot, type RichTextResizeSnapshot } from '../../rich-text/rich-text-resize';
+import { FrameComponent, MouseButton, MouseButtonMask, ShapeComponent, spec, TextComponent, Texture, type FrameTitle, type InputEventKey, type InputEventMouseButton, type InputEventMouseMotion } from '@galacean/effects';
 import type { Control } from '@galacean/effects-plugin-gui';
 import type { Plane } from '@galacean/effects-math/es/extension/index';
 import { Box2, Circle, Line2, roundNumber } from '@galacean/effects-math/es/extension/index';
-import type { Matrix3 } from '../../math';
-import { Euler, EulerOrder, Vector2, Vector3, Matrix4, isEqual, RAD2DEG, Quaternion, getBoxCorners, getBoxTransform, getBoxTransformFromBox, getTransformedBox, getTransformedBoxCorners, getVector2Angle, transformBoxPoint, transformedBoxContainsPoint } from '../../math';
+import type { Matrix3 } from '../../../math';
+import { Euler, EulerOrder, Vector2, Vector3, Matrix4, isEqual, RAD2DEG, Quaternion, getBoxCorners, getBoxTransform, getBoxTransformFromBox, getTransformedBox, getTransformedBoxCorners, getVector2Angle, transformBoxPoint, transformedBoxContainsPoint } from '../../../math';
 import { Gizmo } from '../../gizmo';
 import { GizmoViewportUtils } from '../../viewport/viewport-utils';
 import type { GizmoOwner } from '../../gizmo-owner';
@@ -17,7 +20,7 @@ import {
 } from './anchored-resize';
 import type { ResizeSelectionBehavior, ResizeSelectionConfig } from '../../configs/types';
 import { resizeSelectionConfig } from '../../configs/builtin-configs';
-import type { ConfigChange } from '../../configs/config-definition';
+import type { ConfigChange } from '../../../configs/config-definition';
 import {
   createInteractionPlane,
   viewPositionToWorld,
@@ -26,7 +29,7 @@ import { resizeFrameItem } from '../../frame/frame-resize';
 import {
   decomposeItemTransform,
   getItemViewAnchor,
-  getItemViewTransform,
+  getItemSelectionTransform,
   getItemWorldSize,
   isEffectsPlayerItem,
   isFramePlayerItem,
@@ -82,6 +85,27 @@ type TextResizeSnapshot = {
   height: number,
 };
 
+type ShapeResizeAttributes = {
+  type: spec.ShapePrimitiveType,
+  width?: number,
+  height?: number,
+  xRadius?: number,
+  yRadius?: number,
+  radius?: number,
+  outerRadius?: number,
+  innerRadius?: number,
+  points?: Array<{ x: number, y: number }>,
+  easingIns?: Array<{ x: number, y: number }>,
+  easingOuts?: Array<{ x: number, y: number }>,
+};
+
+type ShapeResizeSnapshot = {
+  component: ShapeComponent,
+  attributes: ShapeResizeAttributes,
+  localCenter: Vector3,
+  localToWorld: Matrix4,
+};
+
 /** 按下时冻结、用于计算绝对缩放结果的会话。 */
 type AnchoredResizeSession = {
   /** 被缩放元素。 */
@@ -108,10 +132,19 @@ type AnchoredResizeSession = {
   initialLocalSize?: Vector2,
   /** 文本排版快照。 */
   text?: TextResizeSnapshot,
+  /** 富文本基础属性和固定点。调宽取布局帧，字号缩放取选框。 */
+  richText?: RichTextResizeSnapshot & {
+    initialMatrix: Matrix4,
+    /** 固定点在拖拽框内的归一化位置，原点在左上角。 */
+    fixedPointInBox: Vector2,
+  },
+  shape?: ShapeResizeSnapshot,
   /** 画板已应用的累计位移。 */
   frameAppliedTranslation: Vector3,
   /** 本次元素采用整体缩放或排版尺寸调整。 */
   resizeBehavior?: ResizeSelectionBehavior,
+  /** 本次缩放是否忽略位移。 */
+  ignoreTranslation: boolean,
   /** 上一帧由 Gizmo 写入的位置，用于识别自动布局产生的外部位移。 */
   lastAppliedPosition?: Vector3,
   /** 拖拽期间由外部布局累计写入的位置修正。 */
@@ -130,9 +163,127 @@ const INFO_TEXT_BOTTOM = 1;
 /** 图标相对选框顶边的底部偏移。 */
 const INFO_ICON_BOTTOM = 5.5;
 
+/** 将排版给出的逻辑像素矩形映射到元素的单位选框。 */
+function getRichTextFrameBox (component: RichTextComponent): Box2 | undefined {
+  const { frame, width, height } = component.textLayout;
+
+  if (!frame) {
+    return;
+  }
+
+  return new Box2(
+    new Vector2(frame.x / width, frame.y / height),
+    new Vector2((frame.x + frame.width) / width, (frame.y + frame.height) / height),
+  );
+}
+
 /** 将公开的缩放行为转换为几何计算使用的可变轴。 */
 function getResizeAxis (behavior: ResizeSelectionBehavior): 'both' | 'x' | 'y' {
   return behavior === 'resize-x' ? 'x' : behavior === 'resize-y' ? 'y' : 'both';
+}
+
+function createShapeResizeSnapshot (component: ShapeComponent | undefined, itemMatrix: Matrix4): ShapeResizeSnapshot | undefined {
+  if (!component) {
+    return undefined;
+  }
+  const shape = component.shape as ShapeResizeAttributes;
+
+  if (!shape) {
+    return undefined;
+  }
+  const attributes: ShapeResizeAttributes = { type: shape.type };
+  const localCenter = new Vector3();
+
+  switch (shape.type) {
+    case spec.ShapePrimitiveType.Rectangle:
+      attributes.width = shape.width;
+      attributes.height = shape.height;
+
+      break;
+    case spec.ShapePrimitiveType.Ellipse:
+      attributes.xRadius = shape.xRadius;
+      attributes.yRadius = shape.yRadius;
+
+      break;
+    case spec.ShapePrimitiveType.Polygon:
+      attributes.radius = shape.radius;
+
+      break;
+    case spec.ShapePrimitiveType.Star:
+      attributes.outerRadius = shape.outerRadius;
+      attributes.innerRadius = shape.innerRadius;
+
+      break;
+    case spec.ShapePrimitiveType.Custom:
+      if (!shape.points || !shape.easingIns || !shape.easingOuts) {
+        return undefined;
+      }
+      attributes.points = shape.points.map(point => ({ x: point.x, y: point.y }));
+      attributes.easingIns = shape.easingIns.map(point => ({ x: point.x, y: point.y }));
+      attributes.easingOuts = shape.easingOuts.map(point => ({ x: point.x, y: point.y }));
+      if (attributes.points.length) {
+        const bounds = new Box2();
+
+        attributes.points.forEach(point => bounds.expandByPoint(new Vector2(point.x, point.y)));
+        const center = bounds.getCenter(new Vector2());
+
+        localCenter.set(center.x, center.y, 0);
+      }
+
+      break;
+    default:
+      return undefined;
+  }
+
+  return { component, attributes, localCenter, localToWorld: itemMatrix.clone().setPosition(new Vector3()) };
+}
+
+function scaledShapeSize (value: number | undefined, scalar: number): number | undefined {
+  return value === undefined ? undefined : Math.abs(value) * Math.abs(scalar);
+}
+
+function signedScale (initial: number, scalar: number): number {
+  if (scalar === 0) {
+    return 0;
+  }
+
+  return Math.abs(initial) * (initial < 0 ? -1 : 1) * (scalar < 0 ? -1 : 1);
+}
+
+function syncShapeDefinition (component: ShapeComponent, shape: ShapeResizeAttributes): void {
+  const definition = component.definition as Record<string, unknown> | undefined;
+
+  if (!definition) {
+    return;
+  }
+
+  switch (shape.type) {
+    case spec.ShapePrimitiveType.Rectangle:
+      definition.width = shape.width;
+      definition.height = shape.height;
+
+      break;
+    case spec.ShapePrimitiveType.Ellipse:
+      definition.xRadius = shape.xRadius;
+      definition.yRadius = shape.yRadius;
+
+      break;
+    case spec.ShapePrimitiveType.Polygon:
+      definition.radius = shape.radius;
+
+      break;
+    case spec.ShapePrimitiveType.Star:
+      definition.outerRadius = shape.outerRadius;
+      definition.innerRadius = shape.innerRadius;
+
+      break;
+    case spec.ShapePrimitiveType.Custom:
+      definition.points = shape.points?.map(point => ({ x: point.x, y: point.y }));
+      definition.easingIns = shape.easingIns?.map(point => ({ x: point.x, y: point.y }));
+      definition.easingOuts = shape.easingOuts?.map(point => ({ x: point.x, y: point.y }));
+
+      break;
+  }
 }
 
 /** 缩放选区 Gizmo 的交互配置。 */
@@ -143,6 +294,7 @@ export type ResizeSelectionGizmoOptions = {
 
 /** 绘制选区线框，并通过边与角点手柄缩放选中元素。 */
 export class ResizeSelectionGizmo extends Gizmo {
+  private dataEdit?: DataEditState;
   readonly type: GizmoType = GizmoType.RESIZE_SELECTION;
 
   /** 光标结果。 */
@@ -178,8 +330,12 @@ export class ResizeSelectionGizmo extends Gizmo {
   /** 边与角点共用一次绝对缩放快照。 */
   private resizeSession: AnchoredResizeSession | undefined;
 
-  /** ResizeSelection 自身的缩放手柄是否持有输入；移动与角旋转由独立行为持有。 */
-  private handlesActive = false;
+  /** 按下时命中的手柄，即使线框暂时无法投影也继续持有拖拽。 */
+  private activeHandle?: {
+    item: VFXItem,
+    type: TransformType.SCALE | TransformType.WIDTH_SCALE,
+    direction: Vector2,
+  };
 
   /** 是否忽略所有交互。 */
   private _ignoreInteraction = false;
@@ -220,6 +376,7 @@ export class ResizeSelectionGizmo extends Gizmo {
       anchor: new Vector2(),
       scaleCorners: [],
       widthScaleAreas: [],
+      widthScaleEdges: [],
       interactive: true,
       cornerEnable: true,
       box: new Box2(),
@@ -232,9 +389,9 @@ export class ResizeSelectionGizmo extends Gizmo {
     };
   }
 
-  /** 选中的元素列表（直读 selection）。 */
+  /** 只变换选区内的二维编辑目标，保留原始选区。 */
   get selectedItems (): VFXItem[] {
-    return this._owner.getSelection().getSelectedPlayerItems();
+    return this._owner.getSelection().getTransformTargets().map(target => target.item);
   }
 
   /** 当前选区缩放配置。 */
@@ -288,11 +445,14 @@ export class ResizeSelectionGizmo extends Gizmo {
   }
 
   /**
-   * 忽略键盘按下，修饰键状态由鼠标事件提供。
-   * @param _keyCode 键盘按下事件。
+   * Escape 恢复当前缩放；修饰键状态继续由鼠标事件提供。
+   * @param event 键盘按下事件。
    */
-  override onKeyDown (_keyCode: InputEventKey): void {
-    // 修饰键状态由鼠标事件提供。
+  override onKeyDown (event: InputEventKey): void {
+    if (event.keycode.toLowerCase() === 'escape' && this.activeHandle) {
+      this.cancelInteraction();
+      event.accept();
+    }
   }
 
   /**
@@ -308,20 +468,13 @@ export class ResizeSelectionGizmo extends Gizmo {
    * @param event 鼠标移动事件。
    */
   override onMouseMove (event: InputEventMouseMotion): void {
-    if (!this.isApplicableSelection()) {
-      if (!this.handlesActive) {
-        this.clearHandleHover();
-      }
+    if (this.activeHandle) {
+      this.onMouseDrag(event);
 
       return;
     }
-    if (this.handlesActive) {
-      const handled = this.updateHandleDrag(event);
-
-      this._owner.setCursor(this.cursorResult);
-      if (handled) {
-        event.accept();
-      }
+    if (!this.isApplicableSelection()) {
+      this.clearHandleHover();
 
       return;
     }
@@ -342,27 +495,15 @@ export class ResizeSelectionGizmo extends Gizmo {
    * @param event 鼠标拖拽事件。
    */
   override onMouseDrag (event: InputEventMouseMotion): void {
-    if (!this.isApplicableSelection() || !this.handlesActive) {
-      return;
-    }
-    const handled = this.updateHandleDrag(event);
-
-    this._owner.setCursor(this.cursorResult);
-    if (handled) {
+    if (this.updateHandleDrag(event)) {
+      this._owner.setCursor(this.cursorResult);
       event.accept();
     }
   }
 
   /** 鼠标离开交互层时清除非拖拽状态下的手柄命中与光标。 */
   override onMouseLeave (): void {
-    if (!this.isApplicableSelection()) {
-      if (!this.handlesActive) {
-        this.clearHandleHover();
-      }
-
-      return;
-    }
-    if (this.handlesActive) {
+    if (this.activeHandle) {
       this._owner.setCursor(this.cursorResult);
 
       return;
@@ -393,34 +534,39 @@ export class ResizeSelectionGizmo extends Gizmo {
     this.refreshTransformType(this.cursorPoint);
     this.refreshCursorResult(this.activeType, getVector2Angle(this.wireframe.interactiveDirection));
     this._owner.setCursor(this.cursorResult);
+    const type = this.activeType;
+    const selectedItems = this.selectedItems;
+    const item = selectedItems[0];
 
-    if (this.activeType === TransformType.NULL || this.activeType === TransformType.TRANSLATION) {
+    if (!item || (type !== TransformType.SCALE && type !== TransformType.WIDTH_SCALE)) {
       return;
     }
 
     // 步骤 3：准备当前选区的吸附目标。
     this._owner.getSnapManager().reset();
-    if (
-      this._owner.getSnapManager().enabled
-      && (this.activeType === TransformType.SCALE || this.activeType === TransformType.WIDTH_SCALE)
-    ) {
+    if (this._owner.getSnapManager().enabled) {
       const containerSize = GizmoViewportUtils.getContainerSize(this._owner.getEngine().canvas.parentElement!);
       const composition = this._owner.getEngine().sceneServer.compositions[0];
 
       this._owner.getSnapManager().cacheSnapTargetsForSelection(
         composition?.items ?? [],
-        this.selectedItems,
+        selectedItems,
         containerSize,
       );
     }
 
     // 步骤 4：冻结缩放快照并通知宿主交互开始。
     this.lastPoint = new Vector2(event.position.x, event.position.y);
-    this.handlesActive = true;
     this.beginTransformOperation();
+    this.dataEdit = beginDataEdit(transformEditTargets(selectedItems, {
+      geometry: true,
+      ignoreTranslation: this.resizeSession?.ignoreTranslation,
+    }));
+    this.activeHandle = { item, type, direction: this.wireframe.interactiveDirection.clone() };
     this._owner.emit('actionstart', {
+      changes: [],
       source: this,
-      transformType: this.wireframe.activeType,
+      transformType: type,
     });
     event.accept();
   }
@@ -430,7 +576,13 @@ export class ResizeSelectionGizmo extends Gizmo {
    * @param event 鼠标抬起事件。
    */
   override onMouseUp (event: InputEventMouseButton): void {
-    if (this.handlesActive && this.finishHandleDrag(event)) {
+    if (this.activeHandle && event.isCanceled()) {
+      this.cancelInteraction();
+      event.accept();
+
+      return;
+    }
+    if (this.finishHandleDrag(event)) {
       event.accept();
     }
   }
@@ -539,11 +691,13 @@ export class ResizeSelectionGizmo extends Gizmo {
    * 根据选中元素刷新变换线框：计算包围盒、子元素盒与缩放角点；
    * 单选时根据元素类型决定图标类型；成组不生成缩放角点。
    */
-  refreshWireframeBySelectedItems () {
+  refreshWireframeBySelectedItems (): VFXItem[] {
     // 步骤 1：解析选区类型并重置线框数据。
-    const { selectedItems, scaleEnabled } = this;
-    const isSingleText = selectedItems.length === 1 && selectedItems[0].type === spec.ItemType.text;
-    const transformEnabled = this.interactionEnabled && !this.hasLoadingSelection(selectedItems);
+    const containerSize = GizmoViewportUtils.getContainerSize(this._owner.getEngine().canvas.parentElement!);
+    const targets = this._owner.getSelection().getTransformTargets();
+    const selectedItems = targets.map(target => target.item);
+    const isSingleText = this.isSingleTextSelection(selectedItems);
+    const transformEnabled = this.interactionEnabled && selectedItems.length > 0 && !this.hasLoadingSelection(selectedItems);
 
     this.iconType = selectedItems.length === 1
       ? this.getIconType(selectedItems[0])
@@ -556,51 +710,40 @@ export class ResizeSelectionGizmo extends Gizmo {
     this.wireframe.transform = undefined;
     this.wireframe.scaleCorners = [];
     this.wireframe.widthScaleAreas = [];
+    this.wireframe.widthScaleEdges = [];
     this.wireframe.childrenTransforms = [];
 
-    this.wireframe.cornerEnable = scaleEnabled && transformEnabled;
+    this.wireframe.cornerEnable = this.scaleEnabled && transformEnabled;
     this.wireframe.interactive = transformEnabled;
-    if (!transformEnabled) {
+    if (!transformEnabled && !this.activeHandle) {
       this.activeType = TransformType.NULL;
       this.wireframe.activeType = TransformType.NULL;
     }
 
     // 步骤 2：计算单选或多选包围盒、锚点和子元素轮廓。
-    const containerSize = GizmoViewportUtils.getContainerSize(this._owner.getEngine().canvas.parentElement!);
-
-    if (selectedItems.length > 1) {
-      selectedItems.forEach(item => {
-        if (item.isVisible) {
-          const itemTransform = getItemViewTransform(item, containerSize);
-
-          if (itemTransform) {
-            box.union(getTransformedBox(itemTransform));
-            this.wireframe.childrenTransforms.push(itemTransform);
-          }
-        }
-      });
-
+    if (targets.length > 1) {
+      for (const target of targets) {
+        box.union(getTransformedBox(target.transform));
+        this.wireframe.childrenTransforms.push(target.transform);
+      }
       transform = getBoxTransformFromBox(box);
       this.wireframe.anchor = box.getCenter();
-      this.wireframe.interactive = transformEnabled;
-    } else if (selectedItems.length === 1) {
-      const item = selectedItems[0];
+    } else if (targets.length === 1) {
+      const { item } = targets[0];
 
-      if (item.isVisible) {
-        transform = getItemViewTransform(item, containerSize);
-        if (transform) { box.copyFrom(getTransformedBox(transform)); }
-
-        this.wireframe.anchor = isSingleText
-          ? box.getCenter()
-          : getItemViewAnchor(item, containerSize) ?? box.getCenter();
+      transform = targets[0].transform;
+      if (isSingleText && item.type === spec.ItemType.richtext) {
+        item.getComponent(RichTextComponent).ensureLayout();
+        transform = getItemSelectionTransform(item, containerSize);
       }
+      if (transform) { box.copyFrom(getTransformedBox(transform)); }
+      this.wireframe.anchor = isSingleText ? box.getCenter() : getItemViewAnchor(item, containerSize) ?? box.getCenter();
     }
 
     const isBoxEmpty = box.isEmpty();
-    const boxExpandScalar = isBoxEmpty || isSingleText ? 0 : 1;
+    const isSingleParticle = selectedItems.length === 1 && selectedItems[0].type === spec.ItemType.particle;
+    const boxExpandScalar = isBoxEmpty || isSingleText || isSingleParticle ? 0 : 1;
     const totalBoxExpandScalar = isBoxEmpty ? 0 : 16;
-
-    this.wireframe.activeType = !selectedItems.length ? TransformType.NULL : this.wireframe.activeType;
 
     this.wireframe.box.copyFrom(box).expandByScalar(boxExpandScalar);
     this.wireframe.totalBox.copyFrom(box).expandByScalar(totalBoxExpandScalar);
@@ -616,39 +759,41 @@ export class ResizeSelectionGizmo extends Gizmo {
     if (selectedItems.length === 1 && transformEnabled) {
       const { scaleCircleSize } = this.config;
 
-      if (isSingleText) {
-        const boxCorners = points;
+      const richComponent = selectedItems[0].type === spec.ItemType.richtext
+        ? selectedItems[0].getComponent(RichTextComponent) : undefined;
 
-        if (!boxCorners) {
-          return;
-        }
-        // 左右命中带沿竖边展开，长度应取文本框高度，不能取宽度。
-        const edgeLen = boxCorners[1].distance(boxCorners[2]);
+      if (isSingleText && !richComponent?.textLayout.useLegacyRichText && points && transform) {
+        const frameBox = richComponent && getRichTextFrameBox(richComponent);
+        const boxCorners = frameBox ? getTransformedBoxCorners(transform, frameBox) : points;
+        const widthEdges = [
+          new Line2(boxCorners[1], boxCorners[2]),
+          new Line2(boxCorners[3], boxCorners[0]),
+        ];
 
-        if (edgeLen > SCALE_CORNER_HIT_SIZE) {
-          const { xAxis, yAxis } = this.boxLocalAxes();
+        this.wireframe.widthScaleEdges = widthEdges;
+        // 透视投影后的两条边方向和长度不同，分别沿各自边线构造命中带。
+        const areas = widthEdges.map(edge => {
+          const edgeLen = edge.start.distance(edge.end);
+
+          if (edgeLen <= SCALE_CORNER_HIT_SIZE) {
+            return undefined;
+          }
+          const yAxis = edge.end.clone().subtract(edge.start).divide(edgeLen);
+          const xAxis = new Vector2(yAxis.y, -yAxis.x);
           const halfLen = edgeLen / 2 - SCALE_CORNER_HIT_SIZE / 2;
-          /**
-           * 创建文本宽度边的命中区域。
-           * @param mid 边中点。
-           * @returns 旋转后的命中包围盒。
-           */
-          const buildEdgeHit = (mid: Vector2): Matrix3 | undefined => (
-            getBoxTransform(getRotatedBoxCorners(mid, xAxis, yAxis, 4, halfLen))
-          );
-          const areas = [
-            buildEdgeHit(new Line2(boxCorners[1], boxCorners[2]).at(0.5)),
-            buildEdgeHit(new Line2(boxCorners[3], boxCorners[0]).at(0.5)),
-          ];
 
-          this.wireframe.widthScaleAreas = areas.filter((area): area is Matrix3 => !!area);
-        }
+          return getBoxTransform(getRotatedBoxCorners(edge.at(0.5), xAxis, yAxis, 4, halfLen));
+        });
+
+        this.wireframe.widthScaleAreas = areas.filter((area): area is Matrix3 => !!area);
       }
 
       points?.forEach(point => {
         this.wireframe.scaleCorners.push(new Circle(point, scaleCircleSize));
       });
     }
+
+    return selectedItems;
   }
 
   /**
@@ -717,28 +862,33 @@ export class ResizeSelectionGizmo extends Gizmo {
       }
       case TransformType.WIDTH_SCALE: {
         // 步骤 4：为文本宽度缩放冻结左右边几何。
+        const [edgeA, edgeB] = this.wireframe.widthScaleEdges;
+        const handle = this.wireframe.scaleCorner;
+
+        if (!edgeA || !edgeB || !handle) {
+          this.resizeSession = undefined;
+
+          break;
+        }
+        const centerA = edgeA.getCenter();
+        const centerB = edgeB.getCenter();
+        const [initialHandleView, fixedPointView] = handle.distance(centerA) <= handle.distance(centerB)
+          ? [centerA, centerB] : [centerB, centerA];
         const selectedItem = selectedItems[0];
         const itemTransform = decomposeItemTransform(selectedItem);
         const anchor = new Vector3().copyFrom(selectedItem.transform.anchor).applyMatrix(itemTransform.matrix);
-        const edge = this.draggedWidthEdge(this.wireframe.box.getCenter(), this.wireframe.interactiveDirection);
 
         this.interactionPlane = createInteractionPlane(itemTransform.position, itemTransform.rotation);
-        const fixedPointView = edge
-          ? this.oppositeScaleEdgeCenter([edge.start, edge.end])
-          : undefined;
-
-        this.resizeSession = edge && fixedPointView
-          ? this.createAnchoredResizeSession(
-            selectedItem,
-            itemTransform.matrix,
-            anchor,
-            viewportPoint,
-            edge.getCenter(),
-            fixedPointView,
-            'edge',
-            'width',
-          )
-          : undefined;
+        this.resizeSession = this.createAnchoredResizeSession(
+          selectedItem,
+          itemTransform.matrix,
+          anchor,
+          viewportPoint,
+          initialHandleView,
+          fixedPointView,
+          'edge',
+          'width',
+        );
 
         break;
       }
@@ -761,23 +911,34 @@ export class ResizeSelectionGizmo extends Gizmo {
 
     // 步骤 2：读取绘制配置并绘制主线框与子元素轮廓。
     const {
-      wireframeAlpha,
       wireframeColor,
       wireframeWidth,
       cornerFillColor,
       cornerLineWidth,
       cornerLineColor,
-      cornerLineAlpha,
       infoShowEnabled,
       sizeTextColor,
       nameTextColor,
     } = this.config;
 
-    const wireColor = toColor(wireframeColor, wireframeAlpha);
+    const wireColor = toColor(wireframeColor);
 
     this.wireframe.edges.forEach(edge => {
       control.drawLine(edge.start.x, edge.start.y, edge.end.x, edge.end.y, wireColor, wireframeWidth);
     });
+
+    // 溢出画布扩大后，标出布局帧上仍可拖动的宽度边。
+    const [rightEdge, leftEdge] = this.wireframe.widthScaleEdges;
+
+    if (rightEdge && leftEdge
+      && (!this.wireframe.edges[1].equals(rightEdge) || !this.wireframe.edges[3].equals(leftEdge))) {
+      for (const area of this.wireframe.widthScaleAreas) {
+        const start = transformBoxPoint(area, new Vector2(0.5, 0));
+        const end = transformBoxPoint(area, new Vector2(0.5, 1));
+
+        control.drawLine(start.x, start.y, end.x, end.y, wireColor, wireframeWidth);
+      }
+    }
 
     this.wireframe.childrenTransforms.forEach(childTransform => {
       drawCorners(control, getTransformedBoxCorners(childTransform), wireColor, wireframeWidth);
@@ -785,8 +946,8 @@ export class ResizeSelectionGizmo extends Gizmo {
 
     // 步骤 3：沿选框局部轴绘制方形缩放手柄。
     if (this.wireframe.cornerEnable) {
-      const fillColor = toColor(cornerFillColor, 1);
-      const strokeColor = toColor(cornerLineColor, cornerLineAlpha);
+      const fillColor = toColor(cornerFillColor);
+      const strokeColor = toColor(cornerLineColor);
       const { xAxis, yAxis } = this.boxLocalAxes();
 
       this.wireframe.scaleCorners.forEach(corner => {
@@ -802,13 +963,14 @@ export class ResizeSelectionGizmo extends Gizmo {
     const item = selectedItems.length === 1 ? selectedItems[0] : undefined;
     const hasOwnTitle = item?.type === spec.ItemType.null && !!item.name && !!item.getComponent(FrameComponent)?.titleRenderer?.visible;
 
-    if (infoShowEnabled && item && item.type !== spec.ItemType.text) {
+    if (infoShowEnabled && item && !this.isSingleTextSelection()) {
       this.renderItemInfo(control, sizeTextColor, nameTextColor, !hasOwnTitle);
     }
   }
 
   /** 释放配置监听器。 */
   override dispose (): void {
+    this.cancelInteraction();
     this.releaseFrameTitleWidth();
     this.configOff?.();
     this.configOff = undefined;
@@ -846,38 +1008,31 @@ export class ResizeSelectionGizmo extends Gizmo {
    * @returns 是否处理了拖拽。
    */
   private updateHandleDrag (event: InputEventMouseMotion): boolean {
-    if (!this.handlesActive) {
+    const handle = this.activeHandle;
+
+    if (!handle || this.hasLoadingSelection([handle.item])) {
       return false;
     }
 
     const currentPoint = new Vector2(event.position.x, event.position.y);
     const shift = new Vector2().subtractVectors(currentPoint, this.lastPoint);
 
-    if (!this.wireframe.interactive || shift.length() <= 0) {
+    if (shift.length() <= 0) {
       return true;
     }
 
     this._owner.setSelectionTransformKind('resize');
-    const { activeType, interactiveDirection } = this.wireframe;
+    const { type, direction } = handle;
+    const cursorRotation = type === TransformType.SCALE
+      ? this.handleScale(shift, direction, event)
+      : this.handleWidthScale(shift, direction, event);
 
-    let cursorRotation = 0;
-
-    switch (activeType) {
-      case TransformType.SCALE:
-        cursorRotation = this.handleScale(shift, interactiveDirection, event);
-
-        break;
-      case TransformType.WIDTH_SCALE:
-        cursorRotation = this.handleWidthScale(shift, interactiveDirection, event);
-
-        break;
-    }
-
-    this.refreshCursorResult(activeType, cursorRotation);
+    this.refreshCursorResult(type, cursorRotation);
     this.lastPoint.copyFrom(currentPoint);
     this._owner.emit('actionupdate', {
+      changes: updateDataEdit(this.dataEdit),
       source: this,
-      transformType: this.wireframe.activeType,
+      transformType: type,
     });
 
     return true;
@@ -896,11 +1051,50 @@ export class ResizeSelectionGizmo extends Gizmo {
     if (this._owner.getSelectionTransformKind() === 'resize') {
       this._owner.setSelectionTransformKind('idle');
     }
-    this.handlesActive = false;
+    this.activeHandle = undefined;
+    this.dataEdit = undefined;
     this._owner.getSnapManager().reset();
     this.resizeSession = undefined;
     this.lastPoint = new Vector2();
     this.cursorPoint = new Vector2();
+  }
+
+  private cancelInteraction (): void {
+    const handle = this.activeHandle;
+
+    if (!handle) {
+      return;
+    }
+    const session = this.resizeSession;
+
+    if (session) {
+      this.applyAnchoredResize(session, { totalScalar: new Vector3(1, 1, 1), totalTranslation: new Vector3() });
+      if (session.richText) {
+        session.richText.component.setLayoutProperties(session.richText.properties);
+        session.richText.component.ensureLayout();
+      }
+      if (session.text) {
+        session.text.component.setTextWidth(session.text.width);
+        session.text.component.setTextHeight(session.text.height);
+      }
+      if (!session.ignoreTranslation) {
+        const position = session.initialPosition.clone().add(session.externalTranslation ?? new Vector3());
+        const positionEdit = this.dataEdit?.properties.find(property => property.target === session.item
+          && property.path === 'transform.position' && !property.binding && !property.blocked);
+
+        // External layout movement is independent of the canceled resize.
+        if (positionEdit) {
+          positionEdit.before = position.toArray();
+        }
+        session.item.transform.setPosition(...position.toArray());
+      }
+      session.item.transform.setScale(...session.initialScale.toArray());
+    }
+    const changes = updateDataEdit(this.dataEdit, true);
+
+    this.resetTransformOperation();
+    this.refreshWireframeBySelectedItems();
+    this._owner.emit('actionupdate', { source: this, transformType: handle.type, canceled: true, changes });
   }
 
   /**
@@ -909,21 +1103,27 @@ export class ResizeSelectionGizmo extends Gizmo {
    * @returns 是否完成了提交。
    */
   private finishHandleDrag (event: InputEventMouseButton): boolean {
+    const handle = this.activeHandle;
+
+    if (!handle) {
+      return false;
+    }
+    const { item, type } = handle;
     const currentPoint = new Vector2(event.position.x, event.position.y);
     const shift = new Vector2().subtractVectors(currentPoint, this.lastPoint);
 
     this.cursorPoint.add(shift);
-    if (this.wireframe.activeType === TransformType.SCALE && isEffectsPlayerItem(this.selectedItems[0])) {
+    if (type === TransformType.SCALE && isEffectsPlayerItem(item)) {
       this._owner.emit('framerefreshchildren', {
         source: this,
-        frameId: this.selectedItems[0].getInstanceId(),
+        frameId: item.getInstanceId(),
       });
     }
     this.refreshAfterPointerUp(event);
-    const transformType = this.wireframe.activeType;
+    const changes = updateDataEdit(this.dataEdit);
 
     this.resetTransformOperation();
-    this._owner.emit('actioncommit', { source: this, transformType });
+    this._owner.emit('actioncommit', { source: this, transformType: type, changes });
 
     return true;
   }
@@ -965,6 +1165,7 @@ export class ResizeSelectionGizmo extends Gizmo {
       case spec.ItemType.video:
         return ResizeSelectionIconType.VIDEO;
       case spec.ItemType.text:
+      case spec.ItemType.richtext:
         return ResizeSelectionIconType.TEXT;
       default:
         return ResizeSelectionIconType.IMAGE;
@@ -993,35 +1194,18 @@ export class ResizeSelectionGizmo extends Gizmo {
     }
     const xVec = new Vector2().subtractVectors(points[1], points[0]);
     const yVec = new Vector2().subtractVectors(points[3], points[0]);
-    const xAxis = xVec.length() > 0 ? xVec.normalize() : new Vector2(1, 0);
-    const yAxis = yVec.length() > 0 ? yVec.normalize() : new Vector2(0, 1);
+    // A straight path only supplies one axis. Keep its end handles square after rotation.
+    const xAxis = xVec.length() > 0 ? xVec.normalize()
+      : yVec.length() > 0 ? new Vector2(yVec.y, -yVec.x).normalize() : new Vector2(1, 0);
+    const yAxis = yVec.length() > 0 ? yVec.normalize() : new Vector2(-xAxis.y, xAxis.x);
 
     return { xAxis, yAxis };
   }
 
-  /**
-   * 查找文本宽度交互正在拖动的边。
-   * @param center 选框中心。
-   * @param interactiveDirection 交互方向。
-   * @returns 当前被拖动的边。
-   */
-  private draggedWidthEdge (center: Vector2, interactiveDirection: Vector2): Line2 | undefined {
-    const points = this.wireframe.transform ? getTransformedBoxCorners(this.wireframe.transform) : undefined;
-
-    if (!points?.length) {
-      return undefined;
-    }
-    const edgeA = new Line2(points[1], points[2]);
-    const edgeB = new Line2(points[3], points[0]);
-    const dotA = new Vector2().subtractVectors(edgeA.getCenter(), center).dot(interactiveDirection);
-    const dotB = new Vector2().subtractVectors(edgeB.getCenter(), center).dot(interactiveDirection);
-
-    return dotA >= dotB ? edgeA : edgeB;
-  }
-
-  /** 是否为单个文字元素选区。 */
-  private isSingleTextSelection (): boolean {
-    return this.selectedItems.length === 1 && this.selectedItems[0].type === spec.ItemType.text;
+  /** 富文本排版在 fromData 时初始化，在此之前沿用普通变换手柄。 */
+  private isSingleTextSelection (items = this.selectedItems): boolean {
+    return items.length === 1 && (items[0].type === spec.ItemType.text
+      || items[0].type === spec.ItemType.richtext && !!items[0].getComponent(RichTextComponent)?.textLayout);
   }
 
   /**
@@ -1149,10 +1333,34 @@ export class ResizeSelectionGizmo extends Gizmo {
 
     parentWorldToLocal.setPosition(new Vector3()).invert();
     const textComponent = item.type === spec.ItemType.text ? item.getComponent(TextComponent) : undefined;
+    const richComponent = item.type === spec.ItemType.richtext ? item.getComponent(RichTextComponent) : undefined;
+    let richText: AnchoredResizeSession['richText'];
+
+    if (richComponent?.textLayout && !richComponent.textLayout.useLegacyRichText) {
+      const snapshot = createRichTextResizeSnapshot(richComponent, textResizeMode);
+      const fixedLocal = fixedPoint.clone().applyMatrix(itemMatrix.clone().invert());
+      const { size } = item.transform;
+      const fixedPointInBox = new Vector2(0.5 + fixedLocal.x / (size.x || 1), 0.5 - fixedLocal.y / (size.y || 1));
+      const frameBox = textResizeMode === 'width' ? getRichTextFrameBox(richComponent) : undefined;
+
+      if (frameBox) {
+        const extent = frameBox.getSize();
+
+        fixedPointInBox.set(
+          (fixedPointInBox.x - frameBox.min.x) / (extent.x || 1),
+          (fixedPointInBox.y - frameBox.min.y) / (extent.y || 1),
+        );
+      }
+      richText = { ...snapshot, initialMatrix: itemMatrix.clone(), fixedPointInBox };
+    }
+    const shapeResize = createShapeResizeSnapshot(item.getComponent(ShapeComponent), itemMatrix);
     const frame = isFramePlayerItem(item);
-    const resizeOrigin = textComponent || frame
-      ? initialHandle.clone().add(fixedPoint).multiply(0.5)
-      : transformOrigin.clone();
+    // 形状属性围绕局部几何中心变化；曲线或星形的选框中心可能不同。
+    const resizeOrigin = shapeResize
+      ? shapeResize.localCenter.clone().applyMatrix(itemMatrix)
+      : textComponent || frame
+        ? initialHandle.clone().add(fixedPoint).multiply(0.5)
+        : transformOrigin.clone();
     const text = textComponent
       ? {
         component: textComponent,
@@ -1184,8 +1392,11 @@ export class ResizeSelectionGizmo extends Gizmo {
       initialWorldSize: frame ? getItemWorldSize(item) : undefined,
       initialLocalSize: frame ? new Vector2().copyFrom(item.transform.size) : undefined,
       text,
+      richText,
+      shape: shapeResize,
       frameAppliedTranslation: new Vector3(),
-      resizeBehavior: this.config.resolveResizeBehavior?.(item.getInstanceId()) ?? 'scale',
+      resizeBehavior: richText ? 'scale' : this.config.resolveResizeBehavior?.(item.getInstanceId()) ?? 'scale',
+      ignoreTranslation: this.config.shouldIgnoreResizeTranslation?.([item.getInstanceId()]) ?? false,
       externalTranslation: new Vector3(),
     };
   }
@@ -1430,7 +1641,7 @@ export class ResizeSelectionGizmo extends Gizmo {
         ex,
         ey,
         () => {
-          control.drawText(-textWidth, textCellTop(sizeStr), sizeStr, INFO_TEXT_FONT_SIZE, toColor(sizeTextColor, 1), INFO_TEXT_FONT_FAMILY);
+          control.drawText(-textWidth, textCellTop(sizeStr), sizeStr, INFO_TEXT_FONT_SIZE, toColor(sizeTextColor), INFO_TEXT_FONT_FAMILY);
         },
       );
     }
@@ -1444,7 +1655,7 @@ export class ResizeSelectionGizmo extends Gizmo {
         ex,
         ey,
         () => {
-          control.drawText(0, textCellTop(nameStr), nameStr, INFO_TEXT_FONT_SIZE, toColor(nameTextColor, 1), INFO_TEXT_FONT_FAMILY);
+          control.drawText(0, textCellTop(nameStr), nameStr, INFO_TEXT_FONT_SIZE, toColor(nameTextColor), INFO_TEXT_FONT_FAMILY);
         },
       );
     }
@@ -1561,8 +1772,9 @@ export class ResizeSelectionGizmo extends Gizmo {
     const resizeAxis = getResizeAxis(resizeBehavior);
     const isFreeScaleByDefault = isFramePlayerItem(session.item) || resizeBehavior === 'resize';
     const isShiftFreeScale = isFreeScaleByDefault ? !event.shiftPressed : event.shiftPressed;
-    const lockAspectRatio = session.text
-      ? session.text.mode === 'font'
+    const textResize = session.text ?? session.richText;
+    const lockAspectRatio = textResize
+      ? textResize.mode === 'font'
       : resizeAxis === 'both' && this.isLockScale && !isShiftFreeScale;
     const resize = calculateAnchoredResize(session.geometry, handleWorld, {
       handleKind: session.handleKind,
@@ -1583,7 +1795,30 @@ export class ResizeSelectionGizmo extends Gizmo {
    */
   private applyAnchoredResize (session: AnchoredResizeSession, resize: AnchoredResizeResult): void {
     // 步骤 1：读取按下时冻结的元素属性。
-    const { item, initialScale, initialWorldSize, initialLocalSize, text } = session;
+    const { item, initialScale, initialWorldSize, initialLocalSize, text, richText, shape } = session;
+
+    if (richText) {
+      applyRichTextResize(richText, resize.totalScalar.x, resize.totalScalar.y);
+      const { fixedPointInBox, initialMatrix } = richText;
+      const { size } = item.transform;
+      const point = new Vector2(
+        resize.totalScalar.x < 0 ? 1 - fixedPointInBox.x : fixedPointInBox.x,
+        resize.totalScalar.y < 0 ? 1 - fixedPointInBox.y : fixedPointInBox.y,
+      );
+      const frameBox = richText.mode === 'width' ? getRichTextFrameBox(richText.component) : undefined;
+
+      if (frameBox) {
+        point.multiply(frameBox.getSize()).add(frameBox.min);
+      }
+      // 将重排后的固定点从左上角画布坐标转回元素的局部坐标。
+      const fixedAfterResize = new Vector3(
+        (point.x - 0.5) * size.x, (0.5 - point.y) * size.y, 0,
+      ).applyMatrix(initialMatrix);
+
+      this.setResizePosition(session, session.geometry.fixedPoint.clone().subtract(fixedAfterResize));
+
+      return;
+    }
 
     if (text) {
       // 步骤 2：文本宽度模式更新排版宽度并补齐剩余缩放。
@@ -1637,9 +1872,15 @@ export class ResizeSelectionGizmo extends Gizmo {
       return;
     }
 
-    // 步骤 4：画板按绝对尺寸与增量位移更新。
+    if (shape) {
+      this.applyShapeResize(session, resize);
+
+      return;
+    }
+
     if (isFramePlayerItem(item) && initialWorldSize && initialLocalSize) {
-      const translationDelta = resize.totalTranslation.clone().subtract(session.frameAppliedTranslation);
+      const totalTranslation = session.ignoreTranslation ? Vector3.ZERO : resize.totalTranslation;
+      const translationDelta = totalTranslation.clone().subtract(session.frameAppliedTranslation);
 
       resizeFrameItem(
         item,
@@ -1650,12 +1891,11 @@ export class ResizeSelectionGizmo extends Gizmo {
         translationDelta,
         { localSize: initialLocalSize, worldSize: initialWorldSize },
       );
-      session.frameAppliedTranslation.copyFrom(resize.totalTranslation);
+      session.frameAppliedTranslation.copyFrom(totalTranslation);
 
       return;
     }
 
-    // 步骤 5：普通元素直接应用绝对缩放与位移。
     item.transform.setScale(
       initialScale.x * resize.totalScalar.x,
       initialScale.y * resize.totalScalar.y,
@@ -1664,12 +1904,132 @@ export class ResizeSelectionGizmo extends Gizmo {
     this.setResizePosition(session, resize.totalTranslation);
   }
 
+  private applyShapeResize (session: AnchoredResizeSession, resize: AnchoredResizeResult): void {
+    const shape = session.shape;
+
+    if (!shape) {
+      return;
+    }
+    const attributes = shape.attributes;
+    const current = shape.component.shape as ShapeResizeAttributes | undefined;
+
+    if (!current) {
+      return;
+    }
+    const scalarX = resize.totalScalar.x;
+    const scalarY = resize.totalScalar.y;
+    const magnitudeX = Math.abs(scalarX);
+    const magnitudeY = Math.abs(scalarY);
+    let residualX = 1;
+    let residualY = 1;
+    const centerOffset = new Vector3();
+
+    switch (attributes.type) {
+      case spec.ShapePrimitiveType.Rectangle:
+        if (attributes.width !== undefined) {
+          current.width = scaledShapeSize(attributes.width, scalarX);
+        }
+        if (attributes.height !== undefined) {
+          current.height = scaledShapeSize(attributes.height, scalarY);
+        }
+
+        break;
+      case spec.ShapePrimitiveType.Ellipse:
+        if (attributes.xRadius !== undefined) {
+          current.xRadius = scaledShapeSize(attributes.xRadius, scalarX);
+        }
+        if (attributes.yRadius !== undefined) {
+          current.yRadius = scaledShapeSize(attributes.yRadius, scalarY);
+        }
+
+        break;
+      case spec.ShapePrimitiveType.Polygon: {
+        const radialScalar = Math.max(magnitudeX, magnitudeY);
+
+        if (attributes.radius !== undefined) {
+          current.radius = scaledShapeSize(attributes.radius, radialScalar);
+        }
+        residualX = radialScalar === 0 ? 0 : magnitudeX / radialScalar;
+        residualY = radialScalar === 0 ? 0 : magnitudeY / radialScalar;
+
+        break;
+      }
+      case spec.ShapePrimitiveType.Star: {
+        const radialScalar = Math.max(magnitudeX, magnitudeY);
+
+        if (attributes.outerRadius !== undefined) {
+          current.outerRadius = scaledShapeSize(attributes.outerRadius, radialScalar);
+        }
+        if (attributes.innerRadius !== undefined) {
+          current.innerRadius = scaledShapeSize(attributes.innerRadius, radialScalar);
+        }
+        residualX = radialScalar === 0 ? 0 : magnitudeX / radialScalar;
+        residualY = radialScalar === 0 ? 0 : magnitudeY / radialScalar;
+
+        break;
+      }
+      case spec.ShapePrimitiveType.Custom:
+        if (current.points && current.easingIns && current.easingOuts
+          && attributes.points?.length && attributes.easingIns && attributes.easingOuts) {
+          const { x: centerX, y: centerY } = shape.localCenter;
+
+          // 点围绕几何中心缩放，transform 镜像围绕原点；补回中心的世界偏移。
+          centerOffset.set(centerX * (1 - Math.sign(scalarX)), centerY * (1 - Math.sign(scalarY)), 0)
+            .applyMatrix(shape.localToWorld);
+          current.points.forEach((point, index) => {
+            const source = attributes.points![index];
+
+            if (source) {
+              point.x = centerX + (source.x - centerX) * magnitudeX;
+              point.y = centerY + (source.y - centerY) * magnitudeY;
+            }
+          });
+          current.easingIns.forEach((point, index) => {
+            const source = attributes.easingIns![index];
+
+            if (source) {
+              point.x = source.x * magnitudeX;
+              point.y = source.y * magnitudeY;
+            }
+          });
+          current.easingOuts.forEach((point, index) => {
+            const source = attributes.easingOuts![index];
+
+            if (source) {
+              point.x = source.x * magnitudeX;
+              point.y = source.y * magnitudeY;
+            }
+          });
+        }
+
+        break;
+      default:
+        return;
+    }
+
+    syncShapeDefinition(shape.component, current);
+    shape.component.onApplyAnimationProperties?.();
+
+    const targetScaleX = signedScale(session.initialScale.x, scalarX) * residualX;
+    const targetScaleY = signedScale(session.initialScale.y, scalarY) * residualY;
+    const targetScaleZ = session.initialScale.z;
+    const currentScale = session.item.transform.scale;
+
+    if (currentScale.x !== targetScaleX || currentScale.y !== targetScaleY || currentScale.z !== targetScaleZ) {
+      session.item.transform.setScale(targetScaleX, targetScaleY, targetScaleZ);
+    }
+    this.setResizePosition(session, resize.totalTranslation.clone().add(centerOffset));
+  }
+
   /**
    * 将世界总位移转换到父级局部坐标并写入位置。
    * @param session 缩放会话。
    * @param totalWorldTranslation 世界空间累计位移。
    */
   private setResizePosition (session: AnchoredResizeSession, totalWorldTranslation: Vector3): void {
+    if (session.ignoreTranslation) {
+      return;
+    }
     const localTranslation = totalWorldTranslation.clone().applyMatrix(session.parentWorldToLocal);
     const resizeBehavior = session.resizeBehavior ?? 'scale';
     const resizeAxis = getResizeAxis(resizeBehavior);
@@ -1732,6 +2092,8 @@ export type ResizeSelectionWireframe = {
   scaleCorners: Circle[],
   /** 单文本左右两侧的宽度调整手柄 */
   widthScaleAreas: Matrix3[],
+  /** 普通文本选框或富文本布局帧的左右边。 */
+  widthScaleEdges: Line2[],
   /** 线框是否可交互 */
   interactive: boolean,
   /** 角点是否可点 */

@@ -23,7 +23,7 @@ export class MaterialPreviewViewport extends VBoxContainer {
   private readonly camera: EditorMenuButton;
   private readonly shading: EditorMenuButton;
 
-  constructor (engine: Engine) {
+  constructor (engine: Engine, showPrimitives = true) {
     super(engine); this.setThemeConstantOverride('separation', 0);
     const toolbar = append(this, new EditorToolbar(engine, 28));
     const options = append(toolbar, new EditorMenuButton(engine, ''));
@@ -37,10 +37,15 @@ export class MaterialPreviewViewport extends VBoxContainer {
       { label: 'Statistics', checked: this.showStats, action: () => this.showStats = !this.showStats },
     ];
     this.camera = append(toolbar, new EditorMenuButton(engine, 'Perspective')); this.camera.showArrow = true; this.camera.themeTypeVariation = 'EditorViewportMenu';
+    this.camera.iconName = 'cameraActor'; setTooltip(this.camera, 'Camera projection');
     this.camera.actions = () => [false, true].map(orthographic => ({ label: orthographic ? 'Orthographic' : 'Perspective', checked: this.view.orthographic === orthographic, action: () => this.view.orthographic = orthographic }));
     this.shading = append(toolbar, new EditorMenuButton(engine, 'Lit')); this.shading.showArrow = true; this.shading.themeTypeVariation = 'EditorViewportMenu';
+    this.shading.iconName = 'viewportLit'; setTooltip(this.shading, 'Shading mode');
     this.shading.actions = () => [true, false].map(lit => ({ label: lit ? 'Lit' : 'Unlit', checked: this.view.lit === lit, action: () => this.view.lit = lit }));
     append(this, expand(new MaterialCanvas(engine, this)));
+    if (!showPrimitives) {
+      return;
+    }
     const models = append(this, new EditorToolbar(engine, 24));
 
     append(models, expand(new Control(engine), true, false));
@@ -66,6 +71,7 @@ export class MaterialPreviewViewport extends VBoxContainer {
   }
   override update (dt: number): void {
     this.camera.text = this.view.orthographic ? 'Orthographic' : 'Perspective'; this.shading.text = this.view.lit ? 'Lit' : 'Unlit';
+    this.shading.iconName = this.view.lit ? 'viewportLit' : 'viewportUnlit';
     super.update(dt);
   }
 }

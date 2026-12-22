@@ -54,6 +54,8 @@
 // 包括合并Bloom、颜色校准、ACES ToneMapping
 precision highp float;
 
+#include "../color-space.glsl"
+
 #define HALF_MAX 60000.0
 #define ACEScc_MIDGRAY 0.4135884
 
@@ -108,16 +110,6 @@ vec3 ACESToneMapping(vec3 col) {
   return col;
 }
 
-// 标准 ACES Gamma 矫正, 效果好但是性能一般
-vec3 LinearToSrgb(vec3 c) {
-  return mix(1.055 * pow(c, vec3(1. / 2.4)) - 0.055, 12.92 * c, step(c, vec3(0.0031308)));
-}
-
-// 传统 Gamma 矫正
-vec3 GammaCorrection(vec3 c) {
-  return pow(c, vec3(1.0 / 2.2));
-}
-
 vec3 ApplyVignette(vec3 inputColor, vec2 uv, vec2 center, float intensity, float roundness, float smoothness, vec3 color) {
   vec2 dist = abs(uv - center) * intensity;
 
@@ -128,14 +120,18 @@ vec3 ApplyVignette(vec3 inputColor, vec2 uv, vec2 center, float intensity, float
 
 void main() {
   vec4 hdrColor = texture2D(_SceneTex, uv);
-
-  hdrColor.rgb = pow(hdrColor.rgb, vec3(2.2)); // srgb 转 linear
-
+  float alpha = min(hdrColor.a, 1.0);
   vec3 finalColor = hdrColor.rgb;
   if(_UseBloom) {
     vec4 bloomColor = texture2D(_GaussianTex, uv);
     bloomColor.rgb *= _BloomIntensity;
     finalColor += bloomColor.rgb; // 叠加 Bloom 效果后的颜色
+  }
+
+  // Apply nonlinear color processing before restoring premultiplied alpha.
+  // Zero-alpha pixels can still contain additive emission or bloom.
+  if (alpha > 0.0) {
+    finalColor /= alpha;
   }
 
   if(_VignetteIntensity > 0.0) {
@@ -160,6 +156,9 @@ void main() {
   if(_UseToneMapping) {
     finalColor = max(vec3(0.0), ACESToneMapping(finalColor));
   }
-  float alpha = min(hdrColor.a, 1.0);
-  gl_FragColor = vec4(clamp(GammaCorrection(finalColor), 0.0, 1.0), alpha);
+  finalColor = linearToSRGB(finalColor);
+  if (alpha > 0.0) {
+    finalColor *= alpha;
+  }
+  gl_FragColor = vec4(clamp(finalColor, 0.0, 1.0), alpha);
 }

@@ -3,6 +3,8 @@ import { Euler, Matrix4, Vector2, Vector3 } from '@galacean/effects-math/es/core
 import type { vec3, vec4 } from '@galacean/effects-specification';
 import * as spec from '@galacean/effects-specification';
 import { Component } from '../../components';
+import { BillboardComponent } from '../../components/billboard-component';
+import { PLAYER_OPTIONS_ENV_EDITOR } from '../../constants';
 import { effectsClass } from '../../decorators';
 import type { Engine } from '../../engine';
 import type { ValueGetter } from '../../math';
@@ -131,7 +133,8 @@ export class ParticleSystem extends Component implements Maskable {
   props: ParticleSystemProps;
   time: number;
 
-  readonly maskManager: MaskProcessor;
+  /** @internal */
+  readonly maskProcessor: MaskProcessor;
 
   private generatedCount: number;
   private loopStartTime: number;
@@ -143,6 +146,7 @@ export class ParticleSystem extends Component implements Maskable {
   private upDirectionWorld: Vector3 | null;
   private uvs: number[][];
   private clickedPoint: LinkNode<ParticleContent>;
+  private billboard?: BillboardComponent;
 
   private particleMeshProps: ParticleMeshProps | null = null;
   private trailMeshProps: TrailMeshProps | null = null;
@@ -153,11 +157,18 @@ export class ParticleSystem extends Component implements Maskable {
   ) {
     super(engine);
 
-    this.maskManager = new MaskProcessor();
+    this.maskProcessor = new MaskProcessor();
 
     if (props) {
       this.fromData(props);
     }
+  }
+
+  override onAwake (): void {
+    if (this.engine.env !== PLAYER_OPTIONS_ENV_EDITOR) { return; }
+    this.billboard = this.item.addComponent(BillboardComponent);
+    this.billboard.isVisualizationComponent = true;
+    this.billboard.icon = 'particle';
   }
 
   get timePassed () {
@@ -270,7 +281,7 @@ export class ParticleSystem extends Component implements Maskable {
     this.renderer = this.item.addComponent(ParticleSystemRenderer);
 
     this.renderer.setup(this.particleMeshProps, this.trailMeshProps);
-    this.renderer.maskManager = this.maskManager;
+    this.renderer.maskProcessor = this.maskProcessor;
     this.meshes = this.renderer.meshes;
 
     this.startEmit();
@@ -293,6 +304,7 @@ export class ParticleSystem extends Component implements Maskable {
     }
   }
 
+  /** @internal */
   simulate (time: number) {
     this.update(time * 1000);
     this.frozen = true;
@@ -428,11 +440,13 @@ export class ParticleSystem extends Component implements Maskable {
     }
 
     for (const mesh of this.renderer.meshes) {
-      this.maskManager.drawGeometryMask(this.engine.renderer, mesh.geometry, mesh.worldMatrix, mesh.material, maskRef);
+      this.maskProcessor.drawStencilGeometry(this.engine.renderer, mesh.geometry, mesh.worldMatrix, mesh.material, maskRef);
     }
   }
 
   override onDestroy (): void {
+    this.billboard?.dispose();
+    this.billboard = undefined;
     if (this.item && this.item.composition) {
       this.renderer?.disposeMeshes();
     }
@@ -563,7 +577,7 @@ export class ParticleSystem extends Component implements Maskable {
 
   /**
    * 通过索引获取指定index粒子当前时刻的位置
-   * @params index - 粒子索引
+   * @param index - 粒子索引
    */
   getPointPositionByIndex (index: number): Vector3 | null {
     const point = this.particleLink.getNodeByIndex(index);
@@ -929,9 +943,7 @@ export class ParticleSystem extends Component implements Maskable {
       this.options.sizeAspect = createValueGetter(options.sizeAspect || 1);
     }
 
-    if (props.mask) {
-      this.maskManager.setMaskOptions(this.engine, props.mask);
-    }
+    this.maskProcessor.loadTrackMatte(this.engine, props);
 
     const particleMeshProps: ParticleMeshProps = {
       // listIndex: vfxItem.listIndex,

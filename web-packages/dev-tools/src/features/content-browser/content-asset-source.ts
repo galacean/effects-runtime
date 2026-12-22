@@ -2,6 +2,7 @@ import type { AssetViewItem } from '../../ui/asset-view/asset-view';
 import type { AssetEntry } from '../assets/model/asset-types';
 import type { AssetThumbnailCache } from '../assets/preview/asset-thumbnail-cache';
 import { materialPreviews } from '../assets/preview/material-preview';
+import { modelPreviews } from '../assets/preview/model-preview';
 import { imageTexturePreview } from '../assets/preview/texture-preview';
 import { ASSET_PRESENTATION } from '../assets/ui/asset-presentation';
 
@@ -14,7 +15,12 @@ export class ContentAssetSource {
     return { id: entry.id, name, type: presentation.label, icon: presentation.icon, accent: presentation.accent,
       tooltip: entry.name + '\n' + presentation.label + (entry.width ? '\nDimensions: ' + entry.width + ' × ' + entry.height : '') + (entry.sourceName ? '\nSource: ' + entry.sourceName : ''),
       columns: [presentation.label, entry.width ? entry.width + ' × ' + entry.height : '—', entry.size ? (entry.size / 1024).toFixed(1) + ' KiB' : '—', new Date(entry.updatedAt).toLocaleDateString()],
-      preview: entry.kind === 'texture' || entry.kind === 'sprite' || entry.kind === 'material' ? hovered => {
+      preview: entry.kind === 'texture' || entry.kind === 'sprite' || entry.kind === 'material' || entry.kind === 'model' ? hovered => {
+        if (entry.kind === 'model') {
+          const model = modelPreviews.get(this.thumbnails, entry, { realtime: hovered });
+
+          return { preview: imageTexturePreview(model), width: model.width, height: model.height };
+        }
         const preview = entry.kind === 'sprite' ? this.thumbnails.getSprite(entry.id) : undefined;
 
         if (preview) { return { preview, width: preview.width, height: preview.height }; }

@@ -1,9 +1,10 @@
 import { projectWorkspace } from '../features/projects/project-workspace';
 import { projectBrowser } from '../features/projects/ui/project-browser-dialog';
 import { sceneWorkspace } from '../features/scene/scene-workspace';
+import type { LightingBuild } from '../features/scene/ui/lighting-build';
 import { editorCommands } from '../framework/commands/editor-commands';
 
-export function registerEditorCommands (): void {
+export function registerEditorCommands (lighting: LightingBuild): void {
   const idle = () => !sceneWorkspace.busy && !projectWorkspace.busy;
   const hasScene = () => idle() && !!sceneWorkspace.current;
 
@@ -21,6 +22,21 @@ export function registerEditorCommands (): void {
   editorCommands.register('scene.save', { label: 'Save Current Scene', shortcut: 'Ctrl+S', execute: () => sceneWorkspace.save(), canExecute: hasScene });
   editorCommands.register('scene.save-as', { label: 'Save Current Scene As...', shortcut: 'Ctrl+Alt+S', execute: () => sceneWorkspace.showSaveAs(), canExecute: hasScene });
   editorCommands.register('scene.save-all', { label: 'Save All', shortcut: 'Ctrl+Shift+S', execute: () => sceneWorkspace.saveAll(), canExecute: hasScene });
+  editorCommands.register('scene.build-lighting', {
+    label: 'Build Lighting Only', shortcut: 'Ctrl+Shift+;',
+    execute: () => lighting.build(),
+    canExecute: () => hasScene() && !lighting.visible && sceneWorkspace.current!.composition.getPaused(),
+  });
+  editorCommands.register('scene.export', {
+    label: 'Export Scene…',
+    execute: () => sceneWorkspace.exportScene(),
+    canExecute: hasScene,
+  });
+  editorCommands.register('scene.export-build', {
+    label: 'Export JSON…',
+    execute: () => lighting.exportResult(),
+    canExecute: () => hasScene() && lighting.canExportResult,
+  });
   editorCommands.register('project.new', { label: 'New Project...', execute: () => projectBrowser.show('new'), canExecute: () => idle() && projectWorkspace.ready });
   editorCommands.register('project.open', { label: 'Open Project...', execute: () => projectBrowser.show(), canExecute: () => idle() && projectWorkspace.ready });
   editorCommands.register('project.import', { label: 'Import Project...', execute: () => projectWorkspace.chooseImport(), canExecute: () => idle() && projectWorkspace.ready });

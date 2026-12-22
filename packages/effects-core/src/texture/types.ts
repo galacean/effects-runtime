@@ -3,6 +3,53 @@ import type * as spec from '@galacean/effects-specification';
 type DataRange = [start: number, length: number];
 type ImageSource = HTMLImageElement | HTMLCanvasElement;
 
+// TODO: 将环境贴图的球多项式系数 SphericalPolynomial 移入 spec。
+export interface SphericalPolynomial {
+  x: spec.vec3,
+  y: spec.vec3,
+  z: spec.vec3,
+  xx: spec.vec3,
+  yy: spec.vec3,
+  zz: spec.vec3,
+  yz: spec.vec3,
+  zx: spec.vec3,
+  xy: spec.vec3,
+}
+
+// TODO: 将环境贴图数据 EnvironmentTextureData 移入 spec。
+export interface EnvironmentTextureData {
+  sphericalPolynomial: SphericalPolynomial,
+  lodGenerationScale: number,
+  lodGenerationOffset: number,
+}
+
+interface TextureEncoding {
+  isRGBD?: boolean,
+  /** @hidden Whether the environment texels are gamma encoded. */
+  gammaSpace?: boolean,
+}
+
+// TODO: spec.SerializedTextureCube 补齐 isRGBD、gammaSpace 和 environment 后移除此接口。
+export interface TextureCubeJSONOptions extends spec.SerializedTextureCube, TextureEncoding {
+  environment?: EnvironmentTextureData,
+}
+
+// TODO: 将 SerializedTexture2DArray 纳入 spec.TextureDefine。
+/**
+ * Raw half-float layers indexed by mip level, then array layer.
+ * @hidden
+ */
+export interface SerializedTexture2DArray extends spec.TextureConfigOptionsBase, spec.TextureFormatOptions {
+  id: string,
+  dataType: spec.DataType.Texture,
+  target: WebGL2RenderingContext['TEXTURE_2D_ARRAY'],
+  type: WebGL2RenderingContext['HALF_FLOAT'],
+  format: GLenum,
+  width: number,
+  height: number,
+  mipmaps: spec.BinaryPointer[][],
+}
+
 export enum TextureLoadAction {
   whatever = 0,
   //preserve previous attachment
@@ -19,7 +66,8 @@ export enum TextureSourceType {
   video = 4,
   canvas = 5,
   framebuffer = 6,
-  mipmaps = 7
+  mipmaps = 7,
+  layers = 8,
 }
 
 export type TextureSourceCubeData = [
@@ -101,7 +149,7 @@ export type TextureFactorySourceFrom =
   | TextureFactorySource2DMipmapsFrom
   | TextureFactorySourceFromCompressed;
 
-export interface TextureConfigOptions extends spec.TextureConfigOptionsBase {
+export interface TextureConfigOptions extends spec.TextureConfigOptionsBase, TextureEncoding {
   sourceFrom?: TextureFactorySourceFrom,
 }
 
@@ -109,18 +157,20 @@ export interface TextureOptionsBase extends TextureConfigOptions, spec.TextureFo
 }
 
 export interface TextureCubeSourceOptionsImage extends TextureOptionsBase {
+  environment?: EnvironmentTextureData,
   sourceType: TextureSourceType.image | TextureSourceType.data,
   target: WebGLRenderingContext['TEXTURE_CUBE_MAP'],
   cube: TextureSourceCubeData,
 }
 
 export interface TextureCubeSourceOptionsImageMipmaps extends TextureOptionsBase {
+  environment?: EnvironmentTextureData,
   sourceType?: TextureSourceType.mipmaps,
   mipmaps: TextureSourceCubeData[],
   target: WebGLRenderingContext['TEXTURE_CUBE_MAP'],
 }
 
-export type TextureCubeSourceOptions = TextureCubeSourceOptionsImage | TextureCubeSourceOptionsImageMipmaps;
+export type TextureCubeSourceOptions = TextureCubeSourceOptionsImage | TextureCubeSourceOptionsImageMipmaps | TextureCubeSourceOptionsFramebuffer;
 
 export type TextureDataType = {
   data: spec.TypedArray,
@@ -160,10 +210,19 @@ export interface Texture2DSourceOptionsCompressed extends TextureOptionsBase {
   target?: WebGLRenderingContext['TEXTURE_2D'] | WebGLRenderingContext['TEXTURE_CUBE_MAP'],
 }
 
-export interface Texture2DSourceOptionsFramebuffer extends TextureOptionsBase {
+export interface TextureFramebufferOptions extends TextureOptionsBase {
   sourceType: TextureSourceType.framebuffer,
   data?: { width: number, height: number },
+  /** Number of mip levels allocated for rendering. Defaults to one. */
+  mipLevelCount?: number,
+}
+
+export interface Texture2DSourceOptionsFramebuffer extends TextureFramebufferOptions {
   target?: WebGLRenderingContext['TEXTURE_2D'],
+}
+
+export interface TextureCubeSourceOptionsFramebuffer extends TextureFramebufferOptions {
+  target: WebGLRenderingContext['TEXTURE_CUBE_MAP'],
 }
 
 export interface Texture2DSourceOptionsNone extends TextureOptionsBase {
@@ -181,4 +240,12 @@ export type Texture2DSourceOptions =
   | Texture2DSourceOptionsNone;
 
 // TODO texture的options太复杂，需要精简，构造函数很多参数传进去后没有给对象赋值，导致获取不到真实值（比如width和height）
-export type TextureSourceOptions = Texture2DSourceOptions | TextureCubeSourceOptions;
+export interface Texture2DArraySourceOptions extends TextureOptionsBase {
+  target: WebGL2RenderingContext['TEXTURE_2D_ARRAY'],
+  sourceType: TextureSourceType.layers,
+  /** Images in mip level, then array layer order. */
+  layers: (ImageSource | TextureDataType)[][],
+  compressed: boolean,
+}
+
+export type TextureSourceOptions = Texture2DSourceOptions | TextureCubeSourceOptions | Texture2DArraySourceOptions;

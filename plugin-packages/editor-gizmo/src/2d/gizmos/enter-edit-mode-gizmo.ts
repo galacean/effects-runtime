@@ -1,15 +1,16 @@
-import { MouseButton, spec, TextComponent, type InputEventMouseButton } from '@galacean/effects';
+import { MouseButton, ShapeComponent, spec, type InputEventMouseButton } from '@galacean/effects';
 import { GestureCursorType } from '../cursor';
 import { effectsEditModeConfig } from '../configs/builtin-configs';
 import { Gizmo } from '../gizmo';
-import { isEffectsPlayerItem } from '../items';
-import { Vector2 } from '../math';
+import { GizmoType } from '../gizmo-type';
+import { isEditableTextItem, isEffectsPlayerItem } from '../items';
+import { Vector2 } from '../../math';
 import { EffectsEditMode } from '../modes/effects-edit-mode';
-import { TextEditMode } from '../modes/text-edit-mode';
+import { createTextEditMode } from '../modes/create-text-edit-mode';
 
 /** 识别可编辑元素的双击，并进入对应的编辑模式。 */
 export class EnterEditModeGizmo extends Gizmo {
-  readonly type = 'enter-edit-mode';
+  readonly type = GizmoType.ENTER_EDIT_MODE;
 
   /**
    * 双击当前选中的文本或动效元素时进入对应编辑模式。
@@ -36,10 +37,19 @@ export class EnterEditModeGizmo extends Gizmo {
       return;
     }
 
-    if (selectedItem.type === spec.ItemType.text && selectedItem.getComponent(TextComponent)) {
-      this._owner.setActiveEditMode(new TextEditMode(this._owner, selectedItem, 'select'));
+    if (isEditableTextItem(selectedItem)) {
+      this._owner.setActiveEditMode(createTextEditMode(this._owner, selectedItem, 'select'));
       this._owner.setCursor({
         type: GestureCursorType.TEXT,
+        angle: 0,
+      });
+    } else if (
+      selectedItem.type === spec.ItemType.shape
+      && selectedItem.getComponent(ShapeComponent)?.shape?.type === spec.ShapePrimitiveType.Custom
+    ) {
+      this._owner.emit('shapeinput', selectedItem);
+      this._owner.setCursor({
+        type: GestureCursorType.PEN,
         angle: 0,
       });
     } else if (isEffectsPlayerItem(selectedItem)) {

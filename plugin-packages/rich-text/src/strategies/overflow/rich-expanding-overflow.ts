@@ -1,13 +1,15 @@
+import { spec } from '@galacean/effects';
+import type { RichTextLayout } from '../../rich-text-layout';
+import { getCanvasPadding, getVerticalOverflowBounds } from '../../canvas-utils';
 import type {
-  RichLine, RichOverflowStrategy, OverflowResult, HorizontalAlignResult, VerticalAlignResult,
+  RichLine, RichOverflowStrategy, OverflowBounds, HorizontalAlignResult, VerticalAlignResult, VerticalBounds,
 } from '../rich-text-interfaces';
 
 /**
  * 扩展画布溢出策略（visible / display 模式共用）
  *
- * 根据对齐后的内容位置检测溢出，对称扩展画布以容纳所有内容。
- * 不依赖对齐模式（textAlign / textVerticalAlign）的枚举值，
- * 仅使用对齐策略输出的位置和行的度量数据。
+ * 根据对齐后的行度量对称扩展文字画布。visible 额外收集装饰的越界区间，
+ * 后续根据设备纹理上限确定实际留白。
  *
  * 对称扩展的原因：元素定位以中心点为锚点，
  * 单侧扩展会导致视觉偏移。使用 max(溢出左, 溢出右) 作为双侧扩展量
@@ -16,11 +18,13 @@ import type {
 export class RichExpandingOverflowStrategy implements RichOverflowStrategy {
   resolveCanvas (
     lines: RichLine[],
-    frameWidth: number,
-    frameHeight: number,
+    layout: RichTextLayout,
     horizontalResult: HorizontalAlignResult,
     verticalResult: VerticalAlignResult,
-  ): OverflowResult {
+    paintBounds: readonly VerticalBounds[],
+  ): OverflowBounds {
+    const { maxTextWidth: frameWidth, maxTextHeight: frameHeight } = layout;
+
     if (lines.length === 0) {
       return {
         canvasWidth: Math.max(1, frameWidth),
@@ -54,11 +58,7 @@ export class RichExpandingOverflowStrategy implements RichOverflowStrategy {
       }
     }
 
-    const overflowTop = Math.max(0, -contentTop);
-    const overflowBottom = Math.max(0, contentBottom - frameHeight);
-
-    // 对称扩展（保持中心点稳定）
-    const expandV = Math.max(overflowTop, overflowBottom);
+    const expandV = getCanvasPadding(frameHeight, contentTop, contentBottom);
 
     // ── 水平溢出检测 ──
     let contentLeft = Infinity;
@@ -75,21 +75,19 @@ export class RichExpandingOverflowStrategy implements RichOverflowStrategy {
     if (!isFinite(contentLeft)) { contentLeft = 0; }
     if (!isFinite(contentRight)) { contentRight = 0; }
 
-    const overflowLeft = Math.max(0, -contentLeft);
-    const overflowRight = Math.max(0, contentRight - frameWidth);
-
-    // 对称扩展
-    const expandH = Math.max(overflowLeft, overflowRight);
+    const expandH = getCanvasPadding(frameWidth, contentLeft, contentRight);
 
     // ── 最终画布尺寸 ──
-    const canvasWidth = Math.ceil(frameWidth + expandH * 2);
-    const canvasHeight = Math.ceil(frameHeight + expandV * 2);
+    const canvasWidth = Math.max(1, Math.ceil(frameWidth + expandH * 2));
+    const canvasHeight = Math.max(1, Math.ceil(frameHeight + expandV * 2));
 
     return {
-      canvasWidth: Math.max(1, canvasWidth),
-      canvasHeight: Math.max(1, canvasHeight),
+      canvasWidth,
+      canvasHeight,
       renderOffsetX: expandH,
       renderOffsetY: expandV,
+      verticalOverflowBounds: layout.overflow === spec.TextOverflow.visible
+        ? getVerticalOverflowBounds(paintBounds, canvasHeight, expandV) : undefined,
     };
   }
 }

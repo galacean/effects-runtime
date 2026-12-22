@@ -1,16 +1,10 @@
 precision highp float;
-
-#define FEATURES
-
 attribute vec3 aPos;
+uniform mat4 _InvViewProjectionMatrix;
 varying vec3 v_CameraDir;
 
-
-uniform mat4 _InvViewProjectionMatrix;
-
-void main(){
-  vec4 dir = _InvViewProjectionMatrix * vec4(aPos.xy, 1, 1);
-  v_CameraDir = normalize(dir.xyz / dir.w);
-
-  gl_Position = vec4(aPos.xy, 0.99999, 1);
+void main() {
+    vec4 farPoint = vec4(aPos.xy, 1.0, 1.0);
+    v_CameraDir = (_InvViewProjectionMatrix * farPoint).xyz;
+    gl_Position = farPoint;
 }

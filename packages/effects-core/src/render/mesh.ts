@@ -1,10 +1,11 @@
-import { Matrix4 } from '@galacean/effects-math/es/core/index';
+import { Box3, Matrix4 } from '@galacean/effects-math/es/core/index';
 import type { Engine } from '../engine';
 import type { Material, MaterialDestroyOptions } from '../material';
 import type { Geometry, Renderer } from '../render';
 import type { Disposable } from '../utils';
 import { DestroyOptions } from '../utils';
 import { RendererComponent } from '../components';
+import { DrawPass } from './rendering-data';
 
 export interface MeshOptionsBase {
   material: Material,
@@ -96,11 +97,7 @@ export class Mesh extends RendererComponent implements Disposable {
   }
 
   override render (renderer: Renderer) {
-    if (this.isDestroyed) {
-      // console.error(`mesh ${mesh.name} destroyed`, mesh);
-      return;
-    }
-    if (!this.getVisible()) {
+    if ((renderer.renderingData.drawPass & DrawPass.Default) === 0 || this.isDestroyed || !this.getVisible()) {
       return;
     }
     renderer.drawGeometry(this.geometry, this.worldMatrix, this.material);
@@ -111,6 +108,10 @@ export class Mesh extends RendererComponent implements Disposable {
    */
   firstGeometry (): Geometry {
     return this.geometry;
+  }
+
+  override getBoundingBox (out = new Box3()): Box3 {
+    return this.geometry?.getBoundingBox(out) ?? out.makeEmpty();
   }
 
   /**

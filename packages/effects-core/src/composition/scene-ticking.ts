@@ -1,7 +1,7 @@
 import { Component } from '../components';
 
 /**
- *
+ * 场景组件的生命周期调度器。
  */
 export class SceneTicking {
   update: UpdateTickData = new UpdateTickData();
@@ -11,7 +11,6 @@ export class SceneTicking {
   preRender: PreRenderTickData = new PreRenderTickData();
 
   /**
-   *
    * @param obj
    */
   addComponent (obj: Component): void {
@@ -37,7 +36,6 @@ export class SceneTicking {
   }
 
   /**
-   *
    * @param obj
    */
   removeComponent (obj: Component): void {
@@ -71,7 +69,7 @@ export class SceneTicking {
   }
 
   /**
-   *
+   * 清空各生命周期阶段的组件与回调。
    */
   clear (): void {
     this.update.clear();

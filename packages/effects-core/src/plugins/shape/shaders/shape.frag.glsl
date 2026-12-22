@@ -1,4 +1,6 @@
 precision highp float;
+
+#include "../../../shader/color-space.glsl"
 #include "./gradient.glsl"
 
 uniform sampler2D _ImageTex;           // 图片纹理
@@ -88,6 +90,6 @@ void main() {
         finalColor = img;
     }
 
-    finalColor.rgb *= finalColor.a;
+    finalColor.rgb = sRGBToOutput(finalColor.rgb) * finalColor.a;
     gl_FragColor = finalColor;
 }

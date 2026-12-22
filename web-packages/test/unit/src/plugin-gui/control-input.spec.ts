@@ -531,7 +531,7 @@ describe('plugin-gui/input', () => {
     );
 
     control.focusMode = FocusMode.Click;
-    player.canvas.focus();
+    player.canvas.dispatchEvent(new Event('focus'));
     windowRoot.pushInput(mouseButton(20, 10, true, MouseButton.Left));
     const chord = new InputEventMouseMotion();
 
@@ -668,7 +668,7 @@ describe('plugin-gui/input', () => {
 
     chai.spy.on(guiWindow.windowRoot, 'render');
     guiWindow.onDispose();
-    player.engine.renderer.renderOverlays();
+    player.engine.renderingServer.render([composition]);
     expect(guiWindow.windowRoot.render).to.not.have.been.called();
     expect(guiWindow.windowRoot.cancelPointerInput).to.have.been.called.once;
   });

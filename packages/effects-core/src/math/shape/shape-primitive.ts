@@ -3,9 +3,9 @@
 
 export abstract class ShapePrimitive {
 
-  /** Checks whether the x and y coordinates passed to this function are contained within this ShapePrimitive. */
+  /* Checks whether the x and y coordinates passed to this function are contained within this ShapePrimitive. */
   // abstract contains (x: number, y: number): boolean;
-  /** Checks whether the x and y coordinates passed to this function are contained within the stroke of this shape */
+  /* Checks whether the x and y coordinates passed to this function are contained within the stroke of this shape */
   //   abstract strokeContains (x: number, y: number, strokeWidth: number): boolean;
   /** Creates a clone of this ShapePrimitive instance. */
   abstract clone (): ShapePrimitive;
@@ -13,12 +13,12 @@ export abstract class ShapePrimitive {
   abstract copyFrom (source: ShapePrimitive): void;
   /** Copies the properties from this ShapePrimitive to another ShapePrimitive. */
   abstract copyTo (destination: ShapePrimitive): void;
-  /** Returns the framing rectangle of the ShapePrimitive as a Rectangle object. */
+  /* Returns the framing rectangle of the ShapePrimitive as a Rectangle object. */
   //   getBounds(out?: Rectangle): Rectangle,
 
-  /** The X coordinate of the shape */
+  /* The X coordinate of the shape */
   // abstract getX (): number;
-  /** The Y coordinate of the shape */
+  /* The Y coordinate of the shape */
   // abstract getY (): number;
 
   abstract build (points: number[], screenScale?: number): void;

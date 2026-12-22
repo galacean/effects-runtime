@@ -3,20 +3,24 @@ import {
   type InputEventMouseButton,
   type InputEventMouseMotion,
   type VFXItem,
+  type InputEventKey,
 } from '@galacean/effects';
 import type { Control } from '@galacean/effects-plugin-gui';
 import { Gizmo } from '../gizmo';
+import { GizmoType } from '../gizmo-type';
 import type { Plane } from '@galacean/effects-math/es/extension/index';
-import { Box2, roundNumber } from '@galacean/effects-math/es/extension/index';
-import { Euler, EulerOrder, Matrix4, Vector2, Vector3 } from '../math';
+import { roundNumber } from '@galacean/effects-math/es/extension/index';
+import type { Quaternion } from '../../math';
+import { Euler, EulerOrder, Matrix4, Vector2, Vector3 } from '../../math';
 import { GestureCursorType } from '../cursor';
 import {
   GizmoViewportUtils,
   createInteractionPlane,
   viewPositionToWorld,
 } from '../viewport';
-import { getItemViewBox } from '../items';
+import { getSelectionBox } from '../items';
 import { TransformType } from './resize-selection-gizmo';
+import { beginDataEdit, dataEditInterrupted, updateDataEdit, transformEditTargets, type DataEditState } from '../data-editing';
 import {
   AssistedLayout,
   type AutoLayoutChangeInfo,
@@ -25,17 +29,27 @@ import {
 
 /** 拖动选中对象，并处理吸附、重挂载和自动布局。 */
 export class MoveSelectionGizmo extends Gizmo {
-  readonly type = 'move-selection';
+  readonly type = GizmoType.MOVE_SELECTION;
+  /** External document hosts can retain ownership of hierarchy and layout. */
+  assistedLayoutEnabled = true;
 
   private active = false;
   private selectedItems: VFXItem[] = [];
-  private selectionBox = new Box2();
   private interactionPlane: Plane | undefined;
   private startPoint = new Vector2();
   private lastPoint = new Vector2();
   private cursorPoint = new Vector2();
   private lastWorldPosition = new Vector3();
   private assistedLayout: AssistedLayout | undefined;
+  private initialTransforms: {
+    item: VFXItem,
+    parent?: VFXItem,
+    position: Vector3,
+    scale: Vector3,
+    quat: Quaternion,
+    rotation: Euler,
+  }[] = [];
+  private dataEdit?: DataEditState;
 
   /**
    * 在选区内按下主键时开始移动交互。
@@ -49,13 +63,14 @@ export class MoveSelectionGizmo extends Gizmo {
     const viewportPoint = new Vector2(event.position.x, event.position.y);
 
     const selection = this._owner.getSelection();
+    const targets = selection.getTransformTargets();
 
     // 组件提供的包围盒外命中区域也可作为移动起点。
-    if (!selection.isPointInSelectedViewBox(viewportPoint) && selection.createHitSnapshot(viewportPoint).selectedScopeHitIds.length === 0) {
+    if (!selection.isPointInSelectedViewBox(viewportPoint, targets) && selection.createHitSnapshot(viewportPoint).selectedScopeHitIds.length === 0) {
       return;
     }
 
-    const selectedItems = this._owner.getSelection().getSelectedPlayerItems();
+    const selectedItems = targets.map(target => target.item);
 
     if (selectedItems.length === 0) {
       return;
@@ -63,6 +78,15 @@ export class MoveSelectionGizmo extends Gizmo {
 
     // Selection 保证父子节点不会同时入选，交互层直接冻结权威选区。
     this.selectedItems = [...selectedItems];
+    this.initialTransforms = selectedItems.map(item => ({
+      item,
+      parent: item.parent,
+      position: item.transform.position.clone(),
+      scale: item.transform.scale.clone(),
+      quat: item.transform.quat.clone(),
+      rotation: item.transform.rotation.clone(),
+    }));
+    this.dataEdit = beginDataEdit(transformEditTargets(selectedItems));
     this.cursorPoint.copyFrom(viewportPoint);
     this.active = true;
     this.startPoint = new Vector2(event.position.x, event.position.y);
@@ -72,9 +96,12 @@ export class MoveSelectionGizmo extends Gizmo {
       source: this,
       transformType: TransformType.TRANSLATION,
       itemIds: this.selectedItems.map(item => item.getInstanceId()),
+      changes: [],
     });
-    this.assistedLayout = new AssistedLayout(this._owner);
-    this.assistedLayout.begin(this.selectedItems);
+    if (this.assistedLayoutEnabled) {
+      this.assistedLayout = new AssistedLayout(this._owner);
+      this.assistedLayout.begin(this.selectedItems);
+    }
     event.accept();
   }
 
@@ -91,6 +118,11 @@ export class MoveSelectionGizmo extends Gizmo {
    * @param event 鼠标拖拽事件。
    */
   override onMouseDrag (event: InputEventMouseMotion): void {
+    if (dataEditInterrupted(this.dataEdit)) {
+      this.cancelInteraction();
+
+      return;
+    }
     if (!this.active) {
       return;
     }
@@ -115,6 +147,7 @@ export class MoveSelectionGizmo extends Gizmo {
       this.assistedLayout?.updateAutoLayout(pointer);
       this._owner.emit('actionupdate', {
         source: this,
+        changes: updateDataEdit(this.dataEdit),
         transformType: TransformType.TRANSLATION,
       });
     }
@@ -129,8 +162,16 @@ export class MoveSelectionGizmo extends Gizmo {
     if (!this.active) {
       return;
     }
+    if (event.isCanceled() || dataEditInterrupted(this.dataEdit)) {
+      this.cancelInteraction();
+      event.accept();
+
+      return;
+    }
 
     const finishResult = this.assistedLayout?.finish();
+
+    const changes = updateDataEdit(this.dataEdit);
 
     for (const change of finishResult?.placementChanges ?? []) {
       this._owner.emit('placementchange', { source: this, ...change });
@@ -139,10 +180,11 @@ export class MoveSelectionGizmo extends Gizmo {
       source: this,
       transformType: TransformType.TRANSLATION,
       autoLayoutChange: finishResult?.autoLayoutChange,
+      changes,
     };
 
-    this._owner.emit('actioncommit', actionEvent);
     this.resetDragState();
+    this._owner.emit('actioncommit', actionEvent);
     event.accept();
   }
 
@@ -168,12 +210,11 @@ export class MoveSelectionGizmo extends Gizmo {
     // 步骤 2：计算当前选区并应用吸附修正。
     const move = shift.clone();
     const containerSize = GizmoViewportUtils.getContainerSize(this._owner.getEngine().canvas.parentElement!);
-    const currentSelectionBox = this.computeSelectionBox(containerSize);
+    const currentSelectionBox = getSelectionBox(this.selectedItems, containerSize);
 
     if (currentSelectionBox.isEmpty()) {
       return false;
     }
-    this.selectionBox.copyFrom(currentSelectionBox);
 
     if (this._owner.getSnapManager().enabled) {
       const previousSnap = new Vector2(
@@ -181,7 +222,7 @@ export class MoveSelectionGizmo extends Gizmo {
         this._owner.getSnapManager().result.y ?? 0,
       );
 
-      this._owner.getSnapManager().prepareBox(move, this.selectionBox);
+      this._owner.getSnapManager().prepareBox(move, currentSelectionBox);
       const snap = new Vector2(
         this._owner.getSnapManager().result.x ?? 0,
         this._owner.getSnapManager().result.y ?? 0,
@@ -190,6 +231,11 @@ export class MoveSelectionGizmo extends Gizmo {
       move.add(previousSnap).subtract(snap);
     }
 
+    if (move.lengthSquared() < 1e-12) {
+      this.lastPoint.add(shift);
+
+      return false;
+    }
     // 步骤 3：将修正后的视口位置转换为世界坐标。
     const worldPosition = viewPositionToWorld(
       this.cursorPoint.add(move).clone(),
@@ -229,13 +275,12 @@ export class MoveSelectionGizmo extends Gizmo {
    */
   private prepareTranslationGeometry (): boolean {
     const containerSize = GizmoViewportUtils.getContainerSize(this._owner.getEngine().canvas.parentElement!);
-    const selectionBox = this.computeSelectionBox(containerSize);
+    const selectionBox = getSelectionBox(this.selectedItems, containerSize);
 
     if (selectionBox.isEmpty()) {
       return false;
     }
 
-    this.selectionBox.copyFrom(selectionBox);
     this.cacheSnapTargets(containerSize);
     this.interactionPlane = createInteractionPlane(new Vector3(), new Euler(0, 0, 0, EulerOrder.XYZ));
     this.lastWorldPosition = viewPositionToWorld(
@@ -246,27 +291,6 @@ export class MoveSelectionGizmo extends Gizmo {
     ) ?? new Vector3();
 
     return true;
-  }
-
-  /**
-   * 计算当前可见选中项的视口包围盒。
-   * @param containerSize 视口容器尺寸。
-   * @returns 选区包围盒。
-   */
-  private computeSelectionBox (containerSize: Vector2): Box2 {
-    const selectionBox = new Box2();
-
-    for (const item of this.selectedItems) {
-      if (item.isVisible) {
-        const box = getItemViewBox(item, containerSize);
-
-        if (!box.isEmpty()) {
-          selectionBox.union(box);
-        }
-      }
-    }
-
-    return selectionBox;
   }
 
   /** 按当前父级关系刷新本次移动可用的吸附目标。 */
@@ -292,7 +316,8 @@ export class MoveSelectionGizmo extends Gizmo {
     }
     this.active = false;
     this.selectedItems = [];
-    this.selectionBox = new Box2();
+    this.initialTransforms = [];
+    this.dataEdit = undefined;
     this.interactionPlane = undefined;
     this.startPoint = new Vector2();
     this.lastPoint = new Vector2();
@@ -301,6 +326,40 @@ export class MoveSelectionGizmo extends Gizmo {
     this.assistedLayout?.cancel();
     this.assistedLayout = undefined;
     this._owner.getSnapManager().reset();
+  }
+
+  override onUpdate (): void {
+    if (dataEditInterrupted(this.dataEdit)) { this.cancelInteraction(); }
+  }
+
+  override onKeyDown (event: InputEventKey): void {
+    if (event.keycode.toLowerCase() === 'escape' && this.active) {
+      this.cancelInteraction();
+      event.accept();
+    }
+  }
+
+  override dispose (): void {
+    this.cancelInteraction();
+  }
+
+  private cancelInteraction (): void {
+    if (!this.active) {
+      return;
+    }
+    for (const { item, parent, position, scale, quat, rotation } of this.initialTransforms) {
+      if (item.parent !== parent) {
+        item.setParent(parent ?? null);
+      }
+      item.transform.setPosition(...position.toArray());
+      item.transform.setScale(...scale.toArray());
+      item.transform.setQuaternion(quat.x, quat.y, quat.z, quat.w);
+      item.transform.rotation.copyFrom(rotation);
+    }
+    const changes = updateDataEdit(this.dataEdit, true);
+
+    this.resetDragState();
+    this._owner.emit('actionupdate', { source: this, transformType: TransformType.TRANSLATION, canceled: true, changes });
   }
 }
 

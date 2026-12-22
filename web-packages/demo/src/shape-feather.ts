@@ -1,7 +1,6 @@
-import { Composition, Player, ShapeComponent, TextureLoadAction, VFXItem, math, spec } from '@galacean/effects';
+import { Composition, Player, ShapeComponent, type ShapeComponentData, VFXItem, math, spec } from '@galacean/effects';
 
 type ShapeKind = 'rectangle' | 'ellipse' | 'star';
-type FeatherShapeData = spec.ShapeComponentData & { featherRadius: number };
 
 const container = document.getElementById('J-container')!;
 const stage = document.getElementById('stage')!;
@@ -58,7 +57,7 @@ function createShape (kind: ShapeKind, size: number, x: number, y: number, feath
     ellipse: { type: spec.ShapePrimitiveType.Ellipse, xRadius: size * 0.46, yRadius: size * 0.46 },
     star: { type: spec.ShapePrimitiveType.Star, pointCount: 5, outerRadius: size * 0.55, innerRadius: size * 0.25, outerRoundness: 0, innerRoundness: 0 },
   }[kind];
-  const data: FeatherShapeData = {
+  const data: ShapeComponentData = {
     ...geometry,
     id: shape.getInstanceId(),
     item: { id: item.getInstanceId() },
@@ -94,13 +93,7 @@ function render (): void {
     shape.onApplyAnimationProperties();
     shape.onUpdate(0);
   }
-  player.renderer.renderCompositions([composition], {
-    colorAction: TextureLoadAction.clear,
-    clearColor: [0, 0, 0, 0],
-    depthAction: TextureLoadAction.clear,
-    stencilAction: TextureLoadAction.clear,
-  });
-  player.engine.renderingServer.renderTargetPool.flush();
+  player.engine.renderingServer.render([composition]);
   const error = player.engine.renderErrors.values().next().value as Error | undefined;
 
   if (error) {

@@ -2,7 +2,7 @@ import type {
   Geometry, Material, MeshDestroyOptions, GeometryMeshProps, Sortable,
   Engine, Renderer,
 } from '@galacean/effects-core';
-import { glContext, Mesh } from '@galacean/effects-core';
+import { DrawPass, glContext, Mesh } from '@galacean/effects-core';
 import * as THREE from 'three';
 import type { ThreeMaterial } from './material';
 import type { RenderingDeviceThree } from './rendering-device-three';
@@ -101,7 +101,6 @@ export class ThreeMesh extends Mesh implements Sortable {
    * 设置 material
    *
    * @param mtl - material 对象
-   * @param destroy 销毁参数
    */
   override setMaterial (mtl: Material): void {
     this.material.dispose();
@@ -121,10 +120,7 @@ export class ThreeMesh extends Mesh implements Sortable {
   }
 
   override render (renderer: Renderer): void {
-    if (this.isDestroyed) {
-      return;
-    }
-    if (!this.getVisible()) {
+    if ((renderer.renderingData.drawPass & DrawPass.Default) === 0 || this.isDestroyed || !this.getVisible()) {
       return;
     }
     this.mesh.geometry = getThreeGeometry(this.geometry);

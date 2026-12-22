@@ -1,10 +1,12 @@
-import { InputEventKey, InputEventMouseButton, MouseButton, MouseButtonMask, type InputEventMouse } from '@galacean/effects';
+import { EffectsObjectServer, InputEventKey, InputEventMouseButton, MouseButton, MouseButtonMask, type InputEventMouse } from '@galacean/effects';
 import { restoreTestState, getSpyCalls, resetSpy } from '../helpers/spies';
 import { createCompositionFixture } from '../helpers/items';
 import { VideoComponent } from '@galacean/effects-plugin-multimedia';
 
 import { CompositionComponent, Downloader, FrameComponent, InputEventMouseMotion, spec, TextComponent, type Composition, type Engine, type VFXItem } from '@galacean/effects';
-import { GestureHandler } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gesture-handler';
+import { Editor2D } from '../../../../../../plugin-packages/editor-gizmo/src/2d/editor-2d';
+import { Selection } from '../../../../../../plugin-packages/editor-gizmo/src/2d/selection/selection';
+import type { Editor } from '../../../../../../plugin-packages/editor-gizmo/src/editor';
 import { Control, MouseFilter } from '@galacean/effects-plugin-gui';
 
 import { GestureCursorType } from '../../../../../../plugin-packages/editor-gizmo/src/2d/cursor';
@@ -13,9 +15,12 @@ import { BoxSelectionGizmo } from '../../../../../../plugin-packages/editor-gizm
 import { ChangeSelectionGizmo } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/change-selection-gizmo';
 import { MoveSelectionGizmo } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/move-selection-gizmo';
 import { ClickDragMultiplexGizmo } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/click-drag-multiplex-gizmo';
-import { selectionPreviewConfig } from '../../../../../../plugin-packages/editor-gizmo/src/2d/configs/builtin-configs';
+import { rulerConfig, selectionPreviewConfig, selectionSnapConfig } from '../../../../../../plugin-packages/editor-gizmo/src/2d/configs/builtin-configs';
+import { PenGizmo } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/shape/pen-gizmo';
+import { PenEditMode } from '../../../../../../plugin-packages/editor-gizmo/src/2d/modes/pen-edit-mode';
+import type { GeometryGizmoHost, ShapeDrawingActionEvent } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/shape/geometry';
 import { ResizeSelectionGizmo } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo';
-import { Matrix4, Vector2 } from '../../../../../../plugin-packages/editor-gizmo/src/2d/math';
+import { Matrix4, Vector2 } from '../../../../../../plugin-packages/editor-gizmo/src/math';
 import { GizmoTool } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmo-tool';
 import { HandGizmoTool, ImageCutGizmoTool, MoveGizmoTool } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmo-tools';
 import type { EditMode } from '../../../../../../plugin-packages/editor-gizmo/src/2d/modes';
@@ -41,7 +46,7 @@ describe('plugin-editor-gizmo/gesture-handler', () => {
   }
 
   function createTestGizmoTool (
-    owner: GestureHandler,
+    owner: Editor2D,
     createGizmos: () => Gizmo[],
   ): TestGizmoTool {
     const gizmoTool = new TestGizmoTool(owner);
@@ -51,11 +56,11 @@ describe('plugin-editor-gizmo/gesture-handler', () => {
     return gizmoTool;
   }
 
-  function inputViewport (handler: GestureHandler): GizmoViewport {
+  function inputViewport (handler: Editor2D): GizmoViewport {
     return (handler as unknown as { gizmoViewport: GizmoViewport }).gizmoViewport;
   }
 
-  function createHandler (): GestureHandler {
+  function createHandler (): Editor2D {
     const container = document.createElement('div');
 
     document.body.appendChild(container);
@@ -63,12 +68,17 @@ describe('plugin-editor-gizmo/gesture-handler', () => {
 
     container.appendChild(canvas);
     // 复刻 Effects 单 Engine 结构：engine.canvas 为真 canvas（挂进 container），其 parentElement === container，
-    // 即 GestureHandler.buildInteractionLayer 与 getContainerSize 所读的交互容器。本套用例不断言布局尺寸。
+    // 即 Editor2D.buildInteractionLayer 与 getContainerSize 所读的交互容器。本套用例不断言布局尺寸。
     const engine = {
       canvas,
       sceneServer: { compositions: [] },
     } as unknown as Engine;
-    const handler = new GestureHandler(engine);
+
+    engine.effectsObjectServer = new EffectsObjectServer(engine);
+    const handler = new Editor2D({ engine, selection: new Selection(engine) } as Editor);
+
+    // 标尺默认作为公共 Gizmo 装配；通用手势用例关闭其命中，避免影响非标尺输入断言。
+    handler.getConfigManager().set(rulerConfig, { enabled: false });
 
     // 生产路径由宿主 projection 在派发前交付完整图；测试夹具也遵守同一生命周期。
     activateMode(handler, []);
@@ -81,7 +91,7 @@ describe('plugin-editor-gizmo/gesture-handler', () => {
     return handler;
   }
 
-  function createPreviewMedia (handler: GestureHandler, id: string, kind: 'video' | 'effects' = 'video', order?: string[]) {
+  function createPreviewMedia (handler: Editor2D, id: string, kind: 'video' | 'effects' = 'video', order?: string[]) {
     const play = chai.spy(() => { order?.push(`${id}:play`); });
     const pause = chai.spy(() => { order?.push(`${id}:pause`); });
     const videoComponent = { playVideo: play, pauseVideo: pause };
@@ -161,23 +171,23 @@ describe('plugin-editor-gizmo/gesture-handler', () => {
     return event;
   }
 
-  function sendMouseDown (handler: GestureHandler, event: MouseEvent): void {
+  function sendMouseDown (handler: Editor2D, event: MouseEvent): void {
     inputViewport(handler).onMouseDown(mouseButton(true, event));
   }
 
-  function sendMouseMove (handler: GestureHandler, event: MouseEvent): void {
+  function sendMouseMove (handler: Editor2D, event: MouseEvent): void {
     inputViewport(handler).onMouseMove(mouseMotion(event));
   }
 
-  function sendMouseUp (handler: GestureHandler, event: MouseEvent): void {
+  function sendMouseUp (handler: Editor2D, event: MouseEvent): void {
     inputViewport(handler).onMouseUp(mouseButton(false, event));
   }
 
-  function sendMouseLeave (handler: GestureHandler): void {
+  function sendMouseLeave (handler: Editor2D): void {
     inputViewport(handler).onMouseLeave();
   }
 
-  function sendWheel (handler: GestureHandler, native: WheelEvent): void {
+  function sendWheel (handler: Editor2D, native: WheelEvent): void {
     const event = new InputEventMouseButton();
 
     event.position.set(native.offsetX, native.offsetY);
@@ -198,17 +208,17 @@ describe('plugin-editor-gizmo/gesture-handler', () => {
     inputViewport(handler).onMouseWheel(event);
   }
 
-  function sendMouseDrag (handler: GestureHandler, event: MouseEvent): void {
+  function sendMouseDrag (handler: Editor2D, event: MouseEvent): void {
     inputViewport(handler).onMouseMove(mouseMotion(event));
   }
 
-  function controlCursor (handler: GestureHandler): string | undefined {
+  function controlCursor (handler: Editor2D): string | undefined {
     return (handler as unknown as {
       gizmoViewport?: { defaultCursorShape: string },
     }).gizmoViewport?.defaultCursorShape;
   }
 
-  describe('GestureHandler - Control tree ownership', () => {
+  describe('Editor2D - Control tree ownership', () => {
     it('根控件持有 viewport，更新和绘制只派发一次，销毁交互树', () => {
       const handler = createHandler();
       const viewport = inputViewport(handler);
@@ -259,7 +269,7 @@ describe('plugin-editor-gizmo/gesture-handler', () => {
     });
   });
 
-  describe('GestureHandler - input routing', () => {
+  describe('Editor2D - input routing', () => {
     it('键盘按 active Gizmo 顺序派发，并在首个 accept 后停止后续键盘候选', () => {
       const handler = createHandler();
       const first = chai.spy((event: InputEventKey) => event.accept());
@@ -336,7 +346,7 @@ describe('plugin-editor-gizmo/gesture-handler', () => {
 
   });
 
-  describe('GestureHandler - FrameManager ownership', () => {
+  describe('Editor2D - FrameManager ownership', () => {
     it('creates a fresh FrameManager and restores data through a snapshot', () => {
       const oldHandler = createHandler();
 
@@ -398,11 +408,11 @@ function makeStubGizmo (type: string, overrides: StubGizmoOverrides = {}): Gizmo
   } as unknown as Gizmo;
 }
 
-function activateMoveTool (handler: GestureHandler): void {
+function activateMoveTool (handler: Editor2D): void {
   activateMode(handler, [new ResizeSelectionGizmo(handler)]);
 }
 
-function activateMode (handler: GestureHandler, modeGizmos: Gizmo[]): void {
+function activateMode (handler: Editor2D, modeGizmos: Gizmo[]): void {
   const changeSelection = new ChangeSelectionGizmo(handler);
   const boxSelection = new BoxSelectionGizmo(handler);
   const moveSelection = new MoveSelectionGizmo(handler);
@@ -421,7 +431,7 @@ function activateMode (handler: GestureHandler, modeGizmos: Gizmo[]): void {
   handler.setActiveTool(createTestGizmoTool(handler, () => graph));
 }
 
-function getMoveSelectionGizmo (handler: GestureHandler): MoveSelectionGizmo {
+function getMoveSelectionGizmo (handler: Editor2D): MoveSelectionGizmo {
   const innerMultiplex = handler.getGizmoManager().get('click-drag-multiplex');
   const move = innerMultiplex?.dragCandidates()
     .find(gizmo => gizmo.type === 'move-selection') as MoveSelectionGizmo | undefined;
@@ -433,7 +443,7 @@ function getMoveSelectionGizmo (handler: GestureHandler): MoveSelectionGizmo {
   return move;
 }
 
-function getBoxSelectionGizmo (handler: GestureHandler): BoxSelectionGizmo {
+function getBoxSelectionGizmo (handler: Editor2D): BoxSelectionGizmo {
   const innerMultiplex = handler.getGizmoManager().get('click-drag-multiplex');
 
   if (!innerMultiplex) {
@@ -448,11 +458,11 @@ function getBoxSelectionGizmo (handler: GestureHandler): BoxSelectionGizmo {
   return box;
 }
 
-function registerStub (handler: GestureHandler, gizmo: Gizmo): void {
+function registerStub (handler: Editor2D, gizmo: Gizmo): void {
   activateMode(handler, [gizmo]);
 }
 
-describe('GestureHandler - GizmoTool runtime', () => {
+describe('Editor2D - GizmoTool runtime', () => {
   it('按宿主声明顺序提交完整图', () => {
     const handler = createHandler();
     const first = makeStubGizmo('first');
@@ -462,9 +472,23 @@ describe('GestureHandler - GizmoTool runtime', () => {
 
     const activeGizmos = handler.getGizmoManager().activeGizmos;
 
-    expect(activeGizmos.slice(0, 3).map(gizmo => gizmo.type)).to.deep.equal(['hand', 'icon', 'loading']);
-    expect(activeGizmos.slice(3)).to.deep.equal([first, second]);
+    expect(activeGizmos.slice(0, 4).map(gizmo => gizmo.type)).to.deep.equal(['hand', 'icon', 'loading', 'ruler']);
+    expect(activeGizmos.slice(4)).to.deep.equal([first, second]);
     expect(handler.isHandToolMode()).to.equal(false);
+    handler.dispose();
+  });
+
+  it('重建 Gizmo 图后由 RulerManager 保留参考线数据', () => {
+    const handler = createHandler();
+    const first = handler.getGizmoManager().get('ruler')!;
+
+    handler.getRulerManager().setGuides({ horizontal: [40], vertical: [80] });
+    handler.rebuildGizmos();
+
+    const current = handler.getGizmoManager().get('ruler')!;
+
+    expect(current).not.to.equal(first);
+    expect(current.guides).to.deep.equal({ horizontal: [40], vertical: [80] });
     handler.dispose();
   });
 
@@ -505,7 +529,120 @@ describe('GestureHandler - GizmoTool runtime', () => {
 
 });
 
-describe('GestureHandler - GizmoTool EditMode runtime', () => {
+describe('Editor2D - GizmoTool EditMode runtime', () => {
+  function createPenModeHarness () {
+    const handler = createHandler();
+    const events: ShapeDrawingActionEvent[] = [];
+    const host: GeometryGizmoHost = {
+      canEdit: () => true,
+      readPath: () => undefined,
+      viewToLocal: point => point.clone(),
+      localToView: point => new Vector2(point.x, point.y),
+    };
+
+    handler.getConfigManager().set(selectionSnapConfig, { enabled: false });
+    for (const phase of ['actionstart', 'actionupdate', 'actioncommit'] as const) {
+      handler.on(phase, event => events.push(event as ShapeDrawingActionEvent));
+    }
+    handler.setActiveTool(new MoveGizmoTool(handler));
+    const mode = new PenEditMode(handler, host);
+
+    handler.setActiveEditMode(mode);
+    const pen = handler.getGizmoManager().activeGizmos.find(gizmo => gizmo instanceof PenGizmo) as PenGizmo;
+
+    return { handler, mode, pen, events };
+  }
+
+  it('PenEditMode keeps its draft through Hand and resumes it in a new Move gizmo', () => {
+    const { handler, mode, pen, events } = createPenModeHarness();
+
+    sendMouseDown(handler, createMouseEvent('mousedown', 1));
+    sendMouseUp(handler, createMouseEvent('mouseup', 0));
+    const sessionId = events[0].sessionId;
+    const dispose = chai.spy.on(pen, 'dispose');
+
+    handler.setActiveTool(new HandGizmoTool(handler));
+    expect(dispose).to.have.been.called.once;
+    expect(handler.getActiveEditMode()).to.equal(mode);
+    expect(events.map(event => event.phase)).to.deep.equal(['start']);
+    handler.setActiveTool(new MoveGizmoTool(handler));
+    const next = handler.getGizmoManager().activeGizmos.find(gizmo => gizmo instanceof PenGizmo) as PenGizmo;
+
+    expect(next).not.to.equal(pen);
+    sendMouseDown(handler, new MouseEvent('mousedown', { button: 0, buttons: 1, clientX: 100, clientY: 20 }));
+    sendMouseUp(handler, new MouseEvent('mouseup', { button: 0, buttons: 0, clientX: 100, clientY: 20 }));
+    const create = events.at(-1)!.create;
+
+    expect(events.at(-1)!.sessionId).to.equal(sessionId);
+    expect(create?.kind).to.equal('pen');
+    if (create?.kind === 'pen') { expect(create.path.points).to.have.lengthOf(2); }
+    handler.resetEditMode();
+    expect(events.filter(event => event.phase === 'cancel')).to.have.lengthOf(1);
+    expect(events.at(-1)!.sessionId).to.equal(sessionId);
+    handler.dispose();
+    expect(events.filter(event => event.phase === 'cancel')).to.have.lengthOf(1);
+  });
+
+  it('a captured pen keeps updating shared state after the mode graph is rebuilt', () => {
+    const { handler, pen, events } = createPenModeHarness();
+
+    sendMouseDown(handler, createMouseEvent('mousedown', 1));
+    const dispose = chai.spy.on(pen, 'dispose');
+
+    handler.setActiveTool(new MoveGizmoTool(handler));
+    const next = handler.getGizmoManager().activeGizmos.find(gizmo => gizmo instanceof PenGizmo) as PenGizmo;
+
+    expect(next).not.to.equal(pen);
+    expect(dispose).not.to.have.been.called();
+    sendMouseDrag(handler, new MouseEvent('mousemove', { buttons: 1, clientX: 40, clientY: 20 }));
+    sendMouseUp(handler, new MouseEvent('mouseup', { button: 0, buttons: 0, clientX: 40, clientY: 20 }));
+    expect(dispose).to.have.been.called.once;
+    sendMouseDown(handler, new MouseEvent('mousedown', { button: 0, buttons: 1, clientX: 100, clientY: 20 }));
+    sendMouseUp(handler, new MouseEvent('mouseup', { button: 0, buttons: 0, clientX: 100, clientY: 20 }));
+    const create = events.at(-1)!.create;
+
+    if (create?.kind === 'pen') {
+      expect(create.path.points).to.have.lengthOf(2);
+      expect(create.path.easingOuts[0]).to.deep.equal({ x: 30, y: 0 });
+    } else {
+      expect.fail('expected a pen draft');
+    }
+    handler.dispose();
+    expect(events.filter(event => event.phase === 'cancel')).to.have.lengthOf(1);
+  });
+
+  it('exiting PenEditMode while Hand is active cancels the retained draft exactly once', () => {
+    const { handler, events } = createPenModeHarness();
+
+    sendMouseDown(handler, createMouseEvent('mousedown', 1));
+    sendMouseUp(handler, createMouseEvent('mouseup', 0));
+    const sessionId = events[0].sessionId;
+
+    handler.setActiveTool(new HandGizmoTool(handler));
+    handler.resetEditMode();
+    handler.dispose();
+    expect(events.map(event => event.phase)).to.deep.equal(['start', 'cancel']);
+    expect(events.at(-1)!.sessionId).to.equal(sessionId);
+  });
+
+  it('exiting PenEditMode after committing a draft does not emit another terminal event', () => {
+    const { handler, pen, events } = createPenModeHarness();
+
+    sendMouseDown(handler, createMouseEvent('mousedown', 1));
+    sendMouseUp(handler, createMouseEvent('mouseup', 0));
+    sendMouseDown(handler, new MouseEvent('mousedown', { button: 0, buttons: 1, clientX: 100, clientY: 20 }));
+    sendMouseUp(handler, new MouseEvent('mouseup', { button: 0, buttons: 0, clientX: 100, clientY: 20 }));
+    const enter = new InputEventKey();
+
+    enter.keycode = 'Enter';
+    pen.onKeyDown(enter);
+    handler.setActiveTool(new HandGizmoTool(handler));
+    handler.resetEditMode();
+    handler.dispose();
+    expect(events.filter(event => event.phase === 'commit')).to.have.lengthOf(1);
+    expect(events.filter(event => event.phase === 'cancel')).to.have.lengthOf(0);
+  });
+
   function createTextTarget (): VFXItem {
     return {
       type: spec.ItemType.text,
@@ -517,7 +654,7 @@ describe('GestureHandler - GizmoTool EditMode runtime', () => {
   }
 
   function activateTool (
-    handler: GestureHandler,
+    handler: Editor2D,
     createTool: () => GizmoTool,
     baseGizmos?: Gizmo[],
   ): void {
@@ -541,7 +678,7 @@ describe('GestureHandler - GizmoTool EditMode runtime', () => {
     handler.setActiveEditMode(editMode);
     activateTool(handler, () => new MoveGizmoTool(handler));
 
-    expect(handler.getGizmoManager().activeGizmos.slice(3)).to.deep.equal([mode]);
+    expect(handler.getGizmoManager().activeGizmos.slice(4)).to.deep.equal([mode]);
     handler.dispose();
   });
 
@@ -702,7 +839,7 @@ describe('GestureHandler - GizmoTool EditMode runtime', () => {
   });
 });
 
-describe('GestureHandler - Gizmo handled gates viewport selection', () => {
+describe('Editor2D - Gizmo handled gates viewport selection', () => {
   it('Gizmo 先处理按下，handled 时不再解析选择', () => {
     const handler = createHandler();
 
@@ -1061,7 +1198,7 @@ describe('GestureHandler - Gizmo handled gates viewport selection', () => {
   });
 });
 
-describe('GestureHandler - hover underlay', () => {
+describe('Editor2D - hover underlay', () => {
   it('update 先刷新 Frame，再 fan-out active Gizmo', () => {
     const handler = createHandler();
     const order: string[] = [];
@@ -1163,7 +1300,7 @@ describe('GestureHandler - hover underlay', () => {
 
 });
 
-describe('GestureHandler - media hover preview', () => {
+describe('Editor2D - media hover preview', () => {
   it('进入、切换和取消 hover 时依次播放新目标并暂停旧目标', () => {
     const handler = createHandler();
     const order: string[] = [];
@@ -1225,7 +1362,7 @@ describe('GestureHandler - media hover preview', () => {
   });
 });
 
-describe('GestureHandler - mouse lifecycle and captured owner', () => {
+describe('Editor2D - mouse lifecycle and captured owner', () => {
   function makeStub (type: string, overrides: Record<string, unknown>): Gizmo {
     const adapt = (name: 'onMouseDown' | 'onMouseMove' | 'onMouseDrag' | 'onMouseUp') => {
       const original = overrides[name] as ((event: InputEventMouse) => unknown) | undefined;
@@ -1254,13 +1391,13 @@ describe('GestureHandler - mouse lifecycle and captured owner', () => {
   }
 
   /** 安装 State 本轮创建的 stub 图（stub 参与 active dispatch，无选区过滤）。 */
-  function activateStubs (handler: GestureHandler, stubs: Gizmo[]): void {
+  function activateStubs (handler: Editor2D, stubs: Gizmo[]): void {
     activateMode(handler, stubs);
     // 当前用例只统计装配完成后的目标 round。
   }
 
   /** 静音 HandGizmo（返 false 不接管）并固定 hover 命中。 */
-  function silenceViewport (handler: GestureHandler): void {
+  function silenceViewport (handler: Editor2D): void {
     const hand = handler.getGizmoManager().get('hand')!;
 
     chai.spy.on(hand, 'onMouseDown', () => {});
@@ -1269,8 +1406,8 @@ describe('GestureHandler - mouse lifecycle and captured owner', () => {
     chai.spy.on(handler.getSelection(), 'resolveHoverTarget', () => (undefined));
   }
 
-  /** 经 runtime Control callback 进入 GestureHandler。 */
-  function dispatchMouse (handler: GestureHandler, event: InputEventMouseButton | InputEventMouseMotion): boolean {
+  /** 经 runtime Control callback 进入 Editor2D。 */
+  function dispatchMouse (handler: Editor2D, event: InputEventMouseButton | InputEventMouseMotion): boolean {
     const viewport = inputViewport(handler);
 
     if (event instanceof InputEventMouseMotion) {
@@ -1285,21 +1422,21 @@ describe('GestureHandler - mouse lifecycle and captured owner', () => {
   }
 
   /** handler.capturedGizmo 为 private slot。 */
-  function capturedGizmo (handler: GestureHandler): Gizmo | undefined {
+  function capturedGizmo (handler: Editor2D): Gizmo | undefined {
     return (handler as unknown as { capturedGizmo?: Gizmo }).capturedGizmo;
   }
 
   /** 直接设置 capture，用于验证公共 Gizmo 的 mode 生命周期策略。 */
-  function setCapturedGizmo (handler: GestureHandler, gizmo: Gizmo): void {
+  function setCapturedGizmo (handler: Editor2D, gizmo: Gizmo): void {
     (handler as unknown as { capturedGizmo?: Gizmo }).capturedGizmo = gizmo;
   }
 
   /** 当前 viewport 候选：公共前置 Gizmo + State/EditMode 声明序。 */
-  function viewportGizmoList (handler: GestureHandler): readonly Gizmo[] {
+  function viewportGizmoList (handler: Editor2D): readonly Gizmo[] {
     return handler.getGizmoManager().activeGizmos;
   }
 
-  function ensureTestViewport (handler: GestureHandler): void {
+  function ensureTestViewport (handler: Editor2D): void {
     const engine = handler.getEngine();
 
     if (engine.sceneServer.compositions.length > 0) {
@@ -1323,7 +1460,7 @@ describe('GestureHandler - mouse lifecycle and captured owner', () => {
     } as unknown as Composition);
   }
 
-  function applyViewportChange (handler: GestureHandler): void {
+  function applyViewportChange (handler: Editor2D): void {
     ensureTestViewport(handler);
     handler.getViewportNavigation().panByViewDelta(
       new Vector2(1, 0),

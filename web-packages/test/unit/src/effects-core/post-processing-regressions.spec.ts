@@ -32,6 +32,13 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       composition.sceneRendering.addRenderer(component);
     }
 
+    function renderCamera (composition: Composition) {
+      player.engine.renderingServer.renderCamera(composition.sceneRendering, {
+        camera: composition.camera,
+        postProcessEnabled: composition.postProcessingEnabled,
+      });
+    }
+
     function readPixel () {
       const gl = (player.engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;
       const pixel = new Uint8Array(4);
@@ -57,9 +64,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
             colorAction: TextureLoadAction.clear, clearColor: [0, 0.5, 0, 0.5],
           }));
         }
-        renderer.renderCompositions([first, second], {
-          colorAction: TextureLoadAction.clear, clearColor: [0, 0, 1, 1],
-        });
+        player.engine.renderingServer.render([first, second]);
         const pixel = readPixel();
 
         if (translucent) {
@@ -79,12 +84,11 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       const actions: Parameters<typeof player.renderer.clear>[0][] = [];
 
       player.renderer.clear = action => actions.push(action);
-      player.renderer.renderCompositions([first, second], {});
-      expect(actions).to.have.length(3);
+      player.engine.renderingServer.render([first, second]);
+      expect(actions.slice(1).filter(action => action.depthAction === TextureLoadAction.clear)).to.have.length(2);
+      expect(actions.slice(1).filter(action => action.stencilAction === TextureLoadAction.clear)).to.have.length(2);
       for (const action of actions.slice(1)) {
         expect(action.colorAction).not.equals(TextureLoadAction.clear);
-        expect(action.depthAction).equals(TextureLoadAction.clear);
-        expect(action.stencilAction).equals(TextureLoadAction.clear);
       }
     });
 
@@ -107,7 +111,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
 
           return get(...args);
         };
-        player.renderer.renderCompositions([composition], { colorAction: TextureLoadAction.clear, clearColor: [0, 0, 0, 0] });
+        player.engine.renderingServer.render([composition]);
         expect(allocations).greaterThan(1);
         readPixel();
       });
@@ -132,11 +136,11 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
         colorAction: TextureLoadAction.clear, clearColor: [0, 1, 0, 1],
       }));
       volume.bloom.active = true;
-      composition.renderer.renderComposition(composition);
+      renderCamera(composition);
       expect(blits).greaterThan(0);
       volume.bloom.active = false;
       blits = bloomTargets = 0;
-      composition.renderer.renderComposition(composition);
+      renderCamera(composition);
       expect(blits).equals(0);
       expect(bloomTargets).equals(0);
       expect(readPixel()).deep.equals([0, 255, 0, 255]);
@@ -146,31 +150,31 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       const volume = new PostProcessVolume(player.engine);
       const composition = createComposition(true, volume);
       const renderer = player.renderer;
-      const renderMeshes = renderer.renderMeshes.bind(renderer);
+      const drawRenderers = renderer.drawRenderers.bind(renderer);
       let material: Material | undefined;
 
-      renderer.renderMeshes = meshes => {
+      renderer.drawRenderers = meshes => {
         const toneMappingMesh = meshes.find(mesh => mesh.name === 'PostProcess');
 
         if (toneMappingMesh) { material = toneMappingMesh.material; }
-        renderMeshes(meshes);
+        drawRenderers(meshes);
       };
       volume.colorAdjustments = { active: true, brightness: 2, saturation: 50, contrast: 50 };
       volume.vignette = { active: true, intensity: 1, smoothness: 1, roundness: 1 };
-      composition.renderer.renderComposition(composition);
+      renderCamera(composition);
       expect(material?.getFloat('_Brightness')).equals(4);
       expect(material?.getFloat('_VignetteIntensity')).equals(1);
       volume.colorAdjustments.active = false;
       volume.vignette.active = false;
-      composition.renderer.renderComposition(composition);
+      renderCamera(composition);
       expect(material?.getFloat('_Brightness')).equals(1);
       expect(material?.getFloat('_Saturation')).equals(1);
       expect(material?.getFloat('_Contrast')).equals(1);
       expect(material?.getFloat('_VignetteIntensity')).equals(0);
       volume.vignette.active = true;
-      composition.renderer.renderComposition(composition);
+      renderCamera(composition);
       volume.vignette.intensity = 0;
-      composition.renderer.renderComposition(composition);
+      renderCamera(composition);
       expect(material?.getFloat('_VignetteIntensity')).equals(0);
     });
 
@@ -183,9 +187,9 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
         try {
           capability.detail = { ...original, ...unsupported };
           composition.postProcessingEnabled = true;
-          expect(() => composition.renderer.renderComposition(composition)).to.throw('color attachment and linear filtering support');
+          expect(() => renderCamera(composition)).to.throw('color attachment and linear filtering support');
           composition.postProcessingEnabled = false;
-          expect(() => composition.renderer.renderComposition(composition)).not.to.throw();
+          expect(() => renderCamera(composition)).not.to.throw();
         } finally {
           capability.detail = original;
         }

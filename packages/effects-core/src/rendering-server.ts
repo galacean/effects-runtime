@@ -1,8 +1,13 @@
 import { effectsClass } from './decorators';
 import type { Engine } from './engine';
+import type { Composition } from './composition';
 import { EngineServer } from './engine-server';
 import { Graphics } from './render/graphics';
 import { Renderer } from './render/renderer';
+import { RenderingData } from './render/rendering-data';
+import type { CameraData } from './render/camera-data';
+import type { GPUFramebuffer } from './render/gpu-framebuffer';
+import type { SceneRendering } from './render/scene-rendering';
 import { RenderTargetPool } from './render/render-target-pool';
 import type { RenderPassClearAction } from './render/render-pass';
 import { TextureLoadAction } from './texture';
@@ -11,6 +16,8 @@ import { TextureLoadAction } from './texture';
 @effectsClass('RenderingServer')
 export class RenderingServer extends EngineServer {
   renderer: Renderer;
+  /** Output target for scene rendering. Null renders to the screen; the caller owns the target. */
+  targetTexture: GPUFramebuffer | null = null;
   /** @internal */
   renderTargetPool: RenderTargetPool;
   private _graphics?: Graphics;
@@ -42,13 +49,35 @@ export class RenderingServer extends EngineServer {
     this.renderer = Renderer.create(this.engine);
   }
 
-  /** Submit the frame after every server has finished its onDraw preparation. */
-  renderFrame (): void {
-    const scenes = this.engine.sceneServer;
+  /** Prepare camera views and submit them in composition order without advancing scene time. */
+  render (compositions: readonly Composition[]): void {
+    for (const composition of compositions) {
+      composition.camera.updateMatrix();
+      composition.sceneTicking.preRender.tick(0);
+    }
 
-    this.renderer.renderCompositions(scenes.compositions, this.clearAction);
-    this.renderer.renderOverlays();
+    this.renderer.setFramebuffer(this.targetTexture);
+    this.renderer.clear(this.clearAction);
+    for (let index = 0; index < compositions.length; index++) {
+      const composition = compositions[index];
+
+      this.renderCamera(composition.sceneRendering, {
+        camera: composition.camera,
+        targetTexture: this.targetTexture,
+        postProcessEnabled: composition.postProcessingEnabled,
+        isLastCamera: index === compositions.length - 1,
+      });
+    }
     this.renderTargetPool.flush();
+  }
+
+  /** Collect the scene's registered renderers, then execute the camera's passes. */
+  renderCamera (scene: SceneRendering, cameraData: CameraData): void {
+    const data = new RenderingData(cameraData);
+
+    scene.collect(data);
+    this.renderer.execute(data);
+    data.frameData.dispose();
   }
 
   override onDispose (): void {

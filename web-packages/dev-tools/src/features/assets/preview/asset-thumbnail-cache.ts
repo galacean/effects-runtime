@@ -58,5 +58,8 @@ export class AssetThumbnailCache {
     }
   }
 
-  clear (): void { texturePreviewCache.clear(this); this.spriteRequests = new WeakMap(); }
+  clear (): void {
+    texturePreviewCache.clear(this);
+    this.spriteRequests = new WeakMap();
+  }
 }

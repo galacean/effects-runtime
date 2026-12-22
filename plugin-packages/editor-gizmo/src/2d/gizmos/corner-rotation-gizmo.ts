@@ -1,16 +1,20 @@
+import { beginDataEdit, updateDataEdit, transformEditTargets, type DataEditState } from '../data-editing';
 import {
   MouseButton,
   MouseButtonMask,
   type InputEventMouseButton,
   type InputEventMouseMotion,
   type VFXItem,
+  type InputEventKey,
 } from '@galacean/effects';
 import { GestureCursorType, type GestureCursorResult } from '../cursor';
 import { Gizmo } from '../gizmo';
 import type { GizmoOwner } from '../gizmo-owner';
 import { GizmoType } from '../gizmo-type';
 import { decomposeItemTransform } from '../items';
-import { DEG2RAD, RAD2DEG, Vector2, Vector3, getAngleByVectors, getTransformedBoxCorners, getVector2Angle } from '../math';
+import { getContinuousRotation } from '../../3d/math/rotation';
+import type { Euler, Quaternion } from '../../math';
+import { DEG2RAD, RAD2DEG, Vector2, getAngleByVectors, getTransformedBoxCorners, getVector2Angle } from '../../math';
 import { roundNumber } from '@galacean/effects-math/es/extension/index';
 import type {
   ResizeSelectionGizmo } from './resize-selection-gizmo';
@@ -30,6 +34,7 @@ const SHIFT_ROTATION_STEP_DEGREES = 15;
 
 /** 通过选框角点命中区域旋转选中对象。 */
 export class CornerRotationGizmo extends Gizmo {
+  private dataEdit?: DataEditState;
   readonly type: GizmoType = GizmoType.CORNER_ROTATION;
 
   cursorResult: GestureCursorResult = {
@@ -55,6 +60,8 @@ export class CornerRotationGizmo extends Gizmo {
   private initialSelectionAngle = 0;
   /** pointer down 时冻结的旋转对象，避免拖拽中途换目标。 */
   private rotationItems: VFXItem[] = [];
+  private initialQuaternions: Quaternion[] = [];
+  private initialRotations: Euler[] = [];
 
   /**
    * 创建共享选框几何的角旋转交互。
@@ -70,7 +77,7 @@ export class CornerRotationGizmo extends Gizmo {
 
   /** 当前选中的对象。 */
   get selectedItems (): VFXItem[] {
-    return this._owner.getSelection().getSelectedPlayerItems();
+    return this.resizeSelection.selectedItems;
   }
 
   /**
@@ -143,12 +150,16 @@ export class CornerRotationGizmo extends Gizmo {
     this.interactiveDirection.copyFrom(hit.direction);
     // Selection 保证父子节点不会同时入选，交互层直接冻结权威选区。
     this.rotationItems = [...this.selectedItems];
+    this.initialQuaternions = this.rotationItems.map(item => item.transform.quat.clone());
+    this.initialRotations = this.rotationItems.map(item => item.transform.rotation.clone());
     this.initialSelectionAngle = this.resolveInitialSelectionAngle();
     this.rotationActive = true;
+    this.dataEdit = beginDataEdit(transformEditTargets(this.rotationItems));
     this._owner.emit('actionstart', {
       source: this,
       transformType: TransformType.ROTATION,
       itemIds: this.rotationItems.map(item => item.getInstanceId()),
+      changes: [],
     });
     event.accept();
   }
@@ -161,12 +172,21 @@ export class CornerRotationGizmo extends Gizmo {
     if (!this.rotationActive) {
       return;
     }
+    if (event.isCanceled()) {
+      this.cancelInteraction();
+      event.accept();
+
+      return;
+    }
 
     const currentPoint = new Vector2(event.position.x, event.position.y);
 
     this.cursorPoint.add(new Vector2().subtractVectors(currentPoint, this.lastPoint));
+    const changes = updateDataEdit(this.dataEdit);
+
     this.resetOperation();
     this._owner.emit('actioncommit', {
+      changes,
       source: this,
       transformType: TransformType.ROTATION,
     });
@@ -256,13 +276,16 @@ export class CornerRotationGizmo extends Gizmo {
     }
 
     this._owner.setSelectionTransformKind('resize');
-    const rotation = new Vector3(0, 0, angle);
 
     this.rotationItems.forEach(item => {
-      item.rotate(...rotation.toArray());
+      const previous = item.transform.rotation.clone();
+
+      item.rotate(0, 0, -angle);
+      item.transform.rotation.copyFrom(getContinuousRotation(item.transform.quat, previous));
     });
     this.rotationAngle = targetAngle;
     this._owner.emit('actionupdate', {
+      changes: updateDataEdit(this.dataEdit),
       source: this,
       transformType: TransformType.ROTATION,
     });
@@ -274,6 +297,7 @@ export class CornerRotationGizmo extends Gizmo {
       this._owner.setSelectionTransformKind('idle');
     }
     this.rotationActive = false;
+    this.dataEdit = undefined;
     this.rotationAngle = 0;
     this.lastPoint.set(0, 0);
     this.cursorPoint.set(0, 0);
@@ -282,6 +306,36 @@ export class CornerRotationGizmo extends Gizmo {
     this.rawRotationAngle = 0;
     this.initialSelectionAngle = 0;
     this.rotationItems = [];
+    this.initialQuaternions = [];
+    this.initialRotations = [];
+  }
+
+  override onKeyDown (event: InputEventKey): void {
+    if (event.keycode.toLowerCase() === 'escape' && this.rotationActive) {
+      this.cancelInteraction();
+      event.accept();
+    }
+  }
+
+  override dispose (): void {
+    this.cancelInteraction();
+  }
+
+  private cancelInteraction (): void {
+    if (!this.rotationActive) {
+      return;
+    }
+    this.rotationItems.forEach((item, index) => {
+      const quat = this.initialQuaternions[index];
+
+      item.transform.setQuaternion(quat.x, quat.y, quat.z, quat.w);
+      item.transform.rotation.copyFrom(this.initialRotations[index]);
+    });
+    const changes = updateDataEdit(this.dataEdit, true);
+
+    this.resetOperation();
+    this.resizeSelection.refreshWireframeBySelectedItems();
+    this._owner.emit('actionupdate', { source: this, transformType: TransformType.ROTATION, canceled: true, changes });
   }
 
   /**
@@ -364,7 +418,7 @@ export class CornerRotationGizmo extends Gizmo {
       return 0;
     }
 
-    // 世界矩阵以逆时针为正，鼠标视图坐标和 VFXItem.rotate 以顺时针为正。
+    // 鼠标角度在 Y 轴向下的视图中计算。
     const angles = this.rotationItems.map(item => (
       roundNumber(-decomposeItemTransform(item).rotation.z, 3)
     ));

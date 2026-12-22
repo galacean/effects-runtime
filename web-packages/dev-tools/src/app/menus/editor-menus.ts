@@ -35,6 +35,7 @@ export class EditorMenus {
   fileActions (): MenuAction[] {
     return [{ label: 'Open', heading: true }, commandMenuItem('scene.new'), commandMenuItem('scene.open'),
       { label: 'Save', heading: true }, commandMenuItem('scene.save'), commandMenuItem('scene.save-as'), commandMenuItem('scene.save-all'),
+      { label: 'Import/Export', heading: true }, { ...commandMenuItem('scene.export'), icon: 'export' },
       { label: 'Project', heading: true },
       commandMenuItem('project.new'), commandMenuItem('project.open'),
       { label: 'Recent Projects', children: [...projects.recent.map(project => ({ label: project.name, checked: project.id === projects.current?.id, action: () => { void projects.open(project.id); } })),
@@ -52,7 +53,9 @@ export class EditorMenus {
     let command = '';
 
     if (event.code === 'KeyW' && !event.altKey && !event.shiftKey) { command = 'window.close-panel'; } else if (event.code === 'KeyS') { command = event.altKey ? 'scene.save-as' : event.shiftKey ? 'scene.save-all' : 'scene.save'; } else if (!event.altKey && !event.shiftKey && event.code === 'KeyN') { command = 'scene.new'; } else if (!event.altKey && !event.shiftKey && event.code === 'KeyO') { command = 'scene.open'; } else if (!(event.target instanceof HTMLTextAreaElement)) {
-      if (event.code === 'KeyZ') { command = event.shiftKey ? 'document.redo' : 'document.undo'; } else if (event.code === 'KeyY') { command = 'document.redo'; }
+      if (event.code === 'Semicolon' && event.shiftKey && !event.altKey) {
+        command = 'scene.build-lighting';
+      } else if (event.code === 'KeyZ') { command = event.shiftKey ? 'document.redo' : 'document.undo'; } else if (event.code === 'KeyY') { command = 'document.redo'; }
     }
     if (!command) { return; }
     event.preventDefault(); event.stopImmediatePropagation();

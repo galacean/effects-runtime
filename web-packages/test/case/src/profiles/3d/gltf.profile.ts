@@ -4,7 +4,6 @@ import { getGLTFLoadOptionsBySceneName, isGLTFAllTimeScene } from '../../assets/
 import { resolveAssetURL } from '../../assets/asset-resolver';
 import { oldLoadGLTFScene } from './gltf-loaders/old-loader';
 import { loadGLTFSceneECS } from './gltf-loaders/new-loader';
-import { copySceneCamera } from './gltf-shared';
 import { getTimePointsByPolicy } from '../shared/defaults';
 
 const scenes: FrameCompareScene[] = gltfList.map(url => {
@@ -41,8 +40,6 @@ const scenes: FrameCompareScene[] = gltfList.map(url => {
         player: newPlayer.player,
         ...loadGLTFOptions,
       });
-
-      copySceneCamera(oldScene, newScene);
 
       await oldPlayer.initialize(oldScene, scene.loadOptions ?? {});
       await newPlayer.initialize(newScene, scene.loadOptions ?? {});

@@ -1,5 +1,7 @@
 import { getClass } from '@galacean/effects';
 import { assetLibrary } from '../features/assets/asset-library';
+import { isModelFile } from '../features/assets/importers/model-files';
+import { loadModelScene } from '../features/assets/importers/model-importer';
 import { createDefaultDemoScene } from '../examples/scenes/default-scene';
 import { initializeExampleAssets } from '../examples/initialize-example-assets';
 import { DEFAULT_PROJECT_ID } from '../features/projects/project-types';
@@ -13,13 +15,14 @@ export async function initializeEditorRuntime (surface: HTMLCanvasElement): Prom
   EditorRuntimeSession.initialize(document.getElementById('J-container'), surface);
   assetLibrary.registerEngine(EditorRuntimeSession.player.engine);
   await projectWorkspace.initialize();
-  await initializeExampleAssets(assetLibrary.storage);
+  await initializeExampleAssets(assetLibrary.storage, EditorRuntimeSession.player.engine);
   const lastScene = await sceneWorkspace.initialize(async source => {
     const player = EditorRuntimeSession.player;
     const manager = player.engine.assetServer.createAssetManager({ env: 'editor', autoplay: false, reusable: true });
-    const scene = await manager.loadScene(source, player.renderer);
-    const baseURL = typeof source === 'string' ? new URL(source, location.href).href : location.href;
-    const authored = resolveSceneURLs(scene.jsonScene, baseURL);
+    const url = typeof source === 'string' ? new URL(source, location.href) : undefined;
+    const data = url && isModelFile(url.pathname) ? await loadModelScene(url) : source;
+    const scene = await manager.loadScene(data, player.renderer);
+    const authored = resolveSceneURLs(scene.jsonScene, url?.href ?? location.href);
 
     for (const composition of authored.compositions) {
       for (const reference of composition.components ?? []) {
@@ -53,5 +56,5 @@ export async function initializeEditorRuntime (surface: HTMLCanvasElement): Prom
 
     return;
   }
-  await sceneWorkspace.requestOpen(createDefaultDemoScene());
+  await sceneWorkspace.requestOpen(createDefaultDemoScene(EditorRuntimeSession.player.engine));
 }

@@ -3,6 +3,7 @@ import {
   MouseButton,
   effectsClass,
   math,
+  spec,
 } from '@galacean/effects';
 import type {
   Engine,
@@ -12,7 +13,6 @@ import type {
   InputEventMouseMotion,
   InputEventScreenDrag,
   InputEventScreenTouch,
-  spec,
 } from '@galacean/effects';
 import type { RootControl } from '../core/control';
 import { FocusMode, MouseFilter } from '../core/enums';
@@ -257,16 +257,14 @@ export class Slider extends Range {
     const insideGrabber = point.x >= grabber.x && point.x <= grabber.x + grabber.width
       && point.y >= grabber.y && point.y <= grabber.y + grabber.height;
 
-    const initialValue = this.value;
-
+    this.dragPosition = position;
+    this.dragInitialValue = this.value;
+    this.sliderEventEmitter.emit('dragStarted');
+    this.dragging = true;
     if (!insideGrabber) {
       this.setAsRatio(this.getRatioAt(position));
     }
-    this.dragging = true;
-    this.dragPosition = position;
     this.dragRatio = this.getAsRatio();
-    this.dragInitialValue = initialValue;
-    this.sliderEventEmitter.emit('dragStarted');
   }
 
   private updateDrag (position: number): void {
@@ -335,7 +333,7 @@ export class Slider extends Range {
 
 }
 
-@effectsClass('HSlider')
+@effectsClass(spec.DataType.HSlider)
 export class HSlider extends Slider {
   static override readonly themeType: string = 'HSlider';
   constructor (engine: Engine) {
@@ -343,7 +341,7 @@ export class HSlider extends Slider {
   }
 }
 
-@effectsClass('VSlider')
+@effectsClass(spec.DataType.VSlider)
 export class VSlider extends Slider {
   static override readonly themeType: string = 'VSlider';
   constructor (engine: Engine) {

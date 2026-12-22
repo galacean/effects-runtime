@@ -4,8 +4,11 @@ import { ShaderType } from '../material';
 
 export interface ShaderCodeOptions {
   level: number,
+  /** shader 类型 */
   shaderType: ShaderType,
+  /** 原始 shader 文本 */
   shader: string,
+  /** 宏定义数组 */
   macros?: ShaderMacros,
   removeVersion?: boolean,
 }
@@ -32,10 +35,8 @@ export class ShaderFactory {
 
   /**
    * 生成 shader，检测到 WebGL1 上下文会降级
-   * @param macros - 宏定义数组
-   * @param shader - 原始 shader 文本
-   * @param shaderType - shader 类型
-   * @return 去除版本号的 shader 文本
+   * @param options - shader 生成选项
+   * @returns 预处理后的 shader 文本，removeVersion 为 true 时不包含版本声明
    */
   static genFinalShaderCode (options: ShaderCodeOptions): string {
     const { level, shaderType, shader, macros, removeVersion } = options;

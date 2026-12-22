@@ -48,8 +48,6 @@ export async function loadGLTF (options: LoadGLTFOptions) {
     gltf: {
       resource: options.url,
       compatibleMode: 'tiny3d',
-      skyboxType: 'NFT',
-      skyboxVis: true,
     },
     effects: {
       duration: duration,
@@ -67,17 +65,14 @@ export async function loadGLTF (options: LoadGLTFOptions) {
     const cameraPosition = options.camera?.position ?? position.toArray();
     const cameraRotation = options.camera?.rotation ?? [0, 0, 0];
 
-    loader.addCamera({
+    loader.composition.camera = {
       near: 0.2,
       far: 500,
       fov: 60,
       clipMode: 0,
-      name: 'extra-camera',
-      endBehavior: 5,
-      duration: duration,
       position: cameraPosition,
       rotation: cameraRotation,
-    });
+    };
 
     loader.addLight({
       lightType: spec.LightType.ambient,

@@ -60,7 +60,6 @@ export class OrientationPluginLoader extends Plugin implements Disposable {
 let closeManually = false;
 
 /**
- *
  * @returns
  */
 export function getAdapter () {

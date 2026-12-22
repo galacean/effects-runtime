@@ -1,13 +1,15 @@
 import { EventEmitter, type Engine, type Composition, type InputEventMouseButton, type Region, spec, type VFXItem, TextComponent, SpriteComponent, addItem } from '@galacean/effects';
 import { VideoComponent } from '@galacean/effects-plugin-multimedia';
 import { RichTextComponent } from '@galacean/effects-plugin-rich-text';
-import { Box2 } from '@galacean/effects-math/es/extension/index';
-import { Ray, Vector2, transformedBoxContainsPoint } from '../math';
+import { Ray, Vector2, transformedBoxContainsPoint } from '../../math';
+import { selectionBehaviorConfig } from '../configs/builtin-configs';
+import { ConfigManager } from '../../configs/config-manager';
 import { GizmoViewportUtils } from '../viewport/viewport-utils';
 import {
   getPlayerItemById,
   getEffectsPlayerItemOwner,
-  getItemViewBox,
+  getSelectionBounds,
+  getSelectionGeometry,
   getItemViewTransform,
   getItemChildren,
   isEffectsPlayerItem,
@@ -85,11 +87,21 @@ export class Selection extends EventEmitter<SelectionEvents> {
   /**
    * @param engine Effects 引擎
    * @param hoveringResults 共享的预选状态
+   * @param configs 编辑器共享配置
    */
-  constructor (engine: Engine, hoveringResults: HoveringResults = {}) {
+  constructor (
+    engine: Engine,
+    hoveringResults: HoveringResults = {},
+    private readonly configs = new ConfigManager(),
+  ) {
     super();
     this.engine = engine;
     this.hoveringResults = hoveringResults;
+  }
+
+  /** 命中预合成内容时是否选择所属实例。 */
+  get selectCompositionOwner (): boolean {
+    return this.configs.get(selectionBehaviorConfig).compositionSelection === 'owner';
   }
 
   /** 选中元素 ID 的副本。 */
@@ -191,6 +203,13 @@ export class Selection extends EventEmitter<SelectionEvents> {
     return this._selectedIds
       .map(id => getPlayerItemById(this.engine.sceneServer.compositions[0], id))
       .filter((item): item is VFXItem => !!item);
+  }
+
+  /** 当前可编辑的元素及其投影，供命中检测和本次变换共用。 */
+  getTransformTargets () {
+    const size = GizmoViewportUtils.getContainerSize(this.engine.canvas.parentElement!);
+
+    return getSelectionGeometry(this.getSelectedPlayerItems(), size);
   }
 
   /**
@@ -393,11 +412,12 @@ export class Selection extends EventEmitter<SelectionEvents> {
     const { x, y } = viewPositionToNDC(point, containerSize);
     const result: HitTestResult = { ray: new Ray(), regions: [] };
     const effectsRegions: Region[] = [];
+    const selectOwner = this.selectCompositionOwner;
 
     try {
       result.regions = playerComposition.hitTest(x, y, true, {
         skip: item => {
-          if (this._effectsEditItemId || !isEffectsPlayerItem(item)) {
+          if (selectOwner || this._effectsEditItemId || !isEffectsPlayerItem(item)) {
             return false;
           }
           const transform = getItemViewTransform(item, containerSize);
@@ -428,9 +448,10 @@ export class Selection extends EventEmitter<SelectionEvents> {
 
       return isPlayerItemVisible(item);
     });
-    const selectedIds = this.reorderHitTestResult(result, playerComposition).filter(id => id !== 'extra-camera' && !this.ignoreIds.includes(id) && !this.isIgnoredNameById(id) && getPlayerItemById(this.engine.sceneServer.compositions[0], id)?.type !== spec.ItemType.composition);
+    const hits = this.reorderHitTestResult(result, playerComposition).filter(id => id !== 'extra-camera'
+      && !this.ignoreIds.includes(id) && !this.isIgnoredNameById(id) && getPlayerItemById(playerComposition, id)?.type !== spec.ItemType.composition);
 
-    return selectedIds;
+    return selectOwner ? this.filterSelectedItems(hits) : hits;
   }
 
   /**
@@ -590,29 +611,11 @@ export class Selection extends EventEmitter<SelectionEvents> {
    * @param point 视图坐标
    * @returns 是否命中当前选区
    */
-  isPointInSelectedViewBox (point: Vector2): boolean {
-    const items = this.getSelectedPlayerItems();
-
-    if (items.length === 0) {
-      return false;
+  isPointInSelectedViewBox (point: Vector2, targets = this.getTransformTargets()): boolean {
+    if (targets.length === 1) {
+      return transformedBoxContainsPoint(targets[0].transform, point);
     }
-    const containerSize = GizmoViewportUtils.getContainerSize(this.engine.canvas.parentElement!);
-
-    if (items.length === 1) {
-      const transform = getItemViewTransform(items[0], containerSize);
-
-      return !!transform && transformedBoxContainsPoint(transform, point);
-    }
-
-    const selectionBox = new Box2();
-
-    for (const item of items) {
-      const itemBox = getItemViewBox(item, containerSize);
-
-      if (!itemBox.isEmpty()) {
-        selectionBox.union(itemBox);
-      }
-    }
+    const selectionBox = getSelectionBounds(targets);
 
     return !selectionBox.isEmpty() && selectionBox.containsPoint(point);
   }
@@ -645,20 +648,36 @@ export class Selection extends EventEmitter<SelectionEvents> {
    * @returns 当前模式下的框选候选；不可选时返回 undefined
    */
   resolveMarqueeSelectableItem (item: VFXItem): VFXItem | undefined {
+    if (this.selectCompositionOwner) {
+      return item;
+    }
     const effectsOwner = getEffectsPlayerItemOwner(item);
 
     if (!this._effectsEditItemId) {
       return effectsOwner ?? item;
     }
     if (
-      effectsOwner?.getInstanceId() !== this._effectsEditItemId
-      || item.getInstanceId() === this._effectsEditItemId
+      !this.isInEditScope(item)
       || item.type === spec.ItemType.composition
     ) {
       return undefined;
     }
 
     return item;
+  }
+
+  /** 任意子树可作为范围；嵌套动效仍保留自身的选择边界。 */
+  private isInEditScope (item: VFXItem): boolean {
+    for (let node: VFXItem | undefined = item; node; node = node.parent) {
+      if (node.getInstanceId() === this._effectsEditItemId) {
+        return node !== item;
+      }
+      if (isEffectsPlayerItem(node)) {
+        return false;
+      }
+    }
+
+    return false;
   }
 
   /**
@@ -675,12 +694,30 @@ export class Selection extends EventEmitter<SelectionEvents> {
     this.emit('preselectchange', { preSelectedId: itemId });
   }
 
-  /**
-   * 按场景层级归并原始命中元素。
-   * @param selectedIds 原始命中元素 ID
-   * @param groupFilter 可选的父组过滤条件
-   * @returns 归并后的元素 ID
-   */
+  /** 沿可见内容的父链选择当前编辑范围内最外层的预合成。 */
+  private resolveContentOwner (item: VFXItem): VFXItem | undefined {
+    const root = this.engine.sceneServer.compositions[0]?.sceneRoot;
+    let target = item;
+
+    for (let node: VFXItem | undefined = item; node && node !== root; node = node.parent) {
+      const id = node.getInstanceId();
+
+      if (id === this._effectsEditItemId) {
+        return node === item ? undefined : target;
+      }
+      if (!isPlayerItemVisible(node) || node.isActive === false || id === 'extra-camera'
+        || this.ignoreIds.includes(id) || this.ignoreNames.includes(node.name)) {
+        return;
+      }
+      if (node.type === spec.ItemType.composition || isEffectsPlayerItem(node)) {
+        target = node;
+      }
+    }
+
+    return this._effectsEditItemId || item === root ? undefined : target;
+  }
+
+  /** 按场景层级归并原始命中元素。 */
   private filterItemsByHierarchy (
     selectedIds: string[],
     groupFilter?: (group: VFXItem) => boolean,
@@ -693,11 +730,18 @@ export class Selection extends EventEmitter<SelectionEvents> {
       if (!item) {
         return;
       }
+      if (this.selectCompositionOwner) {
+        const target = this.resolveContentOwner(item);
+
+        if (target) { resultSelectedIds.add(target.getInstanceId()); }
+
+        return;
+      }
       const effectsOwner = getEffectsPlayerItemOwner(item);
 
       if (
         this._effectsEditItemId
-        && effectsOwner?.getInstanceId() !== this._effectsEditItemId
+        && !this.isInEditScope(item)
       ) {
         return;
       }
@@ -709,9 +753,6 @@ export class Selection extends EventEmitter<SelectionEvents> {
             resultSelectedIds.add(effectsOwnerId);
           }
 
-          return;
-        }
-        if (effectsOwnerId !== this._effectsEditItemId || id === effectsOwnerId) {
           return;
         }
       }
@@ -744,6 +785,9 @@ export class Selection extends EventEmitter<SelectionEvents> {
     let node: VFXItem | undefined = item;
 
     while (node) {
+      if (node.getInstanceId() === this._effectsEditItemId) {
+        break;
+      }
       if (effectsOwner && node === effectsOwner) {
         break;
       }
@@ -782,6 +826,8 @@ export class Selection extends EventEmitter<SelectionEvents> {
   /** @returns 选中元素及其后代组成的命中范围。 */
   private getSelectedScopeIdSet (): Set<string> {
     const ids = new Set(this._selectedIds);
+
+    if (this.selectCompositionOwner) { return ids; }
     const selectedItems = this._selectedIds
       .map(id => getPlayerItemById(this.engine.sceneServer.compositions[0], id))
       .filter((item): item is VFXItem => !!item);

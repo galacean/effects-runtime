@@ -1,11 +1,33 @@
-import type { Composition, spec } from '@galacean/effects';
+import { math, type Composition, type spec, type VFXItem } from '@galacean/effects';
 import type { AccelerMotionData } from './orientation-adapter-acceler';
 
+/** Sensor offsets around a parent-space axis and a local-space axis of a reference pose. */
+export interface OrientationTarget extends spec.PluginGyroscopeTarget {
+  rotationAxes?: {
+    reference: spec.vec4,
+    verticalAxis: spec.vec3,
+  },
+}
+
+interface SensorPose {
+  item: VFXItem,
+  position: spec.vec3,
+  rotation: spec.vec3,
+  axes?: {
+    reference: math.Quaternion,
+    verticalAxis: math.Vector3,
+  },
+}
+
+const horizontalAxis = new math.Vector3(1, 0, 0);
+
 export class CompositionTransformerAcceler {
-  private readonly targets: Record<string, spec.PluginGyroscopeTarget> = {};
-  private readonly records: Record<string, { item: any, position: number[], current?: number[], rotation: number[] }> = {};
-  private readonly currentPos: Record<string, number[]> = {};
-  private readonly currentRot: Record<string, number[]> = {};
+  private readonly targets: Record<string, OrientationTarget> = {};
+  private readonly records: Record<string, SensorPose> = {};
+  private readonly rotation = new math.Quaternion();
+  private readonly localOffset = new math.Quaternion();
+  private readonly currentPos: Record<string, spec.vec3> = {};
+  private readonly currentRot: Record<string, spec.vec3> = {};
   private gammaRange: [x: number, y: number] = [-89, 89];
   private betaRange: [x: number, y: number] = [-89, 89];
   private currentEvent?: AccelerMotionData;
@@ -48,6 +70,13 @@ export class CompositionTransformerAcceler {
           position,
           rotation,
         };
+        if (target.rotationAxes) {
+          const { reference, verticalAxis } = target.rotationAxes;
+
+          this.records[item.name].axes = {
+            reference: math.Quaternion.fromArray(reference), verticalAxis: math.Vector3.fromArray(verticalAxis),
+          };
+        }
         if (currentPosition) {
           item.transform.setPosition(currentPosition[0], currentPosition[1], currentPosition[2]);
         }
@@ -59,7 +88,7 @@ export class CompositionTransformerAcceler {
     }
   }
 
-  addTarget (target: spec.PluginGyroscopeTarget) {
+  addTarget (target: OrientationTarget) {
     this.targets[target.name] = target;
   }
 
@@ -78,7 +107,7 @@ export class CompositionTransformerAcceler {
       const beta = clamp(x, this.betaRange), gamma = clamp(y, this.gammaRange);
 
       if (target) {
-        const position = [
+        const position: spec.vec3 = [
           initPosition[0] + 1.2 * mapRange(normalize(beta, this.gammaRange[0], this.gammaRange[1]), target.xMin, target.xMax),
           initPosition[1] + 1.2 * mapRange(normalize(gamma, this.betaRange[0], this.betaRange[1]), target.yMin, target.yMax),
           initPosition[2],
@@ -87,16 +116,23 @@ export class CompositionTransformerAcceler {
         const br = normalize(clamp(g * 0.8, this.gammaRange), this.gammaRange[0], this.gammaRange[1]);
         const gr = normalize(clamp(b * 0.8, this.betaRange), this.betaRange[0], this.betaRange[1]);
 
-        const rotation = [
-          initRotation[0] + mapRange(gr, target.hMin, target.hMax),
-          initRotation[1] + mapRange(br, target.vMin, target.vMax),
-          initRotation[2],
-        ];
+        const horizontal = mapRange(gr, target.hMin, target.hMax);
+        const vertical = mapRange(br, target.vMin, target.vMax);
 
         layer.transform.setPosition(...position);
-        layer.transform.setRotation(...rotation);
-        this.currentPos[name] = position.slice();
-        this.currentRot[name] = rotation.slice();
+        const axes = this.records[name].axes;
+
+        if (axes) {
+          const { reference, verticalAxis } = axes;
+          const rotation = this.rotation.setFromAxisAngle(horizontalAxis, horizontal * math.DEG2RAD)
+            .multiply(reference).multiply(this.localOffset.setFromAxisAngle(verticalAxis, vertical * math.DEG2RAD));
+
+          layer.transform.setQuaternion(rotation.x, rotation.y, rotation.z, rotation.w);
+        } else {
+          layer.transform.setRotation(initRotation[0] + horizontal, initRotation[1] + vertical, initRotation[2]);
+        }
+        this.currentPos[name] = position;
+        this.currentRot[name] = layer.transform.rotation.toArray();
       }
     }
   }

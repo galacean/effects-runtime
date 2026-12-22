@@ -1,4 +1,4 @@
-import { defineConfig } from './config-definition';
+import { defineConfig } from '../../configs/config-definition';
 import type { LoadingConfig } from './types';
 
 export const DEFAULT_LOADING_FRAGMENT = `

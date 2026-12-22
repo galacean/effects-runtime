@@ -3,25 +3,6 @@ import { Quaternion, Euler, Vector3, Matrix4, EulerOrder } from './math';
 import type { BaseTransform } from '../index';
 
 /**
- * Model 插件中的对象类型
- */
-export enum PObjectType {
-  none = 0,
-  mesh,
-  texture,
-  material,
-  light,
-  camera,
-  skybox,
-  skin,
-  morph,
-  skeleton,
-  animation,
-  animationManager,
-  reference,
-}
-
-/**
  * 灯光类型
  */
 export enum PLightType {
@@ -29,16 +10,6 @@ export enum PLightType {
   point,
   spot,
   ambient,
-}
-
-/**
- * 纹理类型
- */
-export enum PTextureType {
-  none = 0,
-  t2d,
-  t3d,
-  cube,
 }
 
 /**
@@ -55,32 +26,6 @@ export enum PMaterialType {
   shadowFilter,
   //
   skyboxFilter,
-}
-
-/**
- * 混合模式
- */
-export enum PBlendMode {
-  opaque = 0,
-  masked,
-  translucent,
-  additive,
-}
-
-/**
- * 面片朝向模式
- */
-export enum PFaceSideMode {
-  both = 0,
-  front,
-  back,
-}
-
-export enum PShadowType {
-  none = 0,
-  standard,
-  variance,
-  expVariance,
 }
 
 export const PBRShaderGUID = spec.BuiltinObjectGUID.PBRShader;
@@ -283,65 +228,6 @@ export class PTransform {
 }
 
 /**
- * 坐标系类
- */
-export class PCoordinate {
-  /**
-   * 原点
-   */
-  origin: Vector3;
-  /**
-   * X 轴
-   */
-  xAxis: Vector3;
-  /**
-   * Y 轴
-   */
-  yAxis: Vector3;
-  /**
-   * Z 轴
-   */
-  zAxis: Vector3;
-
-  constructor () {
-    this.origin = new Vector3(0, 0, 0);
-    this.xAxis = new Vector3(1, 0, 0);
-    this.yAxis = new Vector3(0, 1, 0);
-    this.zAxis = new Vector3(0, 0, 1);
-  }
-
-  /**
-   * 从插件变换创建坐标系
-   * @param trans - 变换
-   * @param invert - 是否旋转取反
-   * @returns 坐标系对象
-   */
-  fromPTransform (trans: PTransform, invert = false) {
-    this.origin.copyFrom(trans.getPosition());
-    const rotationMatrix = trans.getRotation().toMatrix4(new Matrix4());
-
-    if (invert) {
-      rotationMatrix.invert();
-    }
-    this.fromRotationMatrix(rotationMatrix);
-
-    return this;
-  }
-
-  /**
-   * 从旋转矩阵创建坐标系
-   * @param matrix - 矩阵
-   */
-  fromRotationMatrix (matrix: Matrix4) {
-    const me = matrix.elements;
-
-    this.xAxis.set(me[0], me[1], me[2]);
-    this.yAxis.set(me[4], me[5], me[6]);
-    this.zAxis.set(me[8], me[9], me[10]);
-  }
-}
-
-/**
  * 全局状态
  */
 export class PGlobalState {
@@ -349,10 +235,6 @@ export class PGlobalState {
    * 是否 WebGL2
    */
   isWebGL2: boolean;
-  /**
-   * 是否共享 Shader
-   */
-  shaderShared: boolean;
   /**
    * 运行时环境，编辑器模式或设备模式
    */
@@ -365,14 +247,6 @@ export class PGlobalState {
    * 是否显示包围盒
    */
   visBoundingBox: boolean;
-  /**
-   * 渲染输出结果模式，可以换中间渲染数据
-   */
-  renderMode3D: spec.RenderMode3D;
-  /**
-   * UV结果输出时，棋盘格的大小控制，范围(0, 1)
-   */
-  renderMode3DUVGridSize: number;
 
   // singleton related code
   private static instance: PGlobalState;
@@ -388,12 +262,9 @@ export class PGlobalState {
 
   private constructor () {
     this.isWebGL2 = false;
-    this.shaderShared = true;
     this.runtimeEnv = PLAYER_OPTIONS_ENV_EDITOR;
     this.compatibleMode = 'gltf';
     this.visBoundingBox = false;
-    this.renderMode3D = spec.RenderMode3D.none;
-    this.renderMode3DUVGridSize = 1 / 16;
   }
 
   /**
@@ -401,19 +272,9 @@ export class PGlobalState {
    */
   reset () {
     this.isWebGL2 = false;
-    this.shaderShared = true;
     this.runtimeEnv = PLAYER_OPTIONS_ENV_EDITOR;
     this.compatibleMode = 'gltf';
     this.visBoundingBox = false;
-    this.renderMode3D = spec.RenderMode3D.none;
-    this.renderMode3DUVGridSize = 1 / 16;
-  }
-
-  /**
-   * 是否可视化渲染中间结果
-   */
-  hasRenderMode3D () {
-    return this.renderMode3D !== spec.RenderMode3D.none;
   }
 
   /**

@@ -8,9 +8,10 @@ import {
 import type { Control } from '@galacean/effects-plugin-gui';
 import { GizmoViewportUtils } from '../viewport/viewport-utils';
 import { Gizmo } from '../gizmo';
+import { GizmoType } from '../gizmo-type';
 import type { GizmoOwner } from '../gizmo-owner';
 import { Box2 } from '@galacean/effects-math/es/extension/index';
-import { Vector2, getTransformedBoxCorners, transformedBoxIntersectsBox } from '../math';
+import { Vector2, getTransformedBoxCorners, transformedBoxIntersectsBox } from '../../math';
 import { drawBox, fillBox, toColor } from '../drawing';
 import { getFramePlayerItemAncestors, getItemViewTransform, isFramePlayerItem, isPlayerItemVisible } from '../items';
 import type { SelectionPreviewConfig } from '../configs/types';
@@ -26,7 +27,7 @@ type SelectionOverlay = {
 
 /** 通过拖拽矩形更新选区并绘制框选区域。 */
 export class BoxSelectionGizmo extends Gizmo {
-  readonly type = 'box-selection';
+  readonly type = GizmoType.BOX_SELECTION;
   private readonly overlay: SelectionOverlay = { type: 'none', box: new Box2() };
   private readonly cursorPoint = new Vector2();
   private readonly startPoint = new Vector2();
@@ -136,8 +137,8 @@ export class BoxSelectionGizmo extends Gizmo {
     const config = this.config;
 
     if (this.isBoxSelecting && this.overlay.type === 'region' && !this.overlay.box.isEmpty()) {
-      drawBox(control, this.overlay.box, toColor(config.regionWireframeColor, config.regionWireframeAlpha), config.regionWireframeWidth);
-      fillBox(control, this.overlay.box, toColor(config.regionBoxColor, config.regionBoxAlpha));
+      drawBox(control, this.overlay.box, toColor(config.regionWireframeColor), config.regionWireframeWidth);
+      fillBox(control, this.overlay.box, toColor(config.regionBoxColor));
     }
   }
 
@@ -198,7 +199,7 @@ export class BoxSelectionGizmo extends Gizmo {
           continue;
         }
         const id = item.getInstanceId();
-        const transform = getItemViewTransform(item, containerSize);
+        const transform = getItemViewTransform(item, containerSize, !this.selection.selectCompositionOwner);
 
         itemTransforms.set(id, transform);
         if (transform && isFramePlayerItem(item) && getTransformedBoxCorners(transform).every(point => box.containsPoint(point))) {
