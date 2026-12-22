@@ -1,5 +1,6 @@
 import { ResourceData } from './resource-data';
 import type { Matrix4, Vector3, Vector4 } from '@galacean/effects-math/es/core/index';
+import { Color } from '@galacean/effects-math/es/core/color';
 import type { RendererComponent } from '../components';
 import type { Engine } from '../engine';
 import type { Camera } from '../camera';
@@ -13,10 +14,10 @@ import { DrawOpaquePass } from './draw-opaque-pass';
 import { DrawTransparentPass } from './draw-transparent-pass';
 import { BloomPass, ToneMappingPass } from './post-process-pass';
 import type { RendererFeature } from './renderer-feature';
-import type { RenderPass, RenderPassClearAction } from './render-pass';
-import { RenderPassEvent, RenderPassInput } from './render-pass';
+import type { RenderPass } from './render-pass';
+import { ClearFlag, RenderPassEvent, RenderPassInput } from './render-pass';
 import type { ShaderLibrary } from './shader';
-import { TextureLoadAction, type Texture } from '../texture';
+import type { Texture } from '../texture';
 import { math } from '..';
 import { glContext } from '../gl';
 
@@ -130,8 +131,9 @@ export class Renderer {
     return this.engine.displayServer.renderingDevice.getViewport();
   }
 
-  clear (action: RenderPassClearAction) {
-    this.engine.displayServer.renderingDevice.clear(action);
+  /** 清除当前渲染目标中指定的缓冲区。深度默认为 1，模板默认为 0。 */
+  clear (clearFlag: ClearFlag, clearColor?: Color, depth?: number, stencil?: number): void {
+    this.engine.displayServer.renderingDevice.clear(clearFlag, clearColor, depth, stencil);
   }
 
   getWidth (): number {
@@ -229,12 +231,8 @@ export class Renderer {
     this.cameraTarget = sceneTarget ?? outputTarget;
     resourceData.cameraDepth = this.cameraTarget?.getDepthTexture();
     this.setFramebuffer(this.cameraTarget);
-    this.drawOpaquePass.configureClear({
-      colorAction: sceneTarget ? TextureLoadAction.clear : undefined,
-      clearColor: [0, 0, 0, 0],
-      depthAction: TextureLoadAction.clear,
-      stencilAction: TextureLoadAction.clear,
-    });
+    // 只清除临时目标的颜色，直接绘制到输出目标时保留前面合成的颜色。
+    this.drawOpaquePass.configureClear(sceneTarget ? ClearFlag.All : ClearFlag.DepthStencil, Color.CLEAR);
 
     for (const pass of this.customRenderPassQueue) {
       pass.onCameraSetup(this, data);
@@ -324,8 +322,8 @@ export class Renderer {
     if (target !== this.currentFramebuffer) {
       this.setFramebuffer(target);
     }
-    if (pass.clearAction) {
-      this.clear(pass.clearAction);
+    if (pass.clearFlag !== ClearFlag.None) {
+      this.clear(pass.clearFlag, pass.clearColor);
     }
     pass.execute(this, this.renderingData);
   }

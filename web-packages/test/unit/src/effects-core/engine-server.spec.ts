@@ -1,7 +1,7 @@
 import {
   Asset, Component, Texture, Geometry, Engine, RenderingDevice, EffectsObjectServer, AssetServer, Composition,
   AssetManager, EngineServer, Player, Renderer, Scene, SceneServer, VFXItem, effectsClass, effectsClassStore, spec,
-  RenderPass, RenderPassEvent, RendererFeature, TextureLoadAction,
+  ClearFlag, RenderPass, RenderPassEvent, RendererFeature,
 } from '@galacean/effects';
 import type { RenderingData } from '@galacean/effects';
 import { RenderingDeviceThree } from '../../../../../packages/effects-threejs/src/rendering-device-three';
@@ -561,8 +561,8 @@ describe('core/engine/servers', () => {
       composition.sceneTicking.preRender.tick = () => calls.push(`prepare:${index}`);
     }
     engine.renderer.drawRenderers = () => calls.push(`scene:${[first.camera, second.camera].indexOf(engine.renderer.renderingData.cameraData!.camera)}`);
-    engine.renderer.clear = action => {
-      if (action.colorAction === TextureLoadAction.clear) {
+    engine.renderer.clear = clearFlag => {
+      if (clearFlag & ClearFlag.Color) {
         calls.push('clear');
       }
     };

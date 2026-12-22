@@ -1,9 +1,10 @@
+import type { Color } from '@galacean/effects-math/es/core/color';
 import type { GPUTexture } from './texture/gpu-texture';
 import type { GPUResource } from './gpu-resource';
 import type { Engine } from './engine';
 import type {
-  DataArray, GPUBuffer, GPUProgram, FramebufferProps, GPUCapability, IndicesArray,
-  RenderPassClearAction, ShaderLibrary, ShaderVariant, VertexBuffer,
+  ClearFlag, DataArray, GPUBuffer, GPUProgram, FramebufferProps, GPUCapability, IndicesArray,
+  ShaderLibrary, ShaderVariant, VertexBuffer,
 } from './render';
 import { GPUFramebuffer } from './render/gpu-framebuffer';
 import type { Disposable } from './utils';
@@ -212,7 +213,7 @@ export class RenderingDevice implements Disposable {
     // OVERRIDE
   }
 
-  clear (action: RenderPassClearAction) {
+  clear (clearFlag: ClearFlag, clearColor?: Color, depth?: number, stencil?: number): void {
     // OVERRIDE
   }
 
