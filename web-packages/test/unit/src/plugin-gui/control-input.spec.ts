@@ -531,7 +531,7 @@ describe('plugin-gui/input', () => {
     );
 
     control.focusMode = FocusMode.Click;
-    player.canvas.focus();
+    player.canvas.dispatchEvent(new Event('focus'));
     windowRoot.pushInput(mouseButton(20, 10, true, MouseButton.Left));
     const chord = new InputEventMouseMotion();
 

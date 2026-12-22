@@ -85,14 +85,17 @@ export class ThreeSpriteComponent extends SpriteComponent {
     }
   }
 
-  override onStart (): void {
-    super.onStart();
-    (this.engine.displayServer.renderingDevice as RenderingDeviceThree).threeGroup.add(this.threeMesh);
+  override onDisable (): void {
+    super.onDisable();
+    this.threeMesh.removeFromParent();
   }
 
   override render (renderer: Renderer): void {
     if ((renderer.renderingData.drawPass & DrawPass.Default) === 0 || !this.isActiveAndEnabled) {
       return;
+    }
+    if (!this.threeMesh.parent) {
+      (this.engine.displayServer.renderingDevice as RenderingDeviceThree).threeGroup.add(this.threeMesh);
     }
     this.threeMesh.geometry = getThreeGeometry(this.geometry);
     this.material.setVector2('_Size', this.transform.size);

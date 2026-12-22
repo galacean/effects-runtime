@@ -8,13 +8,15 @@
 
 ---
 
-## 未发布
+## 2.11.1
 
-### Fix
+`2026-12-17`
 
-- 支持在 `selectionTransformConfig` 中设置 `resolveTransformWriteMode` 回调，选择由 Runtime 或宿主提交 2D 移动、旋转和缩放。
-- 为 `iconConfig` 新增 `videoPlayButtonEnabled`，可独立控制画布内的视频播放按钮，保留悬停自动播放和生成器图标。
-- 修复遮罩预览中笔刷与矩形重叠时不透明度叠加的问题，笔刷和矩形擦除均可清除覆盖区域。
+- Fix: correct UV sampling, skinning variants, and solid colors. [#1635](https://github.com/galacean/effects-runtime/pull/1635) @wumaolinmaoan
+- Fix: keep Spine and Effect components paused after gotoAndStop. [#1638](https://github.com/galacean/effects-runtime/pull/1638) @Fzc09
+- Fix(editor-gizmo): add render modes for the 3D viewport. [#1639](https://github.com/galacean/effects-runtime/pull/1639) @Fzc09
+- Fix(editor-gizmo): share viewport configuration and improve item creation and transforms. [#1640](https://github.com/galacean/effects-runtime/pull/1640) @Fzc09
+- Test: fix geometry material stub and canvas focus trigger in unit tests. [#1644](https://github.com/galacean/effects-runtime/pull/1644) @wumaolinmaoan
 
 ## 2.11.0
 
