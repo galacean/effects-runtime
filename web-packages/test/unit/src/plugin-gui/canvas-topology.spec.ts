@@ -117,6 +117,7 @@ describe('plugin-gui/GUI topology', () => {
     const gui = engine.getServer(GUIServer);
     const calls: string[] = [];
 
+    composition.play();
     composition.sceneTicking.update.tick = () => calls.push('scene:update');
     composition.sceneTicking.lateUpdate.tick = () => calls.push('scene:lateUpdate');
     const rendererComponent = new RendererComponent(engine);
@@ -412,21 +413,34 @@ describe('plugin-gui/GUI topology', () => {
     expect(rightY).closeTo(21, 1e-10);
   });
 
-  it('synchronizes Control visibility when its VFXItem activation changes', () => {
+  it('synchronizes visibility without overriding Control.enabled', () => {
     const item = new VFXItem(player.engine);
+
+    item.setParent(composition.sceneRoot);
+    item.setActive(false);
     const bridge = item.addComponent(UIControl);
     const control = new Control(player.engine);
 
+    control.enabled = false;
     bridge.control = control;
-    item.setParent(composition.sceneRoot);
-    expect(control.visible).equals(true);
-    expect(control.enabled).equals(true);
-
-    item.setActive(false);
     expect(control.visible).equals(false);
     expect(control.enabled).equals(false);
 
+    for (const active of [true, false, true]) {
+      item.setActive(active);
+      expect(control.visible).equals(active);
+      expect(control.enabled).equals(false);
+    }
+
+    control.enabled = true;
+    bridge.enabled = false;
+    expect(control.visible).equals(false);
+    expect(control.enabled).equals(true);
+
+    item.setActive(false);
     item.setActive(true);
+    expect(control.visible).equals(false);
+    bridge.enabled = true;
     expect(control.visible).equals(true);
     expect(control.enabled).equals(true);
   });

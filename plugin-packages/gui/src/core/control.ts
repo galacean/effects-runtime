@@ -176,8 +176,11 @@ export class Control {
   clipContents = false;
 
   private _parent: Control | null = null;
+  private _root: RootControl | null = null;
   private _visible = true;
   private _enabled = true;
+  private _visibleInHierarchy = true;
+  private _enabledInHierarchy = true;
   private _mouseFilter = MouseFilter.Stop;
   private _mouseBehaviorRecursive = MouseBehaviorRecursive.Inherited;
   private _focusMode = FocusMode.None;
@@ -229,6 +232,7 @@ export class Control {
     }
     this._parent?.removeChildInternal(this);
     this._parent = value;
+    this.updateHierarchyState();
     value?.addChildInternal(this);
     if (value?.hasThemeOwnerNode()) {
       this.propagateThemeOwner(value.getThemeOwnerNode(), false, true);
@@ -273,13 +277,14 @@ export class Control {
   set visible (value: boolean) {
     if (this._visible !== value) {
       this._visible = value;
+      this.updateHierarchyState();
       this.root?.controlStateChanged(this);
       this.eventEmitter.emit('visibilityChanged', this);
     }
   }
 
   get visibleInHierarchy (): boolean {
-    return this.visible && (this.parent?.visibleInHierarchy ?? true);
+    return this._visibleInHierarchy;
   }
 
   get enabled (): boolean {
@@ -289,13 +294,14 @@ export class Control {
   set enabled (value: boolean) {
     if (this._enabled !== value) {
       this._enabled = value;
+      this.updateHierarchyState();
       this.root?.controlStateChanged(this);
       this.eventEmitter.emit('enabledChanged', this);
     }
   }
 
   get enabledInHierarchy (): boolean {
-    return this.enabled && (this.parent?.enabledInHierarchy ?? true);
+    return this._enabledInHierarchy;
   }
 
   get mouseFilter (): MouseFilter {
@@ -453,7 +459,7 @@ export class Control {
   }
 
   get root (): RootControl | null {
-    return this instanceof RootControl ? this : this.parent?.root ?? null;
+    return this._root;
   }
 
   get isDisposed (): boolean {
@@ -1311,14 +1317,14 @@ export class Control {
 
   protected drawChildren (): void {
     const graphics = this.engine.renderingServer.graphics;
+    const clip = this.clipContents;
 
-    if (this.clipContents) {
-      graphics.pushClipRect(0, 0, this.width, this.height);
+    if (!clip || graphics.pushClipRect(0, 0, this.width, this.height)) {
+      for (const child of this.children) {
+        child.drawInternal();
+      }
     }
-    for (const child of this.children) {
-      child.drawInternal();
-    }
-    if (this.clipContents) {
+    if (clip) {
       graphics.popClipRect();
     }
   }
@@ -1596,6 +1602,23 @@ export class Control {
     }
     for (const child of this.children) {
       child.queuePendingMeasurements(root);
+    }
+  }
+
+  private updateHierarchyState (): void {
+    const parent = this.parent;
+    const root = parent?.root ?? null;
+    const visible = this.visible && (parent?.visibleInHierarchy ?? true);
+    const enabled = this.enabled && (parent?.enabledInHierarchy ?? true);
+
+    if (this._root === root && this._visibleInHierarchy === visible && this._enabledInHierarchy === enabled) {
+      return;
+    }
+    this._root = root;
+    this._visibleInHierarchy = visible;
+    this._enabledInHierarchy = enabled;
+    for (const child of this.children) {
+      child.updateHierarchyState();
     }
   }
 
@@ -1925,6 +1948,10 @@ export class Container extends Control {
 /** Base class for GUI tree roots and input dispatchers. */
 export abstract class RootControl extends Control {
   protected readonly rootEventEmitter = new EventEmitter<RootControlEvent>();
+
+  override get root (): RootControl {
+    return this;
+  }
 
   override on<E extends keyof RootControlEvent> (
     eventName: E,

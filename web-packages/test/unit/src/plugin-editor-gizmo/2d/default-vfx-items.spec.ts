@@ -19,6 +19,7 @@ describe('plugin-editor-gizmo/default-vfx-items', () => {
   });
   beforeEach(() => {
     composition = new Composition(player.engine);
+    composition.play();
   });
   afterEach(() => {
     player.destroyCurrentCompositions();
