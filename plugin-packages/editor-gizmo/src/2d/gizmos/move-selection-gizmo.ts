@@ -20,8 +20,10 @@ import {
 } from '../viewport';
 import { getSelectionBox } from '../items';
 import { TransformType } from './resize-selection-gizmo';
-import { beginTransformEdit, dataEditInterrupted, finishTransformEdit, pauseTransformPreview,
-  updateDataEdit, transformEditTargets, type DataEditState } from '../data-editing';
+import {
+  beginTransformEdit, dataEditInterrupted, finishTransformEdit, pauseTransformPreview,
+  updateDataEdit, transformEditTargets, type DataEditState,
+} from '../data-editing';
 import {
   AssistedLayout,
   type AutoLayoutChangeInfo,
@@ -366,16 +368,13 @@ export class MoveSelectionGizmo extends Gizmo {
     }
     const dataEdit = this.dataEdit;
 
-    try {
-      this.restoreTransforms();
-    } finally {
-      const changes = updateDataEdit(dataEdit, true);
+    this.restoreTransforms();
+    const changes = updateDataEdit(dataEdit, true);
 
-      this.resetDragState();
-      this._owner.emit('actionupdate', {
-        source: this, transformType: TransformType.TRANSLATION, canceled: true, changes, ...dataEdit?.preview?.event,
-      });
-    }
+    this.resetDragState();
+    this._owner.emit('actionupdate', {
+      source: this, transformType: TransformType.TRANSLATION, canceled: true, changes, ...dataEdit?.preview?.event,
+    });
   }
 }
 

@@ -1,5 +1,7 @@
-import { beginTransformEdit, dataEditInterrupted, finishTransformEdit, pauseTransformPreview,
-  updateDataEdit, transformEditTargets, type DataEditState } from '../data-editing';
+import {
+  beginTransformEdit, dataEditInterrupted, finishTransformEdit, pauseTransformPreview,
+  updateDataEdit, transformEditTargets, type DataEditState,
+} from '../data-editing';
 import {
   MouseButton,
   MouseButtonMask,
@@ -16,8 +18,7 @@ import { decomposeItemTransform } from '../items';
 import type { Euler, Quaternion } from '../../math';
 import { DEG2RAD, RAD2DEG, Vector2, Vector3, getAngleByVectors, getTransformedBoxCorners, getVector2Angle } from '../../math';
 import { roundNumber } from '@galacean/effects-math/es/extension/index';
-import type {
-  ResizeSelectionGizmo } from './resize-selection-gizmo';
+import type { ResizeSelectionGizmo } from './resize-selection-gizmo';
 import {
   SCALE_CORNER_HIT_SIZE,
   TransformType,
@@ -345,17 +346,14 @@ export class CornerRotationGizmo extends Gizmo {
     }
     const dataEdit = this.dataEdit;
 
-    try {
-      this.restoreRotations();
-    } finally {
-      const changes = updateDataEdit(dataEdit, true);
+    this.restoreRotations();
+    const changes = updateDataEdit(dataEdit, true);
 
-      this.resetOperation();
-      this.resizeSelection.refreshWireframeBySelectedItems();
-      this._owner.emit('actionupdate', {
-        source: this, transformType: TransformType.ROTATION, canceled: true, changes, ...dataEdit?.preview?.event,
-      });
-    }
+    this.resetOperation();
+    this.resizeSelection.refreshWireframeBySelectedItems();
+    this._owner.emit('actionupdate', {
+      source: this, transformType: TransformType.ROTATION, canceled: true, changes, ...dataEdit?.preview?.event,
+    });
   }
 
   /**

@@ -1,5 +1,7 @@
-import { beginTransformEdit, dataEditInterrupted, finishTransformEdit, pauseTransformPreview, updateDataEdit,
-  transformEditTargets, type DataEditState, type DataEditTarget } from '../../data-editing';
+import {
+  beginTransformEdit, dataEditInterrupted, finishTransformEdit, pauseTransformPreview, updateDataEdit,
+  transformEditTargets, type DataEditState, type DataEditTarget,
+} from '../../data-editing';
 import type { VFXItem } from '@galacean/effects';
 import { RichTextComponent } from '@galacean/effects-plugin-rich-text';
 import { applyRichTextResize, createRichTextResizeSnapshot, type RichTextResizeSnapshot } from '../../rich-text/rich-text-resize';
@@ -1162,20 +1164,14 @@ export class ResizeSelectionGizmo extends Gizmo {
     const dataEdit = this.dataEdit;
     let changes: GizmoDataChange[] = [];
 
-    try {
-      try {
-        this.restoreResize();
-      } finally {
-        changes = updateDataEdit(dataEdit, true);
-      }
-    } finally {
-      // 缩放回滚会恢复多个属性，后续属性的监听器也可能抛错。
-      this.resetTransformOperation();
-      this.refreshWireframeBySelectedItems();
-      this._owner.emit('actionupdate', {
-        source: this, transformType: handle.type, canceled: true, changes, ...dataEdit?.preview?.event,
-      });
-    }
+    this.restoreResize();
+    changes = updateDataEdit(dataEdit, true);
+    // 缩放回滚会恢复多个属性，后续属性的监听器也可能抛错。
+    this.resetTransformOperation();
+    this.refreshWireframeBySelectedItems();
+    this._owner.emit('actionupdate', {
+      source: this, transformType: handle.type, canceled: true, changes, ...dataEdit?.preview?.event,
+    });
   }
 
   /**

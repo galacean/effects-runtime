@@ -22,8 +22,10 @@ import { TransformType, type ResizeSelectionGizmo } from './resize-selection-giz
 import { GizmoViewportUtils } from '../viewport';
 import { getSelectionBox } from '../items';
 import { getShapeRenderBounds } from '../items/shape-editing';
-import { beginTransformEdit, dataEditInterrupted, finishTransformEdit, pauseTransformPreview,
-  updateDataEdit, transformEditTargets, type DataEditState } from '../data-editing';
+import {
+  beginTransformEdit, dataEditInterrupted, finishTransformEdit, pauseTransformPreview,
+  updateDataEdit, transformEditTargets, type DataEditState,
+} from '../data-editing';
 
 type Handle = 'anchor' | 'x' | 'y' | 'scale' | 'rotate';
 type Snapshot = {
@@ -554,15 +556,12 @@ export class TransformHandlesGizmo extends Gizmo {
     }
     this.resetSnapping();
     this.session = undefined;
-    try {
-      this.motionPaths.forEach(restoreMotionPaths);
-      this.restoreTransforms(session.snapshots);
-    } finally {
-      this._owner.setSelectionTransformKind('idle');
-      this.hover = undefined;
-      this._owner.setCursor({ type: GestureCursorType.NORMAL, angle: 0 });
-      this.emit('actionupdate', true, session);
-    }
+    this.motionPaths.forEach(restoreMotionPaths);
+    this.restoreTransforms(session.snapshots);
+    this._owner.setSelectionTransformKind('idle');
+    this.hover = undefined;
+    this._owner.setCursor({ type: GestureCursorType.NORMAL, angle: 0 });
+    this.emit('actionupdate', true, session);
   }
 
   private restoreTransforms (snapshots: Snapshot[]): void {
@@ -599,8 +598,10 @@ export class TransformHandlesGizmo extends Gizmo {
       this.dataEdit = undefined;
       this.motionPaths = [];
     }
-    this._owner.emit(phase, { source: this, canceled, changes, itemIds: snapshots.map(({ item }) => item.getInstanceId()),
-      transformType, transformTypes: Array.from(applied), ...dataEdit?.preview?.event });
+    this._owner.emit(phase, {
+      source: this, canceled, changes, itemIds: snapshots.map(({ item }) => item.getInstanceId()),
+      transformType, transformTypes: Array.from(applied), ...dataEdit?.preview?.event,
+    });
   }
 
   override draw (control: Control): void {
