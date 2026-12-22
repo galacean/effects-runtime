@@ -554,12 +554,15 @@ export class TransformHandlesGizmo extends Gizmo {
     }
     this.resetSnapping();
     this.session = undefined;
-    this.motionPaths.forEach(restoreMotionPaths);
-    this.restoreTransforms(session.snapshots);
-    this._owner.setSelectionTransformKind('idle');
-    this.hover = undefined;
-    this._owner.setCursor({ type: GestureCursorType.NORMAL, angle: 0 });
-    this.emit('actionupdate', true, session);
+    try {
+      this.motionPaths.forEach(restoreMotionPaths);
+      this.restoreTransforms(session.snapshots);
+    } finally {
+      this._owner.setSelectionTransformKind('idle');
+      this.hover = undefined;
+      this._owner.setCursor({ type: GestureCursorType.NORMAL, angle: 0 });
+      this.emit('actionupdate', true, session);
+    }
   }
 
   private restoreTransforms (snapshots: Snapshot[]): void {

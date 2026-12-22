@@ -31,7 +31,7 @@ import {
 /** 拖动选中对象，并处理吸附、重挂载和自动布局。 */
 export class MoveSelectionGizmo extends Gizmo {
   readonly type = GizmoType.MOVE_SELECTION;
-  /** External document hosts can retain ownership of hierarchy and layout. */
+  /** 仅在 runtime 模式下启用辅助布局。previewOnly 下由宿主处理画板归属和自动布局。 */
   assistedLayoutEnabled = true;
 
   private active = false;
@@ -366,13 +366,16 @@ export class MoveSelectionGizmo extends Gizmo {
     }
     const dataEdit = this.dataEdit;
 
-    this.restoreTransforms();
-    const changes = updateDataEdit(dataEdit, true);
+    try {
+      this.restoreTransforms();
+    } finally {
+      const changes = updateDataEdit(dataEdit, true);
 
-    this.resetDragState();
-    this._owner.emit('actionupdate', {
-      source: this, transformType: TransformType.TRANSLATION, canceled: true, changes, ...dataEdit?.preview?.event,
-    });
+      this.resetDragState();
+      this._owner.emit('actionupdate', {
+        source: this, transformType: TransformType.TRANSLATION, canceled: true, changes, ...dataEdit?.preview?.event,
+      });
+    }
   }
 }
 

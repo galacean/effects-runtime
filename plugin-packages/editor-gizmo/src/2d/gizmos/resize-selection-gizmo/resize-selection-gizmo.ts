@@ -10,6 +10,7 @@ import { Box2, Circle, Line2 } from '@galacean/effects-math/es/extension/index';
 import type { Matrix3 } from '../../../math';
 import { Euler, EulerOrder, Vector2, Vector3, Matrix4, isEqual, RAD2DEG, Quaternion, getBoxCorners, getBoxTransform, getBoxTransformFromBox, getTransformedBox, getTransformedBoxCorners, getVector2Angle, transformBoxPoint, transformedBoxContainsPoint } from '../../../math';
 import { Gizmo } from '../../gizmo';
+import type { GizmoDataChange } from '../../gizmo-action';
 import { GizmoViewportUtils } from '../../viewport/viewport-utils';
 import type { GizmoOwner } from '../../gizmo-owner';
 import { GizmoType } from '../../gizmo-type';
@@ -1159,15 +1160,22 @@ export class ResizeSelectionGizmo extends Gizmo {
 
     if (!handle) { return; }
     const dataEdit = this.dataEdit;
+    let changes: GizmoDataChange[] = [];
 
-    this.restoreResize();
-    const changes = updateDataEdit(dataEdit, true);
-
-    this.resetTransformOperation();
-    this.refreshWireframeBySelectedItems();
-    this._owner.emit('actionupdate', {
-      source: this, transformType: handle.type, canceled: true, changes, ...dataEdit?.preview?.event,
-    });
+    try {
+      try {
+        this.restoreResize();
+      } finally {
+        changes = updateDataEdit(dataEdit, true);
+      }
+    } finally {
+      // 缩放回滚会恢复多个属性，后续属性的监听器也可能抛错。
+      this.resetTransformOperation();
+      this.refreshWireframeBySelectedItems();
+      this._owner.emit('actionupdate', {
+        source: this, transformType: handle.type, canceled: true, changes, ...dataEdit?.preview?.event,
+      });
+    }
   }
 
   /**

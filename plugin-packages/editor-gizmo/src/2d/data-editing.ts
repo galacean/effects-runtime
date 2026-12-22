@@ -401,7 +401,18 @@ export function beginTransformEdit (
 /** Suspend sampling after the edit's start event has been delivered. */
 export function pauseTransformPreview (state?: DataEditState): void {
   if (!state?.preview) { return; }
-  for (const animator of state.preview.animators) { animator.enabled = false; }
+  // 只暂停逐帧更新，保留宿主在 actionstart 或拖拽期间对 enabled 的设置。
+  const { animators } = state.preview;
+
+  state.preview.animators = [];
+  for (const animator of animators) {
+    const update = animator.item?.composition?.sceneTicking.update;
+
+    if (update?.components.includes(animator)) {
+      update.removeComponent(animator);
+      state.preview.animators.push(animator);
+    }
+  }
   for (const [composition, sampling] of state.preview.sampling) {
     if (composition.isRegistered && sampling.mode === undefined) {
       sampling.mode = composition.updateMode;
@@ -568,7 +579,9 @@ function restorePreview (state: DataEditState, restorePose?: () => void): void {
     }
   } finally {
     for (const animator of animators) {
-      if (animator.isRegistered) { animator.enabled = true; }
+      if (animator.isRegistered && animator.isActiveAndEnabled) {
+        animator.item?.composition?.sceneTicking.update.addComponent(animator);
+      }
     }
     for (const [composition, { mode }] of sampling) {
       if (composition.isRegistered && mode !== undefined) { composition.updateMode = mode; }

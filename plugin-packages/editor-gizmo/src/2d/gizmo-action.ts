@@ -102,6 +102,10 @@ export interface GizmoActionEvent {
   canceled?: boolean,
 }
 
+/**
+ * runtime 由运行时提交变换。previewOnly 只预览变换，运行时在 actioncommit 前还原预览，
+ * 所有数据变更（包括画板归属和自动布局）均由宿主负责。
+ */
 export type TransformWriteMode = 'runtime' | 'previewOnly';
 
 /** 变换属性的动画绑定信息。 */
