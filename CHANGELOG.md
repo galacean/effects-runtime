@@ -7,16 +7,6 @@
 
 ---
 
-## Unreleased
-
-`2026-12-22`
-
-### Fix
-
-- Let hosts set `resolveTransformWriteMode` in `selectionTransformConfig` to choose who commits 2D moves, rotations, and resizes.
-- Add `videoPlayButtonEnabled` to `iconConfig` so the on-canvas play button can be toggled independently of hover autoplay and generator icons.
-- Keep the configured opacity where brush strokes and rectangles overlap in mask previews, and clear painted coverage with either eraser.
-
 ## 2.11.1
 
 `2026-12-17`

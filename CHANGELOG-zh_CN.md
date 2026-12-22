@@ -8,16 +8,6 @@
 
 ---
 
-## 未发布
-
-`2026-12-22`
-
-### Fix
-
-- 支持在 `selectionTransformConfig` 中设置 `resolveTransformWriteMode` 回调，选择由 Runtime 或宿主提交 2D 移动、旋转和缩放。
-- 为 `iconConfig` 新增 `videoPlayButtonEnabled`，可独立控制画布内的视频播放按钮，保留悬停自动播放和生成器图标。
-- 修复遮罩预览中笔刷与矩形重叠时不透明度叠加的问题，笔刷和矩形擦除均可清除覆盖区域。
-
 ## 2.11.1
 
 `2026-12-17`
