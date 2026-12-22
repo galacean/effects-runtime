@@ -1,5 +1,5 @@
 import { CameraController, spec } from '@galacean/effects';
-import { AnimationComponent, MeshComponent, ModelPluginComponent, SkyboxComponent } from '@galacean/effects-plugin-model';
+import { AnimationComponent, MeshComponent, ModelPluginComponent, ReflectionProbeUsage, SkyboxComponent } from '@galacean/effects-plugin-model';
 import type { DetailsCustomization } from '../../../framework/registry/details-customization';
 import { detailsCustomization } from '../../../framework/registry/editor-registry';
 import { propertyBinding, type PropertyGroup } from '../../../ui/property-editor/property-sheet';
@@ -10,7 +10,7 @@ export class MeshDetailsCustomization implements DetailsCustomization {
   target: MeshComponent;
 
   getSearchTerms (): string[] {
-    return ['Geometry', 'Root Bone', 'Hide Geometry', 'Lightmap Texel Scale', 'Hit Behavior', 'Morph Weight', 'Render Order'];
+    return ['Geometry', 'Root Bone', 'Hide Geometry', 'Anchor Override', 'Lightmap Texel Scale', 'Hit Behavior', 'Morph Weight', 'Render Order'];
   }
 
   build (group: PropertyGroup): void {
@@ -23,6 +23,22 @@ export class MeshDetailsCustomization implements DetailsCustomization {
       if (!component.rootBone && !component.morph && !component.defaultMorphWeights) {
         group.number('Lightmap Texel Scale', propertyBinding(component, 'lightmapTexelScale'), { min: 0.01, step: 0.0001, precision: 4 },
           { tooltip: 'Multiply the scene texel scale for this mesh only. Higher values add detail when baking.' });
+      }
+
+      const items = component.item.composition?.items;
+
+      if (items) {
+        const anchors = ['None'];
+
+        for (const item of items) {
+          anchors.push(item.name);
+        }
+        group.choice('Anchor Override', {
+          read: () => items.findIndex(item => item.transform === component.probeAnchor) + 1,
+          write: index => {
+            component.probeAnchor = index === 0 ? null : items[index - 1].transform;
+          },
+        }, anchors, { enabled: () => component.reflectionProbeUsage !== ReflectionProbeUsage.Off });
       }
 
       const behavior = spec.InteractBehavior;

@@ -1,5 +1,5 @@
 import { Box2 } from '@galacean/effects-math/es/extension/index';
-import { Vector2, getTransformedBoxCorners, inverseTransformBoxPoint, transformedBoxContainsPoint, type Matrix3 } from '../../math';
+import { Vector2, getTransformedBoxCorners, inverseTransformBoxPoint, transformedBoxContainsPoint, type Matrix3, toColor } from '../../math';
 import type { MaskConfig } from '../configs/types';
 import { maskConfig } from '../configs/builtin-configs';
 import type { ConfigChange } from '../configs/config-definition';
@@ -19,7 +19,7 @@ import { GizmoViewportUtils } from '../viewport/viewport-utils';
 import { GizmoType } from '../gizmo-type';
 import { GestureCursorType, type GestureCursorResult } from '../cursor';
 import { getItemViewTransform } from '../items';
-import { toCanvasColor, toColor, drawCorners, drawWithBoxTransform } from '../drawing';
+import { toCanvasColor, drawCorners, drawWithBoxTransform } from '../drawing';
 
 /**
  * 图片蒙版工具结果

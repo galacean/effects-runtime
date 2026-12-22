@@ -1,13 +1,13 @@
 import { MouseButton, PluginSystem, Transform, math, type Engine, type Texture, type spec, type Composition, type InputEventMouseButton, type Renderer } from '@galacean/effects';
 import type { Point2 } from '../../math/types';
 import { computeOrthographicOffCenter } from '../../math/projection';
-import { directionGizmoStyle } from './gizmo-settings';
+import { editorStyleSettings } from '../../editor-style';
+import { directionGizmoStyle, renderMode } from './gizmo-style';
 import type { EditorGizmoPlugin } from '../editor-gizmo-plugin';
 import { Control, MouseFilter } from '@galacean/effects-plugin-gui';
 import type { Editor3D } from '../editor-3d';
 import { PrimitiveType } from '../geometry/primitives';
 import { GizmoBoundsType, type GizmoBounds } from './gizmo-bounds';
-import { color, renderMode } from './gizmo-settings';
 import { createGizmoDrawing, createGizmoMesh, createGizmoIcon, updateGizmoMatrices, highlightGizmo, drawGizmo, disposeGizmoDrawing, type GizmoDrawing, type GizmoMesh } from './gizmo-drawing';
 import { hitTestGizmo, type GizmoHit } from './gizmo-picking';
 
@@ -141,7 +141,7 @@ function createDirectionDrawing (engine: Engine, texture: Map<string, Texture>):
   const boundingMap = new Map<string, GizmoBounds[]>();
   const result = new Map<GizmoMesh, Transform>();
   const { axisLength, markerSize, lineWidth } = directionGizmoStyle;
-  const colors = [color.xAxisColor, color.yAxisColor, color.zAxisColor];
+  const colors = [editorStyleSettings.xAxisColor, editorStyleSettings.yAxisColor, editorStyleSettings.zAxisColor];
 
   for (const [index, axis] of ['X', 'Y', 'Z'].entries()) {
     const stem = createGizmoMesh(engine, PrimitiveType.Plane, {

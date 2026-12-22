@@ -1,6 +1,6 @@
 import {
   ContextItem, FilterMode, RenderPass, RenderPassEvent, RendererFeature, glContext,
-  RenderTextureFormat, ResourceData, TextureLoadAction, math,
+  RenderTextureFormat, RenderTextureReadWrite, ResourceData, TextureLoadAction, math,
   type GPUFramebuffer, type Material, type Renderer, type RendererComponent, type RenderingData, type Texture, type VFXItem,
 } from '@galacean/effects';
 import type { Editor3D } from '../editor-3d';
@@ -107,7 +107,9 @@ class SelectionDepthPass extends RenderPass {
     outline.sceneDepth = data.frameData.get(ResourceData).cameraDepth;
     if (!outline.sceneDepth) {
       // The default framebuffer has no sampleable depth attachment.
-      outline.sceneDepthTarget = renderer.getTemporaryRT('EditorSceneDepth', width, height, 24, FilterMode.Nearest, RenderTextureFormat.RGBA32, samples);
+      outline.sceneDepthTarget = renderer.getTemporaryRT(
+        'EditorSceneDepth', width, height, 24, FilterMode.Nearest, RenderTextureFormat.RGBA32, RenderTextureReadWrite.Linear, samples,
+      );
       this.beginTarget(renderer, outline.sceneDepthTarget);
       renderer.drawRenderers(data.renderList.objects);
       outline.sceneDepthTarget.resolve(glContext.DEPTH_BUFFER_BIT);
@@ -116,7 +118,7 @@ class SelectionDepthPass extends RenderPass {
     // Half-float retains object identifiers when MSAA resolves fractional coverage.
     const format = halfFloat ? RenderTextureFormat.RGBAHalf : RenderTextureFormat.RGBA32;
 
-    outline.selection = renderer.getTemporaryRT('EditorSelection', width, height, 24, FilterMode.Nearest, format, samples);
+    outline.selection = renderer.getTemporaryRT('EditorSelection', width, height, 24, FilterMode.Nearest, format, RenderTextureReadWrite.Linear, samples);
     this.beginTarget(renderer, outline.selection);
     for (const { component, id } of outline.draws) {
       const savedMaterials: SavedMaterial[] = [];

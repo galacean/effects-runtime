@@ -5,7 +5,9 @@ import { Asset } from '../asset';
 import { effectsClass } from '../decorators';
 import { TextureSourceType } from './types';
 import { getTextureSourceSize } from './utils';
-import type { TextureFactorySourceFrom, TextureSourceOptions, TextureDataType, TextureOptionsBase, EnvironmentTextureData } from './types';
+import type {
+  TextureFactorySourceFrom, TextureSourceOptions, TextureDataType, TextureOptionsBase, EnvironmentTextureData,
+} from './types';
 import { glContext } from '../gl';
 import type { Engine } from '../engine';
 import { loadImage, loadVideo } from '../downloader';
@@ -28,10 +30,6 @@ export class Texture extends Asset {
   sourceFrom?: TextureFactorySourceFrom;
   sourceType?: TextureSourceType;
   source: TextureSourceOptions;
-  /** Owned single-level cubemaps for environment sampling without shader texture LOD. */
-  lodTextureHigh?: Texture;
-  lodTextureMid?: Texture;
-  lodTextureLow?: Texture;
 
   /**
    * Texture 源数据宽度，不随 GPU 缩放或卸载改变。
@@ -247,7 +245,6 @@ export class Texture extends Asset {
     this.sourceType = this.source.sourceType;
     this.sourceFrom = this.source.sourceFrom;
     [this.width, this.height] = getTextureSourceSize(this.source);
-    this.updateLodTextures();
     this.update(this.source);
   }
 
@@ -272,45 +269,6 @@ export class Texture extends Asset {
     this.rgbd = isRGBD && !expanded;
 
     return expanded;
-  }
-
-  private updateLodTextures (): void {
-    this.disposeLodTextures();
-    const source = this.source;
-
-    if (source.target !== glContext.TEXTURE_CUBE_MAP || source.sourceType !== TextureSourceType.mipmaps
-      || !source.environment || this.engine.displayServer.renderingDevice.gpuCapability.detail.shaderTextureLod) {
-      return;
-    }
-    const { lodGenerationScale, lodGenerationOffset } = source.environment;
-    const maxLod = Math.floor(Math.log2(this.width)) * lodGenerationScale + lodGenerationOffset;
-
-    const createLodTexture = (roughness: number) => {
-      const mipLevel = lodGenerationOffset + (maxLod - lodGenerationOffset) * roughness;
-      const lod = Math.round(Math.max(0, Math.min(maxLod, mipLevel)));
-
-      return Texture.create(this.engine, {
-        ...source,
-        id: generateGUID(),
-        sourceFrom: undefined,
-        environment: undefined,
-        mipmaps: [source.mipmaps[lod]],
-        minFilter: glContext.LINEAR,
-      });
-    };
-
-    this.lodTextureHigh = createLodTexture(0);
-    this.lodTextureMid = createLodTexture(0.5);
-    this.lodTextureLow = createLodTexture(1);
-  }
-
-  private disposeLodTextures (): void {
-    this.lodTextureHigh?.dispose();
-    this.lodTextureMid?.dispose();
-    this.lodTextureLow?.dispose();
-    this.lodTextureHigh = undefined;
-    this.lodTextureMid = undefined;
-    this.lodTextureLow = undefined;
   }
 
   /**
@@ -353,7 +311,6 @@ export class Texture extends Asset {
     this.sourceFrom = this.source.sourceFrom;
     this.name = this.source.name ?? '';
     [this.width, this.height] = getTextureSourceSize(this.source);
-    this.updateLodTextures();
   }
 
   private disposeOwnedVideo (nextSource?: TextureSourceOptions): void {
@@ -413,7 +370,6 @@ export class Texture extends Asset {
 
   override dispose (): void {
     this.disposeVideoFrameTracker();
-    this.disposeLodTextures();
     this.gpuTexture?.dispose();
     this.disposeOwnedVideo();
     this.width = this.height = 0;

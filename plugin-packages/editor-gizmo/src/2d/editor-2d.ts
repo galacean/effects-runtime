@@ -9,7 +9,7 @@ import type { Selection } from './selection/selection';
 import type { Editor } from '../editor';
 import type { ConfigManager } from './configs/config-manager';
 import { selectionPreviewConfig } from './configs/builtin-configs';
-import { Vector2, getTransformedBoxCorners } from '../math';
+import { Vector2, getTransformedBoxCorners, toColor } from '../math';
 import { FrameManager } from './frame/frame-manager';
 import { SnapManager } from './selection/snap-manager';
 import { LoadingManager } from './gizmos/loading-manager';
@@ -18,7 +18,7 @@ import { HandGizmo } from './gizmos/hand-gizmo';
 import { IconGizmo } from './gizmos/icon-gizmo';
 import { RulerGizmo } from './gizmos/ruler-gizmo';
 import { RulerManager } from './gizmos/ruler-manager';
-import { drawCorners, toColor } from './drawing';
+import { drawCorners } from './drawing';
 import {
   getItemViewTransform,
   getPlayerItemById,

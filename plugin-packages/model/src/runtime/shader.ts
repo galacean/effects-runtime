@@ -11,10 +11,6 @@ export interface PShaderContext {
    */
   material: PMaterialBase,
   /**
-   * 是否 WebGL2
-   */
-  isWebGL2: boolean,
-  /**
    * 特性列表
    */
   featureList: string[],

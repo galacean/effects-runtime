@@ -12,7 +12,7 @@ import { Gizmo } from '../gizmo';
 import type { GizmoOwner } from '../gizmo-owner';
 import { GizmoType } from '../gizmo-type';
 import { decomposeItemTransform } from '../items';
-import { getContinuousRotation } from '../../3d/math/rotation';
+import { getContinuousRotation } from '../../math/rotation';
 import type { Euler, Quaternion } from '../../math';
 import { DEG2RAD, RAD2DEG, Vector2, getAngleByVectors, getTransformedBoxCorners, getVector2Angle } from '../../math';
 import { roundNumber } from '@galacean/effects-math/es/extension/index';

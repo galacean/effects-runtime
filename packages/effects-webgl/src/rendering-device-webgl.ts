@@ -3,7 +3,7 @@ import type {
   FramebufferProps, RenderPassClearAction, ShaderLibrary, ShaderVariant, Texture, VertexBuffer, math,
 } from '@galacean/effects-core';
 import {
-  RenderingDevice, GPUCapability, TextureLoadAction, assertExist,
+  RenderingDevice, FilterMode, GPUCapability, TextureLoadAction, assertExist,
   glContext, isIOS, isWebGL2, logger, toBufferView, addItem, removeItem,
 } from '@galacean/effects-core';
 import { GLShaderLibrary } from './gl-shader-library';
@@ -646,7 +646,24 @@ export class RenderingDeviceWebGL extends RenderingDevice {
     this.bindFramebuffer(this.gl.FRAMEBUFFER, null);
   }
 
-  override copyTexture (source: GPUFramebuffer | null, destination: GPUTexture): void {
+  override updateTextureSamplingMode (samplingMode: FilterMode, texture: Texture): void {
+    const gl = this.gl;
+    const { source } = texture;
+    const gpuTexture = texture.getGPUTexture() as GPUTextureWebGL;
+    const useMipmaps = source.minFilter !== gl.NEAREST && source.minFilter !== gl.LINEAR;
+    const linear = samplingMode === FilterMode.Linear;
+
+    source.magFilter = linear ? gl.LINEAR : gl.NEAREST;
+    source.minFilter = useMipmaps ? (linear ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST_MIPMAP_NEAREST) : source.magFilter;
+    if (gpuTexture.isInitialized) {
+      gpuTexture.bind();
+      gl.texParameteri(gpuTexture.target, gl.TEXTURE_MAG_FILTER, source.magFilter);
+      gl.texParameteri(gpuTexture.target, gl.TEXTURE_MIN_FILTER, source.minFilter);
+      this.bindTexture(gpuTexture.target, null);
+    }
+  }
+
+  override copyTexture (source: GPUFramebuffer | null, destination: GPUTexture, cubeFace = 0, mipLevel = 0): void {
     const gl = this.gl;
     const target = isWebGL2(gl) ? gl.READ_FRAMEBUFFER : glContext.FRAMEBUFFER;
     const previousFramebuffer = this.getFramebufferBinding(target);
@@ -655,8 +672,10 @@ export class RenderingDeviceWebGL extends RenderingDevice {
 
     this.bindFramebuffer(target, framebuffer?.fbo ?? null);
     texture.bind();
-    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0,
-      source?.viewport[0] ?? 0, source?.viewport[1] ?? 0, texture.width, texture.height);
+    const face = texture.target === gl.TEXTURE_CUBE_MAP ? gl.TEXTURE_CUBE_MAP_POSITIVE_X + cubeFace : gl.TEXTURE_2D;
+
+    gl.copyTexSubImage2D(face, mipLevel, 0, 0,
+      source?.viewport[0] ?? 0, source?.viewport[1] ?? 0, texture.width >> mipLevel, texture.height >> mipLevel);
     this.bindFramebuffer(target, previousFramebuffer);
   }
 

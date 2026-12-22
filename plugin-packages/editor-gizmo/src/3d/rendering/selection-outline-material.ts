@@ -1,5 +1,6 @@
-import { COPY_VERTEX_SHADER, Material, Shader, itemFrag, math, spec, type Engine } from '@galacean/effects';
+import { COPY_VERTEX_SHADER, Material, Shader, itemFrag, spec, type Engine } from '@galacean/effects';
 import * as modelPlugin from '@galacean/effects-plugin-model';
+import { selectionColor } from '../gizmo/gizmo-style';
 import outlineFragment from './selection-outline.frag.glsl';
 import selectionFragment from './selection-depth.frag.glsl';
 import modelFragment from './model-selection.frag.glsl';
@@ -53,7 +54,7 @@ export function createSelectionOutlineMaterial (engine: Engine): Material {
     shader: { name: 'SelectionOutline', vertex: COPY_VERTEX_SHADER, fragment: outlineFragment },
   });
 
-  material.setVector3('_OutlineColor', new math.Vector3(0.828, 0.364, 0.003));
+  material.setVector3('_OutlineColor', selectionColor);
   material.depthTest = false;
   material.depthMask = false;
   material.stencilTest = false;

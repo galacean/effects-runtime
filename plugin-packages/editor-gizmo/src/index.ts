@@ -4,6 +4,7 @@ import { EditorGizmoPlugin } from './3d/editor-gizmo-plugin';
 
 registerPlugin('editor-gizmo', EditorGizmoPlugin);
 
+export * from './marquee-selection';
 export * from './math';
 export * from './2d';
 export * from './3d';

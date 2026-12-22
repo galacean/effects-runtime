@@ -129,7 +129,7 @@ export class SceneToolbar extends EditorToolbar {
   }
 
   override draw (): void {
-    this.fillRect(0, 0, this.width, this.height, editorColors.toolbar);
+    super.draw();
     this.drawLine(0, this.height - 1, this.width, this.height - 1, editorColors.recessed);
   }
 

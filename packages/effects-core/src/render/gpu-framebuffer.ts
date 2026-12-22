@@ -20,8 +20,20 @@ export enum FilterMode {
 }
 
 export enum RenderTextureFormat {
-  RGBA32,
-  RGBAHalf,
+  RGBA32 = 0,
+  RGBAHalf = 1,
+}
+
+export enum RenderTextureReadWrite {
+  /** Temporary targets default to no color conversion. */
+  Default = 0,
+  Linear = 1,
+  sRGB = 2,
+}
+
+export enum TextureDimension {
+  Tex2D = 2,
+  Cube = 4,
 }
 
 /**

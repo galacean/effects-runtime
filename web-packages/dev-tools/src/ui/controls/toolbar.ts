@@ -25,7 +25,9 @@ export class EditorToolbar extends HBoxContainer {
 
     return caption;
   }
-  override draw (): void { this.fillRect(0, 0, this.width, this.height, editorColors.toolbar); }
+  override draw (): void {
+    this.fillRect(0, 0, this.width, this.height, editorColors.panel);
+  }
 }
 
 export class EditorToggleButton extends EditorIconButton {
@@ -48,7 +50,8 @@ export class EditorViewportToggleButton extends EditorToggleButton {
     super(engine, icon, read, write); this.themeTypeVariation = 'EditorViewportToggleButton';
   }
   override update (delta: number): void {
-    super.update(delta); this.iconTint = this.buttonPressed ? editorColors.dropTarget : editorColors.foreground;
+    super.update(delta);
+    this.iconTint = this.buttonPressed ? editorColors.accentBlue : editorColors.foreground;
   }
   override getDrawMode (): ButtonDrawMode {
     return this.disabled || !this.enabledInHierarchy ? ButtonDrawMode.Disabled : this.isPressing() ? ButtonDrawMode.Pressed : this.isHovered() ? ButtonDrawMode.Hover : ButtonDrawMode.Normal;

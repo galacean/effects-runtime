@@ -41,6 +41,7 @@ export const SCENE_ITEM_DESCRIPTORS: SceneItemDescriptor[] = [
     { type: spec.ItemType.light, lightType: spec.LightType.ambient, label: 'Ambient Light' },
   ] } },
   { type: spec.ItemType.camera, label: 'Camera', icon: 'cameraActor', group: '3D' },
+  { type: spec.ItemType.null, reflectionProbe: true, label: 'Reflection Probe', icon: 'previewSphere', group: '3D' },
   { type: spec.ItemType.skybox, label: 'Skybox', icon: 'world', group: '3D' },
   { type: spec.ItemType.tree, label: 'Tree', icon: 'sources', group: '3D', creatable: false },
   { type: spec.ItemType.spine, label: 'Spine', icon: 'skeleton', group: 'Media', creatable: false },

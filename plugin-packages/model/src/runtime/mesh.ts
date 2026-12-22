@@ -4,7 +4,7 @@ import { PMaterialType, PGlobalState } from './common';
 import { selectAdditionalLights } from './lighting';
 import type { PMaterial } from './material';
 import { PMaterialPBR, PMaterialUnlit, createPluginMaterial } from './material';
-import { Matrix4, Vector3, Box3, Vector2 } from './math';
+import { Matrix4, Vector3, Box3, transformBounds } from './math';
 import type { PSkin, PMorph } from './animation';
 import { PAnimTexture, TextureDataMode } from './animation';
 import type { PSceneStates } from './scene';
@@ -200,7 +200,9 @@ export class PSubMesh {
 
       if (skybox !== undefined && skybox.available) {
         macroList.push({ name: 'USE_IBL' });
-        macroList.push({ name: 'USE_TEX_LOD' });
+        if (this.engine.displayServer.renderingDevice.gpuCapability.detail.shaderTextureLod) {
+          macroList.push({ name: 'USE_TEX_LOD' });
+        }
       }
 
       // if(!hasLight){
@@ -243,12 +245,13 @@ export class PSubMesh {
   /**
    * 更新内部 GE 材质着色器 Uniform 数据，根据场景状态
    * @param worldMatrix - 世界矩阵
-   * @param nomralMatrix - 法线矩阵
+   * @param normalMatrix - 法线矩阵
    * @param sceneStates - 场景状态
+   * @param useProbes - 当前网格已绑定反射探针
    */
-  updateMaterial (worldMatrix: Matrix4, nomralMatrix: Matrix4, sceneStates: PSceneStates) {
-    this.updateUniformsByAnimation(worldMatrix, nomralMatrix);
-    this.updateUniformsByScene(sceneStates);
+  updateMaterial (worldMatrix: Matrix4, normalMatrix: Matrix4, sceneStates: PSceneStates, useProbes = false) {
+    this.updateUniformsByAnimation(worldMatrix, normalMatrix);
+    this.updateUniformsByScene(sceneStates, useProbes);
     this.material.updateUniforms(this.getEffectsMaterial());
   }
 
@@ -376,7 +379,7 @@ export class PSubMesh {
     }
   }
 
-  private updateUniformsByScene (sceneStates: PSceneStates) {
+  private updateUniformsByScene (sceneStates: PSceneStates, useProbes: boolean) {
     const material = this.getEffectsMaterial();
 
     material.setVector3('_Camera', sceneStates.cameraPosition);
@@ -387,8 +390,9 @@ export class PSubMesh {
         material, this.parent.getLightmapBinding(), this.getEffectsGeometry(), this.parent.item.composition,
       );
       const additionalLights = useLightmap ? lighting.lightmapAdditionalLights : lighting.additionalLights;
-      const lights = maxLightCount > 0 && additionalLights.length > maxLightCount
-        ? selectAdditionalLights(additionalLights, this.getWorldBoundingBox(), maxLightCount)
+      const cullLights = maxLightCount > 0 && additionalLights.length > maxLightCount;
+      const lights = cullLights
+        ? selectAdditionalLights(additionalLights, this.parent!.getWorldRenderBounds(), maxLightCount)
         : additionalLights;
       const count = Math.min(lights.length, maxLightCount);
 
@@ -406,32 +410,37 @@ export class PSubMesh {
       }
 
       const skybox = sceneStates.skybox;
+      const capability = this.engine.displayServer.renderingDevice.gpuCapability;
+      const useIBL = !!skybox?.available;
 
-      if (skybox?.available) {
+      if (useProbes) {
+        material.enableMacro('USE_REFLECTION_PROBES', true);
+        sceneStates.reflectionProbes!.configureMaterial(material);
+      } else {
+        material.disableMacro('USE_REFLECTION_PROBES');
+        material.disableMacro('REFLECTION_PROBE_BLENDING');
+        material.disableMacro('REFLECTION_PROBE_BOX_PROJECTION');
+        material.disableMacro('REFLECTION_PROBE_ROTATION');
+        material.disableMacro('SECOND_REFLECTION_PROBE');
+      }
+      material.enableMacro('USE_TEX_LOD', (useProbes || useIBL) && capability.detail.shaderTextureLod);
+
+      if (useIBL) {
         const environment = skybox.environmentTexture!;
-        const metadata = environment.environment!;
-        const polynomial = metadata.sphericalPolynomial;
+        const polynomial = skybox.getVisible() && environment.environment?.sphericalPolynomial;
 
         material.enableMacro('USE_IBL', true);
-        material.enableMacro('USE_TEX_LOD', !environment.lodTextureMid);
-        material.enableMacro('ENVIRONMENT_LOD_FALLBACK', !!environment.lodTextureMid);
+        material.enableMacro('SPECULAR_IBL_ONLY', !polynomial);
         material.enableMacro('REFLECTION_RGBD', environment.isRGBD);
-        material.setVector2('_IblIntensity', new Vector2(skybox.intensity, skybox.reflectionsIntensity));
-        for (const key of Object.keys(polynomial) as (keyof SphericalPolynomial)[]) {
-          material.setVector3(`_SphericalPolynomial.${key}`, Vector3.fromArray(polynomial[key]));
-        }
-        if (environment.lodTextureMid) {
-          material.setTexture('_SpecularEnvSampler', environment.lodTextureMid);
-          material.setTexture('_SpecularEnvHigh', environment.lodTextureHigh!);
-          material.setTexture('_SpecularEnvLow', environment.lodTextureLow!);
-        } else {
-          material.setTexture('_SpecularEnvSampler', environment);
-          material.setTexture('_SpecularEnvHigh', environment);
-          material.setTexture('_SpecularEnvLow', environment);
+        if (polynomial) {
+          for (const key of Object.keys(polynomial) as (keyof SphericalPolynomial)[]) {
+            material.setVector3(`_SphericalPolynomial.${key}`, Vector3.fromArray(polynomial[key]));
+          }
         }
       } else {
         material.disableMacro('USE_IBL');
-        material.disableMacro('USE_TEX_LOD');
+        material.disableMacro('SPECULAR_IBL_ONLY');
+        material.disableMacro('REFLECTION_RGBD');
       }
     }
   }
@@ -511,7 +520,7 @@ export class PSubMesh {
    * 获取世界坐标下的包围盒
    * @returns
    */
-  getWorldBoundingBox (): Box3 {
+  getWorldBoundingBox (out = new Box3(), worldMatrix?: Matrix4): Box3 {
     if (this.parent === undefined) {
       if (this.boundingBox.isEmpty()) {
         this.computeBoundingBox(Matrix4.fromIdentity());
@@ -519,13 +528,13 @@ export class PSubMesh {
 
       return this.boundingBox;
     } else {
-      const matrix = this.parent.transform.getWorldMatrix();
+      const matrix = worldMatrix ?? this.parent.transform.getWorldMatrix();
 
       if (this.skin || this.boundingBox.isEmpty()) {
         this.computeBoundingBox(matrix.clone().invert());
       }
 
-      return this.boundingBox.clone().applyMatrix4(matrix);
+      return transformBounds(this.boundingBox, matrix, out);
     }
   }
 }

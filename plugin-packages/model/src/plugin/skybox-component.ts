@@ -1,6 +1,8 @@
 import type { Engine, Renderer } from '@galacean/effects';
-import { BillboardComponent, effectsClass, math, PLAYER_OPTIONS_ENV_EDITOR, RendererComponent, spec, Texture } from '@galacean/effects';
+import { BillboardComponent, effectsClass, glContext, math, PLAYER_OPTIONS_ENV_EDITOR, RendererComponent, spec, Texture } from '@galacean/effects';
 import type { SkyboxComponentData } from '../index';
+import { getProbeCaptureStates } from '../runtime/reflection-probe-capture';
+import { probeGammaToLinear } from '../runtime/reflection-probes';
 import type { PSceneManager } from '../runtime/scene';
 import { SKYBOX_RENDER_GROUP } from '../runtime/skybox-renderer-feature';
 import { getSceneManager } from './model-plugin';
@@ -19,6 +21,7 @@ export class SkyboxComponent extends RendererComponent {
   private billboard?: BillboardComponent;
   private readonly viewRotation = new math.Matrix4();
   private readonly inverseViewProjection = new math.Matrix4();
+  private readonly reflectionDecode = new math.Vector4(1, 1, 0, 0);
 
   constructor (engine: Engine, data?: SkyboxComponentData) {
     super(engine);
@@ -56,6 +59,22 @@ export class SkyboxComponent extends RendererComponent {
     this.item.composition?.sceneRendering.removeRenderer(this, SKYBOX_RENDER_GROUP);
   }
 
+  /** @internal The default reflection is independent of drawing the background. */
+  setupDefaultReflection (renderer: Renderer): void {
+    if (this.sceneManager?.skybox !== this || !this.available) {
+      return;
+    }
+
+    const texture = this.environmentTexture!;
+
+    if (this.visible && texture.environment?.sphericalPolynomial) {
+      renderer.setGlobalFloat('_IblIntensity', this.intensity);
+    }
+    this.reflectionDecode.x = probeGammaToLinear(this.reflectionsIntensity);
+    renderer.setGlobalTexture('_GlossyEnvironmentCubeMap', texture);
+    renderer.setGlobalVector4('_GlossyEnvironmentCubeMap_HDR', this.reflectionDecode);
+  }
+
   override render (renderer: Renderer): void {
     const scene = this.sceneManager;
     const texture = this.environmentTexture;
@@ -63,7 +82,7 @@ export class SkyboxComponent extends RendererComponent {
     if (!scene || scene.skybox !== this || !scene.renderSkybox || !this.visible || !this.renderable || !texture) { return; }
 
     const mesh = scene.getSceneCache().getSkyboxMesh();
-    const { projectionMatrix, viewMatrix } = scene.sceneStates;
+    const { projectionMatrix, viewMatrix } = getProbeCaptureStates(renderer.renderingData) ?? scene.sceneStates;
 
     this.material = mesh.material;
     this.maskProcessor.applyMasks(renderer, this);
@@ -89,7 +108,10 @@ export class SkyboxComponent extends RendererComponent {
   }
 
   get available (): boolean {
-    return this.visible && !!this.environmentTexture?.environment?.sphericalPolynomial
-      && (this.intensity > 0 || this.reflectionsIntensity > 0);
+    const texture = this.environmentTexture;
+
+    return texture?.source.target === glContext.TEXTURE_CUBE_MAP
+      && (this.reflectionsIntensity > 0
+        || (this.visible && this.intensity > 0 && !!texture.environment?.sphericalPolynomial));
   }
 }

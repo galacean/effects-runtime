@@ -9,23 +9,51 @@ import { RenderList } from './scene-rendering';
 import { ContextContainer } from './context-container';
 import { ResourceData } from './resource-data';
 
-/** Data scoped to one render invocation, never stored on a shared pass. */
+/** Reused for successive camera views. Passes must not retain per-view data. */
 export class RenderingData {
+  readonly frameData = new ContextContainer();
   readonly renderList = new RenderList();
   readonly globalUniforms = new GlobalUniforms();
-  readonly frameData = new ContextContainer();
+  cameraData?: CameraData;
   /** Scene-selected post-processing volume for this render invocation. */
   globalVolume?: PostProcessVolume;
   /** Whether scene shaders output linear color. */
   outputLinearSpace = false;
 
-  constructor (readonly cameraData?: CameraData) {
+  constructor (cameraData?: CameraData) {
+    if (cameraData) {
+      this.reset(cameraData);
+    }
+  }
+
+  reset (cameraData: CameraData): void {
+    // An interrupted camera can leave its context items active.
+    if (this.cameraData) {
+      this.clear();
+    }
+    this.cameraData = cameraData;
     this.frameData.create(ResourceData);
+  }
+
+  clear (): void {
+    this.frameData.dispose();
+    this.cameraData = undefined;
+    this.renderList.objects.length = 0;
+    this.renderList.groups.clear();
+    this.globalUniforms.clear();
+    this.globalVolume = undefined;
+    this.outputLinearSpace = false;
   }
 }
 
 export function getTextureSize (tex?: Texture): Vector2 {
   return tex ? new Vector2(tex.getWidth(), tex.getHeight()) : new Vector2();
+}
+
+function clearUniforms (values: Record<string, unknown>): void {
+  for (const name in values) {
+    delete values[name];
+  }
 }
 
 export class GlobalUniforms {
@@ -38,4 +66,15 @@ export class GlobalUniforms {
 
   samplers: string[] = [];  // 存放的sampler名称。
   uniforms: string[] = [];  // 存放的uniform名称（不包括sampler）。
+
+  clear (): void {
+    clearUniforms(this.floats);
+    clearUniforms(this.ints);
+    clearUniforms(this.vector3s);
+    clearUniforms(this.vector4s);
+    clearUniforms(this.matrices);
+    clearUniforms(this.textures);
+    this.samplers.length = 0;
+    this.uniforms.length = 0;
+  }
 }

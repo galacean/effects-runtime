@@ -2,6 +2,7 @@ import * as EFFECTS from '@galacean/effects';
 import type { spec } from '@galacean/effects';
 import { logger, registerPlugin } from '@galacean/effects';
 import { ModelPlugin } from './plugin';
+import type { ReflectionProbeUsage } from './runtime/reflection-probe-options';
 
 registerPlugin('model', ModelPlugin);
 
@@ -42,7 +43,11 @@ export type ModelAnimationOptions = spec.ModelAnimationOptions<'studio'>;
 export type ModelMeshSkinData = spec.SkinData;
 export type ModelMeshMorphData = spec.MorphData;
 export type ModelMeshPrimitiveData = spec.PrimitiveData;
-export type MeshComponentData = spec.ModelMeshComponentData;
+export interface MeshComponentData extends spec.ModelMeshComponentData {
+  reflectionProbeUsage?: ReflectionProbeUsage,
+  probeAnchor?: spec.DataPath | null,
+}
+
 // TODO: spec.SkyboxComponentData 支持 environmentTexture 和 backgroundIntensity 后移除此接口。
 export interface SkyboxComponentData extends spec.ComponentData {
   renderable: boolean,

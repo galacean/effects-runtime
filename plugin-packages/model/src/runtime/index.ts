@@ -9,3 +9,7 @@ export * from './skybox';
 export * from './math';
 export * from './lightmap';
 export * from './lightmap-gi-data';
+export * from './reflection-probe-options';
+export * from './reflection-probe-capture';
+export * from './reflection-probe-filter';
+export * from './reflection-probe-server';

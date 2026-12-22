@@ -5,7 +5,7 @@ const COMPONENT_ICONS: Readonly<Record<string, EditorIcon>> = {
   SpriteComponent: 'sprite', TextComponent: 'text', RichTextComponent: 'text',
   ShapeComponent: 'sceneComponent', ParticleSystem: 'particle', ParticleSystemRenderer: 'particle',
   CompositionComponent: 'sequence', CameraController: 'cameraActor',
-  LightComponent: 'light', MeshComponent: 'mesh', SkyboxComponent: 'world', SpineComponent: 'skeleton',
+  LightComponent: 'light', MeshComponent: 'mesh', SkyboxComponent: 'world', ReflectionProbeComponent: 'previewSphere', SpineComponent: 'skeleton',
   VideoComponent: 'video', AudioComponent: 'audio', InteractComponent: 'hand',
   PostProcessVolume: 'view', UIControl: 'sceneComponent',
   Animator: 'sequence', AnimationComponent: 'sequence', EffectComponent: 'particle',

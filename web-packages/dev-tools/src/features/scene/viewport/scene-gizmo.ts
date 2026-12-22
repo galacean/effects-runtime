@@ -114,11 +114,11 @@ export class SceneGizmo {
     configs.set(resizeSelectionConfig, { nameTextColor: 0xC8C8C8FF, sizeTextColor: 0xC8C8C8FF });
     configs.set(rulerConfig, {
       enabled: false,
-      rulerBackgroundColor: rgba(editorColors.toolbar),
+      rulerBackgroundColor: rgba(editorColors.panel),
       rulerTextColor: rgba(editorColors.foreground),
       rulerGridColor: rgba(editorColors.hover),
       guideColor: rgba(editorColors.primaryHover),
-      selectedGuideColor: rgba(editorColors.dropTarget),
+      selectedGuideColor: rgba(editorColors.accentBlue),
       guidePositionTextColor: rgba(editorColors.foregroundHover),
       guidePositionBackgroundColor: rgba(editorColors.primaryPress),
     });

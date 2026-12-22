@@ -1,11 +1,10 @@
-import { math } from '@galacean/effects';
-import type { Engine } from '@galacean/effects';
+import type { Engine, math } from '@galacean/effects';
 import { Container, Control, MouseFilter, CursorShape } from '@galacean/effects-plugin-gui';
 import type { AssetViewItem } from '../asset-view/asset-view';
 import { drawAssetIcon } from '../icons/asset-icons';
 import { paintIcon } from '../icons/control-icons';
 import type { EditorIcon } from '../icons/control-icons';
-import { editorBox, editorColors as C, EDITOR_FONT, EDITOR_FONT_SIZE, EDITOR_SMALL_FONT_SIZE, getEditorFont } from '../theme/control-theme';
+import { copyWithNewOpacity, editorBox, editorColors as C, EDITOR_FONT, EDITOR_FONT_SIZE, EDITOR_SMALL_FONT_SIZE, getEditorFont } from '../theme/control-theme';
 import { TexturePresentation } from '../../features/assets/preview/texture-preview';
 import { placeCursorPopup } from './cursor-popup';
 
@@ -82,9 +81,9 @@ export class EditorDropTarget extends Container {
     const valid = this.invokeCanDropData(point, data);
 
     if (!valid && !(hovered && this.recognizesDrop(data))) { return; }
-    const tint = valid ? C.dropTarget : C.error;
+    const tint = valid ? C.accentBlue : C.error;
 
-    this.fillRect(0, 0, this.width, this.height, new math.Color(tint.r, tint.g, tint.b, hovered ? .18 : .08));
+    this.fillRect(0, 0, this.width, this.height, copyWithNewOpacity(tint, hovered ? 0.18 : 0.08));
     if (hovered) {
       for (let x = 0; x < this.width; x += 10) {
         const width = Math.min(6, this.width - x);

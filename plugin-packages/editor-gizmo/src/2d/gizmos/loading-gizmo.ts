@@ -3,7 +3,7 @@ import { EffectComponent, Geometry, glContext, Material, spec } from '@galacean/
 import type { Control } from '@galacean/effects-plugin-gui';
 import { Box2, Plane } from '@galacean/effects-math/es/extension/index';
 import type { Matrix4 } from '../../math';
-import { Vector2, Vector3, getBoxByNormalizeBox, getNormalizeBoxByBoxes, scaleBox } from '../../math';
+import { Vector2, Vector3, getBoxByNormalizeBox, getNormalizeBoxByBoxes, scaleBox, toColor } from '../../math';
 import { Gizmo } from '../gizmo';
 import { GizmoType } from '../gizmo-type';
 import type { GizmoOwner } from '../gizmo-owner';
@@ -17,7 +17,6 @@ import {
   viewPositionToWorld,
   viewSizeToWorld,
 } from '../viewport/coordinates';
-import { toColor } from '../drawing';
 import type { LoadingConfig } from '../configs/types';
 import type { ConfigChange } from '../configs/config-definition';
 import { loadingConfig } from '../configs/loading-config';

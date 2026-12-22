@@ -61,8 +61,8 @@ class HierarchyRow extends Control {
   override draw (): void {
     if (!this.root?.guiIsDragging()) { this.dropZone = undefined; }
     const selected = this.tree.selected.has(this.node.id), parent = !!this.node.children.length;
-    const background = selected ? this.tree.focused ? C.primary : C.selectedInactive :
-      this.hovered ? C.panel : this.node.highlighted ? C.selectedParent : this.index % 2 ? C.background : C.recessed;
+    const background = selected ? this.tree.focused ? C.select : C.selectInactive :
+      this.hovered ? C.selectHover : this.node.highlighted ? C.selectParent : this.index % 2 ? C.background : C.recessed;
     const tint = selected ? C.foregroundHover : this.node.item && !this.node.item.isActive ? C.muted : C.foreground;
 
     this.fillRect(0, 0, this.width, this.height, background);
@@ -79,7 +79,11 @@ class HierarchyRow extends Control {
 
     if (!this.renameField) { paintText(this, this.node.label, textX, 0, this.tree.labelRight - textX - 4, tint, this.tree.highlight); }
     if (this.tree.options.showType) { paintText(this, this.node.type, this.tree.typeLeft + 6, 0, this.tree.typeRight - this.tree.typeLeft - 10, selected ? tint : C.muted); }
-    if (this.dropZone === 'inside') { this.drawRect(1, 0, this.width - 2, this.height, C.primary, 2); } else if (this.dropZone) { this.fillRect(0, this.dropZone === 'before' ? 0 : this.height - 2, this.width, 2, C.primary); }
+    if (this.dropZone === 'inside') {
+      this.drawRect(1, 0, this.width - 2, this.height, C.selectionColor, 2);
+    } else if (this.dropZone) {
+      this.fillRect(0, this.dropZone === 'before' ? 0 : this.height - 2, this.width, 2, C.selectionColor);
+    }
   }
   override onMouseLeave (): void { this.dropZone = undefined; }
   override onMouseDown (event: InputEventMouseButton): void {

@@ -2,7 +2,7 @@ import type {
   Composition, GPUBuffer, IndicesArray, spec,
 } from '@galacean/effects-core';
 import {
-  RenderingData, RenderingDevice, GPUCapability, toBufferView,
+  RenderingDevice, GPUCapability, toBufferView,
 } from '@galacean/effects-core';
 import type * as THREE from 'three';
 import { GPUBufferThree } from './gpu-buffer-three';
@@ -46,23 +46,22 @@ export class RenderingDeviceThree extends RenderingDevice {
   drawComposition (composition: Composition): void {
     const { engine } = this;
     const { renderer } = engine;
-    const previousData = renderer.renderingData;
+    const data = renderer.renderingData;
     const previousComposition = this.composition;
-    const data = new RenderingData({
+
+    data.reset({
       camera: composition.camera,
       targetTexture: null,
       postProcessEnabled: false,
     });
 
-    renderer.renderingData = data;
     this.composition = composition;
     try {
       composition.sceneRendering.collect(data);
       renderer.setupCameraProperties(composition.camera);
       renderer.drawRenderers(data.renderList.objects);
     } finally {
-      data.frameData.dispose();
-      renderer.renderingData = previousData;
+      data.clear();
       this.composition = previousComposition;
     }
   }

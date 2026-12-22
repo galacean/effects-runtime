@@ -4,11 +4,12 @@ import type { RendererComponent } from '../components';
 import type { Engine } from '../engine';
 import type { Camera } from '../camera';
 import { Material } from '../material';
-import { FilterMode, RenderTextureFormat } from './gpu-framebuffer';
-import type { GPUFramebuffer } from './gpu-framebuffer';
+import { FilterMode, RenderTextureFormat, RenderTextureReadWrite } from './gpu-framebuffer';
+import type { GPUFramebuffer, TextureDimension } from './gpu-framebuffer';
 import { Geometry } from './geometry';
 import { VertexElementType } from './vertex-element-type';
 import { RenderingData } from './rendering-data';
+import { CameraType } from './camera-data';
 import { DrawOpaquePass } from './draw-opaque-pass';
 import { DrawTransparentPass } from './draw-transparent-pass';
 import { BloomPass, ToneMappingPass } from './post-process-pass';
@@ -43,8 +44,8 @@ export class Renderer {
     return new Renderer(engine);
   }
 
-  /** Data for the current render invocation. */
-  renderingData = new RenderingData();
+  /** Shared by successive camera views submitted to this renderer. */
+  readonly renderingData = new RenderingData();
 
   /** Requested MSAA samples for the offscreen scene target. Use 1 to disable. */
   msaaSamples: number;
@@ -169,31 +170,20 @@ export class Renderer {
     this.customRenderPassQueue.push(pass);
   }
 
-  /** Execute passes for one prepared camera view. The pipeline owns the rendering data. */
-  execute (data: RenderingData): void {
+  /** Execute passes for the prepared camera view. */
+  execute (): void {
     if (this.disposed) {
       return;
     }
 
+    const data = this.renderingData;
     const cameraData = data.cameraData!;
-
-    if (cameraData.postProcessEnabled) {
-      const { halfFloatTexture, halfFloatColorAttachment, halfFloatLinear, readableDepthStencilTextures, writableFragDepth } = this.engine.displayServer.renderingDevice.gpuCapability.detail;
-
-      if (!halfFloatTexture || !halfFloatColorAttachment || !halfFloatLinear || !readableDepthStencilTextures || !writableFragDepth) {
-        throw new Error('Post processing requires half float textures with color attachment and linear filtering support, readable depth stencil textures, and fragment depth writes.');
-      }
-    }
-
+    const resourceData = data.frameData.get(ResourceData);
     const previousTarget = this.getFramebuffer();
     const previousViewport = this.getViewport();
 
-    const previousData = this.renderingData;
-    const resourceData = data.frameData.get(ResourceData);
-
     this.customRenderPassQueue.length = 0;
-    this.renderingData = data;
-    data.outputLinearSpace = !!cameraData.postProcessEnabled;
+    data.outputLinearSpace = cameraData.cameraType === CameraType.Reflection || !!cameraData.postProcessEnabled;
     this.setupCameraProperties(cameraData.camera);
 
     for (const feature of this.features) {
@@ -211,7 +201,9 @@ export class Renderer {
       const width = cameraData.targetTexture?.viewport[2] ?? this.getWidth();
       const height = cameraData.targetTexture?.viewport[3] ?? this.getHeight();
 
-      sceneTarget = this.getTemporaryRT('_CameraColor', width, height, 24, FilterMode.Linear, RenderTextureFormat.RGBAHalf, this.msaaSamples);
+      sceneTarget = this.getTemporaryRT(
+        '_CameraColor', width, height, 24, FilterMode.Linear, RenderTextureFormat.RGBAHalf, RenderTextureReadWrite.Linear, this.msaaSamples,
+      );
       resourceData.cameraColor = sceneTarget.getColorTextures()[0];
     }
 
@@ -258,7 +250,6 @@ export class Renderer {
       this.releaseTemporaryRT(sceneTarget);
     }
 
-    this.renderingData = previousData;
     this.setFramebuffer(previousTarget);
     this.setViewport(...previousViewport);
   }
@@ -348,19 +339,22 @@ export class Renderer {
     depthBuffer: number,
     filter: FilterMode,
     format: RenderTextureFormat,
-    samples = 1,
+    readWrite?: RenderTextureReadWrite,
+    samples?: number,
+    dimension?: TextureDimension,
+    mipCount?: number,
   ): GPUFramebuffer {
-    return this.engine.renderingServer.renderTargetPool.get(name, width, height, depthBuffer, filter, format, samples);
+    return this.engine.renderingServer.renderTargetPool.get(name, width, height, depthBuffer, filter, format, readWrite, samples, dimension, mipCount);
   }
 
   releaseTemporaryRT (rt: GPUFramebuffer): void {
     this.engine.renderingServer.renderTargetPool.release(rt);
   }
 
-  /** Copy a framebuffer's color into a matching 2D texture without changing the render target. */
-  copyTexture (source: GPUFramebuffer | null, destination: Texture): void {
+  /** Copy a framebuffer's color to a texture or a cubemap face without changing the render target. */
+  copyTexture (source: GPUFramebuffer | null, destination: Texture, cubeFace?: number, mipLevel?: number): void {
     source?.resolve(glContext.COLOR_BUFFER_BIT);
-    this.engine.displayServer.renderingDevice.copyTexture(source, destination.getGPUTexture());
+    this.engine.displayServer.renderingDevice.copyTexture(source, destination.getGPUTexture(), cubeFace, mipLevel);
   }
 
   /**
@@ -393,6 +387,11 @@ export class Renderer {
     material.stencilFunc = [comparison, comparison];
     material.stencilOpZPass = [pass, pass];
     material.stencilOpFail = [fail, fail];
+    this.drawFullscreen(material);
+  }
+
+  /** Draw a material into the current render target using the shared fullscreen quad. */
+  drawFullscreen (material: Material): void {
     this.drawGeometry(this.getFullscreenGeometry(), math.Matrix4.IDENTITY, material);
   }
 
@@ -404,8 +403,6 @@ export class Renderer {
    * @param material - 可选的自定义材质，不传则使用默认复制材质
    */
   blit (source: Texture, destination: GPUFramebuffer | null, material?: Material): void {
-    const geometry = this.getFullscreenGeometry();
-
     // 懒加载创建默认 blit material
     if (!this.blitMaterial) {
       this.blitMaterial = Material.create(this.engine, {
@@ -430,7 +427,7 @@ export class Renderer {
 
     this.setFramebuffer(destination);
 
-    this.drawGeometry(geometry, math.Matrix4.IDENTITY, blitMat);
+    this.drawFullscreen(blitMat);
 
     this.setFramebuffer(prevFramebuffer);
     this.setViewport(...prevViewport);
@@ -441,6 +438,7 @@ export class Renderer {
       return;
     }
 
+    this.renderingData.clear();
     this.drawOpaquePass.dispose();
     this.drawTransparentPass.dispose();
     this.bloomPass.dispose();

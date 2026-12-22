@@ -28,11 +28,7 @@ const textures = [{
   isRGBD: true, flipY: true, premultiplyAlpha: false, generateMipmap: false,
   minFilter: 9987, magFilter: 9729, wrapS: 33071, wrapT: 33071,
   mipmaps,
-  environment: {
-    lodGenerationScale: header.specular.lodGenerationScale,
-    lodGenerationOffset: 0,
-    sphericalPolynomial,
-  },
+  environment: { sphericalPolynomial },
 }];
 
 const bins = [{ id: id('bin'), dataType: 'BinaryAsset', url: `${name}.bin` }];

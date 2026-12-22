@@ -14,7 +14,7 @@ export interface CurveEditorOptions {
   selectedTangents?: ReadonlySet<string>,
   mode?: 'curves' | 'keys',
   keyRadius?: number,
-  selectedColor?: math.Color,
+  selectionColor?: math.Color,
   borderColor?: math.Color,
   textColor?: math.Color,
   gridColor?: math.Color,
@@ -31,7 +31,7 @@ export class CurveEditor {
   constructor (private readonly control: Control) {}
 
   draw (options: CurveEditorOptions): void {
-    const { rect, models, selected } = options;
+    const { rect, models, selected, selectionColor = math.Color.WHITE } = options;
     const space = new CurveScreenSpace(rect, options.bounds), draw = this.control;
 
     this.space = space; this.models = models; this.keys.length = 0; this.tangents.length = 0;
@@ -52,8 +52,12 @@ export class CurveEditor {
 
             if (segment) { draw.drawLine(segment[0], segment[1], segment[2], segment[3], options.textColor ?? I.muted); }
             if (space.contains(hx, hy, 6)) {
-              draw.fillCircle(hx, hy, 3.5, options.selectedColor ?? I.primaryHover);
-              if (options.selectedTangents?.has(key.id + ':' + side)) { draw.drawCircle(hx, hy, 5, I.foreground); }
+              const selectedTangent = options.selectedTangents?.has(key.id + ':' + side);
+
+              draw.fillCircle(hx, hy, 3.5, selectedTangent ? selectionColor : model.color);
+              if (selectedTangent) {
+                draw.drawCircle(hx, hy, 5, selectionColor);
+              }
               this.tangents.push({ x: hx, y: hy, model, key, side });
             }
           }
@@ -61,7 +65,7 @@ export class CurveEditor {
         if (space.contains(x, y, 6)) {
           const hovered = draw.hasPoint(draw.getLocalMousePosition()) && Math.hypot(draw.getLocalMousePosition().x - x, draw.getLocalMousePosition().y - y) <= 7;
           const radius = (options.keyRadius ?? 4) + (selected.has(key.id) || hovered ? 1 : 0);
-          const color = selected.has(key.id) ? options.selectedColor ?? I.primaryHover : hovered ? I.foregroundHover : model.color;
+          const color = selected.has(key.id) ? selectionColor : hovered ? I.foregroundHover : model.color;
 
           CurveEditor.diamond(draw, x, y, color, radius, options.borderColor ?? I.outline);
           this.keys.push({ x, y, model, key });

@@ -555,7 +555,7 @@ describe('渲染插件单测', function () {
     const environmentTexture = Texture.create(engine, {
       target: 34067, sourceType: TextureSourceType.data, isRGBD: false,
       cube: [face, face, face, face, face, face],
-      environment: { sphericalPolynomial, lodGenerationScale: 0.8, lodGenerationOffset: 0 },
+      environment: { sphericalPolynomial },
     });
     const item = new VFXItem(engine);
     item.name = 'skybox1';

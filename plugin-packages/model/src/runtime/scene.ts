@@ -8,10 +8,19 @@ import type { Matrix4, Vector3 } from './math';
 import { PGlobalState } from './common';
 import type { CompositionCache } from './cache';
 import type { SceneLighting } from './lighting';
+import { ReflectionProbeCapture } from './reflection-probe-capture';
+import { ReflectionProbes } from './reflection-probes';
 import { collectLights } from './lighting';
 import { WebGLHelper } from '../utility/plugin-helper';
 
 type Box3 = math.Box3;
+
+export interface ModelRenderSettings extends spec.RenderSettings {
+  reflectionProbeBlending?: boolean,
+  reflectionProbeBoxProjection?: boolean,
+  reflectionProbeRotation?: boolean,
+  reflectionBounces?: number,
+}
 
 /**
  * 场景参数接口，初始化场景对象时使用
@@ -65,6 +74,7 @@ export interface PSceneOptions {
    * 每个物体参与着色的附加灯数目上限
    */
   maxAdditionalLightsCount?: number,
+  renderSettings?: ModelRenderSettings,
   /**
    * 最大骨骼数目
    */
@@ -133,6 +143,7 @@ export interface PSceneStates {
    * 天空盒对象
    */
   skybox?: SkyboxComponent,
+  reflectionProbes?: ReflectionProbes,
 }
 
 /**
@@ -140,6 +151,7 @@ export interface PSceneStates {
  */
 export class PSceneManager {
   compName = '';
+  readonly reflectionProbes = new ReflectionProbes();
   readonly meshList: MeshComponent[] = [];
   readonly lightList: LightComponent[] = [];
   private readonly skyboxes: SkyboxComponent[] = [];
@@ -153,6 +165,7 @@ export class PSceneManager {
   maxJointCount = 0;
   sceneStates: PSceneStates;
   private renderer: Renderer;
+  private _reflectionProbeCapture?: ReflectionProbeCapture;
   private sceneCache?: CompositionCache;
 
   constructor (engine: Engine) {
@@ -161,6 +174,10 @@ export class PSceneManager {
 
   get skybox (): SkyboxComponent | undefined {
     return this.skyboxes[this.skyboxes.length - 1];
+  }
+
+  get reflectionProbeCapture (): ReflectionProbeCapture {
+    return this._reflectionProbeCapture ??= new ReflectionProbeCapture(this, this.renderer);
   }
 
   /**
@@ -176,6 +193,7 @@ export class PSceneManager {
     this.sceneCache = opts.sceneCache;
     this.enableDynamicSort = opts.enableDynamicSort === true;
     this.renderSkybox = opts.renderSkybox;
+    this.reflectionProbes.settings = opts.renderSettings;
     this.maxJointCount = opts.maxJointCount;
     this.maxLightCount = Math.max(0, Math.min(8, Math.floor(opts.maxAdditionalLightsCount ?? 4)));
     this.initGlobalState(opts);
@@ -198,6 +216,9 @@ export class PSceneManager {
     this.meshList.length = 0;
     this.lightList.length = 0;
     this.skyboxes.length = 0;
+    this.reflectionProbes.clear();
+    this._reflectionProbeCapture?.dispose();
+    this._reflectionProbeCapture = undefined;
     this.sceneCache = undefined;
     if (this.sceneStates) {
       this.sceneStates.skybox = undefined;
@@ -249,6 +270,7 @@ export class PSceneManager {
       maxLightCount: this.maxLightCount,
       maxJointCount: this.maxJointCount,
       skybox: this.skybox,
+      reflectionProbes: this.reflectionProbes,
     };
 
     if (this.enableDynamicSort) {

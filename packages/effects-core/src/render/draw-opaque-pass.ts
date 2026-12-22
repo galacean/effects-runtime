@@ -12,10 +12,12 @@ export class DrawOpaquePass extends RenderPass {
   }
 
   override execute (renderer: Renderer, data: RenderingData): void {
-    // Compositions share color, but never depth or stencil. Offscreen color starts transparent.
+    const { cameraData } = data;
+
+    // Compositions share color unless this view requests a clear or a post-processing target.
     renderer.clear({
-      colorAction: data.cameraData?.postProcessEnabled ? TextureLoadAction.clear : undefined,
-      clearColor: [0, 0, 0, 0],
+      colorAction: cameraData?.clearColor || cameraData?.postProcessEnabled ? TextureLoadAction.clear : undefined,
+      clearColor: cameraData?.clearColor ?? [0, 0, 0, 0],
       depthAction: TextureLoadAction.clear,
       stencilAction: TextureLoadAction.clear,
     });

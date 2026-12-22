@@ -1,12 +1,17 @@
 import { generateGUID, spec } from '@galacean/effects';
 import { PrimitiveType, createPrimitiveGeometryProps, type PrimitiveGeometryOptions } from '@galacean/effects-plugin-editor-gizmo';
-import { AreaLightType, BakeMode, getGeometryDataFromPropsList, type LightComponentOptions, type ModelLightType } from '@galacean/effects-plugin-model';
+import {
+  AreaLightType, BakeMode, REFLECTION_PROBE_COMPONENT, ReflectionProbeClearFlags, ReflectionProbeMode,
+  ReflectionProbeRefreshMode, ReflectionProbeResolution, ReflectionProbeTimeSlicingMode, getGeometryDataFromPropsList,
+  type LightComponentOptions, type ModelLightType, type ReflectionProbeOptions,
+} from '@galacean/effects-plugin-model';
 import { defaultSkyboxOptions } from './default-skybox';
 
 export type SceneItemOptions = { label: string } & (
+  | { type: spec.ItemType.null, reflectionProbe?: boolean }
   | { type: spec.ItemType.mesh, primitive: PrimitiveType }
   | { type: spec.ItemType.light, lightType: ModelLightType }
-  | { type: Exclude<spec.ItemType, spec.ItemType.mesh | spec.ItemType.light> }
+  | { type: Exclude<spec.ItemType, spec.ItemType.mesh | spec.ItemType.light | spec.ItemType.null> }
 );
 
 const primitiveSizes: Record<PrimitiveType, PrimitiveGeometryOptions> = {
@@ -92,6 +97,27 @@ export function createSceneItemData (entry: SceneItemOptions, duration: number):
     geometry.subMeshes[0].vertexCount = geometry.vertexData.vertexCount;
     objects.push(geometry, material);
     components.push(component(spec.DataType.MeshComponent, { geometry: { id: geometry.id }, materials: [{ id: material.id }] }));
+  } else if (entry.type === spec.ItemType.null && entry.reflectionProbe) {
+    components.push(component(REFLECTION_PROBE_COMPONENT, {
+      mode: ReflectionProbeMode.Baked,
+      size: { x: 10, y: 10, z: 10 },
+      center: { x: 0, y: 0, z: 0 },
+      intensity: 1,
+      importance: 1,
+      blendDistance: 1,
+      boxProjection: false,
+      bakedTexture: null,
+      customBakedTexture: null,
+      resolution: ReflectionProbeResolution.Size128,
+      hdr: true,
+      renderDynamicObjects: false,
+      nearClipPlane: 0.3,
+      farClipPlane: 1000,
+      clearFlags: ReflectionProbeClearFlags.Skybox,
+      backgroundColor: { r: 49 / 255, g: 77 / 255, b: 121 / 255, a: 0 },
+      refreshMode: ReflectionProbeRefreshMode.OnAwake,
+      timeSlicingMode: ReflectionProbeTimeSlicingMode.AllFacesAtOnce,
+    } satisfies ReflectionProbeOptions));
   } else if (entry.type === spec.ItemType.skybox) {
     components.push(component(spec.DataType.SkyboxComponent, defaultSkyboxOptions));
   } else if (entry.type === spec.ItemType.interact) {

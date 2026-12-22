@@ -1,8 +1,9 @@
 import type { GPUTexture } from './texture/gpu-texture';
+import type { Texture } from './texture/texture';
 import type { GPUResource } from './gpu-resource';
 import type { Engine } from './engine';
 import type {
-  DataArray, GPUBuffer, GPUProgram, FramebufferProps, GPUCapability, IndicesArray,
+  DataArray, FilterMode, GPUBuffer, GPUProgram, FramebufferProps, GPUCapability, IndicesArray,
   RenderPassClearAction, ShaderLibrary, ShaderVariant, VertexBuffer,
 } from './render';
 import { GPUFramebuffer } from './render/gpu-framebuffer';
@@ -181,8 +182,13 @@ export class RenderingDevice implements Disposable {
     // OVERRIDE
   }
 
-  /** Copy color to an allocated 2D texture with matching dimensions and format. Null reads the screen. */
-  copyTexture (source: GPUFramebuffer | null, destination: GPUTexture): void {
+  /** Change texture filtering while preserving the current use of mipmaps. */
+  updateTextureSamplingMode (samplingMode: FilterMode, texture: Texture): void {
+    // OVERRIDE
+  }
+
+  /** Copy color to a 2D texture or a cubemap face at the given mip. Null reads the screen. */
+  copyTexture (source: GPUFramebuffer | null, destination: GPUTexture, cubeFace?: number, mipLevel?: number): void {
     throw new Error('The active rendering backend cannot copy framebuffer color.');
   }
 

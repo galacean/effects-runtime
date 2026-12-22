@@ -2,7 +2,7 @@ precision highp float;
 
 #include "../../../../../../packages/effects-core/src/shader/color-space.glsl"
 
-uniform samplerCube _SkyCubemap;
+uniform mediump samplerCube _SkyCubemap;
 uniform float _BackgroundIntensity;
 
 varying vec3 v_CameraDir;

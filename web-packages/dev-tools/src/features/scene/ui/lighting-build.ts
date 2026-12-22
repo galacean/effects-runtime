@@ -80,7 +80,7 @@ export class LightingBuild extends PanelContainer {
   constructor (engine: Engine) {
     super(engine);
     this.settings = new LightmapSettingsDialog(engine);
-    this.previewStatus = label(engine, '', editorColors.dropTarget);
+    this.previewStatus = label(engine, '', editorColors.accentBlue);
     this.previewStatus.visible = false;
     this.previewStatus.verticalAlignment = VerticalAlignment.Center;
     this.previewStatus.mouseFilter = MouseFilter.Pass;
@@ -288,7 +288,9 @@ export class LightingBuild extends PanelContainer {
       return !!this.job.result && this.job.document.bakeRevision === this.job.revision;
     }
 
-    return !!sceneWorkspace.current?.hasBakedLighting;
+    const document = sceneWorkspace.current;
+
+    return !!document?.hasBakedLighting || !!document?.scene.textures?.some(texture => 'faceSize' in texture);
   }
 
   async exportScene (): Promise<void> {

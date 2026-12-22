@@ -1,7 +1,7 @@
 import type { Engine, Geometry } from '@galacean/effects';
-import { Material, RenderingData, SerializationHelper, Shader, ShaderCompileResultStatus,
+import { Material, SerializationHelper, Shader, ShaderCompileResultStatus,
   Texture, glContext, math, spec } from '@galacean/effects';
-import { PMaterialPBR } from '@galacean/effects-plugin-model';
+import { PMaterialPBR, type SkyboxComponent } from '@galacean/effects-plugin-model';
 import { GLShaderLibrary } from '@galacean/effects-webgl';
 import type { GPUProgramWebGL } from '@galacean/effects-webgl';
 import { createPrimitiveGeometry, PrimitiveType } from '@galacean/effects-plugin-editor-gizmo';
@@ -14,6 +14,7 @@ export interface MaterialPreviewInput {
   shader: spec.ShaderData,
   version: string,
   material?: Material,
+  skybox?: SkyboxComponent,
   view?: MaterialPreviewSettings,
 }
 
@@ -74,8 +75,9 @@ void main() { assetPreviewVertex(); assetPreviewNormal = mat3(_AssetPreviewWorld
   };
 }
 
-function configurePBRPreview (material: Material, lit: boolean, source?: Material): void {
+function configurePBRPreview (material: Material, lit: boolean, input: MaterialPreviewInput): void {
   const pbr = new PMaterialPBR();
+  const source = input.material;
 
   pbr.create(material);
   pbr.setMaterialStates(material);
@@ -88,8 +90,10 @@ function configurePBRPreview (material: Material, lit: boolean, source?: Materia
 
     return;
   }
-  if (source?.enabledMacros.USE_IBL) {
-    for (const name of ['USE_IBL', 'USE_TEX_LOD', 'ENVIRONMENT_LOD_FALLBACK', 'REFLECTION_RGBD']) {
+  if (!input.skybox?.available) {
+    material.disableMacro('USE_IBL');
+  } else if (source?.enabledMacros.USE_IBL) {
+    for (const name of ['USE_IBL', 'SPECULAR_IBL_ONLY', 'USE_TEX_LOD', 'REFLECTION_RGBD']) {
       if (source.enabledMacros[name]) { material.enableMacro(name); }
     }
   }
@@ -100,7 +104,6 @@ function configurePBRPreview (material: Material, lit: boolean, source?: Materia
 }
 
 export class MaterialPreviewRenderer extends AssetPreviewRenderer {
-  private readonly renderingData = new RenderingData();
   private geometry?: Geometry;
   private primitive?: PreviewPrimitive;
   private material?: Material;
@@ -121,17 +124,6 @@ export class MaterialPreviewRenderer extends AssetPreviewRenderer {
   }
 
   protected override draw (time: number): void {
-    const previousData = this.renderer.renderingData;
-
-    this.renderer.renderingData = this.renderingData;
-    try {
-      this.drawMaterial(time);
-    } finally {
-      this.renderer.renderingData = previousData;
-    }
-  }
-
-  private drawMaterial (time: number): void {
     const input = this.source(), view = input.view ?? thumbnailMaterialView;
     const camera = materialPreviewCamera(view);
     const world = camera.world.elements;
@@ -140,11 +132,6 @@ export class MaterialPreviewRenderer extends AssetPreviewRenderer {
     const material = this.sync(input, view);
     const model = math.Matrix4.IDENTITY;
 
-    this.renderer.setGlobalMatrix('effects_MatrixVP', camera.viewProjection);
-    this.renderer.setGlobalMatrix('effects_MatrixV', camera.view);
-    this.renderer.setGlobalMatrix('effects_MatrixInvV', camera.world);
-    this.renderer.setGlobalMatrix('_MatrixP', camera.projection);
-    this.renderer.setGlobalVector3('effects_WorldSpaceCameraPos', position);
     this.prepareGeometry(view.primitive);
     if (input.shader.id === spec.BuiltinObjectGUID.PBRShader) {
       material.setMatrix('_NormalMatrix', model);
@@ -161,6 +148,14 @@ export class MaterialPreviewRenderer extends AssetPreviewRenderer {
     material.setFloat('uTime', time);
     const doubleSided = !material.culling && view.primitive !== 'plane';
 
+    this.renderer.setGlobalMatrix('effects_MatrixVP', camera.viewProjection);
+    this.renderer.setGlobalMatrix('effects_MatrixV', camera.view);
+    this.renderer.setGlobalMatrix('effects_MatrixInvV', camera.world);
+    this.renderer.setGlobalMatrix('_MatrixP', camera.projection);
+    this.renderer.setGlobalVector3('effects_WorldSpaceCameraPos', position);
+    if (view.lit) {
+      input.skybox?.setupDefaultReflection(this.renderer);
+    }
     if (doubleSided) {
       material.culling = true; material.cullFace = glContext.FRONT;
       this.renderer.drawGeometry(this.geometry!, model, material);
@@ -168,6 +163,7 @@ export class MaterialPreviewRenderer extends AssetPreviewRenderer {
     }
     this.renderer.drawGeometry(this.geometry!, model, material);
     if (doubleSided) { material.culling = false; }
+    this.renderer.renderingData.globalUniforms.clear();
   }
 
   private sync (input: MaterialPreviewInput, view: MaterialPreviewSettings): Material {
@@ -203,7 +199,7 @@ export class MaterialPreviewRenderer extends AssetPreviewRenderer {
       material.culling = input.material.culling; material.cullFace = input.material.cullFace; material.frontFace = input.material.frontFace;
     }
     if (input.shader.id === spec.BuiltinObjectGUID.PBRShader) {
-      configurePBRPreview(material, view.lit, input.material);
+      configurePBRPreview(material, view.lit, input);
     } else {
       for (const [name, value] of Object.entries(input.material?.enabledMacros ?? {})) { material.enableMacro(name, value); }
       material.depthTest = true; material.depthMask = true;

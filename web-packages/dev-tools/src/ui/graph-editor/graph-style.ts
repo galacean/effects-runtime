@@ -17,8 +17,6 @@ export class GraphStyle {
   static readonly gridLine = color('2B2B2B');
   static readonly gridRule = color('191919');
   static readonly gridCenter = color('101010');
-  static readonly selectionFill = editorColors.clear;
-  static readonly selectionOutline = editorColors.foreground;
   static readonly s_defaultTitleColor = editorColors.header;
   static readonly s_nodeBackgroundColor = color('101010');
   static readonly s_nodeSelectedBorderColor = color('FF9C00');
