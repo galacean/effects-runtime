@@ -102,6 +102,7 @@ import {
 import { createGizmoReference } from '../../../../../demo/src/gizmo-2d/reference-examples';
 import { DemoEditor } from '../../../../../demo/src/gizmo-2d/editor';
 import { DemoScene } from '../../../../../demo/src/gizmo-2d/scene';
+import { preventScrollOnFocus } from '../../utils';
 
 const { expect } = chai;
 const { Vector2, Vector3 } = math;
@@ -120,6 +121,7 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     Object.assign(container.style, { width: '800px', height: '600px' });
     document.body.appendChild(container);
     player = new Player({ container, manualRender: true, env: 'editor' });
+    preventScrollOnFocus(player.canvas);
   });
   beforeEach(() => {
     composition = new Composition(player.engine);
