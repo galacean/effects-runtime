@@ -17,9 +17,19 @@ export interface DataEditTarget {
   /** Complete a new geometry frame, including missing vertex tracks, when vertex animation exists. */
   keyAllVertices?: boolean,
 }
+
 type Value = number | number[] | string | boolean;
-type ClipData = spec.TransformPlayableAssetData | (spec.TimelineClipData & { curveData: unknown });
-type PreviewSampling = { time: number, mode?: UpdateModes };
+type ClipData = spec.TransformPlayableAssetData | CurveClipData;
+
+interface CurveClipData extends spec.TimelineClipData {
+  curveData: unknown,
+}
+
+interface PropertyBinding {
+  source: ClipEdit,
+  path: string,
+}
+
 interface PropertyEdit {
   item: VFXItem,
   target: EffectsObject,
@@ -29,9 +39,14 @@ interface PropertyEdit {
   base?: unknown,
   touched: boolean,
   editPath?: (value: number[]) => spec.FixedVec3Expression,
-  binding?: { source: ClipEdit, path: string },
+  binding?: PropertyBinding,
   blocked: boolean,
 }
+
+interface CreatedTrackState {
+  active: boolean,
+}
+
 interface ClipEdit {
   item: VFXItem,
   target: EffectsObject,
@@ -41,17 +56,39 @@ interface ClipEdit {
   before: ClipData,
   time: number,
   normalizedTime: number,
-  created?: { active: boolean },
+  created?: CreatedTrackState,
 }
+
+interface PropertyEditGroup {
+  properties: PropertyEdit[],
+  reference: ClipEdit,
+}
+
+interface PreviewSampling {
+  time: number,
+  mode?: UpdateModes,
+}
+
+interface TransformPreviewEvent {
+  writeMode: 'previewOnly',
+}
+
+interface TransformPreview {
+  event: TransformPreviewEvent,
+  sampling: Map<CompositionComponent, PreviewSampling>,
+  animators: Animator[],
+}
+
+interface TransformEditOptions {
+  transformTypes?: TransformType[],
+  previewTargets?: () => DataEditTarget[],
+}
+
 export interface DataEditState {
   properties: PropertyEdit[],
   clips: ClipEdit[],
-  groups: { properties: PropertyEdit[], reference: ClipEdit }[],
-  preview?: {
-    event: { writeMode: 'previewOnly' },
-    sampling: Map<CompositionComponent, PreviewSampling>,
-    animators: Animator[],
-  },
+  groups: PropertyEditGroup[],
+  preview?: TransformPreview,
 }
 
 function field (object: unknown, path: string): { parent: Record<string, unknown>, key: string } | undefined {
@@ -308,10 +345,7 @@ export function beginTransformEdit (
   owner: GizmoOwner,
   transformType: TransformType,
   targets: DataEditTarget[],
-  { transformTypes = [transformType], previewTargets }: {
-    transformTypes?: TransformType[],
-    previewTargets?: () => DataEditTarget[],
-  } = {},
+  { transformTypes = [transformType], previewTargets }: TransformEditOptions = {},
 ): DataEditState {
   const { resolveTransformWriteMode } = owner.getConfigManager().get(selectionTransformConfig);
 

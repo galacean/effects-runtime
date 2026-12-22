@@ -4,7 +4,7 @@ import type { VFXItem } from '@galacean/effects';
 import { RichTextComponent } from '@galacean/effects-plugin-rich-text';
 import { applyRichTextResize, createRichTextResizeSnapshot, type RichTextResizeSnapshot } from '../../rich-text/rich-text-resize';
 import { FrameComponent, MouseButton, MouseButtonMask, ShapeComponent, spec, TextComponent, Texture, type FrameTitle, type InputEventKey, type InputEventMouseButton, type InputEventMouseMotion } from '@galacean/effects';
-import type { Control } from '@galacean/effects-plugin-gui';
+import type { Control, TextMeasure } from '@galacean/effects-plugin-gui';
 import type { Plane } from '@galacean/effects-math/es/extension/index';
 import { Box2, Circle, Line2 } from '@galacean/effects-math/es/extension/index';
 import type { Matrix3 } from '../../../math';
@@ -288,12 +288,12 @@ function syncShapeDefinition (component: ShapeComponent, shape: ShapeResizeAttri
 }
 
 /** 缩放选区 Gizmo 的显示与交互配置。 */
-export type ResizeSelectionGizmoOptions = {
+export interface ResizeSelectionGizmoOptions {
   /** 是否允许缩放；关闭时仍绘制选区线框。 */
   interactive?: boolean,
   /** 仅绘制选区外框并关闭缩放交互。 */
   outlineOnly?: boolean,
-};
+}
 
 /** 绘制选区线框，并通过边与角点手柄缩放选中元素。 */
 export class ResizeSelectionGizmo extends Gizmo {
@@ -1570,7 +1570,7 @@ export class ResizeSelectionGizmo extends Gizmo {
   }
 
   /** 共用同一份顶边与尺寸排版，避免 Frame 标题占用尺寸标签的区域。 */
-  private getItemInfoLayout (measure: (text: string) => { width: number }, showSize = true) {
+  private getItemInfoLayout (measure: TextMeasure, showSize = true) {
     const corners = this.wireframe.transform ? getTransformedBoxCorners(this.wireframe.transform) : getBoxCorners(this.wireframe.box);
 
     // 步骤 2：查找屏幕最上方的选框边并计算旋转角。

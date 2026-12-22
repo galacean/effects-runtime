@@ -20,6 +20,11 @@ import { ConfigManager } from '../../../../../../plugin-packages/editor-gizmo/sr
 
 const { expect } = chai;
 
+interface SelectionInfoRenderer {
+  getIconTexture(type: ResizeSelectionIconType, engine: Engine): Texture | undefined,
+  renderItemInfo(control: Control, sizeTextColor: number, nameTextColor: number, showTitle?: boolean, showSize?: boolean): void,
+}
+
 describe('plugin-editor-gizmo/resize-selection-gizmo', () => {
   afterEach(restoreTestState);
 
@@ -233,10 +238,7 @@ describe('ResizeSelectionGizmo - handles only', () => {
     spyOnGetter(gizmo, 'viewScale', () => (1));
     gizmo.wireframe.box.setFromCenterAndSize(new Vector2(100, 120), new Vector2(200, 40));
 
-    const internals = gizmo as unknown as {
-      getIconTexture: () => Texture | undefined,
-      renderItemInfo: (control: Control, sizeTextColor: number, nameTextColor: number) => void,
-    };
+    const internals = gizmo as unknown as SelectionInfoRenderer;
 
     chai.spy.on(internals, 'getIconTexture', () => (texture));
 
@@ -277,7 +279,7 @@ describe('ResizeSelectionGizmo - handles only', () => {
 
     spyOnGetter(gizmo, 'selectedItems', () => [item]);
     spyOnGetter(gizmo, 'viewScale', () => 1);
-    chai.spy.on(gizmo as unknown as { getIconTexture: () => Texture }, 'getIconTexture', () => texture);
+    chai.spy.on(gizmo as unknown as SelectionInfoRenderer, 'getIconTexture', () => texture);
     setWireframeBox(gizmo, new Box2(new Vector2(), new Vector2(126, 40)));
 
     const drawText = chai.spy();
@@ -1085,7 +1087,7 @@ describe('ResizeSelectionGizmo - handles only', () => {
     } as unknown as Control;
     const renderItemInfo = chai.spy()
 
-    ;(gizmo as unknown as { renderItemInfo: typeof renderItemInfo }).renderItemInfo = renderItemInfo;
+    ;(gizmo as unknown as SelectionInfoRenderer).renderItemInfo = renderItemInfo;
 
     gizmo.draw(control);
 
@@ -1108,7 +1110,7 @@ describe('ResizeSelectionGizmo - handles only', () => {
     const { gizmo, owner } = createGizmo(TransformType.NULL);
 
     owner.setSelectionTransformKind('move');
-    const renderItemInfo = chai.spy.on(gizmo as unknown as { renderItemInfo: () => void }, 'renderItemInfo', () => {});
+    const renderItemInfo = chai.spy.on(gizmo as unknown as SelectionInfoRenderer, 'renderItemInfo', () => {});
 
     gizmo.wireframe.box.setFromCenterAndSize(new Vector2(50, 50), new Vector2(100, 40));
     const corners = getBoxCorners(gizmo.wireframe.box);
@@ -1177,7 +1179,7 @@ describe('ResizeSelectionGizmo - handles only', () => {
     } as unknown as Control;
     const renderItemInfo = chai.spy()
 
-    ;(gizmo as unknown as { renderItemInfo: typeof renderItemInfo }).renderItemInfo = renderItemInfo;
+    ;(gizmo as unknown as SelectionInfoRenderer).renderItemInfo = renderItemInfo;
 
     gizmo.draw(control);
 
