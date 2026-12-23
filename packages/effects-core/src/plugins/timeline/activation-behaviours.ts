@@ -27,8 +27,10 @@ export class ParticleActivationBehaviour extends ActivationTrackBehaviour<Partic
 /** @internal */
 export class SpriteActivationBehaviour extends ActivationTrackBehaviour<SpriteComponent> {
   override onSampleTime (component: SpriteComponent): void {
-    component.updateMode = UpdateModes.Manual;
-    component.time = component.item.time;
+    const { animation } = component;
+
+    animation.updateMode = UpdateModes.Manual;
+    animation.sampleFrame(component.item.time);
   }
 }
 

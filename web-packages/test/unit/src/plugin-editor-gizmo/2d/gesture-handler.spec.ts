@@ -2130,48 +2130,61 @@ describe('Editor2D - mouse lifecycle and captured owner', () => {
     handler.dispose();
   });
 
-  it('invoke 隔离抛错：上报 gizmo-actionstart 后返回 false、不向上抛', () => {
+  it('MouseDown 抛错后仍由接受事件的 Gizmo 获得捕获', () => {
     const handler = createHandler();
-
-    silenceViewport(handler);
     const report = chai.spy();
-
-    handler.setErrorMonitor({ report });
-    const throwing = makeStub('throwing', {
+    const beforeAccept = new Error('before accept');
+    const afterAccept = new Error('after accept');
+    const first = makeStub('first', {
       onMouseDown () {
-        throw new Error('boom');
+        throw beforeAccept;
+      },
+    });
+    const owner = makeStub('owner', {
+      onMouseDown (event: InputEventMouseButton) {
+        event.accept();
+        throw afterAccept;
       },
     });
 
-    activateStubs(handler, [throwing]);
-
-    // gizmo 抛错被 invoke 内 try/catch 兜住；后续内建 selection 候选仍可接受本次 Down。
-    expect(() => dispatchMouse(handler, mouseButton(true))).not.to.throw();
+    silenceViewport(handler);
+    handler.setErrorMonitor({ report });
+    activateStubs(handler, [first, owner]);
     expect(dispatchMouse(handler, mouseButton(true))).to.equal(true);
-    expect(getSpyCalls(report).some(args => args.length === 3 && args[0] instanceof Error && args[1] === 'gizmo-actionstart' && args[2]?.gizmoType === 'throwing' && Object.keys(args[2]).length === 1)).to.equal(true);
+    expect(getSpyCalls(report)).to.deep.equal([
+      [beforeAccept, 'gizmo-actionstart', { gizmoType: 'first' }],
+      [afterAccept, 'gizmo-actionstart', { gizmoType: 'owner' }],
+    ]);
+    expect(capturedGizmo(handler)).to.equal(owner);
     handler.dispose();
   });
 
-  it('onKeyDown 隔离抛错：上报 gizmo-key 且不向上抛', () => {
+  it('KeyDown 抛错后保留鼠标捕获、选区变换和吸附状态', () => {
     const handler = createHandler();
     const report = chai.spy();
-
-    handler.setErrorMonitor({ report });
+    const error = new Error('key down');
     const throwing = makeStub('throwing', {
-      // dispatch(KeyDown) 读 code；'KeyA' 避开 space 平移与 escape 退出分支。
       onKeyDown () {
-        throw new Error('boom');
+        throw error;
       },
     });
-    const captured = makeStub('captured', {});
+    const captured = makeStub('captured', {
+      onMouseDown: () => true,
+      onMouseUp: () => true,
+    });
 
+    handler.setErrorMonitor({ report });
     activateStubs(handler, [throwing, captured]);
-    setCapturedGizmo(handler, captured);
-    const keyEvent = (): InputEventKey => createKeyboardInput('KeyA');
+    dispatchMouse(handler, mouseButton(true));
+    handler.setSelectionTransformKind('move');
+    handler.getSnapManager().result = { x: 4, y: 5 };
 
-    // 抛错被 onKeyDown fan-out 内 try/catch 兜住，经 handleGizmoError 上报 gizmo-key、不向上抛。
-    expect(() => inputViewport(handler).onKeyDown(keyEvent())).not.to.throw();
-    expect(getSpyCalls(report).some(args => args.length === 3 && args[0] instanceof Error && args[1] === 'gizmo-key' && args[2]?.gizmoType === 'throwing' && Object.keys(args[2]).length === 1)).to.equal(true);
+    inputViewport(handler).onKeyDown(createKeyboardInput('KeyA'));
+    expect(getSpyCalls(report)).to.deep.equal([[error, 'gizmo-key', { gizmoType: 'throwing' }]]);
+    expect(capturedGizmo(handler)).to.equal(captured);
+    expect(handler.getSelectionTransformKind()).to.equal('move');
+    expect(handler.getSnapManager().result).to.deep.equal({ x: 4, y: 5 });
+    expect(dispatchMouse(handler, mouseButton(false))).to.equal(true);
     expect(capturedGizmo(handler)).to.equal(undefined);
     handler.dispose();
   });

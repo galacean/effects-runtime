@@ -51,7 +51,7 @@ for (const glType of ['webgl', 'webgl2'] as const) {
           component.onUpdate(0);
           // 统一尺寸和纹理，排除文字排版、字形及媒体解码对几何覆盖测试的影响。
           item.transform.setSize(2, 2);
-          component.material.setVector2('_Size', item.transform.size);
+          component.onPreRender();
           component.material.setTexture('_MainTex', engine.assetServer.whiteTexture);
           const render = (graphic: Graphic = component, drawPass = DrawPass.Forward) => {
             engine.renderer.clear(ClearFlag.Color, math.Color.CLEAR);
@@ -81,7 +81,7 @@ for (const glType of ['webgl', 'webgl2'] as const) {
           expect(render()).deep.equals(coverage.map((visible, index) => visible && index % 8 < 4));
           masks.setMasks([]);
           targetItem.transform.setSize(2, 2);
-          target.onUpdate(0);
+          target.onPreRender();
           target.maskProcessor.addTrackMatteReference(component);
           expect(render(target)).deep.equals(coverage);
           expect(engine.renderErrors.size).equals(0);

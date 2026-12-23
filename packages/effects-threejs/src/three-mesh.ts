@@ -108,11 +108,6 @@ export class ThreeMesh extends Mesh implements Sortable {
     this.mesh.material = (mtl as ThreeMaterial).material;
   }
 
-  override onStart (): void {
-    super.onStart();
-    (this.engine.displayServer.renderingDevice as RenderingDeviceThree).threeGroup.add(this.mesh);
-  }
-
   /**
    * 重建方法
    */
@@ -122,6 +117,9 @@ export class ThreeMesh extends Mesh implements Sortable {
   override render (renderer: Renderer): void {
     if ((renderer.renderingData.drawPass & DrawPass.Default) === 0 || this.isDestroyed || !this.getVisible()) {
       return;
+    }
+    if (!this.mesh.parent) {
+      (this.engine.displayServer.renderingDevice as RenderingDeviceThree).threeGroup.add(this.mesh);
     }
     this.mesh.geometry = getThreeGeometry(this.geometry);
     this.material.setMatrix('effects_ObjectToWorld', this.worldMatrix);
@@ -135,6 +133,7 @@ export class ThreeMesh extends Mesh implements Sortable {
    */
   override dispose (options?: MeshDestroyOptions): void {
     if (!this.destroyed) {
+      this.mesh.removeFromParent();
       this.mesh.clear();
       this.destroyed = true;
     }

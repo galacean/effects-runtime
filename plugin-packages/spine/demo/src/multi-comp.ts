@@ -41,7 +41,7 @@ async function start () {
   };
 
   startEle.onclick = () => {
-    void player.resume();
+    player.play();
   };
 
   multiEle.onclick = () => {

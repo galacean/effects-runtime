@@ -1,6 +1,7 @@
 import { Box3 } from '@galacean/effects-math/es/core/box3';
 import { Color } from '@galacean/effects-math/es/core/color';
 import { Matrix4 } from '@galacean/effects-math/es/core/matrix4';
+import type { Vector2 } from '@galacean/effects-math/es/core/vector2';
 import { Vector4 } from '@galacean/effects-math/es/core/vector4';
 import * as spec from '@galacean/effects-specification';
 import type { Engine } from '../engine';
@@ -170,16 +171,27 @@ export class MaskableGraphic extends RendererComponent implements Maskable {
     this.material.setTexture('_MainTex', texture);
   }
 
-  override onUpdate (dt: number): void {
-    for (let i = 0; i < this.materials.length; i++) {
-      const material = this.materials[i];
+  /** @hidden */
+  override onPreRender (): void {
+    this.updateTransformUniforms();
+  }
 
-      material.setVector2('_Size', this.transform.size);
+  /** @internal */
+  protected getRenderSize (): Vector2 {
+    return this.transform.size;
+  }
 
-      if (this.renderer.renderMode === spec.RenderMode.BILLBOARD ||
-        this.renderer.renderMode === spec.RenderMode.VERTICAL_BILLBOARD ||
-        this.renderer.renderMode === spec.RenderMode.HORIZONTAL_BILLBOARD
-      ) {
+  private updateTransformUniforms (): void {
+    const size = this.getRenderSize();
+    const { renderMode } = this.renderer;
+    const isBillboard = renderMode === spec.RenderMode.BILLBOARD ||
+      renderMode === spec.RenderMode.VERTICAL_BILLBOARD ||
+      renderMode === spec.RenderMode.HORIZONTAL_BILLBOARD;
+
+    for (const material of this.materials) {
+      material.setVector2('_Size', size);
+
+      if (isBillboard) {
         material.setVector3('_Scale', this.transform.scale);
       }
     }

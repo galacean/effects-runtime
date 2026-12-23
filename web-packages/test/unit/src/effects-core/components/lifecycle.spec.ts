@@ -168,15 +168,18 @@ describe('core/components/lifecycle', () => {
     expect(events).deep.equals(['second:update']);
   });
 
-  it('matches first-attachment behavior for an enabled component on an inactive running item', () => {
+  it('awakens on attachment to an inactive running item and waits for activation to start and enable', () => {
     const node = item('node', composition.sceneRoot);
 
     node.setActive(false);
     const probe = node.addComponent(Probe);
 
-    // First attachment checks the component's enabled flag rather than the item's active flag.
-    expect(events).deep.equals(['node:awake', 'node:start', 'node:enable']);
+    composition.sceneTicking.update.tick(16);
+    expect(events).deep.equals(['node:awake']);
     expect(probe.isActiveAndEnabled).equals(false);
+    node.setActive(true);
+    composition.sceneTicking.update.tick(16);
+    expect(events).deep.equals(['node:awake', 'node:start', 'node:enable', 'node:update']);
   });
 
   it('sets one-shot flags before calling user code', () => {
