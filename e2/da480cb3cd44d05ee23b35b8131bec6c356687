@@ -1,0 +1,25 @@
+plugin-packages/lightmap-baker/src/scene.ts
+  h_f2571758b99ad7 44,52
+plugin-packages/editor-gizmo/src/2d/gizmos/corner-rotation-gizmo.ts
+  h_4e3802d7c75368 336-337
+plugin-packages/editor-gizmo/src/2d/gizmos/move-selection-gizmo.ts
+  h_4e3802d7c75368 361
+plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/resize-selection-gizmo.ts
+  h_4e3802d7c75368 1095-1096
+plugin-packages/editor-gizmo/src/2d/gizmos/transform-handles-gizmo.ts
+  h_4e3802d7c75368 541
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "e2da480cb3cd44d05ee23b35b8131bec6c356687",
+  "prompts": {},
+  "humans": {
+    "h_4e3802d7c75368": {
+      "author": "赤芍 <603173553@qq.com>"
+    },
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}

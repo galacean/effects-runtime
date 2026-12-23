@@ -1,0 +1,252 @@
+plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/resize-selection-gizmo.ts
+  s_112716f678a875::t_3ba0a7861c48cb 1154
+  s_2fda0783ba0920::t_7dd0c867db394a 290,294-295,360,369-370,385-386,476-478,514-516,531,934-935,945-947,985-991,1568,1601-1610,1612-1615,1624-1625,1657,1659,1661,1663,1665-1666,1668,1711
+  s_5f1e593e78fed6::t_4134f1e6091948 1,583
+  s_5f1e593e78fed6::t_119262f6effaeb 2,572,575,581,592,641,1040-1044,1065,1079-1110,1124,1150-1153,1155-1159,1163-1165,1180,1185,1192,1195,2077-2079
+plugin-packages/editor-gizmo/demo/src/editor.ts
+  s_112716f678a875::t_cd3986fdcd07e6 52-59,62
+  s_112716f678a875::t_3624174fd021c5 60-61
+  s_714906bea1ee94::t_42327d7ff3a23e 2
+plugin-packages/editor-gizmo/src/2d/gizmos/corner-rotation-gizmo.ts
+  s_5f1e593e78fed6::t_6bc69fdbcf57d7 120-124,161,168,182-184,194,201,299,333,340-346,348-349,353-355
+  s_112716f678a875::t_39bd31ffd07f02 347
+  s_5f1e593e78fed6::t_4134f1e6091948 1-2,170
+plugin-packages/editor-gizmo/src/2d/gizmos/move-selection-gizmo.ts
+  s_5f1e593e78fed6::t_119262f6effaeb 90-92,103,106
+  s_5f1e593e78fed6::t_6bc69fdbcf57d7 157,353,363-372,375-377
+  s_5f1e593e78fed6::t_4134f1e6091948 23-24,105
+  s_5f1e593e78fed6::t_1ed2bdfd3f0aa1 179-180,190
+plugin-packages/editor-gizmo/src/2d/configs/index.ts
+  s_095399f5eaebee::t_d88dbd52d5ecd4 35,60
+CHANGELOG.md
+  s_112716f678a875::t_cd3986fdcd07e6 10-11,17
+  s_5f1e593e78fed6::t_ae539bedffa178 13,16
+  s_095399f5eaebee::t_3ce97007d21711 14
+  s_5f1e593e78fed6::t_d1f362c4a3a294 15
+  s_095399f5eaebee::t_b407ad4afa64d5 12
+  h_f2571758b99ad7 11,13,17
+web-packages/test/unit/src/plugin-editor-gizmo/2d/ruler-gizmo.spec.ts
+  s_0922e085396c98::t_3ccb9a48b4727c 195-254
+  s_0922e085396c98::t_ec72831079a809 255-271,379-384
+web-packages/test/unit/src/plugin-editor-gizmo/2d/resize-selection-gizmo.spec.ts
+  s_2fda0783ba0920::t_9b13ef522d9072 7,14,273-316
+  s_2fda0783ba0920::t_844feaa6241658 317
+plugin-packages/editor-gizmo/src/2d/gizmos/ruler-gizmo.ts
+  s_0922e085396c98::t_f40f562405c33e 117-121,190,266,290,292-294,326,341,355,399,530,539,1224,1236-1238,1250-1252
+  s_0922e085396c98::t_ec72831079a809 219,526-529,541-542
+  s_0922e085396c98::t_5185cc07f4274b 531
+plugin-packages/editor-gizmo/src/2d/gizmo-action.ts
+  s_5f1e593e78fed6::t_602247efc7f407 105-111,119-122,127
+  s_5f1e593e78fed6::t_f9839be0acf3f1 112-118
+  s_5f1e593e78fed6::t_4134f1e6091948 128
+plugin-packages/editor-gizmo/src/2d/gizmos/mask-gizmo.ts
+  s_3dceae61236467::t_746727b4b48ae9 666,671,676,690,703,726-731
+  s_1c131f4de08e7f::t_c809689d19d8eb 691,704
+  s_3dceae61236467::t_f969c0c59501d8 732
+plugin-packages/editor-gizmo/src/2d/gizmos/transform-handles-gizmo.ts
+  s_5f1e593e78fed6::t_6bc69fdbcf57d7 39-43,233,249,261-266,441,558-566,585-588,600
+  s_5f1e593e78fed6::t_4134f1e6091948 25-26,270
+plugin-packages/editor-gizmo/src/2d/data-editing.ts
+  s_5f1e593e78fed6::t_f9839be0acf3f1 303-308,310-315
+  s_095399f5eaebee::t_d88dbd52d5ecd4 9,296-298,317
+  s_5f1e593e78fed6::t_602247efc7f407 2,8,10,20,50-51,53,77,93-95,163,217,223,273-276,287-295,299-302,309,316,318-324,326-331,333-338,449-455,472,482-509,511-521,529-543,593,613-615,630
+  s_5f1e593e78fed6::t_4134f1e6091948 22,52,325,332,341-351,510
+  s_5f1e593e78fed6::t_1ed2bdfd3f0aa1 277
+  s_112716f678a875::t_2b475ad641a5f8 339,522-523
+  s_095399f5eaebee::t_a02aab7fc97f75 340
+plugin-packages/editor-gizmo/src/2d/gizmos/icon-gizmo.ts
+  s_112716f678a875::t_a4ffe2035460d5 86-88,91,106,114,160-162,181-183,198,209-211,231-239,245,247-248,257
+plugin-packages/editor-gizmo/src/2d/index.ts
+  s_095399f5eaebee::t_d88dbd52d5ecd4 35,66
+plugin-packages/editor-gizmo/src/2d/modes/selection-edit-mode.ts
+  s_2fda0783ba0920::t_0ce374df3af9cc 24-25,31,40,60-62,72-74,80,92-94
+web-packages/test/unit/src/plugin-editor-gizmo/2d/content-gizmos.spec.ts
+  s_5f1e593e78fed6::t_1ed2bdfd3f0aa1 20,291-301,303-337,349-373,375-392,394-395,397-408,410-412,414-416
+  s_5f1e593e78fed6::t_4134f1e6091948 418-424,426-449
+  s_095399f5eaebee::t_d88dbd52d5ecd4 28,71,302,338-348,374,393,396,409,413,425
+  s_112716f678a875::t_1c712bb03f139c 454-456,481-482,484
+  s_2fda0783ba0920::t_9b13ef522d9072 3855-3909
+  s_112716f678a875::t_a0ce029d372d0d 32,49,67,69,284-290,417,450-453,457-480,483,485-504
+  s_095399f5eaebee::t_b3a77a9e162add 505
+CHANGELOG-zh_CN.md
+  s_112716f678a875::t_cd3986fdcd07e6 11-12,18
+  s_095399f5eaebee::t_3ce97007d21711 15
+  s_5f1e593e78fed6::t_ae539bedffa178 14,17
+  s_5f1e593e78fed6::t_d1f362c4a3a294 16
+  s_095399f5eaebee::t_6fb016cd49b9c9 13
+  h_f2571758b99ad7 12,14,18
+web-packages/test/unit/src/plugin-editor-gizmo/2d/mask-gizmo-config.spec.ts
+  s_3dceae61236467::t_97f301945f1473 115-152,174
+  s_1c131f4de08e7f::t_6995681cf58a66 6,41-42,114,153-173
+plugin-packages/editor-gizmo/src/2d/configs/types.ts
+  s_095399f5eaebee::t_d88dbd52d5ecd4 2,740-744
+  s_2fda0783ba0920::t_0ce374df3af9cc 369,371-374
+  s_112716f678a875::t_a4ffe2035460d5 517-518
+  s_0922e085396c98::t_f40f562405c33e 700-701
+  s_095399f5eaebee::t_f00fbb8cc24bf2 745
+plugin-packages/editor-gizmo/src/2d/configs/builtin-configs.ts
+  s_112716f678a875::t_a4ffe2035460d5 373
+  s_095399f5eaebee::t_d88dbd52d5ecd4 12,101-103
+  s_0922e085396c98::t_f40f562405c33e 43
+  s_2fda0783ba0920::t_0ce374df3af9cc 283-284
+  s_095399f5eaebee::t_8e12e3e1e870b9 104-105
+plugin-packages/editor-gizmo/src/2d/editor-2d.ts
+  s_2fda0783ba0920::t_6e713661d879fe 733
+  s_2fda0783ba0920::t_0ce374df3af9cc 33,293-296,739-742
+  s_112716f678a875::t_1c522f36fe6c30 384
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "b7eea3c79c2fd4251e3d823ce138ea37f228ae1e",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "sessions": {
+    "s_0922e085396c98": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29bdf-2648-7281-b940-ba0b9d2fd7e2",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    },
+    "s_095399f5eaebee": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29c3f-122f-7853-9412-eeacfc3111a5",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    },
+    "s_112716f678a875": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2981a-d77e-7741-9964-8c11e769d3a6",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    },
+    "s_1c131f4de08e7f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a297fd-05a8-7451-9f30-06ae5cabeb7b",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    },
+    "s_1d9ea8b59fbdd6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29660-d3f5-7263-a299-724187b6f66e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_2fda0783ba0920": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29be6-7120-7bc2-acea-27c85eede97a",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    },
+    "s_3dceae61236467": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29879-3309-73f3-b028-ceab2e17713d",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    },
+    "s_5f1e593e78fed6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29bc4-66d0-7271-9017-b77e120aaedb",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    },
+    "s_714906bea1ee94": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29b87-4a12-75d2-a464-e401cdca4f2f",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_009b36efffe0f8": 6,
+    "t_073cf37c3e3a17": 1,
+    "t_07706cd992e3cf": 6,
+    "t_09eb15e27fcf7c": 1,
+    "t_0ce374df3af9cc": 3,
+    "t_119262f6effaeb": 4,
+    "t_18527a66756b95": 1,
+    "t_1c522f36fe6c30": 1,
+    "t_1c6c7f87c378e4": 3,
+    "t_1c712bb03f139c": 1,
+    "t_1ed2bdfd3f0aa1": 4,
+    "t_2159a7a4d9a098": 1,
+    "t_2260e10f6292b9": 1,
+    "t_2b475ad641a5f8": 1,
+    "t_32b23793c11c63": 2,
+    "t_3624174fd021c5": 1,
+    "t_36abaa9347b375": 1,
+    "t_39bd31ffd07f02": 1,
+    "t_3ba0a7861c48cb": 1,
+    "t_3ccb9a48b4727c": 1,
+    "t_3ce97007d21711": 4,
+    "t_3f9d762e4375e8": 1,
+    "t_41261fd4322cf8": 1,
+    "t_4134f1e6091948": 4,
+    "t_42327d7ff3a23e": 3,
+    "t_469bdec16327fa": 1,
+    "t_51e62e43e000ff": 1,
+    "t_52d505a6141c93": 3,
+    "t_538c74b372ffb3": 6,
+    "t_553ec786bb7e4b": 6,
+    "t_554c5e8cf277da": 1,
+    "t_5a973849d92bdb": 1,
+    "t_602247efc7f407": 4,
+    "t_661b629fab4bc7": 6,
+    "t_6691b5f80b4499": 6,
+    "t_678dbd99b3aaa4": 1,
+    "t_6995681cf58a66": 5,
+    "t_6bc69fdbcf57d7": 4,
+    "t_6e713661d879fe": 3,
+    "t_719d4eb7758690": 3,
+    "t_746727b4b48ae9": 1,
+    "t_7813a16dcdf6a4": 1,
+    "t_7dd0c867db394a": 3,
+    "t_97f301945f1473": 1,
+    "t_9b13ef522d9072": 3,
+    "t_9ba127e8c40e07": 1,
+    "t_a0ce029d372d0d": 1,
+    "t_a217487ff12ac6": 1,
+    "t_a33ccceec0f807": 15,
+    "t_a4ffe2035460d5": 1,
+    "t_a993b48f46bc4c": 1,
+    "t_ae539bedffa178": 4,
+    "t_aeba04c523a84e": 1,
+    "t_c736f798db45fb": 1,
+    "t_c7e0a1316055d6": 2,
+    "t_c809689d19d8eb": 5,
+    "t_cd3986fdcd07e6": 1,
+    "t_cd82310e2d5dd3": 3,
+    "t_d11f6f3ba28088": 1,
+    "t_d1f362c4a3a294": 4,
+    "t_d88dbd52d5ecd4": 4,
+    "t_db8f35c08b1666": 15,
+    "t_e3cf6f4db7c203": 3,
+    "t_ec72831079a809": 1,
+    "t_f40f562405c33e": 1,
+    "t_f7c2b5b6cb12b7": 1,
+    "t_f8ad3b8e2586e5": 1,
+    "t_f9839be0acf3f1": 4
+  }
+}

@@ -1,0 +1,26 @@
+CHANGELOG-zh_CN.md
+  s_e01d9d112cab58::t_6272a8ce193494 13-14
+  s_e01d9d112cab58::t_206d6f3013f008 21-30
+CHANGELOG.md
+  s_e01d9d112cab58::t_6272a8ce193494 12-13
+  s_e01d9d112cab58::t_bb1e515a5dfb56 20-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "bf681d1ee58204a716e9aa5f65916acf965f40d7",
+  "prompts": {},
+  "sessions": {
+    "s_e01d9d112cab58": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cac-5ee7-72d0-993c-2dccc2e6c51f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_6272a8ce193494": 1
+  }
+}

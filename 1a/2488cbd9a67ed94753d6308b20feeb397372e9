@@ -1,0 +1,52 @@
+CHANGELOG-zh_CN.md
+  h_8022b5d40acb39 11-24
+CHANGELOG.md
+  h_8022b5d40acb39 10-23
+packages/effects-core/package.json
+  h_8022b5d40acb39 3
+packages/effects-helper/package.json
+  h_8022b5d40acb39 3
+packages/effects-threejs/package.json
+  h_8022b5d40acb39 3
+packages/effects-webgl/package.json
+  h_8022b5d40acb39 3
+packages/effects/package.json
+  h_8022b5d40acb39 3
+plugin-packages/alipay-downgrade/package.json
+  h_8022b5d40acb39 3
+plugin-packages/dom-content/package.json
+  h_8022b5d40acb39 3
+plugin-packages/downgrade/package.json
+  h_8022b5d40acb39 3
+plugin-packages/editor-gizmo/package.json
+  h_8022b5d40acb39 3
+plugin-packages/ffd/package.json
+  h_8022b5d40acb39 3
+plugin-packages/gui/package.json
+  h_8022b5d40acb39 3
+plugin-packages/ktx2/package.json
+  h_8022b5d40acb39 3
+plugin-packages/model/package.json
+  h_8022b5d40acb39 3
+plugin-packages/multimedia/package.json
+  h_8022b5d40acb39 3
+plugin-packages/orientation-transformer/package.json
+  h_8022b5d40acb39 3
+plugin-packages/rich-text/package.json
+  h_8022b5d40acb39 3
+plugin-packages/spine/package.json
+  h_8022b5d40acb39 3
+plugin-packages/stats/package.json
+  h_8022b5d40acb39 3
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "1a2488cbd9a67ed94753d6308b20feeb397372e9",
+  "prompts": {},
+  "humans": {
+    "h_8022b5d40acb39": {
+      "author": "yiiqii <yfj5tzl2005@sina.com>"
+    }
+  }
+}

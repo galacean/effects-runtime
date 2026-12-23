@@ -1,0 +1,18 @@
+packages/effects-core/src/material/mask-processor.ts
+  h_46fe096e0c556c 51
+packages/effects-core/src/plugins/shape/shape-component.ts
+  h_46fe096e0c556c 783
+web-packages/test/unit/src/effects-core/owned-mask.spec.ts
+  h_46fe096e0c556c 413,420
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6a94df976569e65e3b7131948b3b78d2a02e944f",
+  "prompts": {},
+  "humans": {
+    "h_46fe096e0c556c": {
+      "author": "澄弈 <chengyi.zzm@gmail.com>"
+    }
+  }
+}

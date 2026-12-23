@@ -1,0 +1,22 @@
+packages/effects-core/src/components/component.ts
+  h_f2571758b99ad7 221-226
+plugin-packages/gui/src/components/ui-control.ts
+  h_f2571758b99ad7 53,111
+plugin-packages/model/src/plugin/model-item.ts
+  h_f2571758b99ad7 130
+web-packages/test/unit/src/effects-core/components/lifecycle.spec.ts
+  h_f2571758b99ad7 171,177-178,180-182
+web-packages/test/unit/src/plugin-gui/canvas-topology.spec.ts
+  h_f2571758b99ad7 416,418-420,424,429-440,442-443
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "e81e9f1f31b33b5f8fdaf624e54a85bdd804b4b7",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}

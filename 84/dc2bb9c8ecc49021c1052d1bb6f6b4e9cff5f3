@@ -1,0 +1,68 @@
+web-packages/test/unit/src/effects-core/plugins/sprite/sprite-asset.spec.ts
+  s_b616719341677d::t_ec5760f1a2a302 148-155,201,208,297,306-308
+packages/effects-core/src/plugins/text/text-item.ts
+  s_b616719341677d::t_474b667bca32f5 73-74,96,99-100
+  s_b616719341677d::t_bea75ecaa10009 98
+packages/effects-core/src/plugins/sprite/sprite.ts
+  s_b616719341677d::t_ec5760f1a2a302 9
+packages/effects-core/src/components/base-render-component.ts
+  s_b616719341677d::t_99bdf9edba5aa9 176-178
+  s_b616719341677d::t_bea75ecaa10009 174,179
+  s_b616719341677d::t_474b667bca32f5 4,175,180-189,191
+  s_b616719341677d::t_50fda53b4ac140 192
+web-packages/test/unit/src/effects-core/mask-rendering-regressions.spec.ts
+  s_b616719341677d::t_474b667bca32f5 49
+web-packages/test/unit/src/effects-core/plugins/sprite/index.ts
+  s_b616719341677d::t_ec5760f1a2a302 2
+packages/effects-core/src/plugins/sprite/sprite-item.ts
+  s_b616719341677d::t_bea75ecaa10009 83-86,91
+  s_b616719341677d::t_d705c175cda981 53,60,87-88,92-94,138-158,229
+  s_b616719341677d::t_e2de832d9b1bbc 89-90,97-98
+  s_b616719341677d::t_ef02219faa6bd3 52,63,68,73,78
+  s_b616719341677d::t_6cfd43071fc133 11,14,50,64-67,69-72,74-77,79-82,122,137,228
+  s_b616719341677d::t_4ace6be83f4899 96
+  s_b616719341677d::t_60be904243189c 61,95,123,125-127,129-131,162-163
+  s_b616719341677d::t_d60545f4c3060a 62
+web-packages/test/unit/src/effects-core/plugins/sprite/sprite-graphic.spec.ts
+  s_b616719341677d::t_474b667bca32f5 54,84
+packages/effects-core/src/plugins/timeline/activation-behaviours.ts
+  s_b616719341677d::t_6cfd43071fc133 30-32
+  s_b616719341677d::t_75cf19ba157059 33
+packages/effects-core/src/plugins/sprite/sprite-animation.ts
+  s_b616719341677d::t_6cfd43071fc133 5-21,23-24,31,33-36,39-43,46,59,61-74
+  s_b616719341677d::t_9064b91c890803 1-4,25-26,32,37-38,44-45,60,75-76
+  s_b616719341677d::t_75cf19ba157059 22,27-30,47-58
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "84dc2bb9c8ecc49021c1052d1bb6f6b4e9cff5f3",
+  "prompts": {},
+  "sessions": {
+    "s_b616719341677d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29ca9-b965-7391-aeaf-381116cd70d0",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_474b667bca32f5": 8,
+    "t_4ace6be83f4899": 1,
+    "t_60be904243189c": 9,
+    "t_6541d4a771b6c1": 1,
+    "t_6cfd43071fc133": 3,
+    "t_75cf19ba157059": 3,
+    "t_8a2ad417030645": 11,
+    "t_9064b91c890803": 3,
+    "t_99bdf9edba5aa9": 1,
+    "t_a924d54b900cb1": 3,
+    "t_bea75ecaa10009": 1,
+    "t_d705c175cda981": 3,
+    "t_e2de832d9b1bbc": 1,
+    "t_ec5760f1a2a302": 4,
+    "t_ef02219faa6bd3": 4
+  }
+}

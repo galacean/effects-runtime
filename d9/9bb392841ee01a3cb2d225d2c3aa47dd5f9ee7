@@ -1,0 +1,36 @@
+plugin-packages/model/src/plugin/mesh-component.ts
+  s_9abd22e76259e4::t_f62a8de05e902a 182
+web-packages/test/unit/src/plugin-model/render-mode.spec.ts
+  s_9abd22e76259e4::t_f62a8de05e902a 1
+web-packages/test/unit/src/plugin-editor-gizmo/3d/viewport-render.spec.ts
+  s_9abd22e76259e4::t_f62a8de05e902a 51-52,143,145,147-148,154,160
+plugin-packages/editor-gizmo/src/2d/editor-2d.ts
+  s_2fa73a4e3e9d15::t_561672372df97f 33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "d99bb392841ee01a3cb2d225d2c3aa47dd5f9ee7",
+  "prompts": {},
+  "sessions": {
+    "s_2fa73a4e3e9d15": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb1-3bc6-7f60-92fd-bae1c833b0c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_9abd22e76259e4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a296c7-ae63-7732-871e-3c28ed088c44",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_f62a8de05e902a": 25
+  }
+}

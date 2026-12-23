@@ -1,0 +1,22 @@
+web-packages/dev-tools/src/app/initialize-runtime.ts
+  s_e7cbd7668bbc26::t_4e21ff1085e5db 40-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "67453c7458de839494ab262064d7db13b505ea8d",
+  "prompts": {},
+  "sessions": {
+    "s_e7cbd7668bbc26": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29ca5-1c53-73d2-8caf-f9c26345b770",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_4e21ff1085e5db": 33
+  }
+}

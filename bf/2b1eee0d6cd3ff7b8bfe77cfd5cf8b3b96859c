@@ -1,0 +1,23 @@
+packages/effects-core/src/vfx-item.ts
+  s_bc072656d2f5a0::t_2340663e7f84bb 798-801
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "bf2b1eee0d6cd3ff7b8bfe77cfd5cf8b3b96859c",
+  "prompts": {},
+  "sessions": {
+    "s_bc072656d2f5a0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27d4d-b765-7d53-9961-c654b1f0e904",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_2340663e7f84bb": 1,
+    "t_5f5acd693fd715": 5
+  }
+}

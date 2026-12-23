@@ -1,0 +1,46 @@
+web-packages/test/unit/src/plugin-model/render-mode.spec.ts
+  s_9abd22e76259e4::t_517bd1956f424f 1,10,37-38,41,76,81,92,102,162,166,175
+plugin-packages/model/src/runtime/wireframe.ts
+  s_9abd22e76259e4::t_517bd1956f424f 3,16,22,24
+web-packages/test/unit/src/plugin-editor-gizmo/3d/viewport-render.spec.ts
+  s_9abd22e76259e4::t_517bd1956f424f 79,110
+packages/effects-core/src/material/material-state.ts
+  s_9abd22e76259e4::t_517bd1956f424f 3,280,282-283,316-317
+packages/effects-core/src/material/material.ts
+  s_9abd22e76259e4::t_517bd1956f424f 14,360-361,365,378
+packages/effects-core/src/render/renderer.ts
+  s_9abd22e76259e4::t_517bd1956f424f 6,349,361
+plugin-packages/model/src/plugin/mesh-component.ts
+  s_9abd22e76259e4::t_517bd1956f424f 1,15,209,211
+packages/effects-core/src/material/types.ts
+  s_9abd22e76259e4::t_517bd1956f424f 39
+plugin-packages/editor-gizmo/src/2d/editor-2d.ts
+  s_2fa73a4e3e9d15::t_89bd9dc2801999 1
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "4a8e23f3ef11be2827fb3247c32d555ede7e5cea",
+  "prompts": {},
+  "sessions": {
+    "s_2fa73a4e3e9d15": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb1-3bc6-7f60-92fd-bae1c833b0c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_9abd22e76259e4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a296c7-ae63-7732-871e-3c28ed088c44",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_517bd1956f424f": 22
+  }
+}

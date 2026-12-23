@@ -1,0 +1,54 @@
+web-packages/test/unit/src/effects-webgl/gl-mesh.spec.ts
+  s_9abd22e76259e4::t_04a7535abf98e1 29
+web-packages/test/unit/src/effects-webgl/gl-material.spec.ts
+  s_9abd22e76259e4::t_04a7535abf98e1 111,398,402,411,417,426,432,441,449,461-462,502-503,534,1732
+  s_9abd22e76259e4::t_9b7fd83e7d99c0 465-467
+  s_9abd22e76259e4::t_891cbe304ea75e 476-480
+web-packages/test/unit/src/effects-webgl/geometry.spec.ts
+  s_9abd22e76259e4::t_9b7fd83e7d99c0 513
+packages/effects-core/src/render/renderer.ts
+  s_9abd22e76259e4::t_9b7fd83e7d99c0 18,349-350,352,359
+  s_9abd22e76259e4::t_6dbf3a9cda6938 360-361
+packages/effects-threejs/src/material/three-material.ts
+  s_9abd22e76259e4::t_9b7fd83e7d99c0 87-88,91,93-94,117-118
+packages/effects-core/src/utils/index.ts
+  s_9abd22e76259e4::t_9b7fd83e7d99c0 135
+packages/effects-core/src/material/material.ts
+  s_9abd22e76259e4::t_9b7fd83e7d99c0 364-366,448-449
+  s_9abd22e76259e4::t_b3ef49ed28b4e5 9,112,346-349,367,369-376,378,875,878
+web-packages/test/unit/src/effects-webgl/render-pipeline.spec.ts
+  s_9abd22e76259e4::t_891cbe304ea75e 9,462,471-472
+plugin-packages/editor-gizmo/src/2d/gizmos/mask-gizmo.ts
+  s_1c1ac5b390c7ce::t_ee8f9483b0186a 427-428
+plugin-packages/editor-gizmo/src/2d/gizmos/icon-gizmo.ts
+  s_1c1ac5b390c7ce::t_4e2895db4a0b52 237
+  s_1c1ac5b390c7ce::t_bc37b89db7c1a1 340
+plugin-packages/editor-gizmo/src/2d/editor-2d.ts
+  s_1c1ac5b390c7ce::t_7e1a8e1ba00f11 734
+plugin-packages/editor-gizmo/src/2d/data-editing.ts
+  s_1c1ac5b390c7ce::t_d76d6bf056aebd 175
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "f959a076b29b4e951d338e58cde7ef7bc40c919f",
+  "prompts": {},
+  "sessions": {
+    "s_1c1ac5b390c7ce": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29c6a-a3d3-76d1-b481-6d5847b48d42",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    },
+    "s_9abd22e76259e4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a296c7-ae63-7732-871e-3c28ed088c44",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": null
+    }
+  }
+}

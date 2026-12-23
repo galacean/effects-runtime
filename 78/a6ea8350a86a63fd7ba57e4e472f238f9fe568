@@ -1,0 +1,61 @@
+packages/effects-core/README-zh_CN.md
+  h_f2571758b99ad7 189,192-196
+packages/effects-core/README.md
+  h_f2571758b99ad7 190,193-197
+packages/effects-core/src/composition.ts
+  h_f2571758b99ad7 2,15,17,729
+packages/effects-core/src/material/mask-processor.ts
+  h_f2571758b99ad7 5,247
+packages/effects-core/src/render/render-pass.ts
+  h_f2571758b99ad7 1,4,66-74,130-131,162-164
+packages/effects-core/src/render/renderer.ts
+  h_f2571758b99ad7 3,17-18,20,144-146,244-245,335-336
+packages/effects-core/src/rendering-device.ts
+  h_f2571758b99ad7 1,6-7,216
+packages/effects-core/src/rendering-server.ts
+  h_f2571758b99ad7 1,13,52
+packages/effects-webgl/src/rendering-device-webgl.ts
+  h_f2571758b99ad7 3,6,442-443,445,447,450,452,454-455,457,459-460,462-463
+packages/effects/src/player.ts
+  h_f2571758b99ad7 6-7,595
+plugin-packages/editor-gizmo/src/3d/gizmo/editor-primitives.ts
+  h_f2571758b99ad7 4,89,92
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline.ts
+  h_f2571758b99ad7 2-3,105
+web-packages/dev-tools/src/features/assets/preview/asset-preview-renderer.ts
+  h_f2571758b99ad7 2,59
+web-packages/test/unit/src/effects-core/engine-server.spec.ts
+  h_f2571758b99ad7 4,564-565
+web-packages/test/unit/src/effects-core/mask-rendering-regressions.spec.ts
+  h_f2571758b99ad7 2,52
+web-packages/test/unit/src/effects-core/owned-mask.spec.ts
+  h_f2571758b99ad7 2-3,73,230,258
+web-packages/test/unit/src/effects-core/plugins/sprite/sprite-graphic.spec.ts
+  h_f2571758b99ad7 3,57
+web-packages/test/unit/src/effects-core/post-processing-regressions.spec.ts
+  h_f2571758b99ad7 1,59,61,80,82,84,127
+web-packages/test/unit/src/effects-webgl/gl-dispose.spec.ts
+  h_f2571758b99ad7 6
+web-packages/test/unit/src/effects-webgl/gl-material.spec.ts
+  h_f2571758b99ad7 5
+web-packages/test/unit/src/effects-webgl/gl-program.spec.ts
+  h_f2571758b99ad7 2
+web-packages/test/unit/src/effects-webgl/render-pipeline.spec.ts
+  h_f2571758b99ad7 2-3,371,423
+web-packages/test/unit/src/effects-webgl/stencil.spec.ts
+  h_f2571758b99ad7 1,41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "78a6ea8350a86a63fd7ba57e4e472f238f9fe568",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_83875158378151": 1
+  }
+}

@@ -1,0 +1,44 @@
+packages/effects/src/player.ts
+  s_1d9ea8b59fbdd6::t_ba273ff5b27156 73,284,299,306,531,533,541,555,557,622,625-627
+packages/effects-core/src/composition.ts
+  s_1d9ea8b59fbdd6::t_ef61885fd4a4ec 848-850
+  s_1d9ea8b59fbdd6::t_b962f7637ff379 625
+  s_1d9ea8b59fbdd6::t_9772c6c2e61ee2 852-853
+  s_1d9ea8b59fbdd6::t_d01457f4eb508a 189,214-216,518,553,851
+  s_1d9ea8b59fbdd6::t_5d629214d0a142 847
+packages/effects-core/src/scene-server.ts
+  s_1d9ea8b59fbdd6::t_ba273ff5b27156 37,120,126,132,138
+  s_1d9ea8b59fbdd6::t_9c5cb4569fa77a 53
+  s_1d9ea8b59fbdd6::t_6dec099b46290f 15,38,40-41,52,56
+  s_1d9ea8b59fbdd6::t_f240e1d31852f3 39,51
+  s_1d9ea8b59fbdd6::t_d01457f4eb508a 49-50
+packages/effects-threejs/src/three-mesh.ts
+  s_1d9ea8b59fbdd6::t_bcb3fb9a36eb91 121-123,136
+packages/effects-threejs/src/three-display-object.ts
+  s_1d9ea8b59fbdd6::t_ba273ff5b27156 176,178,183,185,192,194,197,207
+packages/effects-threejs/src/three-sprite-component.ts
+  s_1d9ea8b59fbdd6::t_bcb3fb9a36eb91 88-90,97-98
+  s_1d9ea8b59fbdd6::t_d9bc741596c61d 99
+plugin-packages/spine/demo/src/multi-comp.ts
+  s_1d9ea8b59fbdd6::t_ba273ff5b27156 44
+packages/effects-core/src/input-server.ts
+  s_1d9ea8b59fbdd6::t_ba273ff5b27156 729,767
+packages/effects-core/src/engine.ts
+  s_1d9ea8b59fbdd6::t_6dec099b46290f 217
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "171fd63a0c1f9632c2692a2262fe054bddc5128e",
+  "prompts": {},
+  "sessions": {
+    "s_1d9ea8b59fbdd6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29660-d3f5-7263-a299-724187b6f66e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}

@@ -1,0 +1,227 @@
+web-packages/dev-tools/src/features/scene/serialization/scene-reflection-probes.ts
+  s_183d1842a89f0b::t_84a47b36c4cc7f 35
+  s_183d1842a89f0b::t_854ead8e53f2c8 32,34,53,57,59-60,82,134
+  s_54b256b4097712::t_0f14a341357eb8 1-2,49-52,54-56,58,84,93,100-112,114-125,128
+  s_54b256b4097712::t_7461f9a6b84692 113
+web-packages/dev-tools/src/features/inspector/inspector-panel.ts
+  s_183d1842a89f0b::t_d899fbf50d8c05 7,129,133
+web-packages/dev-tools/src/ui/controls/menu.ts
+  s_183d1842a89f0b::t_8acd72509592db 22-24,26-31,34,47-49,52-61,63,67,69-74,78,80-88,92,184,186-189,191-193,196-202,340
+  s_183d1842a89f0b::t_b06406d43cd036 25,120,130
+web-packages/dev-tools/src/ui/controls/drag-feedback.ts
+  s_183d1842a89f0b::t_5e9d559b699a20 58-62
+plugin-packages/editor-gizmo/src/3d/editor-3d.ts
+  s_183d1842a89f0b::t_b2d565e79f6261 375-382,504,506
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline.ts
+  s_54b256b4097712::t_9d2765af23c022 119,201,206
+packages/effects-webgl/src/gpu-texture-webgl.ts
+  s_54b256b4097712::t_6fe4f2f559d980 4,295,300-306
+packages/effects-core/src/render/gpu-capability.ts
+  s_54b256b4097712::t_010d2a6904ed43 19,122
+web-packages/dev-tools/src/features/scene/ui/scene-item-palette.ts
+  s_183d1842a89f0b::t_11e3bfaf0f389c 56
+  s_183d1842a89f0b::t_d899fbf50d8c05 3,18-29,39,49-53,57
+web-packages/dev-tools/src/features/hierarchy/hierarchy-tree.ts
+  s_183d1842a89f0b::t_d899fbf50d8c05 9,78-80
+packages/effects-core/src/render/renderer.ts
+  s_54b256b4097712::t_9d2765af23c022 228
+plugin-packages/editor-gizmo/src/3d/assets/gizmo-icons.ts
+  s_183d1842a89f0b::t_11e3bfaf0f389c 52-53,56-57
+  s_183d1842a89f0b::t_fabd24b99c6978 54-55
+web-packages/test/unit/src/effects-webgl/render-pipeline.spec.ts
+  s_54b256b4097712::t_9d2765af23c022 351
+packages/effects-core/src/texture/texture.ts
+  s_805fcf0d83c7e1::t_921e02a79e3d0e 536
+  s_54b256b4097712::t_270f55471dc593 10,19,34-35,147,152-154,159-172,316,406,408-418,420-424,426-428
+  s_805fcf0d83c7e1::t_9d9f7365ccb137 189
+  s_54b256b4097712::t_e2acabd7d15867 33,148-151,155-158,419,425
+plugin-packages/model/src/runtime/shader-libs/standard/reflection-filter.frag.glsl
+  s_54b256b4097712::t_63e4dd2dc86f5d 1-5,11,22-23,40,64,78,85,88-89,92,127
+packages/effects-core/src/render/render-target-pool.ts
+  s_54b256b4097712::t_17c0ce1757f63b 49,65,89
+web-packages/dev-tools/src/ui/theme/control-theme.ts
+  s_183d1842a89f0b::t_82876abde15611 98
+  s_183d1842a89f0b::t_b6dd4bbbdce491 73-75,86-97,99-101
+  s_183d1842a89f0b::t_7a4c6da4650cf7 34
+  s_183d1842a89f0b::t_450418b093542c 215-229
+  s_183d1842a89f0b::t_8acd72509592db 136
+web-packages/dev-tools/src/features/assets/preview/material-preview-renderer.ts
+  s_54b256b4097712::t_91d1cf7cf92310 96
+plugin-packages/model/src/runtime/shader-libs/standard/reflection-probe.frag.glsl
+  s_54b256b4097712::t_4b9ba65ee6cce7 9-10,24,139,145
+web-packages/dev-tools/src/features/scene/serialization/scene-serializer.ts
+  s_54b256b4097712::t_91d1cf7cf92310 65
+plugin-packages/model/src/runtime/shader-libs/standard/skybox.frag.glsl
+  s_54b256b4097712::t_4b9ba65ee6cce7 4-5,8,16
+web-packages/dev-tools/src/features/scene/lighting/reflection-probe-baker.ts
+  s_54b256b4097712::t_c044d4f7bf5c86 3,71-72,74,76-78,80-82,84-85,87-92,98,102-103,109,115,126-130,134-142,147,149-150,153,162,164,168,171-172
+  s_54b256b4097712::t_38adfdedccddd1 70,79,86,93-97,99,104,113,123,151-152,157,165-166
+  s_54b256b4097712::t_48aea2a4b91986 1,83,100,105-107,110-112,114,116-122,124-125,169-170,188,190
+  s_54b256b4097712::t_17c0ce1757f63b 73,75
+  s_54b256b4097712::t_7461f9a6b84692 101
+  s_54b256b4097712::t_0f14a341357eb8 131-133
+  s_54b256b4097712::t_b8013a46f9834e 167
+  s_54b256b4097712::t_80b1354b39c61d 108
+web-packages/dev-tools/src/features/scene/viewport/scene-toolbar.ts
+  s_183d1842a89f0b::t_82db6f9da05e3f 7,35,37,53-54,73-76,81,85-87,104-106,109,111,124-127,140-141,214,234,250,255-256,354-355,358-371,374-376,408-409
+packages/effects-core/src/render/gpu-framebuffer.ts
+  s_54b256b4097712::t_8e3cd559be325a 18-20
+packages/effects-webgl/src/rendering-device-webgl.ts
+  s_54b256b4097712::t_8e3cd559be325a 6,646-650
+  s_54b256b4097712::t_6fe4f2f559d980 3,645
+web-packages/test/unit/src/effects-core/render-target-pool.spec.ts
+  s_54b256b4097712::t_9d2765af23c022 66-67,76-77,95,101,248-251
+web-packages/dev-tools/src/ui/controls/toolbar.ts
+  s_183d1842a89f0b::t_b6dd4bbbdce491 39,42,44
+  s_183d1842a89f0b::t_085de58dbb9f45 4,47-48,78-85,89,91-104,106
+  s_183d1842a89f0b::t_82876abde15611 45-46
+  s_183d1842a89f0b::t_85dc81097d9b85 3,33-38,40-41,43
+  s_183d1842a89f0b::t_450418b093542c 105
+  s_183d1842a89f0b::t_2880170de32b8b 49
+web-packages/dev-tools/src/features/inspector/inspected-object-icons.ts
+  s_183d1842a89f0b::t_d899fbf50d8c05 2,4,10,12,19
+packages/effects-core/src/rendering-device.ts
+  s_54b256b4097712::t_8e3cd559be325a 7,186
+  s_54b256b4097712::t_6fe4f2f559d980 3,187
+web-packages/dev-tools/src/features/hierarchy/hierarchy-model.ts
+  s_183d1842a89f0b::t_d899fbf50d8c05 2,6,109-111
+  s_183d1842a89f0b::t_dcaa3daf1aa899 1,38-44,107-108
+web-packages/dev-tools/src/ui/property-editor/property-group.ts
+  s_183d1842a89f0b::t_7a4c6da4650cf7 57,231-235
+web-packages/dev-tools/src/ui/icons/editor-icon-paths.ts
+  s_183d1842a89f0b::t_82876abde15611 70
+  s_183d1842a89f0b::t_7a4c6da4650cf7 2
+  s_183d1842a89f0b::t_c49c372a8860a2 146
+  s_183d1842a89f0b::t_6320e0e8ea791d 140-145
+plugin-packages/model/test/src/plugin-unit.spec.ts
+  s_805fcf0d83c7e1::t_407fbc2f5bd0dc 556
+packages/effects-core/src/render/post-process-pass.ts
+  s_54b256b4097712::t_9d2765af23c022 98,112,118,138
+plugin-packages/model/src/runtime/reflection-probe-capture.ts
+  s_54b256b4097712::t_72e056d347b86a 156,158,163,166,179,263,278,301,305,315,317,319-324,326-327,338,341,343-346,378,388,409,415,427,429,457
+  s_54b256b4097712::t_010d2a6904ed43 144-149,260-261,270-272,275-276,318,332,365-366,368,375,383,387,439,453
+  s_54b256b4097712::t_1fbeeb416b51c8 137,152,181-184,201,205,213,215,231,240,297
+  s_54b256b4097712::t_32663367f52074 356
+  s_54b256b4097712::t_97af93f3fbcd53 162,164,178,412-414
+  s_54b256b4097712::t_3c0430917eb092 150,154-155,157,159-161,165,167-168,300,316,325,328-331
+  s_183d1842a89f0b::t_84a47b36c4cc7f 306
+  s_54b256b4097712::t_060ff43c7a0a93 202-204
+  s_54b256b4097712::t_b8013a46f9834e 214
+  s_54b256b4097712::t_06f81cb173c331 333
+plugin-packages/model/src/runtime/shader-libs/standard/environment-decode.glsl
+  s_54b256b4097712::t_4b9ba65ee6cce7 1-9
+web-packages/dev-tools/src/features/inspector/customizations/reflection-probe-details-customization.ts
+  s_183d1842a89f0b::t_43f8e5223702a1 5,7,15-48,56,145-146,148,151-152,155-158,160
+  s_183d1842a89f0b::t_3c3470c91630a1 54-55,59,64,66-67,69-78,104-117,123-124,128,131,133,139
+  s_183d1842a89f0b::t_85dc81097d9b85 1,6,8,147,150,153-154,159
+  s_183d1842a89f0b::t_4ac9de583c41d1 68
+  s_183d1842a89f0b::t_ca430d3f2b8025 79-81
+  s_183d1842a89f0b::t_b6dd4bbbdce491 149
+web-packages/dev-tools/src/ui/property-editor/property-sheet.ts
+  s_183d1842a89f0b::t_7a4c6da4650cf7 9,25,72,80-82
+  s_183d1842a89f0b::t_02acf2dea4969c 43-51
+plugin-packages/model/src/plugin/reflection-probe-component.ts
+  s_183d1842a89f0b::t_11e3bfaf0f389c 138
+  s_54b256b4097712::t_e2303168622dc2 253
+plugin-packages/model/src/runtime/reflection-probes.ts
+  s_54b256b4097712::t_e2303168622dc2 50,62,64-69,122,128,132,267,285,290,293,295,299,330,332
+  s_54b256b4097712::t_7fba900f0d1329 2,289,291-292,294,296-297
+  s_54b256b4097712::t_91d1cf7cf92310 40-44
+  s_183d1842a89f0b::t_84a47b36c4cc7f 308
+plugin-packages/model/src/plugin/skybox-component.ts
+  s_54b256b4097712::t_91d1cf7cf92310 5,24-25,75,92,95
+plugin-packages/model/src/runtime/reflection-probe-server.ts
+  s_54b256b4097712::t_e2303168622dc2 89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "c6fd561fb358a9f91cd8238f25ec964f8123cc6f",
+  "prompts": {},
+  "sessions": {
+    "s_183d1842a89f0b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29681-3ade-7b93-a1fb-19e3d169dfc6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_54b256b4097712": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a0d2-9fb5-7fc2-ac9e-6cdf799c82eb",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_805fcf0d83c7e1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a0ec-c7b9-7163-b2c2-a475758bc9c5",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_010d2a6904ed43": 30,
+    "t_02acf2dea4969c": 95,
+    "t_060ff43c7a0a93": 21,
+    "t_085de58dbb9f45": 115,
+    "t_0f14a341357eb8": 15,
+    "t_11e3bfaf0f389c": 113,
+    "t_17c0ce1757f63b": 26,
+    "t_1fbeeb416b51c8": 17,
+    "t_270f55471dc593": 26,
+    "t_32663367f52074": 32,
+    "t_38adfdedccddd1": 17,
+    "t_3c0430917eb092": 15,
+    "t_3c3470c91630a1": 95,
+    "t_407fbc2f5bd0dc": 31,
+    "t_43f8e5223702a1": 103,
+    "t_450418b093542c": 115,
+    "t_48aea2a4b91986": 15,
+    "t_4ac9de583c41d1": 95,
+    "t_4b9ba65ee6cce7": 13,
+    "t_5e9d559b699a20": 114,
+    "t_6320e0e8ea791d": 114,
+    "t_63e4dd2dc86f5d": 30,
+    "t_646c62af74a292": 21,
+    "t_6fe4f2f559d980": 26,
+    "t_72e056d347b86a": 26,
+    "t_7461f9a6b84692": 15,
+    "t_7a4c6da4650cf7": 95,
+    "t_7fba900f0d1329": 17,
+    "t_82876abde15611": 110,
+    "t_82db6f9da05e3f": 115,
+    "t_84a47b36c4cc7f": 91,
+    "t_854ead8e53f2c8": 103,
+    "t_85dc81097d9b85": 105,
+    "t_8acd72509592db": 112,
+    "t_8e3cd559be325a": 26,
+    "t_91d1cf7cf92310": 13,
+    "t_921e02a79e3d0e": 28,
+    "t_97af93f3fbcd53": 15,
+    "t_9d2765af23c022": 26,
+    "t_9d9f7365ccb137": 12,
+    "t_a9354b411abbd7": 23,
+    "t_b06406d43cd036": 112,
+    "t_b1886c4e63512b": 25,
+    "t_b2d565e79f6261": 115,
+    "t_b6dd4bbbdce491": 108,
+    "t_b8013a46f9834e": 17,
+    "t_c044d4f7bf5c86": 15,
+    "t_c49c372a8860a2": 120,
+    "t_c77795c3d41fab": 18,
+    "t_ca430d3f2b8025": 100,
+    "t_d899fbf50d8c05": 114,
+    "t_dcaa3daf1aa899": 113,
+    "t_dcadbcb799d55c": 15,
+    "t_e2303168622dc2": 19,
+    "t_e2acabd7d15867": 26,
+    "t_ee9b0b0acede6a": 15,
+    "t_f9bb2e67e0b085": 118,
+    "t_fabd24b99c6978": 113
+  }
+}

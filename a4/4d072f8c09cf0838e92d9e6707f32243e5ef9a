@@ -1,0 +1,33 @@
+packages/effects-core/src/plugins/text/text-style.ts
+  s_820d4e15506d7a::t_39a607cdd02002 3-7,18,82,86,95
+plugin-packages/rich-text/README.md
+  s_820d4e15506d7a::t_af43a2c690b179 14-29
+plugin-packages/rich-text/src/rich-text-component.ts
+  s_820d4e15506d7a::t_555f3a72032089 2,24-29,184,191,240,267,622-626
+plugin-packages/rich-text/src/rich-text-layout-result.ts
+  s_820d4e15506d7a::t_b016a53999feea 38,81,93,106-108,111-112,115,117,128
+plugin-packages/rich-text/src/strategies/rich-text-interfaces.ts
+  s_820d4e15506d7a::t_7eec37fba84c17 45-54
+plugin-packages/rich-text/src/strategies/wrap/rich-wrap-disabled.ts
+  s_820d4e15506d7a::t_327419c45720e9 4,66
+plugin-packages/rich-text/src/strategies/wrap/rich-wrap-enabled.ts
+  s_820d4e15506d7a::t_c983e2b5fff7ae 4,110
+plugin-packages/rich-text/test/src/rich-text-underline.spec.ts
+  s_820d4e15506d7a::t_19aeef95b24a02 1-2,12-40,72-78
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.4",
+  "base_commit_sha": "a44d072f8c09cf0838e92d9e6707f32243e5ef9a",
+  "prompts": {},
+  "sessions": {
+    "s_820d4e15506d7a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a215e7-420c-7890-96f8-b1fe7defbb92",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "linxi <guoshiquan.gsq@antgroup.com>"
+    }
+  }
+}

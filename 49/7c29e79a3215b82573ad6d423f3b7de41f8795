@@ -1,0 +1,99 @@
+plugin-packages/model/src/runtime/shader-libs/standard/view-mode.glsl
+  s_9abd22e76259e4::t_abb93646fbaeef 1-11
+web-packages/test/unit/src/effects-webgl/gl-material.spec.ts
+  s_9abd22e76259e4::t_bd08a8430cff28 495-496
+  s_9abd22e76259e4::t_c61e3bf425e24d 455-457,490-493
+  s_9abd22e76259e4::t_a31aa2c794d2df 485,494
+  s_9abd22e76259e4::t_1bd2dedae85a48 453-454,458-462,486,488-489,497
+web-packages/test/unit/src/plugin-model/render-mode.spec.ts
+  s_9abd22e76259e4::t_a80c65d45827e0 42,45
+  s_9abd22e76259e4::t_f3824bc06fe34b 81,173-176
+  s_9abd22e76259e4::t_ffd900b20c2e90 2,11-13,33,38-40,43-44,46-51,75,93,147,149-151,154,159-160,163,165-167,170
+packages/effects-core/src/material/types.ts
+  s_9abd22e76259e4::t_7cdb4f1823045c 38
+plugin-packages/model/src/plugin/mesh-component.ts
+  s_9abd22e76259e4::t_0d1d4174813e7d 1,15
+  s_9abd22e76259e4::t_a80c65d45827e0 187
+  s_9abd22e76259e4::t_a31aa2c794d2df 205,207
+  s_9abd22e76259e4::t_8538151af47c48 2,13,182,204,206,209
+  s_9abd22e76259e4::t_d3f709f0aed4b0 14
+plugin-packages/model/src/runtime/shader-libs/standard/functions.frag.glsl
+  s_9abd22e76259e4::t_0935e4129d60b2 105
+plugin-packages/model/src/plugin/model-render-mode.ts
+  s_9abd22e76259e4::t_8538151af47c48 1,5,7,18
+  s_9abd22e76259e4::t_a31aa2c794d2df 50,52
+packages/effects-core/src/render/rendering-data.ts
+  s_9abd22e76259e4::t_a80c65d45827e0 27
+packages/effects-core/src/material/material.ts
+  s_9abd22e76259e4::t_1df1424ed467d3 347,349
+  s_9abd22e76259e4::t_a80c65d45827e0 348
+  s_9abd22e76259e4::t_03f5989d79be0c 366
+packages/effects-core/src/render/draw-transparent-pass.ts
+  s_9abd22e76259e4::t_0d1d4174813e7d 16,18,25,28
+  s_9abd22e76259e4::t_a31aa2c794d2df 27,32
+  s_9abd22e76259e4::t_8538151af47c48 15,17,19-24,26,29-30
+packages/effects-core/src/render/renderer.ts
+  s_9abd22e76259e4::t_a80c65d45827e0 76,78-81
+  s_9abd22e76259e4::t_7cdb4f1823045c 83-84
+  s_9abd22e76259e4::t_a31aa2c794d2df 75,77,82,209,276
+plugin-packages/model/src/runtime/shader-libs/standard-shader-source.ts
+  s_9abd22e76259e4::t_abb93646fbaeef 6,34
+plugin-packages/model/src/runtime/shader-libs/standard/metallic-roughness.frag.glsl
+  s_9abd22e76259e4::t_0935e4129d60b2 28-32,285-312
+  s_9abd22e76259e4::t_e88efc05ffff03 277-284,407-408,412,419,427,430-431,435-436
+  s_9abd22e76259e4::t_0c9179954a73e5 398-402,404-406,409-411,413-418,420-426,428-429,432,437,441
+  s_9abd22e76259e4::t_3f68950dfca4dc 313
+web-packages/test/unit/src/plugin-editor-gizmo/3d/viewport-render.spec.ts
+  s_9abd22e76259e4::t_1bd2dedae85a48 80,88,105,107
+  s_9abd22e76259e4::t_a80c65d45827e0 87,95,104,106
+plugin-packages/gui/src/core/theme.ts
+  s_1522690e9f2fde::t_2d5f4f66e10f4e 360,362,373,376,403
+  s_1522690e9f2fde::t_fa7d65af8a9103 404
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "497c29e79a3215b82573ad6d423f3b7de41f8795",
+  "prompts": {},
+  "sessions": {
+    "s_1522690e9f2fde": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a25ef6-ec03-78f1-b9e2-a74ed95d341a",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": null
+    },
+    "s_9abd22e76259e4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a296c7-ae63-7732-871e-3c28ed088c44",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_03f5989d79be0c": 9,
+    "t_0935e4129d60b2": 9,
+    "t_0c9179954a73e5": 9,
+    "t_0d1d4174813e7d": 9,
+    "t_1bd2dedae85a48": 9,
+    "t_1df1424ed467d3": 12,
+    "t_240bbee4f07c45": 9,
+    "t_30771237988878": 9,
+    "t_7cdb4f1823045c": 9,
+    "t_7e14a84e181cf2": 9,
+    "t_8538151af47c48": 9,
+    "t_a2052aabde3be4": 17,
+    "t_a31aa2c794d2df": 14,
+    "t_a80c65d45827e0": 19,
+    "t_abb93646fbaeef": 15,
+    "t_b512420b98c286": 9,
+    "t_bd08a8430cff28": 12,
+    "t_c61e3bf425e24d": 9,
+    "t_e88efc05ffff03": 9,
+    "t_f3824bc06fe34b": 9,
+    "t_ffd900b20c2e90": 9
+  }
+}

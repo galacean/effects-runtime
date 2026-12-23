@@ -1,0 +1,42 @@
+web-packages/test/unit/src/effects-webgl/render-pipeline.spec.ts
+  s_9abd22e76259e4::t_3eae1ee03a6fb4 139,471
+packages/effects-core/src/render/renderer.ts
+  s_9abd22e76259e4::t_3eae1ee03a6fb4 361
+packages/effects-core/src/material/material.ts
+  s_9abd22e76259e4::t_3eae1ee03a6fb4 5,365-368,382-387,390-407
+packages/effects-threejs/src/three-sprite-component.ts
+  s_9abd22e76259e4::t_3eae1ee03a6fb4 100
+packages/effects-threejs/src/material/three-material.ts
+  s_9abd22e76259e4::t_3eae1ee03a6fb4 1,85,89
+packages/effects-threejs/src/three-mesh.ts
+  s_9abd22e76259e4::t_3eae1ee03a6fb4 128
+web-packages/test/unit/src/effects-webgl/gl-material.spec.ts
+  s_9abd22e76259e4::t_3eae1ee03a6fb4 74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "22a91309b85234692c99d60b1aa8bde79cb67693",
+  "prompts": {},
+  "sessions": {
+    "s_9abd22e76259e4": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a296c7-ae63-7732-871e-3c28ed088c44",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_e01d9d112cab58": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cac-5ee7-72d0-993c-2dccc2e6c51f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_3eae1ee03a6fb4": 33
+  }
+}
