@@ -2,7 +2,7 @@ import type { Engine, Renderer } from '@galacean/effects';
 import { BillboardComponent, effectsClass, glContext, math, PLAYER_OPTIONS_ENV_EDITOR, RendererComponent, spec, Texture } from '@galacean/effects';
 import type { SkyboxComponentData } from '../index';
 import { getProbeCaptureStates } from '../runtime/reflection-probe-capture';
-import { probeGammaToLinear } from '../runtime/reflection-probes';
+import { probeGammaToLinear, setEnvironmentDecodeFlags } from '../runtime/reflection-probes';
 import type { PSceneManager } from '../runtime/scene';
 import { SKYBOX_RENDER_GROUP } from '../runtime/skybox-renderer-feature';
 import { getSceneManager } from './model-plugin';
@@ -21,7 +21,8 @@ export class SkyboxComponent extends RendererComponent {
   private billboard?: BillboardComponent;
   private readonly viewRotation = new math.Matrix4();
   private readonly inverseViewProjection = new math.Matrix4();
-  private readonly reflectionDecode = new math.Vector4(1, 1, 0, 0);
+  private readonly reflectionDecode = new math.Vector4();
+  private readonly skyboxDecode = new math.Vector4(1, 0, 0, 0);
 
   constructor (engine: Engine, data?: SkyboxComponentData) {
     super(engine);
@@ -71,6 +72,7 @@ export class SkyboxComponent extends RendererComponent {
       renderer.setGlobalFloat('_IblIntensity', this.intensity);
     }
     this.reflectionDecode.x = probeGammaToLinear(this.reflectionsIntensity);
+    setEnvironmentDecodeFlags(texture, this.reflectionDecode);
     renderer.setGlobalTexture('_GlossyEnvironmentCubeMap', texture);
     renderer.setGlobalVector4('_GlossyEnvironmentCubeMap_HDR', this.reflectionDecode);
   }
@@ -87,10 +89,10 @@ export class SkyboxComponent extends RendererComponent {
     this.material = mesh.material;
     this.maskProcessor.applyMasks(renderer, this);
     this.inverseViewProjection.copyFrom(projectionMatrix).multiply(this.viewRotation.extractRotation(viewMatrix)).invert();
-    this.material.enableMacro('SKY_RGBD', texture.isRGBD);
-    this.material.enableMacro('SKY_GAMMA', texture.gammaSpace);
+    setEnvironmentDecodeFlags(texture, this.skyboxDecode);
     this.material.setMatrix('_InvViewProjectionMatrix', this.inverseViewProjection);
     this.material.setTexture('_SkyCubemap', texture);
+    this.material.setVector4('_SkyCubemap_HDR', this.skyboxDecode);
     this.material.setFloat('_BackgroundIntensity', this.backgroundIntensity);
     renderer.drawGeometry(mesh.geometry, math.Matrix4.IDENTITY, this.material);
   }

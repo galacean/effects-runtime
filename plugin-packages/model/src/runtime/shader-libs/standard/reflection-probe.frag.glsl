@@ -6,6 +6,8 @@
 #define PROBE_HALF
 #endif
 
+#include "./environment-decode.glsl"
+
 PROBE_HALF vec4 sampleReflectionCube(samplerCube cube, PROBE_HALF vec3 direction, PROBE_HALF float mip)
 {
 #ifdef USE_TEX_LOD
@@ -19,12 +21,7 @@ PROBE_HALF vec3 environmentReflection(PROBE_HALF vec3 direction, PROBE_HALF floa
 {
 #ifdef USE_IBL
     PROBE_HALF vec4 color = sampleReflectionCube(_GlossyEnvironmentCubeMap, direction, mip);
-#ifdef REFLECTION_RGBD
-    color.rgb = pow(color.rgb, vec3(2.2)) / color.a;
-#elif defined(REFLECTION_GAMMA)
-    color.rgb = sRGBToLinear(color.rgb);
-#endif
-    return color.rgb * _GlossyEnvironmentCubeMap_HDR.x;
+    return decodeHDREnvironment(color, _GlossyEnvironmentCubeMap_HDR);
 #else
     return vec3(0.0);
 #endif
@@ -102,13 +99,6 @@ float probeWeight(vec3 position, vec4 boxMin, vec4 boxMax)
     return clamp(min(weights.x, min(weights.y, weights.z)), 0.0, 1.0);
 }
 
-PROBE_HALF vec3 decodeProbe(PROBE_HALF vec4 color, PROBE_HALF vec4 hdr)
-{
-    if (hdr.y > 0.0) {
-        color.rgb = pow(color.rgb, vec3(2.2)) / color.a;
-    }
-    return color.rgb * hdr.x;
-}
 #endif
 
 PROBE_HALF vec3 glossyEnvironmentReflection(PROBE_HALF vec3 direction, vec3 position, PROBE_HALF float roughness)
@@ -146,13 +136,13 @@ PROBE_HALF vec3 glossyEnvironmentReflection(PROBE_HALF vec3 direction, vec3 posi
     if (weight0 > 0.01) {
         PROBE_HALF vec3 ray = boxProjectedDirection(direction, position0, _SpecCube0Position, _SpecCube0BoxMin, _SpecCube0BoxMax, _SpecCube0Rotation);
         PROBE_HALF vec4 color = sampleReflectionCube(_SpecCube0, ray, mip);
-        result += weight0 * decodeProbe(color, _SpecCube0Hdr);
+        result += weight0 * decodeHDREnvironment(color, _SpecCube0Hdr);
     }
 #ifdef SECOND_REFLECTION_PROBE
     if (weight1 > 0.01) {
         PROBE_HALF vec3 ray = boxProjectedDirection(direction, position1, _SpecCube1Position, _SpecCube1BoxMin, _SpecCube1BoxMax, _SpecCube1Rotation);
         PROBE_HALF vec4 color = sampleReflectionCube(_SpecCube1, ray, mip);
-        result += weight1 * decodeProbe(color, _SpecCube1Hdr);
+        result += weight1 * decodeHDREnvironment(color, _SpecCube1Hdr);
     }
 #endif
     if (totalWeight < 0.99) {

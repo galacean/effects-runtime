@@ -1,5 +1,5 @@
 import type { Material, Renderer } from '@galacean/effects';
-import { CameraType, ContextItem, glContext, math, Texture, TextureSourceType } from '@galacean/effects';
+import { ContextItem, glContext, math, Texture, TextureSourceType } from '@galacean/effects';
 import type { MeshComponent } from '../plugin/mesh-component';
 import type { ReflectionProbeComponent } from '../plugin/reflection-probe-component';
 import { transformBounds } from './math';
@@ -37,11 +37,17 @@ export function probeGammaToLinear (value: number): number {
   return f(Math.pow(value, gamma));
 }
 
+export function setEnvironmentDecodeFlags (texture: Texture, hdr: math.Vector4): void {
+  hdr.y = texture.isRGBD ? 1 : 0;
+  hdr.z = texture.gammaSpace ? 1 : 0;
+}
+
 /** World units are independent of the scale of the item carrying the probe. */
 class ProbeVolume {
   readonly bounds = new math.Box3();
   readonly center = new math.Vector3();
   influence = 0;
+  private sampleTexture: Texture;
   private readonly boxMin = new math.Vector4();
   private readonly boxMax = new math.Vector4();
   private readonly position = new math.Vector4();
@@ -53,8 +59,14 @@ class ProbeVolume {
   private readonly transform = new math.Matrix4();
   private readonly isWebGL2: boolean;
 
-  constructor (readonly probe: ReflectionProbeComponent) {
+  constructor (readonly probe: ReflectionProbeComponent, texture: Texture) {
     this.isWebGL2 = probe.engine.displayServer.renderingDevice.gpuCapability.isWebGL2;
+    this.setSampleTexture(texture);
+  }
+
+  setSampleTexture (texture: Texture): void {
+    this.sampleTexture = texture;
+    setEnvironmentDecodeFlags(texture, this.hdr);
   }
 
   update (rotationEnabled: boolean): void {
@@ -107,18 +119,17 @@ class ProbeVolume {
     return f(f(f(x * x) + f(y * y)) + f(z * z));
   }
 
-  bind (renderer: Renderer, texture: Texture, slot: number, importanceSign = 0): void {
+  bind (renderer: Renderer, slot: number, importanceSign = 0): void {
     const name = '_SpecCube' + slot;
     const globals = renderer.renderingData.globalUniforms;
 
     this.boxMin.w = importanceSign;
     // Consecutive draws can reuse a slot within the current camera submission.
-    if (this.isWebGL2 && globals.vector4s[name + 'BoxMin'] === this.boxMin && globals.textures[name] === texture) {
+    if (this.isWebGL2 && globals.vector4s[name + 'BoxMin'] === this.boxMin && globals.textures[name] === this.sampleTexture) {
       return;
     }
 
-    this.hdr.y = texture.isRGBD ? 1 : 0;
-    renderer.setGlobalTexture(name, texture);
+    renderer.setGlobalTexture(name, this.sampleTexture);
     renderer.setGlobalVector4(name + 'BoxMin', this.boxMin);
     renderer.setGlobalVector4(name + 'BoxMax', this.boxMax);
     renderer.setGlobalVector4(name + 'Position', this.position);
@@ -253,7 +264,7 @@ export class ReflectionProbes {
   }
 
   add (probe: ReflectionProbeComponent): void {
-    this.volumes.set(probe, new ProbeVolume(probe));
+    this.volumes.set(probe, new ProbeVolume(probe, this.resolveTexture(probe, probe.texture)));
   }
 
   remove (probe: ReflectionProbeComponent): void {
@@ -271,12 +282,21 @@ export class ReflectionProbes {
 
     for (const volume of this.volumes.values()) {
       volume.update(rotationEnabled);
+      volume.setSampleTexture(this.resolveTexture(volume.probe, volume.probe.texture));
     }
   }
 
-  private getTexture (probe: ReflectionProbeComponent, singleBounce: boolean): Texture {
-    const texture = singleBounce ? null : probe.texture;
+  forceProbeToUseTexture (probe: ReflectionProbeComponent, texture: Texture | null): void {
+    this.volumes.get(probe)!.setSampleTexture(this.resolveTexture(probe, texture));
+  }
 
+  updateSampleData (): void {
+    for (const volume of this.volumes.values()) {
+      volume.setSampleTexture(this.resolveTexture(volume.probe, volume.probe.texture));
+    }
+  }
+
+  private resolveTexture (probe: ReflectionProbeComponent, texture: Texture | null): Texture {
     if (texture?.source.target === glContext.TEXTURE_CUBE_MAP) {
       return texture;
     }
@@ -285,7 +305,7 @@ export class ReflectionProbes {
 
       this.blackCube = Texture.create(probe.engine, {
         name: 'Black Cubemap', target: glContext.TEXTURE_CUBE_MAP, sourceType: TextureSourceType.data,
-        cube: [face, face, face, face, face, face],
+        cube: [face, face, face, face, face, face], gammaSpace: false,
       });
     }
 
@@ -305,12 +325,11 @@ export class ReflectionProbes {
       return false;
     }
     const second = this.blendingEnabled ? results.slots[offset + 1] : undefined;
-    const singleBounce = renderer.renderingData.cameraData!.cameraType === CameraType.Reflection && this.bounces === 1;
 
     this.secondProbe = !!second;
-    first.bind(renderer, this.getTexture(first.probe, singleBounce), 0);
+    first.bind(renderer, 0);
     if (second) {
-      second.bind(renderer, this.getTexture(second.probe, singleBounce), 1, Math.sign(first.probe.importance - second.probe.importance));
+      second.bind(renderer, 1, Math.sign(first.probe.importance - second.probe.importance));
     }
 
     return true;

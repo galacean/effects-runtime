@@ -54,6 +54,7 @@ export class PropertyGroup {
   private readonly fields: PropertyField[] = [];
   private readonly groups: PropertyGroup[] = [];
   actions?: (owner: Control) => MenuAction[];
+  visibleWhen?: () => boolean;
   visible = true;
   private opened: boolean;
 
@@ -227,6 +228,11 @@ export class PropertyGroup {
     this.sheet.invalidateRows();
   }
   applyFilter (query: string, path = ''): boolean {
+    if (this.visibleWhen && !this.visibleWhen()) {
+      this.visible = false;
+
+      return false;
+    }
     const scope = path + ' ' + this.title, terms = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
     let matched = false;
 

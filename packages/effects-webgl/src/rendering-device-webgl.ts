@@ -1,9 +1,9 @@
 import type {
   GPUBuffer, GPUFramebuffer, GPUTexture, Engine, EngineOptions, IndicesArray, Nullable,
-  FramebufferProps, ShaderLibrary, ShaderVariant, Texture, VertexBuffer, math,
+  FramebufferProps, ShaderLibrary, ShaderVariant, Texture, TextureOptionsBase, VertexBuffer, math,
 } from '@galacean/effects-core';
 import {
-  ClearFlag, RenderingDevice, FilterMode, GPUCapability, assertExist,
+  ClearFlag, RenderingDevice, GPUCapability, assertExist,
   glContext, isIOS, isWebGL2, logger, toBufferView, addItem, removeItem,
 } from '@galacean/effects-core';
 import { GLShaderLibrary } from './gl-shader-library';
@@ -642,21 +642,12 @@ export class RenderingDeviceWebGL extends RenderingDevice {
     this.bindFramebuffer(this.gl.FRAMEBUFFER, null);
   }
 
-  override updateTextureSamplingMode (samplingMode: FilterMode, texture: Texture): void {
-    const gl = this.gl;
-    const { source } = texture;
-    const gpuTexture = texture.getGPUTexture() as GPUTextureWebGL;
-    const useMipmaps = source.minFilter !== gl.NEAREST && source.minFilter !== gl.LINEAR;
-    const linear = samplingMode === FilterMode.Linear;
+  override setTextureSamplingParams (texture: GPUTexture, params: TextureOptionsBase): void {
+    const gpuTexture = texture as GPUTextureWebGL;
 
-    source.magFilter = linear ? gl.LINEAR : gl.NEAREST;
-    source.minFilter = useMipmaps ? (linear ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST_MIPMAP_NEAREST) : source.magFilter;
-    if (gpuTexture.isInitialized) {
-      gpuTexture.bind();
-      gl.texParameteri(gpuTexture.target, gl.TEXTURE_MAG_FILTER, source.magFilter);
-      gl.texParameteri(gpuTexture.target, gl.TEXTURE_MIN_FILTER, source.minFilter);
-      this.bindTexture(gpuTexture.target, null);
-    }
+    gpuTexture.bind();
+    gpuTexture.setTextureFilters(this.gl, gpuTexture.target, params);
+    this.bindTexture(gpuTexture.target, null);
   }
 
   override copyTexture (source: GPUFramebuffer | null, destination: GPUTexture, cubeFace = 0, mipLevel = 0): void {

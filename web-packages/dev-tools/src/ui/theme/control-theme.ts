@@ -31,7 +31,7 @@ export const editorColors = {
   muted: color('808080'), disabled: color('5A5A5A'), clear: math.Color.CLEAR,
   inputActive: color('264F78'), rowEven: color('1E1E1E'), rowOdd: color('232323'),
   dropdown: color('383838'), dropdownOutline: color('4C4C4C'),
-  accentBlue: color('26BBFF'), accentGreen: color('8BC24A'), accentRed: color('FF4040'), error: color('EF3535'),
+  accentBlue: color('26BBFF'), accentGreen: color('8BC24A'), accentRed: color('FF4040'), error: color('EF3535'), warning: color('FFB800'),
   axes: [color('CB2600'), color('67A900'), color('2C7EED'), color('B7B7B7')],
 };
 
@@ -70,7 +70,9 @@ export function createEditorTheme (engine: Engine): Theme {
   theme.setConstant('GridContainer', 'verticalSeparation', 4);
   theme.setStyleBox('Separator', 'separator', editorBox(c.recessed));
 
-  for (const [state, background] of Object.entries({ normal: c.secondary, hover: c.hover, pressed: c.header, hoverPressed: c.header, disabled: c.dropdown })) {
+  const buttonColors = { normal: c.secondary, hover: c.hover, pressed: c.header, hoverPressed: c.header, disabled: c.dropdown };
+
+  for (const [state, background] of Object.entries(buttonColors)) {
     const box = editorBox(background, 0, 4, state === 'disabled' ? c.recessed : c.input);
 
     box.setContentMargins(16, state === 'pressed' || state === 'hoverPressed' ? 4.5 : 3.5, 16, state === 'pressed' || state === 'hoverPressed' ? 2.5 : 3.5);
@@ -81,6 +83,22 @@ export function createEditorTheme (engine: Engine): Theme {
     theme.setColor('Button', name, c.foregroundHover);
   }
   theme.setColor('Button', 'fontDisabledColor', c.disabled);
+  theme.setTypeVariation('EditorSplitAction', 'Button');
+  theme.setTypeVariation('EditorSplitMenu', 'Button');
+  for (const [state, background] of Object.entries({ ...buttonColors, focus: c.clear })) {
+    const border = state === 'focus' ? c.primary : state === 'disabled' ? c.recessed : c.input;
+    const offset = state === 'pressed' || state === 'hoverPressed' ? 1 : 0;
+    const action = editorBox(background, 0, 0, border);
+    const menu = editorBox(background, 0, 0, border);
+
+    action.setCornerRadii(4, 0, 0, 4);
+    action.setBorderWidths(1, 1, state === 'focus' ? 1 : 0, 1);
+    action.setContentMargins(2, 2 + offset, 2, 2 - offset);
+    menu.setCornerRadii(0, 4, 4, 0);
+    menu.setContentMargins(10, 3 + offset, 10, 3 - offset);
+    theme.setStyleBox('EditorSplitAction', state, action);
+    theme.setStyleBox('EditorSplitMenu', state, menu);
+  }
   theme.setTypeVariation('EditorPrimaryButton', 'Button');
   for (const [state, background] of Object.entries({ normal: c.primary, hover: c.primaryHover, pressed: c.primaryPress, hoverPressed: c.primaryPress, disabled: c.dropdown })) {
     const box = editorBox(background, 0, 4, state === 'disabled' ? c.recessed : c.input);
@@ -115,7 +133,7 @@ export function createEditorTheme (engine: Engine): Theme {
   theme.setTypeVariation('EditorMenu', 'Popup');
   const menuPanel = editorBox(c.dropdown, 0, 0, c.dropdownOutline);
 
-  menuPanel.setContentMargins(0, 4, 0, 4); theme.setStyleBox('EditorMenu', 'panel', menuPanel);
+  menuPanel.setContentMargins(0, 8, 0, 8); theme.setStyleBox('EditorMenu', 'panel', menuPanel);
   theme.setTypeVariation('EditorChoiceMenu', 'EditorMenu');
   theme.setStyleBox('EditorChoiceMenu', 'panel', editorBox(c.dropdown, 0, 0, c.dropdownOutline));
   theme.setStyleBox('PopupMenu', 'hover', editorBox(c.primary));
@@ -194,16 +212,21 @@ export function createEditorTheme (engine: Engine): Theme {
     theme.setStyleBox('EditorViewportToggleButton', state, editorBox(background, 4, 5));
   }
   theme.setColor('EditorViewportMenu', 'fontColor', c.foregroundHeader);
-  for (const type of ['EditorViewportSplitToggle', 'EditorViewportSplitMenu']) {
-    const toggle = type === 'EditorViewportSplitToggle';
+  theme.setTypeVariation('EditorViewportTool', 'EditorViewportToggleButton');
+  theme.setTypeVariation('EditorViewportSplitButton', 'EditorViewportToggleButton');
+  theme.setTypeVariation('EditorViewportSplitMenu', 'EditorViewportMenu');
+  theme.setTypeVariation('EditorViewportSettingsMenu', 'EditorViewportMenu');
+  for (const [state, background] of Object.entries({ normal: c.clear, hover: c.hover, pressed: c.header, hoverPressed: c.header, disabled: c.clear })) {
+    const primary = editorBox(background, 4);
+    const menu = editorBox(background);
 
-    theme.setTypeVariation(type, toggle ? 'EditorViewportToggleButton' : 'EditorViewportMenu');
-    for (const [state, background] of Object.entries(viewportButtonColors)) {
-      const box = editorBox(background);
-
-      box.setCornerRadii(toggle ? 5 : 0, toggle ? 0 : 5, toggle ? 0 : 5, toggle ? 5 : 0);
-      box.setContentMargins(toggle ? 4 : 2, 4, 4, 4); theme.setStyleBox(type, state, box);
-    }
+    primary.setCornerRadii(5, 0, 0, 5);
+    menu.setCornerRadii(0, 5, 5, 0);
+    menu.setContentMargins(2, 4, 4, 4);
+    theme.setStyleBox('EditorViewportTool', state, editorBox(background, 4, 5));
+    theme.setStyleBox('EditorViewportSplitButton', state, primary);
+    theme.setStyleBox('EditorViewportSplitMenu', state, menu);
+    theme.setStyleBox('EditorViewportSettingsMenu', state, editorBox(background, 0, 5));
   }
   for (const type of ['EditorNumericField', 'EditorComboButton']) {
     theme.setTypeVariation(type, 'Button');

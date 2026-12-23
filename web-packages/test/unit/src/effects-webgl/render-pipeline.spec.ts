@@ -348,7 +348,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
     it('uses the output target dimensions and returns all Bloom targets', () => {
       const composition = new Composition(player.engine);
       const renderer = player.renderer;
-      const target = renderer.getTemporaryRT('output', 8, 16, 16, FilterMode.Linear, RenderTextureFormat.RGBA32);
+      const target = renderer.getTemporaryRT('output', 8, 16, 16, FilterMode.Bilinear, RenderTextureFormat.RGBA32);
       const acquired = new Set<unknown>();
       const get = renderer.getTemporaryRT.bind(renderer);
       const release = renderer.releaseTemporaryRT.bind(renderer);

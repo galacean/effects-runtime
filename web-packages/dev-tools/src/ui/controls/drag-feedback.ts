@@ -55,7 +55,11 @@ export class EditorDragFeedback extends Control {
         this.image.draw(this, 5 + (64 - width) / 2, 5 + (64 - height) / 2, width, height);
       } else { drawAssetIcon(this, asset.icon, 9, 9, 56); }
       this.fillRect(5, 67, 64, 3, asset.accent);
-    } else { paintIcon(this, descriptor.icon ?? 'object', 8, 8, 16); }
+    } else if (descriptor.icon === 'folder') {
+      drawAssetIcon(this, descriptor.icon, 8, 8, 16);
+    } else {
+      paintIcon(this, descriptor.icon ?? 'object', 8, 8, 16);
+    }
     const x = asset ? 78 : 30, text = descriptor.label;
 
     this.engine.renderingServer.graphics.pushClipRect(x, 0, this.width - x - 8, this.height);

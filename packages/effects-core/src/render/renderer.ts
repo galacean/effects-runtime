@@ -225,7 +225,7 @@ export class Renderer {
         ? RenderTextureFormat.RGBAHalf : RenderTextureFormat.RGBA32;
 
       sceneTarget = this.getTemporaryRT(
-        '_CameraColor', width, height, 24, FilterMode.Linear, format, RenderTextureReadWrite.Linear, this.msaaSamples,
+        '_CameraColor', width, height, 24, FilterMode.Bilinear, format, RenderTextureReadWrite.Linear, this.msaaSamples,
       );
       resourceData.cameraColor = sceneTarget.getColorTextures()[0];
     }

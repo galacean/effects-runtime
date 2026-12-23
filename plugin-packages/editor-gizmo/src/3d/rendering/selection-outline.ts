@@ -116,7 +116,7 @@ class SelectionDepthPass extends RenderPass {
     // Half-float retains object identifiers when MSAA resolves fractional coverage.
     const format = halfFloat ? RenderTextureFormat.RGBAHalf : RenderTextureFormat.RGBA32;
 
-    outline.selection = renderer.getTemporaryRT('EditorSelection', width, height, 24, FilterMode.Nearest, format, RenderTextureReadWrite.Linear, samples);
+    outline.selection = renderer.getTemporaryRT('EditorSelection', width, height, 24, FilterMode.Point, format, RenderTextureReadWrite.Linear, samples);
     this.configureTarget(outline.selection);
   }
 
@@ -198,12 +198,12 @@ class SelectionOutlinePass extends RenderPass {
       target.resolve(glContext.COLOR_BUFFER_BIT);
       sceneColor = target.getColorTextures()[0];
     } else {
-      outline.sceneColor = renderer.getTemporaryRT('EditorOutlineSceneColor', width, height, 0, FilterMode.Nearest, format);
+      outline.sceneColor = renderer.getTemporaryRT('EditorOutlineSceneColor', width, height, 0, FilterMode.Point, format);
       sceneColor = outline.sceneColor.getColorTextures()[0];
       renderer.copyTexture(null, sceneColor);
     }
     // Composite separately so sampled scene depth is never attached to the draw target.
-    outline.output = renderer.getTemporaryRT('EditorOutlineColor', width, height, 0, FilterMode.Nearest, format);
+    outline.output = renderer.getTemporaryRT('EditorOutlineColor', width, height, 0, FilterMode.Point, format);
 
     this.material.setTexture('_SelectionDepth', selection.getDepthTexture()!);
     this.material.setTexture('_SceneDepth', data.frameData.get(ResourceData).cameraDepth!);

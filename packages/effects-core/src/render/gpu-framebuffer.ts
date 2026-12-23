@@ -15,8 +15,9 @@ export interface FramebufferProps {
 }
 
 export enum FilterMode {
-  Nearest,
-  Linear,
+  Point = 0,
+  Bilinear = 1,
+  Trilinear = 2,
 }
 
 export enum RenderTextureFormat {

@@ -1,7 +1,7 @@
 import type {
   CanvasAndContext, Texture2DSourceOptionsCompressed, Texture2DSourceOptionsData,
   Texture2DSourceOptionsImage, Texture2DSourceOptionsImageMipmaps, Texture2DSourceOptionsVideo,
-  TextureConfigOptions, TextureCubeSourceOptionsImage, TextureCubeSourceOptionsImageMipmaps,
+  TextureOptionsBase, TextureCubeSourceOptionsImage, TextureCubeSourceOptionsImageMipmaps,
   TextureDataType, TextureSourceOptions, TextureFramebufferOptions, spec,
 } from '@galacean/effects-core';
 import {
@@ -99,10 +99,6 @@ export class GPUTextureWebGL extends GPUTexture {
         }
         internalFormat = FORMAT_HALF_FLOAT[format];
       }
-      if (!detail.halfFloatLinear) {
-        source.minFilter = source.magFilter = gl.NEAREST;
-        logger.warn('Half float linear not support, change to NEAREST.');
-      }
     } else if (type === gl.FLOAT) {
       type = detail.floatTexture;
       if (!type) {
@@ -113,11 +109,6 @@ export class GPUTextureWebGL extends GPUTexture {
           format = glContext.RED;
         }
         internalFormat = FORMAT_FLOAT[format];
-      }
-      if (!detail.floatLinear) {
-        source.minFilter = gl.NEAREST;
-        source.magFilter = gl.NEAREST;
-        logger.warn('Float linear not support, change to NEAREST.');
       }
     }
 
@@ -301,11 +292,18 @@ export class GPUTextureWebGL extends GPUTexture {
   setTextureFilters (
     gl: WebGLRenderingContext | WebGL2RenderingContext,
     target: GLenum,
-    options: TextureConfigOptions,
+    options: TextureOptionsBase,
   ) {
     const { anisotropic = 4, wrapS = gl.CLAMP_TO_EDGE, wrapT = gl.CLAMP_TO_EDGE } = options;
     const gpuCapability = (this.device as RenderingDeviceWebGL).gpuCapability;
 
+    if (options.type === glContext.HALF_FLOAT && !gpuCapability.detail.halfFloatLinear) {
+      options.minFilter = options.magFilter = gl.NEAREST;
+      logger.warn('Half float linear not support, change to NEAREST.');
+    } else if (options.type === gl.FLOAT && !gpuCapability.detail.floatLinear) {
+      options.minFilter = options.magFilter = gl.NEAREST;
+      logger.warn('Float linear not support, change to NEAREST.');
+    }
     if (this.target === gl.TEXTURE_2D) {
       gpuCapability.setTextureAnisotropic(gl, this.target, anisotropic);
     }

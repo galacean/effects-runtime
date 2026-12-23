@@ -372,6 +372,14 @@ export class Editor3D extends Control {
   get space (): TransformSpace { return this.transformGizmo.space; }
   get pivotType (): PivotType { return this.transformGizmo.pivotType; }
 
+  toggleSpace (): void {
+    this.setTool(this.transformGizmo.mode, this.space === 'world' ? 'local' : 'world');
+  }
+
+  togglePivot (): void {
+    this.setPivotType(this.pivotType === 'selection-center' ? 'object-center' : 'selection-center');
+  }
+
   setPivotType (pivot: PivotType): void {
     if (pivot === this.pivotType) { return; }
     this.cancel('pivot-change');
@@ -493,9 +501,9 @@ export class Editor3D extends Control {
       } else if (key === 'w' || key === 'e' || key === 'r') {
         this.setTool(key === 'w' ? 'translate' : key === 'e' ? 'rotate' : 'scale');
       } else if (key === 'x') {
-        this.setTool(this.transformGizmo.mode, this.space === 'world' ? 'local' : 'world');
+        this.toggleSpace();
       } else if (key === 'z') {
-        this.setPivotType(this.pivotType === 'selection-center' ? 'object-center' : 'selection-center');
+        this.togglePivot();
       } else {
         return;
       }

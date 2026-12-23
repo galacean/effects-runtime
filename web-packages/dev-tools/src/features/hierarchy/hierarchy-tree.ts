@@ -6,6 +6,7 @@ import { withDragPresentation } from '../../ui/controls/drag-feedback';
 import { setTooltip } from '../../ui/controls/tooltip';
 import { EditorInlineRename } from '../../ui/controls/inline-rename';
 import { append, place } from '../../ui/controls/layout';
+import { ASSET_ICON_COLORS } from '../../ui/icons/asset-icons';
 import { paintIcon } from '../../ui/icons/control-icons';
 import { EDITOR_FONT, EDITOR_FONT_SIZE, editorColors as C } from '../../ui/theme/control-theme';
 import type { HierarchyNode, HierarchyOptions } from './hierarchy-model';
@@ -74,7 +75,9 @@ class HierarchyRow extends Control {
     if (parent) {
       if (expanded) { this.fillTriangle(indent, 7, indent + 8, 7, indent + 4, 12, tint); } else { this.fillTriangle(indent + 2, 5, indent + 7, 10, indent + 2, 15, tint); }
     }
-    paintIcon(this, this.node.kind === 'folder' ? expanded ? 'folderOpen' : 'folder' : this.node.icon, indent + 13, (this.height - 16) / 2, 16, tint);
+    const folder = this.node.kind === 'folder';
+
+    paintIcon(this, folder && parent && expanded ? 'folderOpen' : this.node.icon, indent + 13, (this.height - 16) / 2, 16, folder ? ASSET_ICON_COLORS.folder : tint);
     const textX = indent + 33;
 
     if (!this.renameField) { paintText(this, this.node.label, textX, 0, this.tree.labelRight - textX - 4, tint, this.tree.highlight); }

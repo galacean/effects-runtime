@@ -385,8 +385,6 @@ export class PSubMesh {
 
         material.enableMacro('USE_IBL', true);
         material.enableMacro('SPECULAR_IBL_ONLY', !polynomial);
-        material.enableMacro('REFLECTION_RGBD', environment.isRGBD);
-        material.enableMacro('REFLECTION_GAMMA', environment.gammaSpace);
         if (polynomial) {
           for (const key of Object.keys(polynomial) as (keyof SphericalPolynomial)[]) {
             material.setVector3(`_SphericalPolynomial.${key}`, Vector3.fromArray(polynomial[key]));
@@ -395,8 +393,6 @@ export class PSubMesh {
       } else {
         material.disableMacro('USE_IBL');
         material.disableMacro('SPECULAR_IBL_ONLY');
-        material.disableMacro('REFLECTION_RGBD');
-        material.disableMacro('REFLECTION_GAMMA');
       }
     }
   }

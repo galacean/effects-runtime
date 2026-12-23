@@ -1,6 +1,6 @@
-import type { Engine, SerializedRawCubemap } from '@galacean/effects';
+import type { Engine, GPUFramebuffer, SerializedRawCubemap, Texture } from '@galacean/effects';
 import { FilterMode, glContext, RenderTextureFormat, RenderTextureReadWrite, StaticFlags, TextureDimension } from '@galacean/effects';
-import type { ReflectionProbeComponent } from '@galacean/effects-plugin-model';
+import type { PSceneManager, ReflectionProbeComponent } from '@galacean/effects-plugin-model';
 import { getSceneManager, maxSpecularMip, ReflectionProbeCapture, ReflectionProbeMode, reflectionProbeTextureType } from '@galacean/effects-plugin-model';
 import type { EditorRenderingDevice } from '../../../platform/effects-runtime/editor-rendering-device';
 import { type ConvolutionInput, maxSourceSize, prepareSourceFace } from './reflection-probe-convolution';
@@ -67,22 +67,109 @@ function filterFace (input: ConvolutionInput, capture: ReflectionCaptureData): P
   });
 }
 
-export async function bakeReflectionProbes (engine: Engine, probes: ReflectionProbeComponent[]): Promise<ReflectionCaptureData[]> {
+function captureFaces (scene: PSceneManager, probe: ReflectionProbeComponent, type: SerializedRawCubemap['type'], mipCount = 1): GPUFramebuffer {
+  const { resolution } = probe;
+  const format = type === glContext.HALF_FLOAT ? RenderTextureFormat.RGBAHalf : RenderTextureFormat.RGBA32;
+  const filter = mipCount > 1 ? FilterMode.Trilinear : FilterMode.Bilinear;
+  const target = probe.engine.renderer.getTemporaryRT(
+    'Reflection capture', resolution, resolution, 0, filter, format, RenderTextureReadWrite.Linear, 1, TextureDimension.Cube, mipCount,
+  );
+  const includeDynamic = probe.mode === ReflectionProbeMode.Custom && probe.renderDynamicObjects;
+
+  scene.reflectionProbeCapture.captureFaces(probe, target, includeDynamic ? StaticFlags.None : StaticFlags.ReflectionProbe);
+
+  return target;
+}
+
+/** Only the last bounce needs a CPU readback and the offline convolution. */
+function renderBounces (
+  scene: PSceneManager, probes: ReflectionProbeComponent[], fullBake: boolean, snapshots?: ReadonlyMap<ReflectionProbeComponent, Texture>,
+): GPUFramebuffer[] {
+  const { reflectionProbes } = scene;
+  const { renderer } = probes[0].engine;
+  let previous: GPUFramebuffer[] = [];
+
+  reflectionProbes.update();
+  if (snapshots) {
+    for (const [probe, texture] of snapshots) {
+      reflectionProbes.forceProbeToUseTexture(probe, texture);
+    }
+  }
+  for (const probe of probes) {
+    reflectionProbes.forceProbeToUseTexture(probe, null);
+  }
+  if (fullBake) {
+    for (const probe of reflectionProbes.registeredProbes) {
+      if (probe.mode === ReflectionProbeMode.Realtime) {
+        reflectionProbes.forceProbeToUseTexture(probe, null);
+      }
+    }
+  }
+
+  for (let bounce = 1; bounce < reflectionProbes.bounces; bounce++) {
+    const next: GPUFramebuffer[] = [];
+
+    for (const probe of probes) {
+      next.push(captureFaces(scene, probe, reflectionProbeTextureType(probe), Math.log2(probe.resolution) + 1));
+    }
+    // All probes read the same previous bounce, regardless of capture order.
+    for (const target of previous) {
+      renderer.releaseTemporaryRT(target);
+    }
+    for (let i = 0; i < next.length; i++) {
+      const texture = next[i].getColorTextures()[0];
+
+      texture.source.gammaSpace = false;
+      reflectionProbes.forceProbeToUseTexture(probes[i], texture);
+    }
+    previous = next;
+  }
+
+  return previous;
+}
+
+export async function bakeReflectionProbes (
+  engine: Engine, probes: ReflectionProbeComponent[], fullBake = false, snapshots?: ReadonlyMap<ReflectionProbeComponent, Texture>,
+): Promise<ReflectionCaptureData[]> {
+  if (!probes.length) {
+    return [];
+  }
+  const scene = getSceneManager(probes[0]);
+
+  if (!scene?.sceneStates) {
+    throw new Error('Reflection baking requires an active model scene.');
+  }
+  const { renderer } = engine;
   const device = engine.displayServer.renderingDevice as EditorRenderingDevice;
   const captures: ReflectionCaptureData[] = [];
   const sources: Float32Array[] = [];
 
-  // Capture all probes in the same editor frame before yielding to the filter workers.
+  // Keep every capture in the same editor frame before yielding to the workers.
   device.prepareFrame();
+  const previousFramebuffer = renderer.getFramebuffer();
+  const viewport = renderer.getViewport();
+  const baked = probes[0].mode === ReflectionProbeMode.Baked;
+  const targets = baked ? renderBounces(scene, probes, fullBake, snapshots) : [];
+
   for (const probe of probes) {
     const { resolution } = probe;
     const type = reflectionProbeTextureType(probe);
+    const target = captureFaces(scene, probe, type);
     const length = (8 * resolution * resolution - 2) * 4;
     const pixels = type === glContext.HALF_FLOAT ? new Uint16Array(length) : new Uint8Array(length);
     const capture = { faceSize: resolution, type, pixels };
 
-    sources.push(captureFaces(probe, device, capture));
+    sources.push(readFaces(target, device, capture));
     captures.push(capture);
+    renderer.releaseTemporaryRT(target);
+  }
+  if (baked) {
+    scene.reflectionProbes.updateSampleData();
+  }
+  renderer.setFramebuffer(previousFramebuffer);
+  renderer.setViewport(...viewport);
+  for (const target of targets) {
+    renderer.releaseTemporaryRT(target);
   }
 
   for (let i = 0; i < captures.length; i++) {
@@ -98,26 +185,9 @@ export async function bakeReflectionProbes (engine: Engine, probes: ReflectionPr
   return captures;
 }
 
-function captureFaces (probe: ReflectionProbeComponent, device: EditorRenderingDevice, data: ReflectionCaptureData): Float32Array {
-  const scene = getSceneManager(probe);
-
-  if (!scene?.sceneStates) {
-    throw new Error('Reflection baking requires an active model scene.');
-  }
-  const { resolution } = probe;
-  const { renderer } = probe.engine;
+function readFaces (capture: GPUFramebuffer, device: EditorRenderingDevice, data: ReflectionCaptureData): Float32Array {
   const { gl } = device;
-  const { pixels } = data;
-  const format = pixels instanceof Uint16Array ? RenderTextureFormat.RGBAHalf : RenderTextureFormat.RGBA32;
-  const previousFramebuffer = renderer.getFramebuffer();
-  const viewport = renderer.getViewport();
-  const capture = renderer.getTemporaryRT(
-    'Reflection capture', resolution, resolution, 0, FilterMode.Linear, format, RenderTextureReadWrite.Linear, 1, TextureDimension.Cube,
-  );
-  const includeDynamic = probe.mode === ReflectionProbeMode.Custom && probe.renderDynamicObjects;
-
-  scene.reflectionProbeCapture.captureFaces(probe, capture, includeDynamic ? StaticFlags.None : StaticFlags.ReflectionProbe);
-
+  const { pixels, faceSize: resolution } = data;
   const attachments = capture.getColorTextures();
   const count = resolution * resolution * 4;
   const rgba = new Float32Array(count);
@@ -140,9 +210,6 @@ function captureFaces (probe: ReflectionProbeComponent, device: EditorRenderingD
 
     source.set(mip, face * mip.length);
   }
-  renderer.setFramebuffer(previousFramebuffer);
-  renderer.setViewport(...viewport);
-  renderer.releaseTemporaryRT(capture);
 
   return source;
 }

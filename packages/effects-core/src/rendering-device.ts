@@ -1,10 +1,10 @@
 import type { Color } from '@galacean/effects-math/es/core/color';
 import type { GPUTexture } from './texture/gpu-texture';
-import type { Texture } from './texture/texture';
+import type { TextureOptionsBase } from './texture/types';
 import type { GPUResource } from './gpu-resource';
 import type { Engine } from './engine';
 import type {
-  ClearFlag, DataArray, FilterMode, GPUBuffer, GPUProgram, FramebufferProps, GPUCapability, IndicesArray,
+  ClearFlag, DataArray, GPUBuffer, GPUProgram, FramebufferProps, GPUCapability, IndicesArray,
   ShaderLibrary, ShaderVariant, VertexBuffer,
 } from './render';
 import { GPUFramebuffer } from './render/gpu-framebuffer';
@@ -183,8 +183,8 @@ export class RenderingDevice implements Disposable {
     // OVERRIDE
   }
 
-  /** Change texture filtering while preserving the current use of mipmaps. */
-  updateTextureSamplingMode (samplingMode: FilterMode, texture: Texture): void {
+  /** Apply sampling parameters without uploading texture data. */
+  setTextureSamplingParams (texture: GPUTexture, params: TextureOptionsBase): void {
     // OVERRIDE
   }
 

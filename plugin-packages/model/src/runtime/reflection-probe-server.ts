@@ -81,12 +81,12 @@ export class ReflectionProbeServer extends EngineServer {
   private prepare (scene: PSceneManager): void {
     const probes = scene.reflectionProbes;
 
-    probes.update();
     for (const probe of probes.registeredProbes) {
       if (probe.mode === ReflectionProbeMode.Realtime) {
         probe.prepareCapture();
       }
     }
+    probes.update();
   }
 
   /** Finish all immediate requests, then advance only the oldest sliced request. */

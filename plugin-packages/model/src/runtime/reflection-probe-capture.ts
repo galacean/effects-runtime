@@ -120,20 +120,6 @@ function captureFormat (type: GLenum): RenderTextureFormat {
   return type === glContext.HALF_FLOAT ? RenderTextureFormat.RGBAHalf : RenderTextureFormat.RGBA32;
 }
 
-function getMipCount (texture: Texture): number {
-  const { source } = texture;
-
-  if (source.sourceType === TextureSourceType.framebuffer) {
-    return source.mipLevelCount ?? 1;
-  }
-
-  if (source.sourceType === TextureSourceType.mipmaps) {
-    return source.mipmaps?.length ?? texture.definition.mipmaps?.length ?? Math.floor(Math.log2(texture.width)) + 1;
-  }
-
-  return 1;
-}
-
 const allFaces = (1 << faces.length) - 1;
 
 /** Scene capture camera shared by all cubemap views in this scene. */
@@ -148,17 +134,38 @@ export class ReflectionProbeCapture implements RenderListSource {
   private filter?: Material;
   private staticFlags = StaticFlags.None;
   private drawSky = false;
-  private realtime = false;
+  private mode = ReflectionProbeMode.Baked;
 
   constructor (
     private readonly scene: PSceneManager,
     private readonly renderer: Renderer,
   ) {}
 
-  /** Capture all six faces into a caller-owned render target. */
+  private get useMipChain (): boolean {
+    const { detail } = this.renderer.engine.displayServer.renderingDevice.gpuCapability;
+
+    return detail.shaderTextureLod && detail.fboRenderMipmap;
+  }
+
+  /** Capture six faces and filter the allocated mip levels for subsequent sampling. */
   captureFaces (probe: ReflectionProbeComponent, target: GPUFramebuffer, staticFlags = StaticFlags.None): void {
-    this.realtime = probe.mode === ReflectionProbeMode.Realtime;
+    this.mode = probe.mode;
     this.renderFaces(probe, target, allFaces, staticFlags);
+
+    const cube = target.getColorTextures()[0];
+    const { mipmapCount } = cube;
+
+    if (mipmapCount > 1 && probe.engine.displayServer.renderingDevice.gpuCapability.isWebGL2) {
+      const size = cube.width;
+      const format = captureFormat(cube.source.type!);
+      const readWrite = cube.useSRGBBuffer ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear;
+      const blur = this.renderer.getTemporaryRT(
+        'Reflection blur', size, size, 0, FilterMode.Trilinear, format, readWrite, 1, TextureDimension.Cube, mipmapCount,
+      );
+
+      this.convolve([target, blur], 1, cube);
+      this.renderer.releaseTemporaryRT(blur);
+    }
   }
 
   private renderFaces (
@@ -168,10 +175,13 @@ export class ReflectionProbeCapture implements RenderListSource {
     const resolution = target.viewport[2];
     const cube = target.getColorTextures()[0];
     const format = captureFormat(cube.source.type!);
-    const readWrite = cube.source.internalFormat === glContext.SRGB8_ALPHA8 ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear;
-    const faceTarget = renderer.getTemporaryRT('Reflection camera', resolution, resolution, 16, FilterMode.Linear, format, readWrite);
+    const readWrite = cube.useSRGBBuffer ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear;
+    const faceTarget = renderer.getTemporaryRT('Reflection camera', resolution, resolution, 16, FilterMode.Bilinear, format, readWrite);
     const { r, g, b } = probe.backgroundColor;
-    const useFloat32 = this.realtime && renderer.engine.displayServer.renderingDevice.gpuCapability.isWebGL2;
+    const { reflectionProbes } = this.scene;
+    const realtime = this.mode === ReflectionProbeMode.Realtime;
+    const singleBounce = realtime && reflectionProbes.bounces === 1;
+    const useFloat32 = realtime && renderer.engine.displayServer.renderingDevice.gpuCapability.isWebGL2;
     const cameraData: CameraData = {
       camera,
       cameraType: CameraType.Reflection,
@@ -188,12 +198,20 @@ export class ReflectionProbeCapture implements RenderListSource {
     this.winSize.set(resolution, resolution);
     this.drawSky = probe.clearFlags === ReflectionProbeClearFlags.Skybox;
     this.staticFlags = staticFlags;
+    if (singleBounce) {
+      for (const registeredProbe of reflectionProbes.registeredProbes) {
+        reflectionProbes.forceProbeToUseTexture(registeredProbe, null);
+      }
+    }
     for (let face = 0; face < faces.length; face++) {
       if (faceMask & (1 << face)) {
         camera.setQuat(this.rotation.setFromRotationMatrix(faces[face]));
         renderer.engine.renderingServer.renderCamera(this, cameraData);
         renderer.copyTexture(faceTarget, cube, face, 0);
       }
+    }
+    if (singleBounce) {
+      reflectionProbes.updateSampleData();
     }
     renderer.releaseTemporaryRT(faceTarget);
   }
@@ -210,7 +228,7 @@ export class ReflectionProbeCapture implements RenderListSource {
       projectionMatrix: camera.getProjectionMatrix(), viewProjectionMatrix,
       winSize: this.winSize,
       lighting: collectLights(scene.lightList, inverseViewMatrix),
-      reflectionProbes: this.realtime ? scene.reflectionProbes : undefined,
+      reflectionProbes: this.mode === ReflectionProbeMode.Custom ? undefined : scene.reflectionProbes,
     };
 
     if (this.drawSky && scene.skybox) {
@@ -219,7 +237,7 @@ export class ReflectionProbeCapture implements RenderListSource {
       scene.skybox?.setupDefaultReflection(this.renderer);
     }
     const { objects } = data.renderList;
-    const useFloat32 = this.realtime && this.renderer.engine.displayServer.renderingDevice.gpuCapability.isWebGL2;
+    const useFloat32 = this.mode === ReflectionProbeMode.Realtime && this.renderer.engine.displayServer.renderingDevice.gpuCapability.isWebGL2;
 
     extractFrustumPlanes(viewProjectionMatrix, this.frustumPlanes);
     for (const mesh of scene.meshList) {
@@ -239,22 +257,25 @@ export class ReflectionProbeCapture implements RenderListSource {
     const { isWebGL2 } = probe.engine.displayServer.renderingDevice.gpuCapability;
     const format = captureFormat(reflectionProbeTextureType(probe));
     const readWrite = isWebGL2 && format === RenderTextureFormat.RGBA32 ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear;
-    const filterMips = isWebGL2 && (!targetTexture || getMipCount(targetTexture) > 1);
+    const { useMipChain } = this;
+    const filterMips = useMipChain && (!targetTexture || targetTexture.mipmapCount > 1);
     const mipCount = filterMips ? Math.floor(Math.log2(resolution)) + 1 : 1;
-    const filter = filterMips ? FilterMode.Nearest : FilterMode.Linear;
+    const filter = filterMips ? FilterMode.Trilinear : FilterMode.Bilinear;
     const targets = [
       this.renderer.getTemporaryRT('Reflection capture', resolution, resolution, 0, filter, format, readWrite, 1, TextureDimension.Cube, mipCount),
     ];
 
     const update: ReflectionProbeUpdate = { targets };
 
+    if (!isWebGL2) {
+      update.view = { position: probe.transform.getWorldPosition(), near: probe.nearClipPlane, far: probe.farClipPlane };
+    }
     if (filterMips) {
       targets.push(this.renderer.getTemporaryRT('Reflection blur', resolution, resolution, 0, filter, format, readWrite, 1, TextureDimension.Cube, mipCount));
-    } else if (!isWebGL2) {
-      update.view = { position: probe.transform.getWorldPosition(), near: probe.nearClipPlane, far: probe.farClipPlane };
-      // WebGL 1 can only render to level zero, so each lower mip needs its own cubemap.
+    } else if (!useMipChain) {
+      // Without both mip rendering and explicit LOD sampling, each level uses a separate cubemap.
       for (let size = resolution >> 1; size > 0; size >>= 1) {
-        targets.push(this.renderer.getTemporaryRT('Reflection blur', size, size, 0, FilterMode.Linear, format, readWrite, 1, TextureDimension.Cube));
+        targets.push(this.renderer.getTemporaryRT('Reflection blur', size, size, 0, FilterMode.Bilinear, format, readWrite, 1, TextureDimension.Cube));
       }
     }
 
@@ -267,25 +288,22 @@ export class ReflectionProbeCapture implements RenderListSource {
     const previousFramebuffer = renderer.getFramebuffer();
     const viewport = renderer.getViewport();
     const { targets } = state;
-    const resolution = targets[0].viewport[2];
     let result: Texture | null = null;
 
     // Face capture is followed by one step for mip 1 and one for all remaining mips.
     if (!slice || slice.step < slice.faceSteps) {
       const mask = slice && slice.faceSteps > 1 ? 1 << slice.step : allFaces;
 
-      this.realtime = true;
+      this.mode = ReflectionProbeMode.Realtime;
       this.renderFaces(probe, targets[0], mask, StaticFlags.None, state.view);
     }
-    if (targets.length > 1 && (!slice || slice.step === slice.faceSteps)) {
-      this.blurLevel(targets, 1);
+    if (targets.length > 1 && slice && slice.step === slice.faceSteps) {
+      this.convolve(targets, 1);
     }
     if (!slice || slice.step > slice.faceSteps) {
-      for (let level = 2; targets.length > 1 && (resolution >> level) > 0; level++) {
-        this.blurLevel(targets, level);
-      }
       result = previous ?? this.createDestination(targets[0].getColorTextures()[0]);
-      this.copyLevels(targets, result, resolution);
+      this.convolve(targets, slice ? 2 : 1, result);
+      result.source.gammaSpace = false;
     }
 
     renderer.setFramebuffer(previousFramebuffer);
@@ -294,15 +312,38 @@ export class ReflectionProbeCapture implements RenderListSource {
     return result;
   }
 
+  private convolve (targets: GPUFramebuffer[], firstLevel: number, destination?: Texture): void {
+    const resolution = targets[0].viewport[2];
+
+    if (targets.length > 1 && this.useMipChain) {
+      targets[0].getColorTextures()[0].filterMode = FilterMode.Point;
+      targets[1].getColorTextures()[0].filterMode = FilterMode.Point;
+    }
+    // The first filter slice only blurs mip 1, leaving both cubemaps ready for the next slice.
+    if (!destination) {
+      this.blurLevel(targets, firstLevel);
+
+      return;
+    }
+    for (let level = firstLevel; targets.length > 1 && (resolution >> level) > 0; level++) {
+      this.blurLevel(targets, level);
+    }
+    this.copyLevels(targets, destination, resolution);
+  }
+
   private createDestination (capture: Texture): Texture {
     const { engine, width, height, source } = capture;
     const { type, internalFormat } = source;
 
-    return Texture.create(engine, {
+    const texture = Texture.create(engine, {
       name: 'Reflection probe', sourceType: TextureSourceType.framebuffer,
       target: glContext.TEXTURE_CUBE_MAP, data: { width, height }, type, internalFormat,
-      minFilter: glContext.LINEAR_MIPMAP_LINEAR, mipLevelCount: Math.floor(Math.log2(width)) + 1,
+      mipLevelCount: Math.floor(Math.log2(width)) + 1,
     });
+
+    texture.filterMode = FilterMode.Trilinear;
+
+    return texture;
   }
 
   private getFilter (): Material {
@@ -312,6 +353,7 @@ export class ReflectionProbeCapture implements RenderListSource {
       filter.blending = false;
       filter.culling = false;
       filter.depthTest = false;
+      filter.enableMacro('USE_TEX_LOD', this.useMipChain);
       this.filter = filter;
     }
 
@@ -320,44 +362,40 @@ export class ReflectionProbeCapture implements RenderListSource {
 
   private blurLevel (targets: GPUFramebuffer[], level: number): void {
     const filter = this.getFilter();
-    const { renderer } = this;
-    const device = renderer.engine.displayServer.renderingDevice;
-    const { isWebGL2 } = device.gpuCapability;
-    const source = isWebGL2 ? (level - 1) % 2 : level - 1;
+    const { renderer, useMipChain } = this;
+    const source = useMipChain ? (level - 1) % 2 : level - 1;
     const input = targets[source].getColorTextures()[0];
-    const target = targets[isWebGL2 ? level % 2 : level];
+    const target = targets[useMipChain ? level % 2 : level];
     const attachments = target.getColorTextures();
     const size = targets[0].viewport[2] >> level;
 
     filter.enableMacro('PROBE_BLUR', true);
     filter.setTexture('_MainTex', input);
     filter.setFloat('_Texel', 1 / size);
-    if (isWebGL2) {
+    if (useMipChain) {
       filter.setFloat('_Level', level - 1);
     } else {
-      device.updateTextureSamplingMode(FilterMode.Nearest, input);
+      input.filterMode = FilterMode.Point;
     }
     renderer.setFramebuffer(target);
     for (let face = 0; face < faces.length; face++) {
       filter.setMatrix('_FaceToWorld', faces[face]);
-      target.resetColorTextures(attachments, face, isWebGL2 ? level : 0);
+      target.resetColorTextures(attachments, face, useMipChain ? level : 0);
       renderer.setViewport(0, 0, size, size);
       renderer.drawFullscreen(filter);
     }
-    if (!isWebGL2) {
-      device.updateTextureSamplingMode(FilterMode.Linear, input);
+    if (!useMipChain) {
+      input.filterMode = FilterMode.Bilinear;
     }
     filter.removeTexture('_MainTex');
   }
 
   private copyFilteredMips (filter: Material, targets: GPUFramebuffer[], destination: Texture, resolution: number): void {
     const { renderer } = this;
-    const device = renderer.engine.displayServer.renderingDevice;
     const target = targets[0];
     const originalAttachments = target.getColorTextures();
     const input = targets.length > 1 ? targets[1].getColorTextures()[0] : originalAttachments[0];
     const attachments = [destination];
-    const mipCount = getMipCount(destination);
 
     // Odd levels already reside in the second cubemap. Complete it before trilinear sampling.
     renderer.setFramebuffer(target);
@@ -368,10 +406,13 @@ export class ReflectionProbeCapture implements RenderListSource {
           renderer.copyTexture(target, input, face, level);
         }
       }
-      device.updateTextureSamplingMode(FilterMode.Linear, input);
+      input.filterMode = FilterMode.Trilinear;
     }
     filter.setTexture('_MainTex', input);
-    for (let level = 0; level < mipCount; level++) {
+    // In-place convolution preserves the captured base level.
+    const firstMip = destination === originalAttachments[0] ? 1 : 0;
+
+    for (let level = firstMip; level < destination.mipmapCount; level++) {
       const size = destination.width >> level;
 
       filter.setFloat('_Level', level === 0 ? 0 : getProbeCopyLevel(resolution, level));
@@ -383,20 +424,19 @@ export class ReflectionProbeCapture implements RenderListSource {
       }
     }
     filter.removeTexture('_MainTex');
-    if (targets.length > 1) {
-      device.updateTextureSamplingMode(FilterMode.Nearest, input);
-    }
     target.resetColorTextures(originalAttachments);
+    if (targets.length > 1) {
+      originalAttachments[0].filterMode = FilterMode.Trilinear;
+    }
   }
 
   private copyLevels (targets: GPUFramebuffer[], destination: Texture, resolution: number): void {
     const { renderer } = this;
-    const device = renderer.engine.displayServer.renderingDevice;
     const filter = this.getFilter();
 
     destination.initialize();
     filter.enableMacro('PROBE_BLUR', false);
-    if (device.gpuCapability.isWebGL2) {
+    if (this.useMipChain) {
       this.copyFilteredMips(filter, targets, destination, resolution);
 
       return;
@@ -410,11 +450,11 @@ export class ReflectionProbeCapture implements RenderListSource {
       renderer.copyTexture(capture, destination, face, 0);
     }
 
-    // A nonzero destination mip cannot be attached on WebGL 1.
+    // Interpolate the separate cubemaps into a 2D face before copying to the destination mip.
     const lastMip = targets.length - 1;
     const halfSize = resolution >> 1;
     const format = captureFormat(destination.source.type!);
-    const intermediate = renderer.getTemporaryRT('Reflection face', halfSize, halfSize, 0, FilterMode.Linear, format);
+    const intermediate = renderer.getTemporaryRT('Reflection face', halfSize, halfSize, 0, FilterMode.Bilinear, format);
 
     renderer.setFramebuffer(intermediate);
     for (let level = 1; level <= lastMip; level++) {

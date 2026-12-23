@@ -135,7 +135,7 @@ export class ReflectionProbeComponent extends Component {
     if (this.engine.env === PLAYER_OPTIONS_ENV_EDITOR) {
       this.billboard = this.item.addComponent(BillboardComponent);
       this.billboard.isVisualizationComponent = true;
-      this.billboard.icon = 'skybox';
+      this.billboard.icon = 'reflection-probe';
     }
   }
 
@@ -250,6 +250,7 @@ export class ReflectionProbeComponent extends Component {
       } else {
         this.realtimeTexture = result;
       }
+      scene.reflectionProbes.forceProbeToUseTexture(this, this.texture);
     }
     this._isRendering = false;
     this.completedFrame = frame;

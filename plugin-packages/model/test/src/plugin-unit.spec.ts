@@ -553,7 +553,7 @@ describe('渲染插件单测', function () {
     };
     const face = { data: new Uint8Array(16), width: 2, height: 2 };
     const environmentTexture = Texture.create(engine, {
-      target: 34067, sourceType: TextureSourceType.data, isRGBD: false,
+      target: 34067, sourceType: TextureSourceType.data,
       cube: [face, face, face, face, face, face],
       environment: { sphericalPolynomial },
     });

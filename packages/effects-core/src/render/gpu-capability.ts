@@ -16,6 +16,7 @@ export interface GPUCapabilityDetail {
   maxTextureSize: number,
   maxTextureAnisotropy: number,
   shaderTextureLod: boolean,
+  fboRenderMipmap: boolean,
   instanceDraw?: boolean,
   /** @hidden */
   vertexArrayObject?: boolean,
@@ -118,6 +119,7 @@ export class GPUCapability {
       floatLinear,
       maxTextureAnisotropy: textureAnisotropicExt ? gl.getParameter(textureAnisotropicExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 0,
       shaderTextureLod: level2 || !!gl.getExtension('EXT_shader_texture_lod'),
+      fboRenderMipmap: level2 || !!gl.getExtension('OES_fbo_render_mipmap'),
       instanceDraw: level2 || !!gl.getExtension('ANGLE_instanced_arrays'),
       vertexArrayObject: level2 || !!this.vaoExt,
       ktx2Support: detectKTX2Support(this.compressTextureCapabilityList),

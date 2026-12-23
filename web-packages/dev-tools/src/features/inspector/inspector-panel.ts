@@ -4,7 +4,7 @@ import type { Engine } from '@galacean/effects';
 import type { InputEventKey } from '@galacean/effects';
 import type { Label, Control, LineEdit } from '@galacean/effects-plugin-gui';
 import { UIControl } from '@galacean/effects-plugin-gui';
-import { MeshComponent, SkyboxComponent } from '@galacean/effects-plugin-model';
+import { LightComponent, MeshComponent, SkyboxComponent } from '@galacean/effects-plugin-model';
 import { editorPanel, menuItem, resolveDetailsCustomization } from '../../framework/registry/editor-registry';
 import { EditorSelection } from '../../framework/selection/editor-selection';
 import { EditorWindow } from '../../framework/windows/editor-window';
@@ -126,10 +126,11 @@ export class InspectorPanel extends EditorWindow {
     const next = this.lockedObject ?? EditorSelection.getSelectedObjects()[0];
     const item = next instanceof Composition ? next.sceneRoot : next;
 
-    const components = item instanceof VFXItem ? item.components : item instanceof MeshComponent ? [item] : [];
+    const components = item instanceof VFXItem ? item.components : item instanceof MeshComponent || item instanceof LightComponent ? [item] : [];
     const structure = components.filter(component => !component.isVisualizationComponent).map(component => {
       const id = component.getInstanceId();
 
+      if (component instanceof LightComponent) { return id + ':' + component.lightType; }
       if (!(component instanceof RendererComponent) || component instanceof SkyboxComponent) { return id; }
       const slots = component.materials.map(material => material?.getInstanceId() + '/' + material?.shader?.getInstanceId());
 

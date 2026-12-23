@@ -46,7 +46,7 @@ export class RenderTargetPool {
     width: number,
     height: number,
     depthBuffer = 0,
-    filter = FilterMode.Linear,
+    filter = FilterMode.Bilinear,
     format = RenderTextureFormat.RGBA32,
     readWrite = RenderTextureReadWrite.Default,
     samples = 1,
@@ -62,13 +62,12 @@ export class RenderTargetPool {
       if (!entry.isOccupied && entry.descriptionHash === hash) {
         entry.isOccupied = true;
         entry.RT.name = name;
+        entry.RT.getColorTextures()[0].filterMode = filter;
 
         return entry.RT;
       }
     }
 
-    const textureFilter = filter === FilterMode.Linear ? glContext.LINEAR : glContext.NEAREST;
-    const mipFilter = filter === FilterMode.Linear ? glContext.LINEAR_MIPMAP_LINEAR : glContext.NEAREST_MIPMAP_NEAREST;
     let depthType = RenderPassAttachmentStorageType.none;
 
     if (depthBuffer === 16) {
@@ -82,13 +81,12 @@ export class RenderTargetPool {
       target: dimension === TextureDimension.Cube ? glContext.TEXTURE_CUBE_MAP : glContext.TEXTURE_2D,
       data: { width, height },
       mipLevelCount: mipCount,
-      minFilter: mipCount > 1 ? mipFilter : textureFilter,
-      magFilter: textureFilter,
       internalFormat,
       format: glContext.RGBA,
       type: format === RenderTextureFormat.RGBAHalf ? glContext.HALF_FLOAT : glContext.UNSIGNED_BYTE,
     });
 
+    colorAttachment.filterMode = filter;
     const newFramebuffer = this.engine.displayServer.renderingDevice.createFramebuffer({
       name,
       samples,

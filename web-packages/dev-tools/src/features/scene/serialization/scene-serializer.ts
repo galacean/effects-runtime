@@ -62,7 +62,7 @@ function isRuntimeField (object: EffectsObject, key: string): boolean {
     ].includes(key) ||
     object instanceof AnimationComponent && ['data', 'clips', 'elapsedTime'].includes(key) ||
     object instanceof LightComponent && key === 'data' ||
-    object instanceof SkyboxComponent && (key === 'data' || key === 'reflectionDecode');
+    object instanceof SkyboxComponent && (key === 'data' || key === 'reflectionDecode' || key === 'skyboxDecode');
 }
 
 function editableValue (value: any, scene?: Scene, depth = 0, visited = new Set<object>()): any {

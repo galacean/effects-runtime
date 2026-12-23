@@ -49,6 +49,12 @@ addComponentIcon('skybox', `
   <path d="M7.8 12a4.2 4.2 0 0 1 8.4 0Z" fill="currentColor" stroke="none"/>
   <path d="M12 3v2.2M5.6 5.6l1.6 1.6M18.4 5.6l-1.6 1.6M3.4 11.4h2.2M18.4 11.4h2.2M3.2 19c2.2-2.6 5.1-3.9 8.8-3.9s6.6 1.3 8.8 3.9"/>
 `);
+addComponentIcon('reflection-probe', `
+  <path fill="currentColor" stroke="none" fill-rule="evenodd" d="
+    M12 2A10 10 0 1 1 12 22A10 10 0 1 1 12 2Z
+    M4 8.5C7 13.2 17 13.2 20 8.5C19 16 5 16 4 8.5Z
+  "/>
+`);
 addComponentIcon('post-process-volume', `
   <path d="m12 2.8 8.8 4.4v9.6L12 21.2l-8.8-4.4V7.2Z"/>
   <path d="m3.2 7.2 8.8 4.4 8.8-4.4M12 11.6v9.6"/>

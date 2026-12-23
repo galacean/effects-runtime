@@ -1,10 +1,14 @@
-#if defined(WEBGL2) && defined(PROBE_BLUR)
+#ifdef USE_TEX_LOD
+#extension GL_EXT_shader_texture_lod : enable
+#endif
+
+#if defined(USE_TEX_LOD) && defined(PROBE_BLUR)
 precision mediump float;
 #else
 precision highp float;
 #endif
 
-#ifdef WEBGL2
+#ifdef USE_TEX_LOD
 uniform mediump samplerCube _MainTex;
 uniform float _Level;
 #else
@@ -15,8 +19,8 @@ varying highp vec2 uv;
 
 vec4 sampleLevel(vec3 direction)
 {
-#ifdef WEBGL2
-    return textureLod(_MainTex, direction, _Level);
+#ifdef USE_TEX_LOD
+    return textureCubeLodEXT(_MainTex, direction, _Level);
 #else
     return textureCube(_MainTex, direction);
 #endif
@@ -33,7 +37,7 @@ vec3 foldTap(vec3 tap, vec3 face)
     return edge - face * max(max(excess.x, excess.y), excess.z);
 }
 
-#ifndef WEBGL2
+#ifndef USE_TEX_LOD
 mediump vec4 samplePair(vec3 a, vec3 b)
 {
     return max(sampleLevel(a), vec4(0.0)) + max(sampleLevel(b), vec4(0.0));
@@ -57,7 +61,7 @@ void outerRow(inout mediump vec4 sum, inout mediump float total, mediump vec3 we
         samplePair(foldTap(row - 2.5 * u, face), foldTap(row + 2.5 * u, face)));
 }
 #endif
-#elif !defined(WEBGL2)
+#elif !defined(USE_TEX_LOD)
 uniform highp samplerCube _NextLevel;
 uniform float _Fraction;
 #endif
@@ -71,21 +75,21 @@ void main()
     vec3 face = -basis[2];
     vec3 u = face.zxy * _Texel;
     vec3 v = face.yzx * _Texel;
-#ifdef WEBGL2
+#ifdef USE_TEX_LOD
     float w = 1.0 / sqrt(1.0 + dot(coord, coord));
 #else
     mediump float w = inversesqrt(1.0 + dot(coord, coord));
 #endif
     mediump vec3 d = vec3(1.0, 3.0, 5.0) * (w * w * w);
     mediump vec3 c = exp(-d * d);
-#ifdef WEBGL2
+#ifdef USE_TEX_LOD
     mediump vec3 sum = vec3(0.0);
     mediump float total = 0.0;
-    for (int y = 2; y >= 0; --y) {
-        for (int iy = 0; iy < 2; ++iy) {
+    for (int y = 2; y >= 0; y--) {
+        for (int iy = 0; iy < 2; iy++) {
             mediump float fy = (float(iy) * 2.0 - 1.0) * (float(y) + 0.5);
             mediump vec3 dy = fy * v;
-            for (int x = 2; x >= 0; --x) {
+            for (int x = 2; x >= 0; x--) {
                 mediump vec3 dx = (float(x) + 0.5) * u;
                 mediump vec3 rgb = sampleLevel(foldTap(ray - dx + dy, face)).rgb;
                 rgb += sampleLevel(foldTap(ray + dx + dy, face)).rgb;
@@ -120,7 +124,7 @@ void main()
 #endif
 #else
     vec4 color = sampleLevel(ray);
-#ifdef WEBGL2
+#ifdef USE_TEX_LOD
     gl_FragColor = vec4(color.rgb, 1.0);
 #else
     if (_Fraction > 0.0) {
