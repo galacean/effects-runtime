@@ -246,7 +246,7 @@ interface EncodableBytes extends Uint8Array {
   toBase64? (): string,
 }
 
-function encodeBase64 (bytes: EncodableBytes): string {
+export function encodeBase64 (bytes: EncodableBytes): string {
   if (bytes.toBase64) {
     return bytes.toBase64();
   }

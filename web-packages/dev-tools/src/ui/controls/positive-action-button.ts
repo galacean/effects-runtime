@@ -10,6 +10,6 @@ export class EditorPositiveActionButton extends EditorMenuButton {
     setEditorFont(this, EDITOR_SMALL_FONT_SIZE);
   }
   protected override drawDecoration (): void {
-    paintIcon(this, 'plus', this.getNormalContentInsets().left, (this.height - 14) / 2, 14, this.disabled || !this.enabledInHierarchy ? editorColors.disabled : editorColors.positive);
+    paintIcon(this, 'plus', this.getNormalContentInsets().left, (this.height - 14) / 2, 14, this.disabled || !this.enabledInHierarchy ? editorColors.disabled : editorColors.accentGreen);
   }
 }

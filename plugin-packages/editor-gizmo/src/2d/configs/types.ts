@@ -311,7 +311,7 @@ export type CrystalLatticeConfig = {
   marqueeLineColor: number,
   /** 框选区域边框宽度。 */
   marqueeLineWidth: number,
-  /** 框选区域填充色；默认透明。 */
+  /** 框选区域填充色，格式为 0xRRGGBBAA。 */
   marqueeFillColor: number,
   /** 操作数值标签字号。 */
   labelFontSize: number,

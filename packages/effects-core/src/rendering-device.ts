@@ -1,5 +1,6 @@
 import type { Color } from '@galacean/effects-math/es/core/color';
 import type { GPUTexture } from './texture/gpu-texture';
+import type { TextureOptionsBase } from './texture/types';
 import type { GPUResource } from './gpu-resource';
 import type { Engine } from './engine';
 import type {
@@ -182,8 +183,13 @@ export class RenderingDevice implements Disposable {
     // OVERRIDE
   }
 
-  /** Copy color to an allocated 2D texture with matching dimensions and format. Null reads the screen. */
-  copyTexture (source: GPUFramebuffer | null, destination: GPUTexture): void {
+  /** Apply sampling parameters without uploading texture data. */
+  setTextureSamplingParams (texture: GPUTexture, params: TextureOptionsBase): void {
+    // OVERRIDE
+  }
+
+  /** Copy color to a 2D texture or a cubemap face at the given mip. Null reads the screen. */
+  copyTexture (source: GPUFramebuffer | null, destination: GPUTexture, cubeFace?: number, mipLevel?: number): void {
     throw new Error('The active rendering backend cannot copy framebuffer color.');
   }
 

@@ -12,7 +12,7 @@ import { GizmoType } from '../gizmo-type';
 import type { GizmoOwner } from '../gizmo-owner';
 import { Box2 } from '@galacean/effects-math/es/extension/index';
 import { Vector2, getTransformedBoxCorners, transformedBoxIntersectsBox } from '../../math';
-import { drawBox, fillBox, toColor } from '../drawing';
+import { drawMarqueeSelection } from '../../marquee-selection';
 import { getFramePlayerItemAncestors, getItemViewTransform, isFramePlayerItem, isPlayerItemVisible } from '../items';
 import type { SelectionPreviewConfig } from '../configs/types';
 import { selectionPreviewConfig } from '../configs/builtin-configs';
@@ -134,11 +134,13 @@ export class BoxSelectionGizmo extends Gizmo {
    * @param control 绘制控制器。
    */
   override draw (control: Control): void {
-    const config = this.config;
+    const { box } = this.overlay;
 
-    if (this.isBoxSelecting && this.overlay.type === 'region' && !this.overlay.box.isEmpty()) {
-      drawBox(control, this.overlay.box, toColor(config.regionWireframeColor), config.regionWireframeWidth);
-      fillBox(control, this.overlay.box, toColor(config.regionBoxColor));
+    if (this.isBoxSelecting && this.overlay.type === 'region' && !box.isEmpty()) {
+      const config = this.config;
+
+      drawMarqueeSelection(control, box.min.x, box.min.y, box.max.x, box.max.y,
+        config.regionBoxColor, config.regionWireframeColor, config.regionWireframeWidth);
     }
   }
 

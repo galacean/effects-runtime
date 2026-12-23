@@ -5,10 +5,9 @@ import type { Composition } from './composition';
 import { EngineServer } from './engine-server';
 import { Graphics } from './render/graphics';
 import { Renderer } from './render/renderer';
-import { RenderingData } from './render/rendering-data';
-import type { CameraData } from './render/camera-data';
+import { CameraType, type CameraData } from './render/camera-data';
 import type { GPUFramebuffer } from './render/gpu-framebuffer';
-import type { SceneRendering } from './render/scene-rendering';
+import type { RenderListSource } from './render/scene-rendering';
 import { RenderTargetPool } from './render/render-target-pool';
 import { ClearFlag } from './render/render-pass';
 
@@ -55,6 +54,7 @@ export class RenderingServer extends EngineServer {
 
       this.renderCamera(composition.sceneRendering, {
         camera: composition.camera,
+        cameraType: CameraType.Composition,
         targetTexture: this.targetTexture,
         postProcessEnabled: composition.postProcessingEnabled,
         isLastCamera: index === compositions.length - 1,
@@ -63,13 +63,24 @@ export class RenderingServer extends EngineServer {
     this.renderTargetPool.flush();
   }
 
-  /** Collect the scene's registered renderers, then execute the camera's passes. */
-  renderCamera (scene: SceneRendering, cameraData: CameraData): void {
-    const data = new RenderingData(cameraData);
+  /** Check camera requirements before acquiring entries in the shared frame data. */
+  renderCamera (scene: RenderListSource, cameraData: CameraData): void {
+    if (cameraData.postProcessEnabled) {
+      const {
+        halfFloatTexture, halfFloatColorAttachment, halfFloatLinear, readableDepthStencilTextures, writableFragDepth,
+      } = this.engine.displayServer.renderingDevice.gpuCapability.detail;
 
+      if (!halfFloatTexture || !halfFloatColorAttachment || !halfFloatLinear || !readableDepthStencilTextures || !writableFragDepth) {
+        throw new Error('Post processing requires half float textures with color attachment and linear filtering support, readable depth stencil textures, and fragment depth writes.');
+      }
+    }
+
+    const data = this.renderer.renderingData;
+
+    data.reset(cameraData);
     scene.collect(data);
-    this.renderer.execute(data);
-    data.frameData.dispose();
+    this.renderer.execute();
+    data.clear();
   }
 
   override onDispose (): void {

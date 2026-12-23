@@ -162,7 +162,7 @@ export class LightmapEditor extends EditorWindow {
       selection.button('Lightmap', `Lightmap_${lightmapSliceIndex}`, () => this.showPage(lightmapSliceIndex), 'texture');
       this.viewport.overlay = (canvas, rect) => {
         if (this.page.value === lightmapSliceIndex + 1) {
-          canvas.drawRect(rect.x + rect.width * uv.x, rect.y + rect.height * uv.y, rect.width * uv.z, rect.height * uv.w, editorColors.dropTarget);
+          canvas.drawRect(rect.x + rect.width * uv.x, rect.y + rect.height * uv.y, rect.width * uv.z, rect.height * uv.w, editorColors.accentBlue);
         }
       };
     }

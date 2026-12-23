@@ -9,10 +9,11 @@ import { rayPlanePoint } from '../../math/plane';
 import type { Point2, Point3 } from '../../math/types';
 import { sub3, mul3, cross3, unit3, dot3 } from '../../math/vector3';
 import { Gizmo3D } from './gizmo-3d';
-import { color, color as palette, gizmoOpacity, renderMode, transformGizmoStyle } from './gizmo-settings';
+import { editorStyleSettings } from '../../editor-style';
+import { gizmoOpacity, renderMode, transformGizmoStyle } from './gizmo-style';
 import { hitTestGizmo, type GizmoHit } from './gizmo-picking';
 import { getItemWorldBoundsCorners } from '../../items/item-bounds';
-import { getTransformRotation, getContinuousRotation } from '../math/rotation';
+import { getTransformRotation, getContinuousRotation } from '../../math/rotation';
 
 export type TransformMode = 'translate' | 'rotate' | 'scale';
 export type TransformSpace = 'local' | 'world';
@@ -585,7 +586,7 @@ function createRotationMeshes (
   boundingMap.set('freeRing', []);
   for (const [index, name] of axisHandles.entries()) {
     const mesh = createLineMesh(engine, name, circle,
-      [color.xAxisColor, color.yAxisColor, color.zAxisColor][index] as vec3, { frontOnly: true, handleId: name });
+      [editorStyleSettings.xAxisColor, editorStyleSettings.yAxisColor, editorStyleSettings.zAxisColor][index] as vec3, { frontOnly: true, handleId: name });
     const local = new Transform();
     const normal = new Vector3();
 
@@ -603,7 +604,7 @@ function createRotationMeshes (
   boundingMap.set('screenRing', [{ type: GizmoBoundsType.circle, normal: new Vector3(0, 0, 1), radius: screenRadius }]);
   const sector = createRotationSector(engine, 'rotationSector');
   const revolutions = createRotationSector(engine, 'rotationRevolutions');
-  const lineColor = Vector3.fromArray(color.highlightColor).multiply(0.8).add(new Vector3(0.2, 0.2, 0.2));
+  const lineColor = Vector3.fromArray(transformGizmoStyle.interactColor).multiply(0.8).add(new Vector3(0.2, 0.2, 0.2));
   const lines = createLineMesh(engine, 'rotationLines', Array.from({ length: 4 }, () => new Vector3()), lineColor.toArray() as vec3);
 
   lines.material.setFloat('u_alpha', 0.7);
@@ -623,7 +624,7 @@ function createRotationSector (engine: Engine, name: string): GizmoMesh {
     indices: { data: new Uint16Array(Array.from({ length: 64 }, (value, index) => [0, index + 1, index + 2]).flat()) },
     mode: glContext.TRIANGLES, drawCount: 0, bufferUsage: BufferUsage.Dynamic,
   });
-  const material = createTransparentGizmoMaterial(engine, color.highlightColor as vec3, false, 0.2);
+  const material = createTransparentGizmoMaterial(engine, transformGizmoStyle.interactColor as vec3, false, 0.2);
 
   material.depthMask = false;
   material.blendFunction = [glContext.SRC_ALPHA, glContext.ONE_MINUS_SRC_ALPHA, glContext.ONE, glContext.ONE_MINUS_SRC_ALPHA];
@@ -658,19 +659,19 @@ function createTranslationMeshes (engine: Engine, boundingMap: Map<string, Gizmo
   };
   const xArrow = createGizmoMesh(engine, PrimitiveType.Cone, {
     size: arrowSize,
-    color: color.xAxisColor as vec3,
+    color: editorStyleSettings.xAxisColor as vec3,
     renderMode,
     name: 'xAxis', handleId: 'xAxis',
   }, 'blend');
   const yArrow = createGizmoMesh(engine, PrimitiveType.Cone, {
     size: arrowSize,
-    color: color.yAxisColor as vec3,
+    color: editorStyleSettings.yAxisColor as vec3,
     renderMode,
     name: 'yAxis', handleId: 'yAxis',
   }, 'blend');
   const zArrow = createGizmoMesh(engine, PrimitiveType.Cone, {
     size: arrowSize,
-    color: color.zAxisColor as vec3,
+    color: editorStyleSettings.zAxisColor as vec3,
     renderMode,
     name: 'zAxis', handleId: 'zAxis',
   }, 'blend');
@@ -700,13 +701,13 @@ function createTranslationMeshes (engine: Engine, boundingMap: Map<string, Gizmo
   };
   const planeOffset = 0.125 * axisLength;
   const xyPlane = createGizmoMesh(engine, PrimitiveType.Plane, {
-    size: planeSize, color: color.zAxisColor as vec3, renderMode, alpha: gizmoOpacity, name: 'xyPlane', handleId: 'xyPlane',
+    size: planeSize, color: editorStyleSettings.zAxisColor as vec3, renderMode, alpha: gizmoOpacity, name: 'xyPlane', handleId: 'xyPlane',
   }, 'blend');
   const yzPlane = createGizmoMesh(engine, PrimitiveType.Plane, {
-    size: planeSize, color: color.xAxisColor as vec3, renderMode, alpha: gizmoOpacity, name: 'yzPlane', handleId: 'yzPlane',
+    size: planeSize, color: editorStyleSettings.xAxisColor as vec3, renderMode, alpha: gizmoOpacity, name: 'yzPlane', handleId: 'yzPlane',
   }, 'blend');
   const zxPlane = createGizmoMesh(engine, PrimitiveType.Plane, {
-    size: planeSize, color: color.yAxisColor as vec3, renderMode, alpha: gizmoOpacity, name: 'zxPlane', handleId: 'zxPlane',
+    size: planeSize, color: editorStyleSettings.yAxisColor as vec3, renderMode, alpha: gizmoOpacity, name: 'zxPlane', handleId: 'zxPlane',
   }, 'blend');
 
   for (const { material } of [xyPlane, yzPlane, zxPlane]) {
@@ -788,13 +789,13 @@ function createScaleMeshes (engine: Engine, boundingMap: Map<string, GizmoBounds
     depth: 0.15 * axisLength,
   };
   const xCube = createGizmoMesh(engine, PrimitiveType.Box, {
-    size: boxSize, color: color.xAxisColor as vec3, renderMode, depthTest: true, name: 'xAxis', handleId: 'xAxis',
+    size: boxSize, color: editorStyleSettings.xAxisColor as vec3, renderMode, depthTest: true, name: 'xAxis', handleId: 'xAxis',
   }, 'blend');
   const yCube = createGizmoMesh(engine, PrimitiveType.Box, {
-    size: boxSize, color: color.yAxisColor as vec3, renderMode, depthTest: true, name: 'yAxis', handleId: 'yAxis',
+    size: boxSize, color: editorStyleSettings.yAxisColor as vec3, renderMode, depthTest: true, name: 'yAxis', handleId: 'yAxis',
   }, 'blend');
   const zCube = createGizmoMesh(engine, PrimitiveType.Box, {
-    size: boxSize, color: color.zAxisColor as vec3, renderMode, depthTest: true, name: 'zAxis', handleId: 'zAxis',
+    size: boxSize, color: editorStyleSettings.zAxisColor as vec3, renderMode, depthTest: true, name: 'zAxis', handleId: 'zAxis',
   }, 'blend');
   const centerCube = createGizmoMesh(engine, PrimitiveType.Box, {
     size: centerBoxSize,
@@ -849,9 +850,9 @@ function createScaleMeshes (engine: Engine, boundingMap: Map<string, GizmoBounds
 function createAxisMeshes (engine: Engine, length: number, depthTest: boolean): Map<GizmoMesh, Transform> {
   const result: Map<GizmoMesh, Transform> = new Map();
   const points = [new Vector3(), new Vector3(length, 0, 0)];
-  const xAxis = createLineMesh(engine, 'xAxisLine', points, color.xAxisColor as vec3, { depthTest, handleId: 'xAxis' });
-  const yAxis = createLineMesh(engine, 'yAxisLine', points, color.yAxisColor as vec3, { depthTest, handleId: 'yAxis' });
-  const zAxis = createLineMesh(engine, 'zAxisLine', points, color.zAxisColor as vec3, { depthTest, handleId: 'zAxis' });
+  const xAxis = createLineMesh(engine, 'xAxisLine', points, editorStyleSettings.xAxisColor as vec3, { depthTest, handleId: 'xAxis' });
+  const yAxis = createLineMesh(engine, 'yAxisLine', points, editorStyleSettings.yAxisColor as vec3, { depthTest, handleId: 'yAxis' });
+  const zAxis = createLineMesh(engine, 'zAxisLine', points, editorStyleSettings.zAxisColor as vec3, { depthTest, handleId: 'zAxis' });
 
   const xAxisTransform = new Transform({
     valid: true,
@@ -884,11 +885,11 @@ function createAxisPickBounds (length: number, boundingMap: Map<string, GizmoBou
 function highlightTransformGizmo (drawing: GizmoDrawing, key?: string, highlightAllAxes = false, dragging = false): void {
   const active = key ? drawing.handles.get(key) : undefined;
 
-  for (const { data, color, handle } of drawing.meshes) {
+  for (const { data, color: baseColor, handle } of drawing.meshes) {
     const selected = !!handle && (handle === active || highlightAllAxes && axisHandles.includes(handle.id));
 
-    if (color) {
-      const tint = selected ? Vector3.fromArray(dragging ? palette.highlightColor : palette.hoverColor) : color;
+    if (baseColor) {
+      const tint = selected ? Vector3.fromArray(dragging ? transformGizmoStyle.interactColor : transformGizmoStyle.hoverColor) : baseColor;
 
       if (handle && planeHandles.includes(handle.id)) {
         data.material.setVector2('u_alpha', new Vector2(selected ? 1 : gizmoOpacity, 0));

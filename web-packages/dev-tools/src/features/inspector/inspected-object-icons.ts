@@ -1,19 +1,22 @@
 import { AnimationClip, Component, Geometry, Material, RendererComponent, Shader, ShaderVariant, Sprite, Texture, VFXItem, getClass } from '@galacean/effects';
+import { LightComponent } from '@galacean/effects-plugin-model';
 import type { EditorIcon } from '../../ui/icons/control-icons';
+import { LIGHT_ICONS } from '../scene/ui/scene-item-palette';
 
 const COMPONENT_ICONS: Readonly<Record<string, EditorIcon>> = {
   SpriteComponent: 'sprite', TextComponent: 'text', RichTextComponent: 'text',
   ShapeComponent: 'sceneComponent', ParticleSystem: 'particle', ParticleSystemRenderer: 'particle',
   CompositionComponent: 'sequence', CameraController: 'cameraActor',
-  LightComponent: 'light', MeshComponent: 'mesh', SkyboxComponent: 'world', SpineComponent: 'skeleton',
+  MeshComponent: 'mesh', SkyboxComponent: 'skybox', ReflectionProbeComponent: 'reflectionProbe', SpineComponent: 'skeleton',
   VideoComponent: 'video', AudioComponent: 'audio', InteractComponent: 'hand',
-  PostProcessVolume: 'view', UIControl: 'sceneComponent',
+  PostProcessVolume: 'postProcessVolume', UIControl: 'sceneComponent',
   Animator: 'sequence', AnimationComponent: 'sequence', EffectComponent: 'particle',
   Fake3DComponent: 'transform', PositionConstraint: 'transform', FrameComponent: 'texture',
 };
 const classIcons = new WeakMap<Function, EditorIcon>();
 
 function componentIcon (component: Component): EditorIcon {
+  if (component instanceof LightComponent) { return LIGHT_ICONS[component.lightType]; }
   const type = component.definition.dataType;
 
   if (typeof type === 'string' && Object.hasOwn(COMPONENT_ICONS, type)) { return COMPONENT_ICONS[type]; }

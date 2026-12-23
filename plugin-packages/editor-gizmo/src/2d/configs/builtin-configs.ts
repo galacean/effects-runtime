@@ -1,4 +1,5 @@
-import { spec } from '@galacean/effects';
+import { math, spec } from '@galacean/effects';
+import { editorStyleSettings, marqueeSelectionStyle } from '../../editor-style';
 import { defineConfig } from '../../configs/config-definition';
 import type {
   EffectsEditModeConfig,
@@ -87,9 +88,9 @@ export const selectionPreviewConfig = defineConfig<'selection.preview', Selectio
     videoPreSelectedPlay: true,
     preSelectedColor: 0x3b82f6ff,
     preSelectedWidth: 2,
-    regionBoxColor: 0x3b82f62b,
-    regionWireframeColor: 0x3b82f6c7,
-    regionWireframeWidth: 1,
+    regionBoxColor: marqueeSelectionStyle.fillColor,
+    regionWireframeColor: marqueeSelectionStyle.lineColor,
+    regionWireframeWidth: marqueeSelectionStyle.lineThickness,
   },
 });
 
@@ -113,16 +114,19 @@ export const selectionSnapConfig = defineConfig<'selection.snap', SnapConfig>({
   },
 });
 
+const xAxisColor = parseInt(new math.Color(...editorStyleSettings.xAxisColor, 1).toHexString().slice(1), 16);
+const yAxisColor = parseInt(new math.Color(...editorStyleSettings.yAxisColor, 1).toHexString().slice(1), 16);
+
 export const transformHandlesConfig = defineConfig<'transform-handles', TransformHandlesConfig>({
   id: 'transform-handles',
   defaults: {
     xAxisEnabled: true,
     yAxisEnabled: true,
     anchorEnabled: true,
-    xAxisLineColor: 0xDD3F17FF,
-    yAxisLineColor: 0x36DD17FF,
-    xAxisFillColor: 0xDD3F17FF,
-    yAxisFillColor: 0x36DD17FF,
+    xAxisLineColor: xAxisColor,
+    yAxisLineColor: yAxisColor,
+    xAxisFillColor: xAxisColor,
+    yAxisFillColor: yAxisColor,
     axisLineWidth: 2,
     activeAxisLineWidth: 3,
     axisLength: 60,
@@ -245,9 +249,9 @@ export const crystalLatticeConfig = defineConfig<'crystal-lattice', CrystalLatti
     centerLineWidth: 1,
     softRangeLineColor: 0xFFB34F99,
     softRangeLineWidth: 1,
-    marqueeLineColor: 0x41FAEFFF,
-    marqueeLineWidth: 1,
-    marqueeFillColor: 0x41FAEF00,
+    marqueeLineColor: marqueeSelectionStyle.lineColor,
+    marqueeLineWidth: marqueeSelectionStyle.lineThickness,
+    marqueeFillColor: marqueeSelectionStyle.fillColor,
     labelFontSize: 12,
     labelTextColor: 0xFFFFFFFF,
     labelBackgroundColor: 0x000000BF,

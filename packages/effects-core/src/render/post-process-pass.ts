@@ -95,7 +95,7 @@ export class BloomPass extends RenderPass {
     // 1. Threshold pass - 提取高亮区域
     const threshold = data.globalVolume?.bloom?.threshold ?? 1.0;
 
-    const thresholdRT = renderer.getTemporaryRT('_BloomThreshold', baseWidth, baseHeight, 0, FilterMode.Linear, RenderTextureFormat.RGBAHalf);
+    const thresholdRT = renderer.getTemporaryRT('_BloomThreshold', baseWidth, baseHeight, 0, FilterMode.Bilinear, RenderTextureFormat.RGBAHalf);
 
     this.thresholdMaterial.setFloat('_Threshold', threshold);
     renderer.blit(sceneColor, thresholdRT, this.thresholdMaterial);
@@ -109,13 +109,13 @@ export class BloomPass extends RenderPass {
       const downHeight = Math.max(1, Math.floor(baseHeight / Math.pow(2, i + 1)));
 
       // Horizontal pass
-      const tempH = renderer.getTemporaryRT(`_BloomDownH${i}`, downWidth, downHeight, 0, FilterMode.Linear, RenderTextureFormat.RGBAHalf);
+      const tempH = renderer.getTemporaryRT(`_BloomDownH${i}`, downWidth, downHeight, 0, FilterMode.Bilinear, RenderTextureFormat.RGBAHalf);
 
       this.downSampleHMaterial.setVector2('_TextureSize', getTextureSize(currentTexture));
       renderer.blit(currentTexture, tempH, this.downSampleHMaterial);
 
       // Vertical pass
-      const tempV = renderer.getTemporaryRT(`_BloomDownV${i}`, downWidth, downHeight, 0, FilterMode.Linear, RenderTextureFormat.RGBAHalf);
+      const tempV = renderer.getTemporaryRT(`_BloomDownV${i}`, downWidth, downHeight, 0, FilterMode.Bilinear, RenderTextureFormat.RGBAHalf);
 
       this.downSampleVMaterial.setVector2('_TextureSize', getTextureSize(tempH.getColorTextures()[0]));
       renderer.blit(tempH.getColorTextures()[0], tempV, this.downSampleVMaterial);
@@ -135,7 +135,7 @@ export class BloomPass extends RenderPass {
       const upWidth = Math.floor(baseWidth / Math.pow(2, i - 1));
       const upHeight = Math.floor(baseHeight / Math.pow(2, i - 1));
 
-      const tempUp = renderer.getTemporaryRT(`_BloomUp${i}`, upWidth, upHeight, 0, FilterMode.Linear, RenderTextureFormat.RGBAHalf);
+      const tempUp = renderer.getTemporaryRT(`_BloomUp${i}`, upWidth, upHeight, 0, FilterMode.Bilinear, RenderTextureFormat.RGBAHalf);
 
       // 获取下一层的 down sample 结果
       const downSampleTexture = tempRTs[i - 1].getColorTextures()[0];

@@ -113,13 +113,11 @@ export class GPUFramebufferWebGL extends GPUFramebuffer {
 
     this.attachmentTextures.length = 0;
     this.colorTextures.forEach(tex => {
-      const data = { width, height, data: new Uint8Array(0) };
-
       tex.initialize();
       // Only render-target textures take their storage size from the framebuffer.
       if (tex.source.sourceType === TextureSourceType.framebuffer
         && tex.source.target !== glContext.TEXTURE_CUBE_MAP && this.mipLevel === 0) {
-        tex.updateSource({ data });
+        tex.updateSource({ data: { width, height, data: new Uint8Array(0) } });
       }
       addItem(this.attachmentTextures, (tex.getGPUTexture() as GPUTextureWebGL).textureBuffer);
     });
@@ -537,14 +535,10 @@ export class GPUFramebufferWebGL extends GPUFramebuffer {
     (this.device as RenderingDeviceWebGL).activeTexture(gl.TEXTURE0);
 
     this.colorTextures.forEach((tex, index) => {
-      const width = viewport[2];
-      const height = viewport[3];
-      const data = { width, height, data: new Uint8Array(0) };
-
       const target = tex.source.target === gl.TEXTURE_CUBE_MAP ? gl.TEXTURE_CUBE_MAP_POSITIVE_X + this.cubeFace : gl.TEXTURE_2D;
 
       if (tex.source.sourceType === TextureSourceType.framebuffer && target === gl.TEXTURE_2D && this.mipLevel === 0) {
-        tex.update({ data });
+        tex.update({ data: { width: viewport[2], height: viewport[3], data: new Uint8Array(0) } });
       }
       gpuCapability.framebufferTexture2D(
         gl, gl.FRAMEBUFFER, index, target,

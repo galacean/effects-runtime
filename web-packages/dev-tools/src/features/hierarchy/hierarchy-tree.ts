@@ -6,6 +6,7 @@ import { withDragPresentation } from '../../ui/controls/drag-feedback';
 import { setTooltip } from '../../ui/controls/tooltip';
 import { EditorInlineRename } from '../../ui/controls/inline-rename';
 import { append, place } from '../../ui/controls/layout';
+import { ASSET_ICON_COLORS } from '../../ui/icons/asset-icons';
 import { paintIcon } from '../../ui/icons/control-icons';
 import { EDITOR_FONT, EDITOR_FONT_SIZE, editorColors as C } from '../../ui/theme/control-theme';
 import type { HierarchyNode, HierarchyOptions } from './hierarchy-model';
@@ -61,8 +62,8 @@ class HierarchyRow extends Control {
   override draw (): void {
     if (!this.root?.guiIsDragging()) { this.dropZone = undefined; }
     const selected = this.tree.selected.has(this.node.id), parent = !!this.node.children.length;
-    const background = selected ? this.tree.focused ? C.primary : C.selectedInactive :
-      this.hovered ? C.panel : this.node.highlighted ? C.selectedParent : this.index % 2 ? C.background : C.recessed;
+    const background = selected ? this.tree.focused ? C.select : C.selectInactive :
+      this.hovered ? C.selectHover : this.node.highlighted ? C.selectParent : this.index % 2 ? C.background : C.recessed;
     const tint = selected ? C.foregroundHover : this.node.item && !this.node.item.isActive ? C.muted : C.foreground;
 
     this.fillRect(0, 0, this.width, this.height, background);
@@ -74,12 +75,18 @@ class HierarchyRow extends Control {
     if (parent) {
       if (expanded) { this.fillTriangle(indent, 7, indent + 8, 7, indent + 4, 12, tint); } else { this.fillTriangle(indent + 2, 5, indent + 7, 10, indent + 2, 15, tint); }
     }
-    paintIcon(this, this.node.kind === 'folder' ? expanded ? 'folderOpen' : 'folder' : this.node.icon, indent + 13, (this.height - 16) / 2, 16, tint);
+    const folder = this.node.kind === 'folder';
+
+    paintIcon(this, folder && parent && expanded ? 'folderOpen' : this.node.icon, indent + 13, (this.height - 16) / 2, 16, folder ? ASSET_ICON_COLORS.folder : tint);
     const textX = indent + 33;
 
     if (!this.renameField) { paintText(this, this.node.label, textX, 0, this.tree.labelRight - textX - 4, tint, this.tree.highlight); }
     if (this.tree.options.showType) { paintText(this, this.node.type, this.tree.typeLeft + 6, 0, this.tree.typeRight - this.tree.typeLeft - 10, selected ? tint : C.muted); }
-    if (this.dropZone === 'inside') { this.drawRect(1, 0, this.width - 2, this.height, C.primary, 2); } else if (this.dropZone) { this.fillRect(0, this.dropZone === 'before' ? 0 : this.height - 2, this.width, 2, C.primary); }
+    if (this.dropZone === 'inside') {
+      this.drawRect(1, 0, this.width - 2, this.height, C.selectionColor, 2);
+    } else if (this.dropZone) {
+      this.fillRect(0, this.dropZone === 'before' ? 0 : this.height - 2, this.width, 2, C.selectionColor);
+    }
   }
   override onMouseLeave (): void { this.dropZone = undefined; }
   override onMouseDown (event: InputEventMouseButton): void {

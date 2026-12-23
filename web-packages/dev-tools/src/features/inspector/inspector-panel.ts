@@ -4,7 +4,7 @@ import type { Engine } from '@galacean/effects';
 import type { InputEventKey } from '@galacean/effects';
 import type { Label, Control, LineEdit } from '@galacean/effects-plugin-gui';
 import { UIControl } from '@galacean/effects-plugin-gui';
-import { MeshComponent, SkyboxComponent } from '@galacean/effects-plugin-model';
+import { LightComponent, MeshComponent, SkyboxComponent } from '@galacean/effects-plugin-model';
 import { editorPanel, menuItem, resolveDetailsCustomization } from '../../framework/registry/editor-registry';
 import { EditorSelection } from '../../framework/selection/editor-selection';
 import { EditorWindow } from '../../framework/windows/editor-window';
@@ -22,6 +22,7 @@ import { LightmapAtlas, LightmapThumbnail } from '../assets/preview/lightmap-pre
 import { applyMaterialSlot } from '../assets/runtime/apply-material-data';
 import { getEditorRotation } from '../scene/operations/editor-transform';
 import { sceneWorkspace } from '../scene/scene-workspace';
+import { bakeSceneReflectionProbes } from '../scene/serialization/scene-reflection-probes';
 import type { SceneDocument } from '../scene/document/scene-document';
 import { captureLightmapUsers } from '../scene/serialization/scene-lighting';
 import { inspectedObjectIcon } from './inspected-object-icons';
@@ -125,10 +126,11 @@ export class InspectorPanel extends EditorWindow {
     const next = this.lockedObject ?? EditorSelection.getSelectedObjects()[0];
     const item = next instanceof Composition ? next.sceneRoot : next;
 
-    const components = item instanceof VFXItem ? item.components : item instanceof MeshComponent ? [item] : [];
+    const components = item instanceof VFXItem ? item.components : item instanceof MeshComponent || item instanceof LightComponent ? [item] : [];
     const structure = components.filter(component => !component.isVisualizationComponent).map(component => {
       const id = component.getInstanceId();
 
+      if (component instanceof LightComponent) { return id + ':' + component.lightType; }
       if (!(component instanceof RendererComponent) || component instanceof SkyboxComponent) { return id; }
       const slots = component.materials.map(material => material?.getInstanceId() + '/' + material?.shader?.getInstanceId());
 
@@ -265,6 +267,14 @@ export class InspectorPanel extends EditorWindow {
         },
       }, { tooltip: 'Include this mesh in the next lighting build. Unchecked meshes can still cast shadows.' });
     }
+    if (mesh) {
+      group.boolean('Reflection Probe Static', {
+        read: () => !!(item.staticFlags & StaticFlags.ReflectionProbe),
+        write: enabled => {
+          item.staticFlags = enabled ? item.staticFlags | StaticFlags.ReflectionProbe : item.staticFlags & ~StaticFlags.ReflectionProbe;
+        },
+      }, { tooltip: 'Include this mesh when baking reflection probes.' });
+    }
     group.readOnly('Item Type', () => propertyLabel(Object.entries(spec.ItemType).find(([, value]) => String(value) === String(item.type))?.[0] ?? String(item.type)));
     group.reference('Parent', propertyBinding(item, 'parent'), undefined, true);
     group.number('Duration', propertyBinding(item, 'duration'), { min: 0, max: 1e8, suffix: ' s' });
@@ -295,10 +305,34 @@ export class InspectorPanel extends EditorWindow {
     const document = sceneWorkspace.current;
 
     if (object instanceof Composition && document?.composition === object) {
-      this.sheet!.section('Rendering', 'Rendering', true, 'scene').boolean('Post Processing', {
+      const rendering = this.sheet!.section('Rendering', 'Rendering', true, 'scene');
+
+      rendering.boolean('Post Processing', {
         read: () => !!document.scene.renderSettings?.postProcessingEnabled,
         write: enabled => document.setPostProcessingEnabled(enabled),
       });
+      const probes = rendering.group('reflectionProbes', 'Reflection Probes');
+
+      probes.boolean('Probe Blending', {
+        read: () => document.modelRenderSettings?.reflectionProbeBlending ?? false,
+        write: enabled => document.setProbeSetting('reflectionProbeBlending', enabled),
+      });
+      probes.boolean('Box Projection', {
+        read: () => document.modelRenderSettings?.reflectionProbeBoxProjection ?? false,
+        write: enabled => document.setProbeSetting('reflectionProbeBoxProjection', enabled),
+      });
+      probes.boolean('Probe Rotation', {
+        read: () => document.modelRenderSettings?.reflectionProbeRotation ?? true,
+        write: enabled => document.setProbeSetting('reflectionProbeRotation', enabled),
+      });
+      probes.number('Reflection Bounces', {
+        read: () => document.modelRenderSettings?.reflectionBounces ?? 1,
+        write: value => document.setProbeSetting('reflectionBounces', Math.round(value)),
+      }, { min: 1, step: 1, precision: 0 });
+      probes.button(' ', 'Bake All Reflection Probes', () => {
+        void bakeSceneReflectionProbes(document);
+      }, undefined, { tooltip: 'Bake all active probes set to Baked in this composition.' });
+
       const data = document.displayedLightmap?.lightData;
 
       if (data?.lightmap.lightTexture) {

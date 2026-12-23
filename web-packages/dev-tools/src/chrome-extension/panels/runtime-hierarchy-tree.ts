@@ -60,8 +60,8 @@ class HierarchyRow extends Control {
   private get indent (): number { return this.tree.labelLeft + 10 + this.node.depth * 12; }
   override draw (): void {
     const selected = this.tree.selected.has(this.node.id), parent = !!this.node.children.length;
-    const background = selected ? this.tree.focused ? C.primary : C.selectedInactive :
-      this.hovered ? C.panel : this.index % 2 ? C.background : C.recessed;
+    const background = selected ? this.tree.focused ? C.select : C.selectInactive :
+      this.hovered ? C.selectHover : this.index % 2 ? C.background : C.recessed;
     const tint = selected ? C.foregroundHover : !this.node.active ? C.muted : C.foreground;
 
     this.fillRect(0, 0, this.width, this.height, background);

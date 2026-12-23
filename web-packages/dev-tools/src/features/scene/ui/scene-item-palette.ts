@@ -1,6 +1,6 @@
 import { spec } from '@galacean/effects';
 import { PrimitiveType } from '@galacean/effects-plugin-editor-gizmo';
-import { AreaLightType } from '@galacean/effects-plugin-model';
+import { AreaLightType, type ModelLightType } from '@galacean/effects-plugin-model';
 import type { EditorIcon } from '../../../ui/icons/control-icons';
 import type { SceneItemOptions } from '../factories/scene-item-factory';
 
@@ -15,6 +15,18 @@ export type SceneItemDescriptor = {
   | { type: PresetItemType, label: string, menu: { label: string, presets: (SceneItemOptions & { icon?: EditorIcon })[] } }
 );
 
+export const LIGHT_ICONS: Record<ModelLightType, EditorIcon> = {
+  [spec.LightType.directional]: 'directionalLight',
+  [spec.LightType.point]: 'light',
+  [spec.LightType.spot]: 'spotLight',
+  [AreaLightType.Rectangle]: 'rectLight',
+  [spec.LightType.ambient]: 'skyLight',
+};
+
+function lightPreset (lightType: ModelLightType, label: string) {
+  return { type: spec.ItemType.light, lightType, label, icon: LIGHT_ICONS[lightType] } as const;
+}
+
 export const SCENE_ITEM_DESCRIPTORS: SceneItemDescriptor[] = [
   { type: spec.ItemType.null, label: 'Empty Item', icon: 'cube', group: 'Basic' },
   { type: spec.ItemType.composition, label: 'Composition', icon: 'sequence', group: 'Basic' },
@@ -24,7 +36,7 @@ export const SCENE_ITEM_DESCRIPTORS: SceneItemDescriptor[] = [
   { type: spec.ItemType.shape, label: 'Shape', icon: 'sceneComponent', group: '2D' },
   { type: spec.ItemType.particle, label: 'Particle System', icon: 'particle', group: 'Effects' },
   { type: spec.ItemType.effect, label: 'Effect', icon: 'particle', group: 'Effects', creatable: false },
-  { type: spec.ItemType.postProcessVolume, label: 'Post Process Volume', icon: 'view', group: 'Effects' },
+  { type: spec.ItemType.postProcessVolume, label: 'Post Process Volume', icon: 'postProcessVolume', group: 'Effects' },
   { type: spec.ItemType.mesh, label: 'Mesh', icon: 'mesh', group: '3D', menu: { label: 'Shapes', presets: [
     { type: spec.ItemType.mesh, primitive: PrimitiveType.Box, label: 'Cube', icon: 'cube' },
     { type: spec.ItemType.mesh, primitive: PrimitiveType.Sphere, label: 'Sphere', icon: 'previewSphere' },
@@ -34,14 +46,15 @@ export const SCENE_ITEM_DESCRIPTORS: SceneItemDescriptor[] = [
     { type: spec.ItemType.mesh, primitive: PrimitiveType.Torus, label: 'Torus', icon: 'previewTorus' },
   ] } },
   { type: spec.ItemType.light, label: 'Light', icon: 'light', group: '3D', menu: { label: 'Lights', presets: [
-    { type: spec.ItemType.light, lightType: spec.LightType.directional, label: 'Directional Light' },
-    { type: spec.ItemType.light, lightType: spec.LightType.point, label: 'Point Light' },
-    { type: spec.ItemType.light, lightType: spec.LightType.spot, label: 'Spot Light' },
-    { type: spec.ItemType.light, lightType: AreaLightType.Rectangle, label: 'Area Light' },
-    { type: spec.ItemType.light, lightType: spec.LightType.ambient, label: 'Ambient Light' },
+    lightPreset(spec.LightType.directional, 'Directional Light'),
+    lightPreset(spec.LightType.point, 'Point Light'),
+    lightPreset(spec.LightType.spot, 'Spot Light'),
+    lightPreset(AreaLightType.Rectangle, 'Area Light'),
+    lightPreset(spec.LightType.ambient, 'Ambient Light'),
   ] } },
   { type: spec.ItemType.camera, label: 'Camera', icon: 'cameraActor', group: '3D' },
-  { type: spec.ItemType.skybox, label: 'Skybox', icon: 'world', group: '3D' },
+  { type: spec.ItemType.null, reflectionProbe: true, label: 'Reflection Probe', icon: 'reflectionProbe', group: '3D' },
+  { type: spec.ItemType.skybox, label: 'Skybox', icon: 'skybox', group: '3D' },
   { type: spec.ItemType.tree, label: 'Tree', icon: 'sources', group: '3D', creatable: false },
   { type: spec.ItemType.spine, label: 'Spine', icon: 'skeleton', group: 'Media', creatable: false },
   { type: spec.ItemType.video, label: 'Video', icon: 'video', group: 'Media' },

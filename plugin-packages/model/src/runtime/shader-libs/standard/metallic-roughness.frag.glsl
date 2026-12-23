@@ -12,7 +12,7 @@
 #else
   precision mediump float;
 #endif
-
+precision mediump samplerCube;
 
 #include <extensions.frag.glsl>
 #include "../../../../../../packages/effects-core/src/shader/color-space.glsl"
@@ -132,7 +132,7 @@ vec3 safeNormalize(vec3 direction)
     }
 #endif
 
-#ifdef USE_IBL
+#if defined(USE_IBL) && !defined(SPECULAR_IBL_ONLY)
 vec3 getEnvironmentIrradiance(vec3 normal)
 {
     return _SphericalPolynomial.x * normal.x
@@ -145,29 +145,9 @@ vec3 getEnvironmentIrradiance(vec3 normal)
         + _SphericalPolynomial.zx * normal.z * normal.x
         + _SphericalPolynomial.xy * normal.x * normal.y;
 }
-
-vec4 sampleEnvironment(vec3 direction, float perceptualRoughness)
-{
-    float lod = perceptualRoughness * (1.7 - 0.7 * perceptualRoughness);
-#ifdef ENVIRONMENT_LOD_FALLBACK
-    float lodBlend = lod * 2.0;
-    vec4 middleSample = textureCube(_SpecularEnvSampler, direction);
-
-    if (lodBlend < 1.0)
-    {
-        vec4 highSample = textureCube(_SpecularEnvHigh, direction);
-
-        return mix(highSample, middleSample, lodBlend);
-    }
-
-    vec4 lowSample = textureCube(_SpecularEnvLow, direction);
-
-    return mix(middleSample, lowSample, lodBlend - 1.0);
-#else
-    return _textureCubeLodEXT(_SpecularEnvSampler, direction, lod * 6.0);
 #endif
-}
-#endif
+
+#include <reflection-probe.frag.glsl>
 
 #if defined(USE_PUNCTUAL) || defined(USE_SH_LIGHTMAP)
 float directBRDFSpecular(MaterialInfo material, vec3 normal, vec3 lightDir, vec3 view)
@@ -195,23 +175,30 @@ vec3 getIndirectLighting(MaterialInfo material, vec3 normal, vec3 view)
 #ifdef USE_PUNCTUAL
     irradiance += _AmbientColor;
 #endif
-#ifdef USE_IBL
-    irradiance += max(getEnvironmentIrradiance(normal), vec3(0.0)) * _IblIntensity.x;
+#if defined(USE_IBL) && !defined(SPECULAR_IBL_ONLY)
+    irradiance += max(getEnvironmentIrradiance(normal), vec3(0.0)) * _IblIntensity;
 #endif
     vec3 color = irradiance * material.diffuseColor;
 #endif
-#ifdef USE_IBL
-    vec4 reflection = sampleEnvironment(reflect(-view, normal), material.perceptualRoughness);
-#ifdef REFLECTION_RGBD
-    reflection.rgb = pow(reflection.rgb, vec3(2.2)) / reflection.a;
-#elif defined(REFLECTION_GAMMA)
-    reflection.rgb = sRGBToLinear(reflection.rgb);
-#endif
-    float fresnel = 1.0 - clamp(dot(normal, view), 0.0, 1.0);
+#if defined(USE_IBL) || defined(USE_REFLECTION_PROBES)
+    PROBE_HALF vec3 reflectionNormal = normal;
+    PROBE_HALF vec3 viewDirection = view;
+    PROBE_HALF vec3 reflection = glossyEnvironmentReflection(reflect(-viewDirection, reflectionNormal), v_Position, material.perceptualRoughness);
+    PROBE_HALF float noV = clamp(dot(reflectionNormal, viewDirection), 0.0, 1.0);
+    PROBE_HALF float fresnel = 1.0 - noV;
     fresnel *= fresnel;
     fresnel *= fresnel;
+#ifdef WEBGL2
+    mediump vec3 specular = material.specularColor;
+    mediump float grazingTerm = material.grazingTerm;
+    mediump float roughness2 = material.roughness2;
+    highp float surfaceReduction = 1.0 / (1.0 + roughness2);
+    mediump vec3 reflectance = surfaceReduction * mix(specular, vec3(grazingTerm), fresnel);
+    color += reflection * reflectance;
+#else
     vec3 reflectance = mix(material.specularColor, vec3(material.grazingTerm), fresnel);
-    color += reflection.rgb * _IblIntensity.y * (reflectance / (1.0 + material.roughness2));
+    color += reflection * (reflectance / (1.0 + material.roughness2));
+#endif
 #endif
     return color;
 }

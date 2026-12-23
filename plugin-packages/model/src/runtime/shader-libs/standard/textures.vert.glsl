@@ -60,14 +60,10 @@ uniform mat3 _SpecularGlossinessUVTransform;
 
 // IBL
 #ifdef USE_IBL
-uniform samplerCube _SpecularEnvSampler;
+uniform samplerCube _GlossyEnvironmentCubeMap;
+uniform mediump vec4 _GlossyEnvironmentCubeMap_HDR;
 
-#ifdef ENVIRONMENT_LOD_FALLBACK
-uniform samplerCube _SpecularEnvHigh;
-uniform samplerCube _SpecularEnvLow;
-#endif
-
-uniform vec2 _IblIntensity;
+uniform float _IblIntensity;
 
 struct SphericalPolynomial
 {

@@ -6,6 +6,7 @@ import { default as functionsFragGLSL } from './standard/functions.frag.glsl';
 import { default as viewModeGLSL } from './standard/view-mode.glsl';
 import { default as shadowFragGLSL } from './standard/shadow.frag.glsl';
 import { default as shadowCommonVert } from './standard/shadow-common.vert.glsl';
+import reflectionProbeFragGLSL from './standard/reflection-probe.frag.glsl';
 import { default as lightmapFragGLSL } from './standard/lightmap.frag.glsl';
 
 /**
@@ -35,4 +36,5 @@ ShaderFactory.registerInclude('view-mode.glsl', viewModeGLSL);
 ShaderFactory.registerInclude('shadow.frag.glsl', shadowFragGLSL);
 ShaderFactory.registerInclude('shadow-common.vert.glsl', shadowCommonVert);
 ShaderFactory.registerInclude('lightmap.frag.glsl', lightmapFragGLSL);
+ShaderFactory.registerInclude('reflection-probe.frag.glsl', reflectionProbeFragGLSL);
 

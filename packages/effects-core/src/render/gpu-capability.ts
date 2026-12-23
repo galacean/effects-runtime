@@ -16,6 +16,7 @@ export interface GPUCapabilityDetail {
   maxTextureSize: number,
   maxTextureAnisotropy: number,
   shaderTextureLod: boolean,
+  fboRenderMipmap: boolean,
   instanceDraw?: boolean,
   /** @hidden */
   vertexArrayObject?: boolean,
@@ -90,6 +91,7 @@ export class GPUCapability {
     this.internalFormatDepth24_stencil8 = level2 ? (gl as WebGL2RenderingContext).DEPTH24_STENCIL8 : gl.DEPTH_STENCIL;
     const floatTexture = (level2 || gl.getExtension('OES_texture_float')) ? gl.FLOAT : 0;
     const halfFloatTexture = level2 ? WebGL2RenderingContext.HALF_FLOAT : (gl.getExtension('OES_texture_half_float')?.HALF_FLOAT_OES || 0);
+    const floatColorAttachment = level2 ? !!gl.getExtension('EXT_color_buffer_float') : (floatTexture > 0 && !!gl.getExtension('WEBGL_color_buffer_float'));
 
     this.compressTextureCapabilityList = new Map([
       [CompressTextureCapabilityType.astc, !!gl.getExtension('WEBGL_compressed_texture_astc')],
@@ -109,14 +111,15 @@ export class GPUCapability {
       maxVertexTextures: gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS),
       maxFragmentUniforms: gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS),
       maxFragmentTextures: gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS),
-      floatColorAttachment: level2 ? !!gl.getExtension('EXT_color_buffer_float') : (floatTexture > 0 && !!gl.getExtension('WEBGL_color_buffer_float')),
-      halfFloatColorAttachment: level2 ? !!gl.getExtension('EXT_color_buffer_float') : (halfFloatTexture > 0 && !!gl.getExtension('EXT_color_buffer_half_float')),
+      floatColorAttachment,
+      halfFloatColorAttachment: (level2 && floatColorAttachment) || (halfFloatTexture > 0 && !!gl.getExtension('EXT_color_buffer_half_float')),
       maxTextureSize: gl.getParameter(gl.MAX_TEXTURE_SIZE),
       maxShaderTexCount: gl.getParameter(gl.MAX_COMBINED_TEXTURE_IMAGE_UNITS),
       halfFloatLinear,
       floatLinear,
       maxTextureAnisotropy: textureAnisotropicExt ? gl.getParameter(textureAnisotropicExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 0,
       shaderTextureLod: level2 || !!gl.getExtension('EXT_shader_texture_lod'),
+      fboRenderMipmap: level2 || !!gl.getExtension('OES_fbo_render_mipmap'),
       instanceDraw: level2 || !!gl.getExtension('ANGLE_instanced_arrays'),
       vertexArrayObject: level2 || !!this.vaoExt,
       ktx2Support: detectKTX2Support(this.compressTextureCapabilityList),

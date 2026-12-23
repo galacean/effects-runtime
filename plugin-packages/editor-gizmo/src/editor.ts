@@ -1,11 +1,12 @@
 import { VFXItem, type Component, type Engine, type AbstractConstructor } from '@galacean/effects';
 import { Control, MouseFilter, UIControl } from '@galacean/effects-plugin-gui';
-import { LightComponent } from '@galacean/effects-plugin-model';
+import { LightComponent, ReflectionProbeComponent } from '@galacean/effects-plugin-model';
 import { ConfigManager } from './2d/configs';
 import { Editor2D } from './2d/editor-2d';
 import { Selection } from './2d/selection/selection';
 import { Editor3D } from './3d/editor-3d';
 import type { ComponentVisualizer } from './3d/visualizers/component-visualizer';
+import { ReflectionProbeVisualizer } from './3d/visualizers/reflection-probe-visualizer';
 import { LightComponentVisualizer } from './3d/visualizers/light-component-visualizer';
 
 export type EditorMode = '2d' | '3d';
@@ -29,6 +30,7 @@ export class Editor {
     this.rootItem.addComponent(UIControl).control = rootControl;
     this.selection = new Selection(engine, {}, this.configs);
     this.registerComponentVisualizer(LightComponent, new LightComponentVisualizer(engine));
+    this.registerComponentVisualizer(ReflectionProbeComponent, new ReflectionProbeVisualizer(engine));
     this.editor2D = rootControl.addChild(new Editor2D(this));
     this.editor3D = rootControl.addChild(new Editor3D(this));
     this.editor3D.setActive(false);

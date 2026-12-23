@@ -31,6 +31,8 @@ export enum StaticFlags {
   None = 0,
   /** 元素参与静态光照贴图烘焙。 */
   Lightmap = 1 << 1,
+  /** Include the mesh in baked reflection captures. */
+  ReflectionProbe = 1 << 2,
 }
 
 /**
@@ -79,7 +81,7 @@ export class VFXItem extends EffectsObject implements Disposable {
    * 元素类型
    */
   type: spec.ItemType = spec.ItemType.base;
-  staticFlags: StaticFlags = StaticFlags.Lightmap;
+  staticFlags: StaticFlags = StaticFlags.Lightmap | StaticFlags.ReflectionProbe;
   /**
    * @deprecated 2.9.0 Please use `definition` instead
    */
@@ -985,7 +987,7 @@ export class VFXItem extends EffectsObject implements Disposable {
     this.duration = duration;
     this.endBehavior = endBehavior;
     // @ts-expect-error TODO: 协议补齐 VFXItemData.staticFlags 后移除此注释。
-    this.staticFlags = data.staticFlags ?? StaticFlags.Lightmap;
+    this.staticFlags = data.staticFlags ?? (StaticFlags.Lightmap | StaticFlags.ReflectionProbe);
 
     if (transform) {
       this.transform.fromData(transform);
