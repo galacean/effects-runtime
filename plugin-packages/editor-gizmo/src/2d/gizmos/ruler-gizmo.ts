@@ -6,7 +6,7 @@ import type { GizmoActionEvent } from '../gizmo-action';
 import { RulerManager, type RulerDirection, type RulerGuides } from './ruler-manager';
 import { GizmoType } from '../gizmo-type';
 import { GestureCursorType } from '../cursor';
-import { Matrix3, Vector2, toColor } from '../../math';
+import { Matrix3, Vector2, toColor, type Vector2Like } from '../../math';
 import { getSelectionBox } from '../items';
 import { rulerConfig, selectionSnapConfig } from '../configs/builtin-configs';
 import type { ConfigChange } from '../../configs/config-definition';
@@ -113,8 +113,13 @@ export class RulerGizmo extends Gizmo {
     return this._owner.getConfigManager().get(rulerConfig);
   }
 
+  /** 切换标尺和参考线的交互编辑。 */
+  setEditable (editable: boolean): void {
+    this._owner.getConfigManager().set(rulerConfig, { editable });
+  }
+
   /** 设置文档中的标尺零点，不改写已保存的参考线值。 */
-  setOrigin (origin: { x: number, y: number }): void {
+  setOrigin (origin: Vector2Like): void {
     if (!Number.isFinite(origin.x) || !Number.isFinite(origin.y)) {
       throw new RangeError('[editor-gizmo] Ruler origin must be finite.');
     }
@@ -181,7 +186,7 @@ export class RulerGizmo extends Gizmo {
 
   /** @returns 当前是否选中了可删除的参考线。 */
   hasSelectedGuide (): boolean {
-    return this.config.enabled && this.config.linesVisible && this.selectedGuide !== undefined;
+    return this.canEdit && this.config.linesVisible && this.selectedGuide !== undefined;
   }
 
   /**
@@ -210,8 +215,7 @@ export class RulerGizmo extends Gizmo {
   /**
    * 取消当前参考线交互并结束动作。
    *
-   * 取消只丢弃 preview，不修改已提交的 guides；仍发送一次 actioncommit，
-   * 使 actionstart/actionupdate/actioncommit 生命周期与其它交互 Gizmo 一致。
+   * 取消时丢弃预览。`editable` 为 false 时静默结束动作。
    * @returns 是否取消了正在进行的交互
    */
   cancelInteraction (): boolean {
@@ -258,7 +262,7 @@ export class RulerGizmo extends Gizmo {
    */
   override onMouseDown (event: InputEventMouseButton): void {
     this.onUpdate();
-    if (!this.config.enabled || event.buttonIndex !== MouseButton.Left
+    if (!this.canEdit || event.buttonIndex !== MouseButton.Left
       || this._owner.getActiveEditMode?.()?.id === 'text-edit') {
       return;
     }
@@ -282,8 +286,11 @@ export class RulerGizmo extends Gizmo {
 
       return;
     }
-    if (selected.index < 0) {
+    if (selected.index < 0 && !this.config.linesVisible) {
       this._owner.getConfigManager().set(rulerConfig, { linesVisible: true });
+      if (!this.canEdit) {
+        return;
+      }
     }
 
     this.preview = guides;
@@ -315,7 +322,7 @@ export class RulerGizmo extends Gizmo {
 
       return;
     }
-    const hit = this.config.enabled ? this.hitTest(event.position) : undefined;
+    const hit = this.canEdit ? this.hitTest(event.position) : undefined;
 
     if (hit) {
       this.setGuideCursor(hit.direction);
@@ -330,7 +337,7 @@ export class RulerGizmo extends Gizmo {
    * @param event 鼠标拖拽事件
    */
   override onMouseDrag (event: InputEventMouseMotion): void {
-    if (!this.config.enabled || !this.drag || !this.preview) {
+    if (!this.canEdit || !this.drag || !this.preview) {
       return;
     }
     this.setGuideCursor(this.drag.direction);
@@ -344,7 +351,7 @@ export class RulerGizmo extends Gizmo {
    * @param event 鼠标抬起事件
    */
   override onMouseUp (event: InputEventMouseButton): void {
-    if (!this.config.enabled || !this.drag || !this.preview) {
+    if (!this.canEdit || !this.drag || !this.preview) {
       this.resetCursor();
 
       return;
@@ -388,7 +395,7 @@ export class RulerGizmo extends Gizmo {
    * @param event 键盘按下事件
    */
   override onKeyDown (event: InputEventKey): void {
-    if (!this.config.enabled || this._owner.getActiveEditMode?.()?.id === 'text-edit') {
+    if (!this.canEdit || this._owner.getActiveEditMode?.()?.id === 'text-edit') {
       return;
     }
     const keycode = event.keycode.toLowerCase();
@@ -508,11 +515,17 @@ export class RulerGizmo extends Gizmo {
   /** 释放配置监听、参考线吸附来源和当前交互。 */
   override dispose (): void {
     this.cancelInteraction();
-    this.clearInteraction();
+    this.selected = undefined;
     this.configOff();
     this.snapConfigOff();
     this.unregisterSnapGuides();
     super.dispose();
+  }
+
+  private get canEdit (): boolean {
+    const { enabled, editable } = this.config;
+
+    return enabled && editable !== false;
   }
 
   /**
@@ -522,8 +535,10 @@ export class RulerGizmo extends Gizmo {
   private onConfigChange (change: ConfigChange<RulerConfig>): void {
     const { current, previous } = change;
     const coordinatesChanged = current.origin.x !== previous.origin.x || current.origin.y !== previous.origin.y;
+    const editingDisabled = current.editable === false && previous.editable !== false;
 
-    if (!current.enabled && previous.enabled || !current.linesVisible && previous.linesVisible || coordinatesChanged) {
+    if (editingDisabled || coordinatesChanged
+      || !current.enabled && previous.enabled || !current.linesVisible && previous.linesVisible) {
       if (!this.cancelInteraction()) {
         this.clearInteraction();
       }
@@ -1205,7 +1220,7 @@ export class RulerGizmo extends Gizmo {
    * @returns 是否产生了参考线变更
    */
   private commit (guides: RulerGuides, startAction = false): boolean {
-    if (startAction && (!this.config.enabled || this.drag)) {
+    if (!this.canEdit || startAction && this.drag) {
       return false;
     }
     const current = this.guides;
@@ -1217,6 +1232,9 @@ export class RulerGizmo extends Gizmo {
     }
     if (startAction) {
       this._owner.emit('actionstart', { source: this });
+      if (!this.canEdit) {
+        return false;
+      }
     }
     this.rulerManager.setGuides(guides);
     if (startAction) {
@@ -1228,6 +1246,9 @@ export class RulerGizmo extends Gizmo {
 
   /** 发出参考线动作结束通知，携带已提交快照或取消状态。 */
   private emitActionCommit (guides = this.guides, canceled = false): void {
+    if (this.config.editable === false) {
+      return;
+    }
     this._owner.emit('actioncommit', {
       source: this,
       guides: { horizontal: [...guides.horizontal], vertical: [...guides.vertical] },

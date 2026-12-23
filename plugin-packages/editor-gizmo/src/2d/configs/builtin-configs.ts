@@ -10,6 +10,7 @@ import type {
   ImageExpandConfig,
   SelectionBehaviorConfig,
   SelectionPreviewConfig,
+  SelectionTransformConfig,
   SnapConfig,
   SpriteTextEditConfig,
   ResizeSelectionConfig,
@@ -40,6 +41,7 @@ export const rulerConfig = defineConfig<'ruler', RulerConfig>({
     snapMode: 'shift',
     snapTargets: 'scene',
     enabled: true,
+    editable: true,
     rulerSize: 20,
     rulerValueScale: 1,
     guideSelectionMode: 'ruler',
@@ -95,6 +97,11 @@ export const selectionPreviewConfig = defineConfig<'selection.preview', Selectio
 export const selectionBehaviorConfig = defineConfig<'selection.behavior', SelectionBehaviorConfig>({
   id: 'selection.behavior',
   defaults: { compositionSelection: 'children' },
+});
+
+export const selectionTransformConfig = defineConfig<'selection.transform', SelectionTransformConfig>({
+  id: 'selection.transform',
+  defaults: {},
 });
 
 export const selectionSnapConfig = defineConfig<'selection.snap', SnapConfig>({
@@ -277,6 +284,8 @@ export const resizeSelectionConfig = defineConfig<'resize-selection', ResizeSele
     scaleCircleSize: 4,
     rotationCircleSize: 7,
     infoShowEnabled: true,
+    nameShowEnabled: true,
+    sizeShowEnabled: true,
     sizeTextColor: 0x666666FF,
     nameTextColor: 0x666666FF,
     frameMoveLineColor: 0x3b82f6ff,
@@ -365,6 +374,7 @@ export const iconConfig = defineConfig<'feedback.icon', IconConfig>({
   id: 'feedback.icon',
   defaults: {
     autoShow: true,
+    videoPlayButtonEnabled: true,
     videoPlayUrl: 'https://mdn.alipayobjects.com/huamei_ixsp8m/afts/img/A*ORMmSYYHIHUAAAAAJbAAAAgAev-aAQ/original',
     videoPlayShift: [20, 20],
     videoPlayWidth: 20,

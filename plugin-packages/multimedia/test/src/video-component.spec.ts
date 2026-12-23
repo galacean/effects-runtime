@@ -1446,6 +1446,157 @@ describe('videoComponent:loadScene autoplay', function () {
       currentPlayer.dispose();
     }
   });
+
+  it('falls back to medium.url when HEVC video fails to load', async function () {
+    const createElement = document.createElement.bind(document);
+    const detector = createElement('video');
+    const hevcVideo = createElement('video');
+    const fallbackVideo = createElement('video');
+    const loadedUrls: string[] = [];
+
+    detector.canPlayType = chai.spy(() => 'probably');
+
+    Object.defineProperty(hevcVideo, 'src', { value: '', writable: true });
+    let hevcLoaded = false;
+
+    hevcVideo.load = chai.spy(() => {
+      if (!hevcLoaded) {
+        hevcLoaded = true;
+        loadedUrls.push(hevcVideo.src);
+        hevcVideo.dispatchEvent(new Event('error'));
+      }
+    });
+
+    Object.defineProperty(fallbackVideo, 'src', { value: '', writable: true });
+    let fallbackLoaded = false;
+
+    fallbackVideo.load = chai.spy(() => {
+      if (!fallbackLoaded) {
+        fallbackLoaded = true;
+        loadedUrls.push(fallbackVideo.src);
+        fallbackVideo.dispatchEvent(new Event('canplay'));
+      }
+    });
+
+    const videos = [detector, hevcVideo, fallbackVideo];
+    let index = 0;
+
+    chai.spy.on(document, 'createElement', (tag: string, options?: ElementCreationOptions) =>
+      tag === 'video' ? videos[index++] : createElement(tag, options));
+
+    try {
+      const medium: spec.VideoInfo = {
+        id: 'video',
+        url: 'h264.mp4',
+        hevc: {
+          codec: spec.HevcVideoCodec.L30,
+          url: 'hevc.mp4',
+        },
+      };
+      const result = await processMultimedia<HTMLVideoElement>([medium], spec.MultimediaType.video, { useHevcVideo: true });
+
+      expect(result).to.deep.equal([fallbackVideo]);
+      expect(loadedUrls).to.deep.equal([
+        new URL('hevc.mp4', location.href).href,
+        new URL('h264.mp4', location.href).href,
+      ]);
+      expect(hevcVideo.getAttribute('src')).to.be.null;
+    } finally {
+      chai.spy.restore(document);
+    }
+  });
+
+  it('does not retry when non-HEVC video fails to load', async function () {
+    const createElement = document.createElement.bind(document);
+    const video = createElement('video');
+    let createdCount = 0;
+    let loaded = false;
+
+    Object.defineProperty(video, 'src', { value: '', writable: true });
+    video.load = chai.spy(() => {
+      if (!loaded) {
+        loaded = true;
+        video.dispatchEvent(new Event('error'));
+      }
+    });
+
+    chai.spy.on(document, 'createElement', (tag: string, options?: ElementCreationOptions) => {
+      if (tag === 'video') {
+        createdCount++;
+
+        return video;
+      }
+
+      return createElement(tag, options);
+    });
+
+    let failed = false;
+
+    try {
+      await processMultimedia<HTMLVideoElement>([{ id: 'video', url: 'h264.mp4' }], spec.MultimediaType.video, { useHevcVideo: true });
+    } catch {
+      failed = true;
+    } finally {
+      chai.spy.restore(document);
+    }
+
+    expect(failed).to.be.true;
+    expect(createdCount).to.equal(1);
+  });
+
+  it('rejects when both HEVC and fallback video fail to load', async function () {
+    const createElement = document.createElement.bind(document);
+    const detector = createElement('video');
+    const hevcVideo = createElement('video');
+    const fallbackVideo = createElement('video');
+    const loadedUrls: string[] = [];
+
+    detector.canPlayType = chai.spy(() => 'probably');
+
+    for (const v of [hevcVideo, fallbackVideo]) {
+      let loaded = false;
+
+      Object.defineProperty(v, 'src', { value: '', writable: true });
+      v.load = chai.spy(() => {
+        if (!loaded) {
+          loaded = true;
+          loadedUrls.push(v.src);
+          v.dispatchEvent(new Event('error'));
+        }
+      });
+    }
+
+    const videos = [detector, hevcVideo, fallbackVideo];
+    let index = 0;
+
+    chai.spy.on(document, 'createElement', (tag: string, options?: ElementCreationOptions) =>
+      tag === 'video' ? videos[index++] : createElement(tag, options));
+
+    let failed = false;
+
+    try {
+      const medium: spec.VideoInfo = {
+        id: 'video',
+        url: 'h264.mp4',
+        hevc: {
+          codec: spec.HevcVideoCodec.L30,
+          url: 'hevc.mp4',
+        },
+      };
+
+      await processMultimedia<HTMLVideoElement>([medium], spec.MultimediaType.video, { useHevcVideo: true });
+    } catch {
+      failed = true;
+    } finally {
+      chai.spy.restore(document);
+    }
+
+    expect(failed).to.be.true;
+    expect(loadedUrls).to.deep.equal([
+      new URL('hevc.mp4', location.href).href,
+      new URL('h264.mp4', location.href).href,
+    ]);
+  });
 });
 
 function getVideoJson (options: VideoCompositionOptions) {

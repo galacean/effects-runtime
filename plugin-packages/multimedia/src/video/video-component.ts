@@ -354,8 +354,6 @@ export class VideoComponent extends MaskableGraphic {
   }
 
   override onUpdate (dt: number): void {
-    super.onUpdate(dt);
-
     if (!this.video || this.video.readyState < 2) {
       return;
     }

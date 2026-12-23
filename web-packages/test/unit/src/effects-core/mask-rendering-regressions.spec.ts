@@ -46,6 +46,7 @@ for (const glType of ['webgl', 'webgl2'] as const) {
       const data = new RenderingData();
 
       for (const component of components) {
+        component.onPreRender();
         scene.addRenderer(component);
       }
       scene.collect(data);

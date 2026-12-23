@@ -40,8 +40,13 @@ export async function initializeEditorRuntime (surface: HTMLCanvasElement): Prom
     player.destroyCurrentCompositions();
     let composition;
 
-    try { composition = await player.loadScene(scene, { autoplay: false, reusable: true }); } catch (error) {
-      player.destroyCurrentCompositions(); throw error;
+    try {
+      composition = await player.loadScene(scene, { autoplay: false, reusable: true });
+      // 采样首帧，让暂停的合成参与视口渲染和拾取。
+      composition.setTime(0);
+    } catch (error) {
+      player.destroyCurrentCompositions();
+      throw error;
     }
 
     return { composition, source: jsonData(authored) };

@@ -187,6 +187,7 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
    */
   protected destroyed = false;
   protected rootComposition: CompositionComponent;
+  private hasPlayed = false;
   private _renderOrder = 0;
   private _interactive = true;
 
@@ -512,6 +513,7 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
    * 恢复合成的播放
    */
   resume () {
+    this.activate();
     this.rootComposition.play();
     if (this.isEnded && this.reusable) {
       this.restart();
@@ -546,6 +548,7 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
    * @param time - 相对 startTime 的时间
    */
   setTime (time: number) {
+    this.activate();
     this.rootComposition.setTime(time + this.startTime);
   }
 
@@ -617,7 +620,7 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
    * @param options - 最大求交数和求交时的回调
    */
   hitTest (x: number, y: number, force?: boolean, options?: CompositionHitTestOptions): Region[] {
-    if (this.isDestroyed || !this.interactive) {
+    if (this.isDestroyed || !this.hasPlayed || !this.interactive) {
       return [];
     }
     const regions: Region[] = [];
@@ -829,6 +832,13 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
     if (this.textureOffloaded) {
       await Promise.all(this.getSceneTextures().map(texture => texture.reloadData()));
       this.textureOffloaded = false;
+    }
+  }
+
+  private activate () {
+    if (!this.hasPlayed) {
+      this.hasPlayed = true;
+      this.engine.sceneServer.activateComposition(this);
     }
   }
 

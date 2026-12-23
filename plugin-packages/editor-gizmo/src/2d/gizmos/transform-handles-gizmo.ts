@@ -21,7 +21,10 @@ import { TransformType, type ResizeSelectionGizmo } from './resize-selection-giz
 import { GizmoViewportUtils } from '../viewport';
 import { getSelectionBox } from '../items';
 import { getShapeRenderBounds } from '../items/shape-editing';
-import { beginDataEdit, dataEditInterrupted, updateDataEdit, transformEditTargets, type DataEditState } from '../data-editing';
+import {
+  beginTransformEdit, dataEditInterrupted, finishTransformEdit, pauseTransformPreview,
+  updateDataEdit, transformEditTargets, type DataEditState,
+} from '../data-editing';
 
 type Handle = 'anchor' | 'x' | 'y' | 'scale' | 'rotate';
 type Snapshot = {
@@ -33,6 +36,11 @@ type Snapshot = {
   rotation: Euler,
   world: Matrix4,
 };
+
+function handleTransformType (handle: Handle, alt: boolean): TransformType {
+  return handle === 'anchor' ? TransformType.ANCHOR : handle === 'scale' ? TransformType.SCALE
+    : handle === 'rotate' || alt ? TransformType.ROTATION : TransformType.TRANSLATION;
+}
 
 /** 修改锚点并补偿位置，保持编辑当下的世界矩阵不变；后续变换使用新锚点。 */
 export function moveAnchor (item: VFXItem, anchor: Vector3): void {
@@ -223,7 +231,7 @@ export class TransformHandlesGizmo extends Gizmo {
       world: item.transform.getWorldMatrix().clone(),
     }));
 
-    this.session = {
+    const session = {
       ...hit,
       snapshots,
       axisRotations: snapshots.map(({ rotation }) => rotation.clone()),
@@ -234,7 +242,7 @@ export class TransformHandlesGizmo extends Gizmo {
       ignoreTranslation,
       alt: event.altPressed,
       angle: 0,
-      applied: new Set(),
+      applied: new Set<TransformType>(),
     };
     const targets = transformEditTargets(items, { ignoreTranslation });
 
@@ -246,10 +254,16 @@ export class TransformHandlesGizmo extends Gizmo {
         }
       });
     }
-    this.dataEdit = beginDataEdit(targets);
+    const axis = hit.handle === 'x' || hit.handle === 'y';
+
+    this.dataEdit = beginTransformEdit(this._owner, handleTransformType(hit.handle, event.altPressed), targets, {
+      transformTypes: axis ? [TransformType.TRANSLATION, TransformType.ROTATION] : undefined,
+    });
+    this.session = session;
     this.hover = hit.handle;
     this.updateCursor(hit.handle, event.altPressed);
     this.emit('actionstart');
+    pauseTransformPreview(this.dataEdit);
     event.accept();
   }
 
@@ -420,8 +434,7 @@ export class TransformHandlesGizmo extends Gizmo {
       return !current.position.equals(initial.position) || !current.scale.equals(initial.scale)
         || !current.quat.equals(initial.quat) || !current.anchor.equals(initial.anchor);
     })) {
-      session.applied.add(handle === 'anchor' ? TransformType.ANCHOR : handle === 'scale' ? TransformType.SCALE
-        : handle === 'rotate' || event.altPressed ? TransformType.ROTATION : TransformType.TRANSLATION);
+      session.applied.add(handleTransformType(handle, event.altPressed));
     }
     this._owner.setSelectionTransformKind(handle === 'x' || handle === 'y' ? 'move' : 'resize');
     this.emit('actionupdate');
@@ -538,17 +551,21 @@ export class TransformHandlesGizmo extends Gizmo {
     this.resetSnapping();
     this.session = undefined;
     this.motionPaths.forEach(restoreMotionPaths);
-    for (const { item, position, scale, quat, rotation, anchor } of session.snapshots) {
+    this.restoreTransforms(session.snapshots);
+    this._owner.setSelectionTransformKind('idle');
+    this.hover = undefined;
+    this._owner.setCursor({ type: GestureCursorType.NORMAL, angle: 0 });
+    this.emit('actionupdate', true, session);
+  }
+
+  private restoreTransforms (snapshots: Snapshot[]): void {
+    for (const { item, position, scale, quat, rotation, anchor } of snapshots) {
       item.transform.setAnchor(anchor.x, anchor.y);
       item.transform.setPosition(position.x, position.y, position.z);
       item.transform.setScale(scale.x, scale.y, scale.z);
       item.transform.setQuaternion(quat.x, quat.y, quat.z, quat.w);
       item.transform.rotation.copyFrom(rotation);
     }
-    this._owner.setSelectionTransformKind('idle');
-    this.hover = undefined;
-    this._owner.setCursor({ type: GestureCursorType.NORMAL, angle: 0 });
-    this.emit('actionupdate', true, session);
   }
 
   private emit (
@@ -560,12 +577,11 @@ export class TransformHandlesGizmo extends Gizmo {
       return;
     }
     const { handle, snapshots, alt, applied } = session;
-    const initialType = handle === 'anchor' ? TransformType.ANCHOR : handle === 'scale' ? TransformType.SCALE
-      : handle === 'rotate' || alt ? TransformType.ROTATION : TransformType.TRANSLATION;
     const transformType = applied.size > 1 ? TransformType.MIXED
-      : applied.values().next().value ?? (phase === 'actionstart' ? initialType : TransformType.NULL);
-
-    const changes = phase === 'actionstart' ? [] : updateDataEdit(this.dataEdit, canceled);
+      : applied.values().next().value ?? (phase === 'actionstart' ? handleTransformType(handle, alt) : TransformType.NULL);
+    const dataEdit = this.dataEdit;
+    const changes = phase === 'actioncommit' ? finishTransformEdit(dataEdit, () => this.restoreTransforms(snapshots))
+      : phase === 'actionstart' ? [] : updateDataEdit(dataEdit, canceled);
 
     if (phase !== 'actionstart') {
       for (const snapshot of this.motionPaths) {
@@ -576,8 +592,10 @@ export class TransformHandlesGizmo extends Gizmo {
       this.dataEdit = undefined;
       this.motionPaths = [];
     }
-    this._owner.emit(phase, { source: this, canceled, changes, itemIds: snapshots.map(({ item }) => item.getInstanceId()),
-      transformType, transformTypes: Array.from(applied) });
+    this._owner.emit(phase, {
+      source: this, canceled, changes, itemIds: snapshots.map(({ item }) => item.getInstanceId()),
+      transformType, transformTypes: Array.from(applied), ...dataEdit?.preview?.event,
+    });
   }
 
   override draw (control: Control): void {

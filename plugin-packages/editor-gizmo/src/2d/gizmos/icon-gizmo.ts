@@ -83,26 +83,22 @@ export class IconGizmo extends Gizmo {
    * @param event 鼠标移动事件。
    */
   override onMouseMove (event: InputEventMouseMotion): void {
+    if (this.config.videoPlayButtonEnabled === false) {
+      return;
+    }
     const hover = this._owner.getMousePosition();
 
-    this.interactionParam.hoverVideoId = this.computeHoverVideoId(hover);
-    const videoPlayResult = this.results.find(result => result.type === IconType.VIDEO_PLAY);
-    const hit = !!videoPlayResult?.box.containsPoint(hover);
-
-    this.cursorResult = hit
-      ? { type: GestureCursorType.POINTER, angle: 0 }
-      : { type: GestureCursorType.NORMAL, angle: 0 };
+    this.refreshVideoIconId(hover);
+    this.refreshCursorResult(hover);
     this._owner.setCursor(this.cursorResult);
-    if (event.buttonMask === MouseButtonMask.None && hit) {
+    if (event.buttonMask === MouseButtonMask.None && this.cursorResult.type === GestureCursorType.POINTER) {
       event.accept();
     }
   }
 
   /** 清除离开交互层后的图标悬停状态。 */
   override onMouseLeave (): void {
-    this.interactionParam.hoverVideoId = undefined;
-    this.cursorResult = { type: GestureCursorType.NORMAL, angle: 0 };
-    this._owner.setCursor(this.cursorResult);
+    this.clearVideoButton();
   }
 
   /**
@@ -110,39 +106,31 @@ export class IconGizmo extends Gizmo {
    * @param event 鼠标按下事件。
    */
   override onMouseDown (event: InputEventMouseButton): void {
-    if (event.buttonIndex !== MouseButton.Left) {
+    if (event.buttonIndex !== MouseButton.Left || this.config.videoPlayButtonEnabled === false) {
       return;
     }
-    this.refreshVideoIconId(new Vector2(event.position.x, event.position.y));
+    const point = new Vector2(event.position.x, event.position.y);
+
+    this.refreshVideoIconId(point);
     const videoPlayResult = this.results.find(result => result.type === IconType.VIDEO_PLAY);
 
-    if (!videoPlayResult?.box.containsPoint(new Vector2(event.position.x, event.position.y))) {
+    if (!videoPlayResult?.box.containsPoint(point)) {
       return;
     }
-    if (videoPlayResult) {
-      const playerItem = getPlayerItemById(this._owner.getEngine().sceneServer.compositions[0], videoPlayResult.id);
-      let time = 0;
+    const item = getPlayerItemById(this._owner.getEngine().sceneServer.compositions[0], videoPlayResult.id);
 
-      if (playerItem?.type === spec.ItemType.video) {
-        const videoComponent = playerItem.getComponent(VideoComponent);
-
-        time = videoComponent?.getCurrentTime() ?? 0;
-      }
-      this._owner.emit('videoplay', {
-        source: this,
-        id: videoPlayResult.id,
-        time,
-      });
-      this.refreshCursorResult();
-      this._owner.setCursor(this.cursorResult);
-    }
-
+    this._owner.emit('videoplay', {
+      source: this,
+      id: videoPlayResult.id,
+      time: item?.getComponent(VideoComponent)?.getCurrentTime() ?? 0,
+    });
+    this.refreshCursorResult(point);
+    this._owner.setCursor(this.cursorResult);
     event.accept();
   }
 
   /** 根据当前指针与图标结果刷新光标。 */
-  refreshCursorResult (): void {
-    const hover = this._owner.getMousePosition();
+  refreshCursorResult (hover = this._owner.getMousePosition()): void {
     const videoPlayResult = this.results.find(result => result.type === IconType.VIDEO_PLAY);
     const isPreSelected = !!hover && !!videoPlayResult?.box.containsPoint(hover);
 
@@ -156,8 +144,12 @@ export class IconGizmo extends Gizmo {
    * @param mouse 鼠标位置。
    */
   refreshVideoIconId (mouse: Vector2) {
-    this.interactionParam.hoverVideoId = this.computeHoverVideoId(mouse);
-    this.refreshResults();
+    const id = this.config.videoPlayButtonEnabled === false ? undefined : this.computeHoverVideoId(mouse);
+
+    if (this.interactionParam.hoverVideoId !== id) {
+      this.interactionParam.hoverVideoId = id;
+      this.refreshResults();
+    }
   }
 
   /** 刷新所有待绘制的元素辅助图标。 */
@@ -199,6 +191,9 @@ export class IconGizmo extends Gizmo {
    * @param change 图标配置变更。
    */
   private onConfigChange (change: ConfigChange<IconConfig>): void {
+    if (change.current.videoPlayButtonEnabled === false) {
+      this.clearVideoButton();
+    }
     const checks: { type: IconType, key: keyof IconConfig }[] = [
       { type: IconType.VIDEO_PLAY, key: 'videoPlayUrl' },
       { type: IconType.IMAGE_GENERATOR, key: 'imageGeneratorUrl' },
@@ -218,16 +213,26 @@ export class IconGizmo extends Gizmo {
     }
   }
 
+  private clearVideoButton (): void {
+    this.interactionParam.hoverVideoId = undefined;
+    this.results = this.results.filter(result => result.type !== IconType.VIDEO_PLAY);
+    if (this.cursorResult.type === GestureCursorType.POINTER) {
+      this.cursorResult = { type: GestureCursorType.NORMAL, angle: 0 };
+      this._owner.setCursor(this.cursorResult);
+    }
+  }
+
   /** 刷新视频播放与生成器图标的绘制结果。 */
   private refreshResults (): void {
     // 步骤 1：获取当前合成并重置绘制结果。
     const playerComposition = this._owner.getEngine().sceneServer.compositions[0];
 
+    this.results = [];
     if (!playerComposition) {
+      this.clearVideoButton();
+
       return;
     }
-
-    this.results = [];
 
     const { videoPlayWidth, videoPlayHeight, videoPlayShift, generatorWidth, generatorHeight } = this.config;
 
@@ -235,7 +240,7 @@ export class IconGizmo extends Gizmo {
     const hoverVideoId = this.interactionParam.hoverVideoId;
 
     if (hoverVideoId) {
-      const playerItem = getPlayerItemById(this._owner.getEngine().sceneServer.compositions[0], hoverVideoId);
+      const playerItem = getPlayerItemById(playerComposition, hoverVideoId);
 
       if (playerItem) {
         const itemViewBox = getItemViewBox(
@@ -336,15 +341,15 @@ export class IconGizmo extends Gizmo {
     if (!playerComposition) {
       return undefined;
     }
-    const videoItems = playerComposition.items.filter(item => item.type === spec.ItemType.video).reverse();
+    const { items } = playerComposition;
 
-    for (const item of videoItems) {
-      const itemViewBox = getItemViewBox(
-        item,
-        GizmoViewportUtils.getContainerSize(this._owner.getEngine().canvas.parentElement!),
-      );
+    for (let i = items.length - 1; i >= 0; i--) {
+      const item = items[i];
 
-      if (itemViewBox.containsPoint(mouse)) {
+      if (item.type !== spec.ItemType.video) { continue; }
+      const size = GizmoViewportUtils.getContainerSize(this._owner.getEngine().canvas.parentElement!);
+
+      if (getItemViewBox(item, size).containsPoint(mouse)) {
         return item.getInstanceId();
       }
     }
