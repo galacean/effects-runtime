@@ -1,0 +1,20 @@
+web-packages/test/unit/src/effects-core/composition/runtime-instance-ids.spec.ts
+  h_f2571758b99ad7 20
+web-packages/test/unit/src/effects-core/mask-rendering-regressions.spec.ts
+  h_f2571758b99ad7 399,454
+web-packages/test/unit/src/effects-core/owned-mask.spec.ts
+  h_f2571758b99ad7 254
+web-packages/test/unit/src/effects-core/plugins/sprite/sprite-base.spec.ts
+  h_f2571758b99ad7 273
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "e997816573bd753c836ae401a1e6a41e3f5f8285",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
