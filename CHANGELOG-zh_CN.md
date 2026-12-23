@@ -8,6 +8,20 @@
 
 ---
 
+## 2.11.2
+
+`2026-12-23`
+
+- Test: fix geometry material stub and canvas focus trigger in unit tests. [#1644](https://github.com/galacean/effects-runtime/pull/1644) @wumaolinmaoan
+- Fix(multimedia): fallback to default video url when HEVC fails to load. [#1646](https://github.com/galacean/effects-runtime/pull/1646) @ChengYi996
+- Test: fix geometry material stub and canvas focus trigger in unit tests. [#1644](https://github.com/galacean/effects-runtime/pull/1644) @wumaolinmaoan
+- Fix: prevent inactive compositions from updating, rendering, and handling input. [#1647](https://github.com/galacean/effects-runtime/pull/1647) @wumaolinmaoan
+- Perf: reduce per-frame control rendering overhead. [#1651](https://github.com/galacean/effects-runtime/pull/1651) @wumaolinmaoan
+- Fix(editor-gizmo): add 2D edit controls and correct mask previews. [#1650](https://github.com/galacean/effects-runtime/pull/1650) @Fzc09
+- Fix: respect item activation and preserve Control.enabled. [#1653](https://github.com/galacean/effects-runtime/pull/1653) @wumaolinmaoan
+- Test(editor-gizmo): verify Escape cancels transform previews. [#1655](https://github.com/galacean/effects-runtime/pull/1655) @Fzc09
+- Fix: prevent sprite sheet flicker on page transitions and loops. [#1656](https://github.com/galacean/effects-runtime/pull/1656) @wumaolinmaoan
+
 ## 2.11.1
 
 `2026-12-17`

@@ -4,14 +4,14 @@ import { createInteractionPlane } from '../../../../../../plugin-packages/editor
 import type { AnchoredResizeGeometry, AnchoredResizeResult } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/anchored-resize';
 import { PolyStar, StarType } from '../../../../../../packages/effects-core/src/math/shape/poly-star';
 import { calculateAnchoredResize } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/anchored-resize';
-import { restoreTestState, getSpyCalls, spyOnGetter, type TestSpy } from '../helpers/spies';
+import { restoreTestState, getSpyCalls, resetSpy, spyOnGetter, type TestSpy } from '../helpers/spies';
 import { InputEventMouseButton, InputEventMouseMotion, MouseButton, MouseButtonMask, ShapeComponent, TextComponent, Transform, type InputEventMouse, spec, type Engine, type Texture, type VFXItem } from '@galacean/effects';
 import type { Control } from '@galacean/effects-plugin-gui';
 import { Box2, Circle, Line2 } from '@galacean/effects-math/es/extension/index';
 import { getBoxTransform, Euler, Matrix4, Vector2, Vector3, getBoxCorners, setBoxFromPoints } from '../../../../../../plugin-packages/editor-gizmo/src/math';
 import { getRotatedBoxCorners } from '../../../../../../plugin-packages/editor-gizmo/src/2d/drawing';
 import type { GizmoOwner } from '../../../../../../plugin-packages/editor-gizmo/src/2d';
-import { FrameManager, LoadingManager } from '../../../../../../plugin-packages/editor-gizmo/src/2d';
+import { FrameManager, LoadingManager, resizeSelectionConfig } from '../../../../../../plugin-packages/editor-gizmo/src/2d';
 
 import { ResizeSelectionGizmo, ResizeSelectionIconType, TransformType } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo';
 import type { Selection } from '../../../../../../plugin-packages/editor-gizmo/src/2d/selection/selection';
@@ -19,6 +19,11 @@ import { SnapManager } from '../../../../../../plugin-packages/editor-gizmo/src/
 import { ConfigManager } from '../../../../../../plugin-packages/editor-gizmo/src/configs/config-manager';
 
 const { expect } = chai;
+
+interface SelectionInfoRenderer {
+  getIconTexture(type: ResizeSelectionIconType, engine: Engine): Texture | undefined,
+  renderItemInfo(control: Control, sizeTextColor: number, nameTextColor: number, showTitle?: boolean, showSize?: boolean): void,
+}
 
 describe('plugin-editor-gizmo/resize-selection-gizmo', () => {
   afterEach(restoreTestState);
@@ -233,10 +238,7 @@ describe('ResizeSelectionGizmo - handles only', () => {
     spyOnGetter(gizmo, 'viewScale', () => (1));
     gizmo.wireframe.box.setFromCenterAndSize(new Vector2(100, 120), new Vector2(200, 40));
 
-    const internals = gizmo as unknown as {
-      getIconTexture: () => Texture | undefined,
-      renderItemInfo: (control: Control, sizeTextColor: number, nameTextColor: number) => void,
-    };
+    const internals = gizmo as unknown as SelectionInfoRenderer;
 
     chai.spy.on(internals, 'getIconTexture', () => (texture));
 
@@ -269,6 +271,51 @@ describe('ResizeSelectionGizmo - handles only', () => {
     gizmo.wireframe.scaleCorners = [];
     gizmo.wireframe.widthScaleAreas = [];
   }
+
+  it('独立开关名称和尺寸，隐藏尺寸时名称使用释放的宽度', () => {
+    const { gizmo, owner } = createGizmo(TransformType.NULL);
+    const item = { type: spec.ItemType.sprite, name: 'Wide sprite name' } as VFXItem;
+    const texture = { isDestroyed: false } as Texture;
+
+    spyOnGetter(gizmo, 'selectedItems', () => [item]);
+    spyOnGetter(gizmo, 'viewScale', () => 1);
+    chai.spy.on(gizmo as unknown as SelectionInfoRenderer, 'getIconTexture', () => texture);
+    setWireframeBox(gizmo, new Box2(new Vector2(), new Vector2(126, 40)));
+
+    const drawText = chai.spy();
+    const drawTexture = chai.spy();
+    const control = {
+      drawLine: chai.spy(),
+      drawText,
+      drawTexture,
+      measureText: (value: string) => ({ width: value.length * 6, lineHeight: 12 }),
+      engine: { renderingServer: { graphics: { pushTransform: chai.spy(), popTransform: chai.spy() } } },
+    } as unknown as Control;
+    const configs = owner.getConfigManager();
+    const draw = () => {
+      resetSpy(drawText);
+      resetSpy(drawTexture);
+      gizmo.draw(control);
+
+      return getSpyCalls(drawText).map(call => call[2]);
+    };
+
+    expect(draw()).to.deep.equal(['126 * 40', ' Wide...']);
+    expect(drawTexture).to.have.been.called.once;
+
+    configs.set(resizeSelectionConfig, { nameShowEnabled: false });
+    expect(draw()).to.deep.equal(['126 * 40']);
+    expect(drawTexture).not.to.have.been.called();
+
+    configs.set(resizeSelectionConfig, { nameShowEnabled: true, sizeShowEnabled: false });
+    expect(draw()).to.deep.equal([' Wide sprite name']);
+    expect(drawTexture).to.have.been.called.once;
+
+    configs.set(resizeSelectionConfig, { infoShowEnabled: false, sizeShowEnabled: true });
+    expect(draw()).to.deep.equal([]);
+    expect(drawTexture).not.to.have.been.called();
+    gizmo.dispose();
+  });
 
   it('角点使用沿选框旋转的 14×14 方形命中区，并优先于边', () => {
     const { gizmo } = createGizmo(TransformType.NULL);
@@ -1040,7 +1087,7 @@ describe('ResizeSelectionGizmo - handles only', () => {
     } as unknown as Control;
     const renderItemInfo = chai.spy()
 
-    ;(gizmo as unknown as { renderItemInfo: typeof renderItemInfo }).renderItemInfo = renderItemInfo;
+    ;(gizmo as unknown as SelectionInfoRenderer).renderItemInfo = renderItemInfo;
 
     gizmo.draw(control);
 
@@ -1063,7 +1110,7 @@ describe('ResizeSelectionGizmo - handles only', () => {
     const { gizmo, owner } = createGizmo(TransformType.NULL);
 
     owner.setSelectionTransformKind('move');
-    const renderItemInfo = chai.spy.on(gizmo as unknown as { renderItemInfo: () => void }, 'renderItemInfo', () => {});
+    const renderItemInfo = chai.spy.on(gizmo as unknown as SelectionInfoRenderer, 'renderItemInfo', () => {});
 
     gizmo.wireframe.box.setFromCenterAndSize(new Vector2(50, 50), new Vector2(100, 40));
     const corners = getBoxCorners(gizmo.wireframe.box);
@@ -1132,7 +1179,7 @@ describe('ResizeSelectionGizmo - handles only', () => {
     } as unknown as Control;
     const renderItemInfo = chai.spy()
 
-    ;(gizmo as unknown as { renderItemInfo: typeof renderItemInfo }).renderItemInfo = renderItemInfo;
+    ;(gizmo as unknown as SelectionInfoRenderer).renderItemInfo = renderItemInfo;
 
     gizmo.draw(control);
 

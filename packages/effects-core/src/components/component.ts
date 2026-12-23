@@ -218,15 +218,15 @@ export abstract class Component extends EffectsObject {
     if (item) {
       item.components.push(this);
     }
-    if (item && item.isDuringPlay && !this.isDuringPlay) {
-      this.initialize();
-      this.beginPlay();
-      if (this.enabled) {
+    if (item?.isDuringPlay) {
+      if (!this.isDuringPlay) {
+        this.initialize();
+        this.beginPlay();
+      }
+      if (this.isActiveAndEnabled && !this.isEnableCalled) {
         this.start();
         this.enable();
       }
-    } else if (!previous && item && item.isDuringPlay && item.isActive && this.enabled) {
-      this.enable();
     }
   }
 

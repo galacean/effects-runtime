@@ -1,4 +1,5 @@
 import { restoreTestState, type TestSpy } from '../helpers/spies';
+import { preventScrollOnFocus } from '../../utils';
 import { InputEventMouseButton, MouseButton, MouseButtonMask, spec, TextComponent, type Engine, type VFXItem } from '@galacean/effects';
 import type { Control } from '@galacean/effects-plugin-gui';
 import type { GizmoOwner } from '../../../../../../plugin-packages/editor-gizmo/src/2d';
@@ -142,6 +143,7 @@ describe('plugin-editor-gizmo/text-gizmo', () => {
       box: resultBox,
       transform: getBoxTransformFromBox(resultBox)!,
     };
+    preventScrollOnFocus(session.textAreaElement);
     chai.spy.on(gizmo, 'onUpdate', () => {});
 
     return {

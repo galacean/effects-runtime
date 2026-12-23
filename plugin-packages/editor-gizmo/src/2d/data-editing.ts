@@ -1,10 +1,13 @@
 import {
-  Animator, BezierCurve, Component, CompositionComponent, InterpolationMode, PropertyTrack, ShapeComponent,
+  Animator, BezierCurve, Component, CompositionComponent, InterpolationMode, PropertyTrack, ShapeComponent, UpdateModes,
   TransformPlayableAsset, TransformTrack, WeightedMode, createValueGetter,
   Vector2PropertyPlayableAsset, Vector2PropertyTrack, Vector3ropertyPlayableAsset, Vector3PropertyTrack,
   VFXItem, spec, type EffectsObject, type Keyframe, type TimelineClip, type TrackAsset,
 } from '@galacean/effects';
 import type { GizmoDataChange, GizmoDataValue } from './gizmo-action';
+import type { GizmoOwner } from './gizmo-owner';
+import { selectionTransformConfig } from './configs/builtin-configs';
+import { TransformType } from './gizmos/resize-selection-gizmo/transform-types';
 import { cloneConfigValue as copy } from '../configs/config-definition';
 
 export interface DataEditTarget {
@@ -14,19 +17,35 @@ export interface DataEditTarget {
   /** Complete a new geometry frame, including missing vertex tracks, when vertex animation exists. */
   keyAllVertices?: boolean,
 }
-type Value = number | number[];
-type ClipData = spec.TransformPlayableAssetData | (spec.TimelineClipData & { curveData: unknown });
+
+type Value = number | number[] | string | boolean;
+type ClipData = spec.TransformPlayableAssetData | CurveClipData;
+
+interface CurveClipData extends spec.TimelineClipData {
+  curveData: unknown,
+}
+
+interface PropertyBinding {
+  source: ClipEdit,
+  path: string,
+}
+
 interface PropertyEdit {
   item: VFXItem,
   target: EffectsObject,
   path: string,
   before: Value,
-  base: unknown,
+  base?: unknown,
   touched: boolean,
   editPath?: (value: number[]) => spec.FixedVec3Expression,
-  binding?: { source: ClipEdit, path: string },
+  binding?: PropertyBinding,
   blocked: boolean,
 }
+
+interface CreatedTrackState {
+  active: boolean,
+}
+
 interface ClipEdit {
   item: VFXItem,
   target: EffectsObject,
@@ -36,12 +55,39 @@ interface ClipEdit {
   before: ClipData,
   time: number,
   normalizedTime: number,
-  created?: { active: boolean },
+  created?: CreatedTrackState,
 }
+
+interface PropertyEditGroup {
+  properties: PropertyEdit[],
+  reference: ClipEdit,
+}
+
+interface PreviewSampling {
+  time: number,
+  mode?: UpdateModes,
+}
+
+interface TransformPreviewEvent {
+  writeMode: 'previewOnly',
+}
+
+interface TransformPreview {
+  event: TransformPreviewEvent,
+  sampling: Map<CompositionComponent, PreviewSampling>,
+  animators: Animator[],
+}
+
+interface TransformEditOptions {
+  transformTypes?: TransformType[],
+  previewTargets?: () => DataEditTarget[],
+}
+
 export interface DataEditState {
   properties: PropertyEdit[],
   clips: ClipEdit[],
-  groups: { properties: PropertyEdit[], reference: ClipEdit }[],
+  groups: PropertyEditGroup[],
+  preview?: TransformPreview,
 }
 
 function field (object: unknown, path: string): { parent: Record<string, unknown>, key: string } | undefined {
@@ -65,7 +111,7 @@ function read (object: unknown, path: string): unknown {
 }
 
 function valueOf (value: unknown): Value {
-  if (typeof value === 'number') {
+  if (typeof value === 'number' || typeof value === 'string' || typeof value === 'boolean') {
     return value;
   }
   if (Array.isArray(value) && value.every(axis => typeof axis === 'number')) {
@@ -81,6 +127,9 @@ function valueOf (value: unknown): Value {
 }
 
 function equal (a: Value, b: Value, tolerance = 1e-7): boolean {
+  if (typeof a === 'string' || typeof a === 'boolean' || typeof b === 'string' || typeof b === 'boolean') {
+    return a === b;
+  }
   const left = typeof a === 'number' ? [a] : a, right = typeof b === 'number' ? [b] : b;
 
   return left.length === right.length && left.every((v, i) => v === right[i] || Math.abs(v - right[i]) < tolerance);
@@ -134,7 +183,7 @@ function animationPath (target: EffectsObject, path: string, track: TrackAsset, 
 }
 
 /** Only the fields the current tool can change are captured; no scene-wide snapshots. */
-export function beginDataEdit (targets: DataEditTarget[], pause = true): DataEditState {
+export function beginDataEdit (targets: DataEditTarget[], pause = true, sampling?: Set<CompositionComponent | Animator>): DataEditState {
   const state: DataEditState = { properties: [], clips: [], groups: [] };
 
   for (const { item, target, paths, keyAllVertices } of targets) {
@@ -143,10 +192,11 @@ export function beginDataEdit (targets: DataEditTarget[], pause = true): DataEdi
     const ancestors: VFXItem[] = [];
 
     for (let ancestor: VFXItem | null | undefined = item; ancestor instanceof VFXItem; ancestor = ancestor.parent) { ancestors.push(ancestor); }
-    const skeletons = ancestors.flatMap(ancestor => {
-      const skeleton = ancestor.getComponent(Animator)?.getGraphInstance()?.skeleton;
+    const animators = ancestors.flatMap(ancestor => {
+      const animator = ancestor.getComponent(Animator);
+      const skeleton = animator?.getGraphInstance()?.skeleton;
 
-      return skeleton ? [skeleton] : [];
+      return animator && skeleton ? [{ animator, skeleton }] : [];
     });
     // Resolve each binding once per target, rather than once for every vertex.
     const sources = ancestors.flatMap(ancestor => {
@@ -158,25 +208,26 @@ export function beginDataEdit (targets: DataEditTarget[], pause = true): DataEdi
     });
 
     for (const path of paths) {
-      const initial = read(target, path);
+      const slot = field(target, path);
+      const initial = slot?.parent[slot.key];
 
-      if (initial === undefined) {
+      if (!slot || initial === undefined) {
         continue;
       }
-      const property: PropertyEdit = { item, target, path, before: valueOf(initial), base: undefined, touched: false, blocked: false };
+      const property: PropertyEdit = { item, target, path, before: valueOf(initial), touched: false, blocked: false };
+      let drivenByAnimator = false;
 
-      property.base = copy(read(target.definition, definitionPath(property)));
-      const slot = field(target, path)!;
-      const drivenByAnimator = skeletons.some(skeleton => {
-        if (target instanceof VFXItem && /^transform\.(position|rotation|scale)(\.|$)/.test(path)
-          && skeleton.animatedTransforms.includes(target.transform)) {
-          return true;
-        }
+      for (const { animator, skeleton } of animators) {
+        const drivesTransform = target instanceof VFXItem && /^transform\.(position|rotation|scale)(\.|$)/.test(path)
+          && skeleton.animatedTransforms.includes(target.transform);
 
-        return [...skeleton.floatAnimatedObjects, ...skeleton.colorAnimatedObjects].some(object => object.target === target
+        if (drivesTransform || [...skeleton.floatAnimatedObjects, ...skeleton.colorAnimatedObjects].some(object => object.target === target
           && (object.directTarget === slot.parent && object.propertyName === slot.key
-            || object.directTarget === slot.parent[slot.key]));
-      });
+            || object.directTarget === slot.parent[slot.key]))) {
+          drivenByAnimator = true;
+          if (animator.enabled) { sampling?.add(animator); }
+        }
+      }
       let overlapping = false;
       const matches = sources.flatMap(source => {
         const sourcePath = animationPath(target, path, source.track, source.clip);
@@ -186,11 +237,13 @@ export function beginDataEdit (targets: DataEditTarget[], pause = true): DataEdi
 
           if (typeof boundPath === 'string' && (boundPath.startsWith(path + '.') || path.startsWith(boundPath + '.'))) {
             overlapping = true;
+            sampling?.add(source.composition);
           }
 
           return [];
         }
         property.blocked = true; // A non-active animation is not a static property.
+        sampling?.add(source.composition);
         const time = source.composition.getTime() - source.clip.start;
 
         return source.clip.duration > 0 && time >= 0 && (time <= source.clip.duration || source.clip.endBehavior !== spec.EndBehavior.destroy)
@@ -213,7 +266,7 @@ export function beginDataEdit (targets: DataEditTarget[], pause = true): DataEdi
               local = match.clip.duration;
             }
           }
-          source = { ...match, item, target, before: copy(match.clip instanceof TransformPlayableAsset ? match.clip.transformAnimationData : match.clip.definition as ClipData),
+          source = { ...match, item, target, before: match.clip instanceof TransformPlayableAsset ? match.clip.transformAnimationData : match.clip.definition as ClipData,
             time, normalizedTime: local / match.clip.duration };
           state.clips.push(source);
         }
@@ -240,13 +293,108 @@ export function beginDataEdit (targets: DataEditTarget[], pause = true): DataEdi
 }
 
 export function dataEditInterrupted (state?: DataEditState): boolean {
+  if (state?.preview) {
+    return Array.from(state.preview.sampling).some(([composition, { time }]) =>
+      !composition.isRegistered || Math.abs(composition.getTime() - time) > epsilon);
+  }
+
   return !!state?.clips.some(({ composition, time, item }) => item.composition?.getPaused() === false
     || Math.abs(composition.getTime() - time) > epsilon);
 }
 
 /** Pause only once the tool has accepted the edit. */
 export function pauseDataEdit (state: DataEditState): void {
-  for (const source of state.clips) { source.item.composition?.pause(); source.composition.pause(); }
+  // Only runtime edits need snapshots for restoring animated values and clips.
+  for (const property of state.properties) {
+    if (property.binding || property.blocked || state.groups.length) {
+      property.base = copy(read(property.target.definition, definitionPath(property)));
+    }
+  }
+  for (const source of state.clips) {
+    source.before = copy(source.before);
+    source.item.composition?.pause();
+    source.composition.pause();
+  }
+}
+
+export function beginTransformEdit (
+  owner: GizmoOwner,
+  transformType: TransformType,
+  targets: DataEditTarget[],
+  { transformTypes = [transformType], previewTargets }: TransformEditOptions = {},
+): DataEditState {
+  const { resolveTransformWriteMode } = owner.getConfigManager().get(selectionTransformConfig);
+
+  if (transformType === TransformType.ANCHOR || !resolveTransformWriteMode) {
+    return beginDataEdit(targets);
+  }
+  const drivers = new Set<CompositionComponent | Animator>();
+  const state = beginDataEdit(targets, false, drivers);
+  const previewProperties = previewTargets
+    ? state.properties.concat(beginDataEdit(previewTargets(), false, drivers).properties)
+    : state.properties;
+  const properties = previewProperties.map(({ item, target, path, binding, blocked }) => {
+    const clip = binding?.source.clip;
+    const expression = binding?.path === 'positionOverLifetime.path' && clip instanceof TransformPlayableAsset
+      ? clip.transformAnimationData.positionOverLifetime?.path : undefined;
+    const motionPath = expression?.[0] === spec.ValueType.BEZIER_CURVE_PATH ? expression[1] : undefined;
+    const points = motionPath?.[1].length ?? 0;
+
+    return {
+      itemId: item.getInstanceId(), targetId: target.getInstanceId(), propertyPath: path,
+      binding: binding || blocked ? { nativeMotionPath: !!motionPath && points > 1
+        && motionPath[0].length === points && motionPath[2].length === (points - 1) * 2 } : undefined,
+    };
+  });
+
+  if (resolveTransformWriteMode({ transformType, transformTypes, properties }) !== 'previewOnly') {
+    pauseDataEdit(state);
+
+    return state;
+  }
+  state.properties = previewProperties;
+  const sampling = new Map<CompositionComponent, PreviewSampling>();
+  const animators: Animator[] = [];
+
+  for (const composition of drivers) {
+    if (composition instanceof Animator) {
+      animators.push(composition);
+      continue;
+    }
+    const root = composition.item.composition?.sceneRoot.getComponent(CompositionComponent);
+
+    for (const component of root ? [root, composition] : [composition]) {
+      if (!sampling.has(component)) {
+        sampling.set(component, { time: component.getTime() });
+      }
+    }
+  }
+  state.preview = { event: { writeMode: 'previewOnly' }, sampling, animators };
+
+  return state;
+}
+
+/** Suspend sampling after the edit's start event has been delivered. */
+export function pauseTransformPreview (state?: DataEditState): void {
+  if (!state?.preview) { return; }
+  // 只暂停逐帧更新，保留宿主在 actionstart 或拖拽期间对 enabled 的设置。
+  const { animators } = state.preview;
+
+  state.preview.animators = [];
+  for (const animator of animators) {
+    const update = animator.item?.composition?.sceneTicking.update;
+
+    if (update?.components.includes(animator)) {
+      update.removeComponent(animator);
+      state.preview.animators.push(animator);
+    }
+  }
+  for (const [composition, sampling] of state.preview.sampling) {
+    if (composition.isRegistered && sampling.mode === undefined) {
+      sampling.mode = composition.updateMode;
+      composition.updateMode = UpdateModes.Manual;
+    }
+  }
 }
 
 function keyTimes (expression: unknown): number[] {
@@ -346,6 +494,13 @@ function restoreValue (property: PropertyEdit): void {
 
       return;
     }
+    if (path === 'transform.size') {
+      const [x, y] = before as number[];
+
+      target.transform.setSize(x, y);
+
+      return;
+    }
     if (path.startsWith('transform.rotation.')) {
       const rotation = target.transform.getRotation();
 
@@ -362,7 +517,7 @@ function restoreValue (property: PropertyEdit): void {
   }
   const current = slot.parent[slot.key];
 
-  if (typeof before === 'number') {
+  if (!Array.isArray(before)) {
     slot.parent[slot.key] = before;
   } else if (current && typeof current === 'object') {
     const fields = current as Record<string, unknown>;
@@ -372,10 +527,70 @@ function restoreValue (property: PropertyEdit): void {
   }
 }
 
+function valueChange ({ item, target, path, before }: PropertyEdit, after: Value): GizmoDataChange {
+  return { kind: 'value', itemId: item.getInstanceId(), targetId: target.getInstanceId(),
+    propertyPath: path, before: copy(before), after: copy(after) };
+}
+
+function restorePreview (state: DataEditState, restorePose?: () => void): void {
+  const { sampling, animators } = state.preview!;
+  const components = new Set<Component>();
+
+  try {
+    restorePose?.();
+    for (const property of state.properties) {
+      if (property.target.isRegistered && !equal(readValue(property), property.before)) {
+        restoreValue(property);
+        if (property.target instanceof Component) { components.add(property.target); }
+      }
+    }
+    for (const component of components) {
+      component.onApplyAnimationProperties();
+      if ('isDirty' in component) { component.isDirty = true; }
+    }
+    for (const [composition, { time }] of sampling) {
+      if (composition.isRegistered && Math.abs(composition.getTime() - time) > epsilon) {
+        composition.sampleTime(composition.getTime());
+      }
+    }
+  } finally {
+    for (const animator of animators) {
+      if (animator.isRegistered && animator.isActiveAndEnabled) {
+        animator.item?.composition?.sceneTicking.update.addComponent(animator);
+      }
+    }
+    for (const [composition, { mode }] of sampling) {
+      if (composition.isRegistered && mode !== undefined) { composition.updateMode = mode; }
+    }
+  }
+}
+
+/** End the temporary pose before the host consumes the final property changes. */
+export function finishTransformEdit (state?: DataEditState, restorePose?: () => void): GizmoDataChange[] {
+  try {
+    return updateDataEdit(state);
+  } finally {
+    if (state?.preview) { restorePreview(state, restorePose); }
+  }
+}
+
 /** Writes all affected clips before evaluating; returned data never shares mutable asset storage. */
 export function updateDataEdit (state: DataEditState | undefined, canceled = false, restoreValues = true): GizmoDataChange[] {
   if (!state) {
     return [];
+  }
+  if (state.preview) {
+    if (canceled) {
+      restorePreview(state);
+
+      return [];
+    }
+
+    return state.properties.flatMap(property => {
+      const value = readValue(property);
+
+      return equal(property.before, value) ? [] : [valueChange(property, value)];
+    });
   }
   const values = new Map(state.properties.map(property => [property, canceled ? property.before : readValue(property)]));
   const edits = new Map<ClipEdit, { data: ClipData, paths: string[] }>();
@@ -426,7 +641,7 @@ export function updateDataEdit (state: DataEditState | undefined, canceled = fal
       if (property.blocked && different) {
         throw new Error(`Cannot uniquely edit the animation driving ${property.path}.`);
       }
-      if (!(typeof value === 'number' ? [value] : value).every(Number.isFinite)) {
+      if (typeof value === 'number' ? !Number.isFinite(value) : Array.isArray(value) && !value.every(Number.isFinite)) {
         throw new Error('Invalid edited value.');
       }
       property.touched = true;
@@ -445,6 +660,9 @@ export function updateDataEdit (state: DataEditState | undefined, canceled = fal
 
         edit.paths.push(property.path);
         if (different || keyed.has(property)) {
+          if (typeof value === 'string' || typeof value === 'boolean') {
+            throw new Error('Cannot write a nonnumeric animation value.');
+          }
           if (path === 'sizeOverLifetime.size') {
             const size = (source.before as spec.TransformPlayableAssetData).sizeOverLifetime!.size;
             const transform = next as spec.TransformPlayableAssetData;
@@ -459,8 +677,7 @@ export function updateDataEdit (state: DataEditState | undefined, canceled = fal
           slot.parent[slot.key] = editKeyframeValue(read(source.before, binding.path), source.normalizedTime, value, property, keyed.has(property));
         }
       } else {
-        changes.push({ kind: 'value', itemId: property.item.getInstanceId(), targetId: property.target.getInstanceId(),
-          propertyPath: property.path, before: copy(property.before), after: copy(value) });
+        changes.push(valueChange(property, value));
       }
     }
     // Setters can replace a bound object even without changing its values (for example gradient stops).

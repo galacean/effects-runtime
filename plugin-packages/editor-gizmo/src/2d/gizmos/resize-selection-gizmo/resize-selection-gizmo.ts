@@ -1,14 +1,18 @@
-import { beginDataEdit, updateDataEdit, transformEditTargets, type DataEditState } from '../../data-editing';
+import {
+  beginTransformEdit, dataEditInterrupted, finishTransformEdit, pauseTransformPreview, updateDataEdit,
+  transformEditTargets, type DataEditState, type DataEditTarget,
+} from '../../data-editing';
 import type { VFXItem } from '@galacean/effects';
 import { RichTextComponent } from '@galacean/effects-plugin-rich-text';
 import { applyRichTextResize, createRichTextResizeSnapshot, type RichTextResizeSnapshot } from '../../rich-text/rich-text-resize';
 import { FrameComponent, MouseButton, MouseButtonMask, ShapeComponent, spec, TextComponent, Texture, type FrameTitle, type InputEventKey, type InputEventMouseButton, type InputEventMouseMotion } from '@galacean/effects';
-import type { Control } from '@galacean/effects-plugin-gui';
+import type { Control, TextMeasure } from '@galacean/effects-plugin-gui';
 import type { Plane } from '@galacean/effects-math/es/extension/index';
-import { Box2, Circle, Line2, roundNumber } from '@galacean/effects-math/es/extension/index';
+import { Box2, Circle, Line2 } from '@galacean/effects-math/es/extension/index';
 import type { Matrix3 } from '../../../math';
 import { Euler, EulerOrder, Vector2, Vector3, Matrix4, isEqual, RAD2DEG, Quaternion, getBoxCorners, getBoxTransform, getBoxTransformFromBox, getTransformedBox, getTransformedBoxCorners, getVector2Angle, transformBoxPoint, transformedBoxContainsPoint } from '../../../math';
 import { Gizmo } from '../../gizmo';
+import type { GizmoDataChange } from '../../gizmo-action';
 import { GizmoViewportUtils } from '../../viewport/viewport-utils';
 import type { GizmoOwner } from '../../gizmo-owner';
 import { GizmoType } from '../../gizmo-type';
@@ -286,11 +290,13 @@ function syncShapeDefinition (component: ShapeComponent, shape: ShapeResizeAttri
   }
 }
 
-/** 缩放选区 Gizmo 的交互配置。 */
-export type ResizeSelectionGizmoOptions = {
+/** 缩放选区 Gizmo 的显示与交互配置。 */
+export interface ResizeSelectionGizmoOptions {
   /** 是否允许缩放；关闭时仍绘制选区线框。 */
   interactive?: boolean,
-};
+  /** 仅绘制选区外框并关闭缩放交互。 */
+  outlineOnly?: boolean,
+}
 
 /** 绘制选区线框，并通过边与角点手柄缩放选中元素。 */
 export class ResizeSelectionGizmo extends Gizmo {
@@ -354,6 +360,7 @@ export class ResizeSelectionGizmo extends Gizmo {
 
   /** 是否允许当前 Gizmo 接收缩放输入。 */
   private readonly interactionEnabled: boolean;
+  private readonly outlineOnly: boolean;
 
   /**
    * 创建选区缩放 Gizmo 并监听配置变化。
@@ -362,7 +369,8 @@ export class ResizeSelectionGizmo extends Gizmo {
    */
   constructor (owner: GizmoOwner, options: ResizeSelectionGizmoOptions = {}) {
     super(owner);
-    this.interactionEnabled = options.interactive !== false;
+    this.outlineOnly = options.outlineOnly === true;
+    this.interactionEnabled = options.interactive !== false && !this.outlineOnly;
     this.configOff = owner.getConfigManager().onChange(
       resizeSelectionConfig,
       change => {
@@ -377,8 +385,8 @@ export class ResizeSelectionGizmo extends Gizmo {
       scaleCorners: [],
       widthScaleAreas: [],
       widthScaleEdges: [],
-      interactive: true,
-      cornerEnable: true,
+      interactive: this.interactionEnabled,
+      cornerEnable: this.interactionEnabled,
       box: new Box2(),
       totalBox: new Box2(),
       childrenTransforms: [],
@@ -468,6 +476,9 @@ export class ResizeSelectionGizmo extends Gizmo {
    * @param event 鼠标移动事件。
    */
   override onMouseMove (event: InputEventMouseMotion): void {
+    if (!this.interactionEnabled) {
+      return;
+    }
     if (this.activeHandle) {
       this.onMouseDrag(event);
 
@@ -503,6 +514,9 @@ export class ResizeSelectionGizmo extends Gizmo {
 
   /** 鼠标离开交互层时清除非拖拽状态下的手柄命中与光标。 */
   override onMouseLeave (): void {
+    if (!this.interactionEnabled) {
+      return;
+    }
     if (this.activeHandle) {
       this._owner.setCursor(this.cursorResult);
 
@@ -517,7 +531,7 @@ export class ResizeSelectionGizmo extends Gizmo {
    */
   override onMouseDown (event: InputEventMouseButton): void {
     // 步骤 1：校验选区、按键与点击次数。
-    if (!this.isApplicableSelection()) {
+    if (!this.interactionEnabled || !this.isApplicableSelection()) {
       return;
     }
     if (event.buttonIndex !== MouseButton.Left) {
@@ -558,16 +572,18 @@ export class ResizeSelectionGizmo extends Gizmo {
     // 步骤 4：冻结缩放快照并通知宿主交互开始。
     this.lastPoint = new Vector2(event.position.x, event.position.y);
     this.beginTransformOperation();
-    this.dataEdit = beginDataEdit(transformEditTargets(selectedItems, {
+    this.dataEdit = beginTransformEdit(this._owner, type, transformEditTargets(selectedItems, {
       geometry: true,
       ignoreTranslation: this.resizeSession?.ignoreTranslation,
-    }));
+    }), { previewTargets: () => this.resizePreviewTargets() });
     this.activeHandle = { item, type, direction: this.wireframe.interactiveDirection.clone() };
     this._owner.emit('actionstart', {
       changes: [],
       source: this,
       transformType: type,
+      ...this.dataEdit.preview?.event,
     });
+    pauseTransformPreview(this.dataEdit);
     event.accept();
   }
 
@@ -576,7 +592,7 @@ export class ResizeSelectionGizmo extends Gizmo {
    * @param event 鼠标抬起事件。
    */
   override onMouseUp (event: InputEventMouseButton): void {
-    if (this.activeHandle && event.isCanceled()) {
+    if (this.activeHandle && (event.isCanceled() || this.previewInterrupted())) {
       this.cancelInteraction();
       event.accept();
 
@@ -625,6 +641,7 @@ export class ResizeSelectionGizmo extends Gizmo {
 
   /** 在每帧更新时刷新选区线框及失效的光标状态。 */
   override onUpdate () {
+    if (this.previewInterrupted()) { this.cancelInteraction(); }
     const lastActiveType = this.wireframe.activeType;
 
     this.refreshWireframeBySelectedItems();
@@ -917,6 +934,8 @@ export class ResizeSelectionGizmo extends Gizmo {
       cornerLineWidth,
       cornerLineColor,
       infoShowEnabled,
+      nameShowEnabled,
+      sizeShowEnabled,
       sizeTextColor,
       nameTextColor,
     } = this.config;
@@ -926,6 +945,9 @@ export class ResizeSelectionGizmo extends Gizmo {
     this.wireframe.edges.forEach(edge => {
       control.drawLine(edge.start.x, edge.start.y, edge.end.x, edge.end.y, wireColor, wireframeWidth);
     });
+    if (this.outlineOnly) {
+      return;
+    }
 
     // 溢出画布扩大后，标出布局帧上仍可拖动的宽度边。
     const [rightEdge, leftEdge] = this.wireframe.widthScaleEdges;
@@ -961,10 +983,15 @@ export class ResizeSelectionGizmo extends Gizmo {
     // 步骤 4：为非文本单选元素绘制信息标签。
     const selectedItems = this.selectedItems;
     const item = selectedItems.length === 1 ? selectedItems[0] : undefined;
-    const hasOwnTitle = item?.type === spec.ItemType.null && !!item.name && !!item.getComponent(FrameComponent)?.titleRenderer?.visible;
 
     if (infoShowEnabled && item && !this.isSingleTextSelection()) {
-      this.renderItemInfo(control, sizeTextColor, nameTextColor, !hasOwnTitle);
+      const hasOwnTitle = item.type === spec.ItemType.null && !!item.name && !!item.getComponent(FrameComponent)?.titleRenderer?.visible;
+      const showTitle = nameShowEnabled !== false && !hasOwnTitle;
+      const showSize = sizeShowEnabled !== false;
+
+      if (showTitle || showSize) {
+        this.renderItemInfo(control, sizeTextColor, nameTextColor, showTitle, showSize);
+      }
     }
   }
 
@@ -1013,6 +1040,11 @@ export class ResizeSelectionGizmo extends Gizmo {
     if (!handle || this.hasLoadingSelection([handle.item])) {
       return false;
     }
+    if (this.previewInterrupted()) {
+      this.cancelInteraction();
+
+      return true;
+    }
 
     const currentPoint = new Vector2(event.position.x, event.position.y);
     const shift = new Vector2().subtractVectors(currentPoint, this.lastPoint);
@@ -1026,13 +1058,19 @@ export class ResizeSelectionGizmo extends Gizmo {
     const cursorRotation = type === TransformType.SCALE
       ? this.handleScale(shift, direction, event)
       : this.handleWidthScale(shift, direction, event);
+    const text = this.resizeSession?.text?.component;
 
+    // 与富文本一样，在读取预览变更前同步排版尺寸。
+    if (this.dataEdit?.preview && text) {
+      text.renderText({ text: text.text, fontSize: text.textStyle.fontSize });
+    }
     this.refreshCursorResult(type, cursorRotation);
     this.lastPoint.copyFrom(currentPoint);
     this._owner.emit('actionupdate', {
       changes: updateDataEdit(this.dataEdit),
       source: this,
       transformType: type,
+      ...this.dataEdit?.preview?.event,
     });
 
     return true;
@@ -1044,6 +1082,38 @@ export class ResizeSelectionGizmo extends Gizmo {
 
     this.initInteractionPlane(viewportPoint);
     this.lastWorldPosition = viewPositionToWorld(viewportPoint, GizmoViewportUtils.getCameraInfo(this._owner.getEngine()), this.interactionPlane, GizmoViewportUtils.getContainerSize(this._owner.getEngine().canvas.parentElement!)) ?? new Vector3();
+  }
+
+  private previewInterrupted (): boolean {
+    return !!this.dataEdit?.preview && dataEditInterrupted(this.dataEdit);
+  }
+
+  /** 只为宿主提交补充缩放真正写入的组件字段和子元素位移。 */
+  private resizePreviewTargets (): DataEditTarget[] {
+    const session = this.resizeSession;
+
+    if (!session) { return []; }
+    const { item, text, richText, initialLocalSize, ignoreTranslation } = session;
+
+    if (text) {
+      const paths = ['textLayout.width', 'textLayout.height', 'textLayout.autoResize'];
+
+      if (text.mode === 'font') { paths.push('textStyle.fontSize', 'textLayout.lineHeight'); }
+
+      return [{ item, target: text.component, paths }];
+    }
+    if (richText) {
+      const paths = richText.mode === 'width'
+        ? ['textLayout.maxTextWidth', 'textLayout.maxTextHeight', 'textLayout.autoResize', 'textLayout.wrapEnabled']
+        : ['text', 'textStyle.fontSize', 'textLayout.lineHeight', 'textLayout.letterSpace',
+          'textLayout.maxTextWidth', 'textLayout.maxTextHeight'];
+
+      return [{ item, target: richText.component, paths }];
+    }
+
+    return initialLocalSize && !ignoreTranslation
+      ? (item.children?.[0]?.children ?? []).map(child => ({ item: child, target: child, paths: ['transform.position'] }))
+      : [];
   }
 
   /** 清理一次变换算法运行态，不改写当前线框命中类型。 */
@@ -1059,12 +1129,7 @@ export class ResizeSelectionGizmo extends Gizmo {
     this.cursorPoint = new Vector2();
   }
 
-  private cancelInteraction (): void {
-    const handle = this.activeHandle;
-
-    if (!handle) {
-      return;
-    }
+  private restoreResize (): void {
     const session = this.resizeSession;
 
     if (session) {
@@ -1090,11 +1155,23 @@ export class ResizeSelectionGizmo extends Gizmo {
       }
       session.item.transform.setScale(...session.initialScale.toArray());
     }
-    const changes = updateDataEdit(this.dataEdit, true);
+  }
 
+  private cancelInteraction (): void {
+    const handle = this.activeHandle;
+
+    if (!handle) { return; }
+    const dataEdit = this.dataEdit;
+    let changes: GizmoDataChange[] = [];
+
+    this.restoreResize();
+    changes = updateDataEdit(dataEdit, true);
+    // 缩放回滚会恢复多个属性，后续属性的监听器也可能抛错。
     this.resetTransformOperation();
     this.refreshWireframeBySelectedItems();
-    this._owner.emit('actionupdate', { source: this, transformType: handle.type, canceled: true, changes });
+    this._owner.emit('actionupdate', {
+      source: this, transformType: handle.type, canceled: true, changes, ...dataEdit?.preview?.event,
+    });
   }
 
   /**
@@ -1109,21 +1186,22 @@ export class ResizeSelectionGizmo extends Gizmo {
       return false;
     }
     const { item, type } = handle;
+    const dataEdit = this.dataEdit;
     const currentPoint = new Vector2(event.position.x, event.position.y);
     const shift = new Vector2().subtractVectors(currentPoint, this.lastPoint);
 
     this.cursorPoint.add(shift);
-    if (type === TransformType.SCALE && isEffectsPlayerItem(item)) {
+    if (!dataEdit?.preview && type === TransformType.SCALE && isEffectsPlayerItem(item)) {
       this._owner.emit('framerefreshchildren', {
         source: this,
         frameId: item.getInstanceId(),
       });
     }
     this.refreshAfterPointerUp(event);
-    const changes = updateDataEdit(this.dataEdit);
+    const changes = finishTransformEdit(dataEdit, () => this.restoreResize());
 
     this.resetTransformOperation();
-    this._owner.emit('actioncommit', { source: this, transformType: type, changes });
+    this._owner.emit('actioncommit', { source: this, transformType: type, changes, ...dataEdit?.preview?.event });
 
     return true;
   }
@@ -1496,11 +1574,8 @@ export class ResizeSelectionGizmo extends Gizmo {
   }
 
   /** 共用同一份顶边与尺寸排版，避免 Frame 标题占用尺寸标签的区域。 */
-  private getItemInfoLayout (measure: (text: string) => { width: number }) {
+  private getItemInfoLayout (measure: TextMeasure, showSize = true) {
     const corners = this.wireframe.transform ? getTransformedBoxCorners(this.wireframe.transform) : getBoxCorners(this.wireframe.box);
-    const boxWidth = Math.round(corners[0].distance(corners[1]) / this.viewScale * this.config.contentRatio / this.config.pixelRatio);
-    const boxHeight = Math.round(corners[1].distance(corners[2]) / this.viewScale * this.config.contentRatio / this.config.pixelRatio);
-    const size = [boxWidth, boxHeight];
 
     // 步骤 2：查找屏幕最上方的选框边并计算旋转角。
     const topCorner = corners[0].clone();
@@ -1532,11 +1607,22 @@ export class ResizeSelectionGizmo extends Gizmo {
 
     const viewBoxWidth = leftCorner.distance(rightCorner);
 
-    let sizeStr = size.map(s => roundNumber(s, 0)).join(' * ');
-    const sizeTextWidth = measure(sizeStr).width;
+    let sizeStr = '';
+    let sizeTextWidth = 0;
 
-    if (viewBoxWidth < sizeTextWidth * 2) {
-      sizeStr = '';
+    if (showSize) {
+      const { contentRatio, pixelRatio } = this.config;
+      const viewScale = this.viewScale;
+      const boxWidth = Math.round(corners[0].distance(corners[1]) / viewScale * contentRatio / pixelRatio);
+      const boxHeight = Math.round(corners[1].distance(corners[2]) / viewScale * contentRatio / pixelRatio);
+      const sizeText = `${boxWidth} * ${boxHeight}`;
+      const measuredWidth = measure(sizeText).width;
+      const reserveTitle = this.config.nameShowEnabled !== false || !!this.frameTitleRenderer;
+
+      if (viewBoxWidth >= measuredWidth * (reserveTitle ? 2 : 1)) {
+        sizeStr = sizeText;
+        sizeTextWidth = measuredWidth;
+      }
     }
 
     return { leftCorner, rightCorner, rotation, viewBoxWidth, sizeStr, sizeTextWidth };
@@ -1545,7 +1631,8 @@ export class ResizeSelectionGizmo extends Gizmo {
   /** 在 Frame 自绘标题之前，为 Gizmo 的尺寸标签预留宽度。 */
   private updateFrameTitleWidth (): void {
     const item = this.selectedItems.length === 1 ? this.selectedItems[0] : undefined;
-    const frame = this.config.infoShowEnabled && item?.type === spec.ItemType.null
+    const { infoShowEnabled, sizeShowEnabled } = this.config;
+    const frame = !this.outlineOnly && infoShowEnabled && sizeShowEnabled !== false && item?.type === spec.ItemType.null
       ? item.getComponent(FrameComponent) : undefined;
     const title = frame?.titleRenderer;
     const next = title?.visible && item?.name && !this.wireframe.box.isEmpty() ? title : undefined;
@@ -1577,27 +1664,18 @@ export class ResizeSelectionGizmo extends Gizmo {
    * @param sizeTextColor 尺寸文本颜色。
    * @param nameTextColor 名称文本颜色。
    * @param showTitle 是否绘制名称与类型图标，Frame 自绘标题时仅绘制尺寸。
+   * @param showSize 是否绘制尺寸。
    */
-  private renderItemInfo (control: Control, sizeTextColor: number, nameTextColor: number, showTitle = true): void {
-    const item = this.selectedItems[0];
-    const name = this.getItemInfoName(item);
+  private renderItemInfo (control: Control, sizeTextColor: number, nameTextColor: number, showTitle = true, showSize = true): void {
     const measure = (text: string) => control.measureText(text, INFO_TEXT_FONT_SIZE, INFO_TEXT_FONT_FAMILY);
-    const layout = this.getItemInfoLayout(measure);
-    const { leftCorner, rightCorner, rotation, viewBoxWidth, sizeTextWidth } = layout;
-    let { sizeStr } = layout;
+    const { leftCorner, rightCorner, rotation, viewBoxWidth, sizeStr, sizeTextWidth } = this.getItemInfoLayout(measure, showSize);
     const iconTexture = showTitle ? this.getIconTexture(this.iconType, control.engine) : undefined;
-    let nameStr = showTitle ? ` ${name}` : '';
-    const nameTextWidth = measure(nameStr).width;
+    let nameStr = showTitle ? ` ${this.getItemInfoName(this.selectedItems[0])}` : '';
 
-    if ((20 + nameTextWidth + sizeTextWidth) > viewBoxWidth) {
-      if (viewBoxWidth < sizeTextWidth * 2) {
-        sizeStr = '';
-        nameStr = truncateText(nameStr, viewBoxWidth - 20, measure);
-      } else {
-        const availableNameWidth = viewBoxWidth - 20 - sizeTextWidth - 5;
+    if (showTitle && 20 + measure(nameStr).width + sizeTextWidth > viewBoxWidth) {
+      const reservedWidth = sizeStr ? sizeTextWidth + 5 : 0;
 
-        nameStr = truncateText(nameStr, availableNameWidth, measure);
-      }
+      nameStr = truncateText(nameStr, viewBoxWidth - 20 - reservedWidth, measure);
     }
 
     // 步骤 4：建立标签局部坐标轴与文本基线。
@@ -1633,7 +1711,6 @@ export class ResizeSelectionGizmo extends Gizmo {
 
     if (sizeStr) {
       const anchor = rightCorner.clone();
-      const textWidth = measure(sizeStr).width;
 
       drawWithBoxTransform(
         control,
@@ -1641,7 +1718,7 @@ export class ResizeSelectionGizmo extends Gizmo {
         ex,
         ey,
         () => {
-          control.drawText(-textWidth, textCellTop(sizeStr), sizeStr, INFO_TEXT_FONT_SIZE, toColor(sizeTextColor), INFO_TEXT_FONT_FAMILY);
+          control.drawText(-sizeTextWidth, textCellTop(sizeStr), sizeStr, INFO_TEXT_FONT_SIZE, toColor(sizeTextColor), INFO_TEXT_FONT_FAMILY);
         },
       );
     }
@@ -2007,7 +2084,9 @@ export class ResizeSelectionGizmo extends Gizmo {
         return;
     }
 
-    syncShapeDefinition(shape.component, current);
+    if (!this.dataEdit?.preview) {
+      syncShapeDefinition(shape.component, current);
+    }
     shape.component.onApplyAnimationProperties?.();
 
     const targetScaleX = signedScale(session.initialScale.x, scalarX) * residualX;

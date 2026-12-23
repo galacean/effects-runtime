@@ -70,6 +70,8 @@ export class TextComponent extends MaskableGraphic {
    */
   protected maxLineWidth = 0;
 
+  private readonly expandedSize = new Vector2();
+
   constructor (engine: Engine) {
     super(engine);
 
@@ -90,20 +92,14 @@ export class TextComponent extends MaskableGraphic {
   }
 
   override onUpdate (dt: number): void {
-    super.onUpdate(dt);
     this.updateTexture();
+  }
 
-    // 覆盖基类每帧更新 size 行为，应用扩容比例
-    for (const material of this.materials) {
-      let sizeX = this.transform.size.x;
-      let sizeY = this.transform.size.y;
-      const [scalex, scaley] = this.getTextureExpandScale();
+  /** @internal */
+  protected override getRenderSize (): Vector2 {
+    const { size } = this.transform;
 
-      sizeX *= scalex;
-      sizeY *= scaley;
-
-      material.setVector2('_Size', new Vector2(sizeX, sizeY));
-    }
+    return this.expandedSize.set(size.x * this.effectScaleX, size.y * this.effectScaleY);
   }
 
   override render (renderer: Renderer) {
