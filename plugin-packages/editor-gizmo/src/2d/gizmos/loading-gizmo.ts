@@ -21,13 +21,13 @@ import { toColor } from '../drawing';
 import type { LoadingConfig } from '../configs/types';
 import type { ConfigChange } from '../../configs/config-definition';
 import { loadingConfig } from '../configs/loading-config';
-import { LoadingTextTipType, type LoadingItemOptions, type LoadingManager } from './loading-manager';
+import { LoadingTextTipType, type LoadingItemOptions, type LoadingManager, type LoadingTipOptions } from './loading-manager';
 
 const LOADING_TIP_FONT_SIZE = 16;
 const LOADING_TIP_FONT_FAMILY = 'sans-serif';
 const LOADING_TIP_COLOR = 0x000000ff;
 
-/** 为目标元素叠加加载动画与文本或纹理提示。 */
+/** 为目标元素叠加加载动画和多条文本、纹理提示。 */
 export class LoadingGizmo extends Gizmo {
   readonly type = GizmoType.LOADING;
   private readonly releases: (() => void)[];
@@ -38,8 +38,8 @@ export class LoadingGizmo extends Gizmo {
     loadingBox: Box2,
     /** 加载动画渲染对象。 */
     loadingVFXItem: VFXItem,
-    /** 加载提示配置。 */
-    tip: LoadingItemOptions,
+    /** 元素加载配置。 */
+    options: LoadingItemOptions,
   }>();
 
   /**
@@ -88,7 +88,7 @@ export class LoadingGizmo extends Gizmo {
   /**
    * 为指定元素添加 loading 覆盖层；同一元素不可重复添加。
    * @param id 目标元素 ID
-   * @param options loading 配置（文本或纹理、图标尺寸、位置、自定义区域、是否清空选中）
+   * @param options 加载提示、区域和选中状态配置
    */
   add (id: string, options?: LoadingItemOptions) {
     this.manager.add(id, options);
@@ -103,9 +103,9 @@ export class LoadingGizmo extends Gizmo {
   }
 
   /**
-   * 更新指定 loading 元素的文本或纹理提示。
+   * 更新指定 loading 元素的提示。
    * @param id 目标元素 ID
-   * @param options 待合并更新的加载提示配置
+   * @param options 替换全部提示；未提供加载区域时沿用当前区域
    */
   updateItem (id: string, options: LoadingItemOptions) {
     this.manager.update(id, options);
@@ -123,9 +123,10 @@ export class LoadingGizmo extends Gizmo {
    * @param control 绘制控制器。
    */
   override draw (control: Control): void {
-
     for (const [id, loadingItem] of this._idMap) {
-      if (loadingItem.tip.type === LoadingTextTipType.TEXTURE ? loadingItem.tip.texture.isDestroyed : !loadingItem.tip.text) {
+      const { tips } = loadingItem.options;
+
+      if (!tips.length) {
         continue;
       }
       const item = getPlayerItemById(this._owner.getEngine().sceneServer.compositions[0], id);
@@ -134,7 +135,9 @@ export class LoadingGizmo extends Gizmo {
         : new Box2();
       const loadingBox = getBoxByNormalizeBox(itemBox, loadingItem.loadingBox);
 
-      this.drawLoadingTip(control, loadingBox, itemBox, loadingItem.tip);
+      for (const tip of tips) {
+        this.drawLoadingTip(control, loadingBox, itemBox, tip);
+      }
     }
   }
 
@@ -170,7 +173,7 @@ export class LoadingGizmo extends Gizmo {
    * @param itemBox 目标元素包围盒。
    * @param tip 加载提示配置。
    */
-  private drawLoadingTip (control: Control, loadingBox: Box2, itemBox: Box2, tip: LoadingItemOptions): void {
+  private drawLoadingTip (control: Control, loadingBox: Box2, itemBox: Box2, tip: LoadingTipOptions): void {
     const { x: width, y: height } = loadingBox.getSize(this.loadingBoxSize);
     const offset = (value = 0) => Number.isFinite(value) ? value : 0;
     const left = tip.position ? Math.min(Math.max(itemBox.min.x + offset(tip.position.x), loadingBox.min.x), loadingBox.max.x) : loadingBox.min.x;
@@ -182,6 +185,10 @@ export class LoadingGizmo extends Gizmo {
     }
     if (tip.type === LoadingTextTipType.TEXTURE) {
       const { texture, size } = tip;
+
+      if (texture.isDestroyed) {
+        return;
+      }
       const iconWidth = size?.x ?? texture.width;
       const iconHeight = size?.y ?? texture.height;
 
@@ -241,11 +248,11 @@ export class LoadingGizmo extends Gizmo {
       const existing = this._idMap.get(id);
 
       if (existing) {
-        if (existing.tip.loadingBox !== state.loadingBox) {
+        if (existing.options.loadingBox !== state.loadingBox) {
           existing.loadingBox = this.getNormalizedLoadingBox(id, state.loadingBox);
           this.updateLoadingVFXItemTransform(id, existing);
         }
-        existing.tip = state;
+        existing.options = state;
       } else {
         this.createProjection(id, state);
       }
@@ -261,7 +268,7 @@ export class LoadingGizmo extends Gizmo {
     this._idMap.set(id, {
       loadingBox: this.getNormalizedLoadingBox(id, state.loadingBox),
       loadingVFXItem: this.createLoadingVFXItem(),
-      tip: state,
+      options: state,
     });
     this.updateLoadingVFXItemTransform(id, this._idMap.get(id)!);
   }
