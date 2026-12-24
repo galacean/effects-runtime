@@ -1150,7 +1150,7 @@ describe('渲染插件单测', function () {
     //
     const items = comp.items;
     expect(items.length).to.eql(25);
-    const treeItem = items[0];
+    const treeItem = items.find(item => item.getComponent(AnimationComponent))!;
     expect(treeItem.name).to.eql('tree0');
     const treeWorldMatrix = treeItem.transform.getWorldMatrix();
     treeWorldMatrix.elements.forEach((v, i) => {
@@ -1400,7 +1400,7 @@ describe('渲染插件单测', function () {
       expect(scale14_7.getElement(i)).closeTo(v, 1e-5);
     });
     //
-    const modelItem = items[1];
+    const modelItem = items.find(item => item.getComponent(ModelMeshComponent))!;
     const worldMatrix = modelItem.transform.getWorldMatrix();
     [
       3.422854177870249e-8, -3.4228538225988814e-8, 0.9999998807907104, 0,

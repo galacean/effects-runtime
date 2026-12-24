@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/quotes */
 import type { HitTestBoxParams, HitTestSphereParams } from '@galacean/effects';
-import { Composition, Player, HitTestType, spec, math } from '@galacean/effects';
+import { AnimationClip, Composition, Player, HitTestType, spec, math, VFXItem } from '@galacean/effects';
+import { AnimationComponent } from '@galacean/effects-plugin-model';
 import { generateComposition } from './utilities';
 
 const { Vector3 } = math;
@@ -16,6 +17,49 @@ describe('需要关闭 WebGL Spector', () => {
 });
 
 describe('mode plugin test', () => {
+  it('resolves animation targets with slashes in parent and leaf names', () => {
+    const root = new VFXItem(player.engine);
+    const source = new AnimationClip(player.engine);
+    const component = root.addComponent(AnimationComponent);
+
+    component.fromData({
+      id: component.getInstanceId(),
+      dataType: spec.DataType.AnimationComponent,
+      item: { id: root.getInstanceId() },
+      animationClips: [{ id: source.getInstanceId() }],
+    });
+    const clip = component.clips[0];
+    const child = (parent: VFXItem, name: string) => {
+      const item = new VFXItem(player.engine);
+
+      item.name = name;
+      item.setParent(parent);
+
+      return item;
+    };
+
+    try {
+      const deck = child(root, 'LUMA / LX-33');
+      const platter = child(deck, 'Platter');
+      const arm = child(deck, 'Arm/A');
+
+      expect(clip.getTargetItem(root, 'LUMA / LX-33/Platter')).to.equal(platter);
+      expect(clip.getTargetItem(root, 'LUMA / LX-33/Arm/A')).to.equal(arm);
+      expect(() => clip.getTargetItem(root, 'LUMA / LX-33/Missing')).to.throw("Can't find path in tree");
+
+      // A valid hierarchy takes precedence, even if a literal match was added first.
+      const literal = child(root, 'A/B');
+      const nested = child(child(root, 'A'), 'B');
+      const leaf = child(literal, 'C');
+
+      expect(clip.getTargetItem(root, 'A/B')).to.equal(nested);
+      expect(clip.getTargetItem(root, 'A/B/C')).to.equal(leaf);
+    } finally {
+      root.dispose();
+      source.dispose();
+    }
+  });
+
   it('supports directly creating and playing a composition', () => {
     const comp = new Composition(player.engine);
 

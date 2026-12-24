@@ -658,29 +658,35 @@ class ModelAnimationClip extends AnimationClip {
       return this.path2Node[path];
     }
 
-    let target = rootItem;
-    const nameList = path.split('/');
+    const target = findAnimationTarget(rootItem, path);
 
-    for (const name of nameList) {
-      let findTag = false;
-
-      for (const child of target.children) {
-        if (child.name === name) {
-          target = child;
-          findTag = true;
-
-          break;
-        }
-      }
-      if (!findTag) {
-        throw new Error(`Can't find path in tree ${rootItem.id}, ${path}.`);
-      }
+    if (!target) {
+      throw new Error(`Can't find path in tree ${rootItem.id}, ${path}.`);
     }
-
     this.path2Node[path] = target;
 
     return target;
   }
+}
+
+// A slash can be part of a glTF node name. Prefer the usual hierarchy, then
+// try a longer name at this level if the remaining path does not resolve.
+function findAnimationTarget (parent: VFXItem, path: string, start = 0): VFXItem | undefined {
+  for (let end = path.indexOf('/', start); end !== -1; end = path.indexOf('/', end + 1)) {
+    const name = path.slice(start, end);
+    const child = parent.children.find(item => item.name === name);
+
+    if (child) {
+      const target = findAnimationTarget(child, path, end + 1);
+
+      if (target) {
+        return target;
+      }
+    }
+  }
+  const name = path.slice(start);
+
+  return parent.children.find(item => item.name === name);
 }
 
 function setProperty<T> (obj: Object, properties: string[], value: T) {
