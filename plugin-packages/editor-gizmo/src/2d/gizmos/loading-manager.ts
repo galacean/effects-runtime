@@ -3,14 +3,10 @@ import type { Texture } from '@galacean/effects';
 import { type Box2 } from '@galacean/effects-math/es/extension/index';
 import type { Vector2 } from '../../math';
 
-/** 文本与纹理提示共用的布局和加载配置。 */
-type LoadingItemCommonOptions = {
+/** 文本与纹理提示共用的布局配置。 */
+type LoadingTipCommonOptions = {
   /** 相对目标元素实时包围盒左上角的视图像素偏移；未设置时提示在 loading 区域内居中。 */
   position?: Vector2,
-  /** 打开 loading 时是否移除目标元素的选中状态。 */
-  clearSelected?: boolean,
-  /** 自定义加载区域，同时约束覆盖层与提示；纹理在区域内保持比例缩放。 */
-  loadingBox?: Box2,
 };
 
 /** 加载提示的内容类型。 */
@@ -20,21 +16,31 @@ export enum LoadingTextTipType {
 }
 
 /** 文本加载提示。 */
-export type LoadingTextTipOptions = LoadingItemCommonOptions & {
+export type LoadingTextTipOptions = LoadingTipCommonOptions & {
   type: LoadingTextTipType.TEXT,
   text: string,
 };
 
 /** 纹理加载提示，纹理由调用方管理和释放。 */
-export type LoadingTextureTipOptions = LoadingItemCommonOptions & {
+export type LoadingTextureTipOptions = LoadingTipCommonOptions & {
   type: LoadingTextTipType.TEXTURE,
   texture: Texture,
   /** 图标的显示宽高（视图像素）。空间不足时等比缩小，未设置时按纹理原比例适配加载区域。 */
   size?: Vector2,
 };
 
-/** 单个元素的加载提示配置，文本与纹理互斥。 */
-export type LoadingItemOptions = LoadingTextTipOptions | LoadingTextureTipOptions;
+/** 单条加载提示。 */
+export type LoadingTipOptions = LoadingTextTipOptions | LoadingTextureTipOptions;
+
+/** 单个元素的加载配置。 */
+export type LoadingItemOptions = {
+  /** 按数组顺序绘制的提示。空数组仅显示加载动画。 */
+  tips: readonly LoadingTipOptions[],
+  /** 打开 loading 时是否移除目标元素的选中状态。 */
+  clearSelected?: boolean,
+  /** 加载动画与所有提示共用的区域。 */
+  loadingBox?: Box2,
+};
 
 /** 加载状态集合的一次变更。 */
 export type LoadingManagerChange = {
@@ -79,7 +85,7 @@ export class LoadingManager extends EventEmitter<LoadingManagerEvents> {
    * @param id 元素 ID
    * @param options 加载提示配置
    */
-  add (id: string, options: LoadingItemOptions = { type: LoadingTextTipType.TEXT, text: '' }): void {
+  add (id: string, options: LoadingItemOptions = { tips: [] }): void {
     if (this.items.has(id)) {
       return;
     }
@@ -104,7 +110,7 @@ export class LoadingManager extends EventEmitter<LoadingManagerEvents> {
   /**
    * 更新元素加载提示。
    * @param id 元素 ID
-   * @param options 替换提示内容；未提供的布局沿用当前配置
+   * @param options 替换全部提示；未提供加载区域时沿用当前区域
    */
   update (id: string, options: LoadingItemOptions): void {
     const item = this.items.get(id);
@@ -118,19 +124,21 @@ export class LoadingManager extends EventEmitter<LoadingManagerEvents> {
     this.emitChange({ addedIds: [], removedIds: [], updatedIds: [id] });
   }
 
-  /** 复制传入的布局参数，连续更新纹理时保留已设置的图标尺寸。 */
+  /** 复制提示及布局参数，保留调用方提供的纹理引用。 */
   private resolveOptions (options: LoadingItemOptions, previous?: LoadingItemOptions): LoadingItemOptions {
-    const next = {
+    const tips = options.tips.map(tip => {
+      const position = tip.position?.clone();
+
+      return tip.type === LoadingTextTipType.TEXTURE
+        ? { ...tip, position, size: tip.size?.clone() }
+        : { ...tip, position };
+    });
+
+    return {
       ...options,
-      position: options.position?.clone() ?? previous?.position,
+      tips,
       loadingBox: options.loadingBox?.clone() ?? previous?.loadingBox,
     };
-
-    if (next.type === LoadingTextTipType.TEXTURE) {
-      next.size = next.size?.clone() ?? (previous?.type === LoadingTextTipType.TEXTURE ? previous.size : undefined);
-    }
-
-    return next;
   }
 
   /**

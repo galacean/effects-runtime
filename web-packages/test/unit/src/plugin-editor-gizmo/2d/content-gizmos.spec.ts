@@ -2210,9 +2210,14 @@ describe('plugin-editor-gizmo/content-gizmos', () => {
     const manager = handler.getLoadingManager();
     const texture = player.engine.assetServer.whiteTexture;
 
-    manager.add(id, { type: LoadingTextTipType.TEXT, text: 'Loading', clearSelected: true });
+    manager.add(id, { tips: [{ type: LoadingTextTipType.TEXT, text: 'Loading' }], clearSelected: true });
     expect(handler.getSelection().getSelectedPlayerItems()).not.includes(item);
-    manager.update(id, { type: LoadingTextTipType.TEXTURE, texture });
+    manager.update(id, {
+      tips: [
+        { type: LoadingTextTipType.TEXTURE, texture },
+        { type: LoadingTextTipType.TEXT, text: 'Loading' },
+      ],
+    });
     handler.rebuildGizmos();
     expect(manager.ids).deep.equals([id]);
     expect(handler.getGizmoManager().get('loading')!.idMap.size).equals(1);
