@@ -124,17 +124,21 @@ describe('player', () => {
   });
 
   it('when over sized it resize to max texture size with env', () => {
+    const maxTextureSize = 512;
+
     player = new Player({
       container,
-      pixelRatio: 100,
+      pixelRatio: 2,
       env: 'editor',
     });
-    const canvas = container.querySelector('canvas');
+    const { canvas, gpuCapability } = player;
 
-    expect(canvas?.width).to.eql(player.gpuCapability.detail.maxTextureSize);
-    expect(canvas?.height).to.eql(Math.round(player.gpuCapability.detail.maxTextureSize / 3 * 2));
-    expect(canvas?.clientWidth).to.eql(300);
-    expect(canvas?.clientHeight).to.eql(200);
+    gpuCapability.detail = { ...gpuCapability.detail, maxTextureSize };
+    player.resize();
+    expect(canvas.width).to.eql(maxTextureSize);
+    expect(canvas.height).to.eql(Math.round(maxTextureSize / 3 * 2));
+    expect(canvas.clientWidth).to.eql(300);
+    expect(canvas.clientHeight).to.eql(200);
   });
 
   it('canvas to player, reset aspect', async () => {

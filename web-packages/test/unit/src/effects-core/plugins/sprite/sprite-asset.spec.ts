@@ -145,6 +145,14 @@ const buildLegacyScene = (opt: { splits: spec.SplitParameter, textureID: string 
 };
 
 describe('core/plugins/sprite/sprite-asset', () => {
+  // 旋转后图集区域的宽、高分别为 0.25、0.5，顶点顺序为左上、左下、右上、右下。
+  const rotatedRect: spec.vec4 = [0.125, 0.25, 0.5, 0.25];
+  const rotatedUV = new Float32Array([
+    0.125, 0.25, // 左上采样左下
+    0.375, 0.25, // 左下采样右下
+    0.125, 0.75, // 右上采样左上
+    0.375, 0.75, // 右下采样右上
+  ]);
   let player: Player;
 
   before(() => {
@@ -190,17 +198,14 @@ describe('core/plugins/sprite/sprite-asset', () => {
   // rotation=1 时 UV 旋转 90°
   it('sprite asset rotation rotates UV', async () => {
     const spriteID = generateGUID();
-    const { json } = buildScene({ spriteID, rect: [0.25, 0.25, 0.5, 0.5], rotation: SpriteRotation.Rotate90 });
+    const { json } = buildScene({ spriteID, rect: rotatedRect, rotation: SpriteRotation.Rotate90 });
     const comp = await player.loadScene(json);
 
     player.gotoAndPlay(0.01);
 
     const spriteComp = comp.getItemByName('sprite_1')!.getComponent(SpriteComponent);
-    const aUV = spriteComp.geometry.getAttributeData('aUV') as Float32Array;
 
-    // flip=1：(-0.5,0.5) 旋转 -90° → (0.5,0.5) → uv=(0.75,0.75)
-    expect(aUV[0]).to.be.closeTo(0.75, 1e-4);
-    expect(aUV[1]).to.be.closeTo(0.75, 1e-4);
+    expect(spriteComp.geometry.getAttributeData('aUV')).to.eql(rotatedUV);
   });
 
   // 运行时通过 sprite setter 切换资产：重建 _MainTex 与 UV
@@ -289,7 +294,7 @@ describe('core/plugins/sprite/sprite-asset', () => {
   // 老数据 flip=1 迁移后 UV 旋转一致
   it('legacy splits flip migrates to sprite asset', async () => {
     const textureID = generateGUID();
-    const splits: spec.SplitParameter = [0.25, 0.25, 0.5, 0.5, 1];
+    const splits: spec.SplitParameter = [...rotatedRect, 1];
     const { json } = buildLegacyScene({ splits, textureID });
     const comp = await player.loadScene(json);
 
@@ -298,12 +303,8 @@ describe('core/plugins/sprite/sprite-asset', () => {
     const spriteComp = comp.getItemByName('sprite_1')!.getComponent(SpriteComponent);
     const sprite = spriteComp.sprite;
 
-    expect(sprite.rotation, 'rotation').to.eql(1);
-
-    const aUV = spriteComp.geometry.getAttributeData('aUV') as Float32Array;
-
-    // flip=1：(-0.5,0.5) 旋转 -90° → (0.5,0.5) → uv=(0.75,0.75)
-    expect(aUV[0]).to.be.closeTo(0.75, 1e-4);
-    expect(aUV[1]).to.be.closeTo(0.75, 1e-4);
+    expect(sprite.rotation, 'rotation').to.eql(SpriteRotation.Rotate90);
+    expect(sprite.rect, 'rect').to.eql(rotatedRect);
+    expect(spriteComp.geometry.getAttributeData('aUV')).to.eql(rotatedUV);
   });
 });
