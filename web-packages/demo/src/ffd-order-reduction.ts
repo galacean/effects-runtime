@@ -15,7 +15,6 @@ interface SceneEntry {
 }
 
 interface FFDGridMeta {
-  componentCount: number,
   maxRow: number,
   maxCol: number,
   totalControlPoints: number,
@@ -27,31 +26,23 @@ interface CachedSceneData {
   meta: FFDGridMeta,
 }
 
-// ── 场景资源 ──
 const SCENE_LIST: SceneEntry[] = [
-  { name: '静态 FFD', url: 'https://mdn.alipayobjects.com/mars/afts/file/A*SLOrTZiph74AAAAAQJAAAAgAelB4AQ' },
   { name: '动态 FFD', url: 'https://mdn.alipayobjects.com/mars/afts/file/A*TolnQb9yQ50AAAAAReAAAAgAelB4AQ' },
+  { name: '静态 FFD', url: 'https://mdn.alipayobjects.com/mars/afts/file/A*SLOrTZiph74AAAAAQJAAAAgAelB4AQ' },
 ];
 
 const GPU_TIER_UNIFORMS = [512, 256, 128, 64] as const;
 
-// ── DOM 元素 ──
 const containerOriginal = document.getElementById('J-container-original')!;
 const containerReduced = document.getElementById('J-container-reduced')!;
 const viewportsEl = document.getElementById('J-viewports')!;
 const gpuInfoEl = document.getElementById('J-gpu-info')!;
 const origGridBadge = document.getElementById('J-orig-grid')!;
-const origShaderBadge = document.getElementById('J-orig-shader')!;
 const reducedGridBadge = document.getElementById('J-reduced-grid')!;
 const reducedSavingBadge = document.getElementById('J-reduced-saving')!;
-const reducedShaderBadge = document.getElementById('J-reduced-shader')!;
-const sceneMetaEl = document.getElementById('J-scene-meta')!;
-const statusTextEl = document.getElementById('J-status-text')!;
 const metricPointsEl = document.getElementById('J-metric-points')!;
 const metricTimeEl = document.getElementById('J-metric-time')!;
-const metricShaderEl = document.getElementById('J-metric-shader')!;
-const metricRatioEl = document.getElementById('J-metric-ratio')!;
-const logBoxEl = document.getElementById('J-log-box')!;
+const errorMsgEl = document.getElementById('J-error-msg')!;
 
 const btnModeSplit = document.getElementById('btn-mode-split') as HTMLButtonElement;
 const btnModeSingle = document.getElementById('btn-mode-single') as HTMLButtonElement;
@@ -61,9 +52,9 @@ const timelineSlider = document.getElementById('J-timeline') as HTMLInputElement
 const timelineTimeEl = document.getElementById('J-timeline-time')!;
 const speedButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.speed-btn'));
 
-const btnStatic = document.getElementById('btn-static') as HTMLButtonElement;
 const btnDynamic = document.getElementById('btn-dynamic') as HTMLButtonElement;
-const sceneButtons = [btnStatic, btnDynamic];
+const btnStatic = document.getElementById('btn-static') as HTMLButtonElement;
+const sceneButtons = [btnDynamic, btnStatic];
 const tierButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.tier-btn'));
 const presetButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('#J-presets .chip'));
 
@@ -74,7 +65,6 @@ const sliderCol = document.getElementById('slider-col') as HTMLInputElement;
 const inputCol = document.getElementById('input-col') as HTMLInputElement;
 const btnApply = document.getElementById('btn-apply') as HTMLButtonElement;
 
-// ── 运行时状态 ──
 const sceneCache = new Map<string, CachedSceneData>();
 
 let playerOriginal: Player;
@@ -119,23 +109,9 @@ function setTargetInputs (row: number, col: number) {
   updatePresetHighlight(r, c);
 }
 
-function clearLogs () {
-  logBoxEl.textContent = '';
-}
-
-function appendLog (message: string, isError = false) {
-  const line = document.createElement('div');
-  const now = new Date();
-  const timeStr = now.toTimeString().slice(0, 8);
-
-  line.className = isError ? 'log-line log-line--error' : 'log-line';
-  line.textContent = `[${timeStr}] ${message}`;
-  logBoxEl.appendChild(line);
-  logBoxEl.scrollTop = logBoxEl.scrollHeight;
-}
-
-function setStatus (message: string) {
-  statusTextEl.textContent = message;
+function showError (message: string | null) {
+  errorMsgEl.textContent = message ?? '';
+  errorMsgEl.classList.toggle('visible', Boolean(message));
 }
 
 function setControlsDisabled (disabled: boolean) {
@@ -167,44 +143,11 @@ function inspectSceneFFD (jsonScene: spec.JSONScene): FFDGridMeta {
   const uniqueGrids = Array.from(new Set(gridLabels));
 
   return {
-    componentCount: ffdComponents.length,
     maxRow,
     maxCol,
     totalControlPoints,
-    gridsLabel: uniqueGrids.length > 0 ? uniqueGrids.join(', ') : '无 FFD',
+    gridsLabel: uniqueGrids.length > 0 ? uniqueGrids.join(', ') : '-',
   };
-}
-
-function collectFFDComponents (composition: Composition | null): FFDComponent[] {
-  if (!composition) {
-    return [];
-  }
-  const components: FFDComponent[] = [];
-
-  for (const item of composition.items) {
-    const ffd = item.getComponent(FFDComponent);
-
-    if (ffd) {
-      components.push(ffd);
-    }
-  }
-
-  return components;
-}
-
-function summarizeLiveShaderMacros (components: FFDComponent[]): string {
-  if (components.length === 0) {
-    return '无 FFD';
-  }
-  let maxBlock = 0;
-  let maxCP = 0;
-
-  for (const ffd of components) {
-    maxBlock = Math.max(maxBlock, ffd.getMaxBlockNum());
-    maxCP = Math.max(maxCP, ffd.getMaxControlPoints());
-  }
-
-  return `B=${maxBlock} · CP=${maxCP}`;
 }
 
 function updateTierPreviews (meta: FFDGridMeta) {
@@ -213,30 +156,19 @@ function updateTierPreviews (meta: FFDGridMeta) {
 
     if (!previewEl) { continue; }
     if (meta.maxRow < MIN_BLOCK_NUM || meta.maxCol < MIN_BLOCK_NUM) {
-      previewEl.textContent = '无 FFD 组件';
+      previewEl.textContent = '-';
       continue;
     }
 
     const config = resolveShaderConfig(meta.maxRow, meta.maxCol, uniforms);
 
-    if (!config) {
-      previewEl.textContent = '不支持';
-      continue;
-    }
-
-    const needReduce = config.targetRowNum < meta.maxRow || config.targetColNum < meta.maxCol;
-
-    previewEl.textContent = needReduce
-      ? `→ ${config.targetRowNum}×${config.targetColNum} (B${config.maxBlockNum}/CP${config.maxControlPoints})`
-      : `保持 ${config.targetRowNum}×${config.targetColNum} (B${config.maxBlockNum})`;
+    previewEl.textContent = config ? `${config.targetRowNum}×${config.targetColNum}` : '-';
   }
 }
 
 function updateTierHighlight () {
   tierButtons.forEach(btn => {
-    const uniforms = Number(btn.dataset.uniforms);
-
-    btn.classList.toggle('active', activeTierUniforms === uniforms);
+    btn.classList.toggle('active', activeTierUniforms === Number(btn.dataset.uniforms));
   });
 }
 
@@ -245,16 +177,11 @@ function updatePresetHighlight (row: number, col: number) {
 
   presetButtons.forEach(btn => {
     if (btn.dataset.preset === 'original') {
-      const isOrig = Boolean(cached && cached.meta.maxRow === row && cached.meta.maxCol === col);
-
-      btn.classList.toggle('active', isOrig);
+      btn.classList.toggle('active', Boolean(cached && cached.meta.maxRow === row && cached.meta.maxCol === col));
 
       return;
     }
-    const pRow = Number(btn.dataset.row);
-    const pCol = Number(btn.dataset.col);
-
-    btn.classList.toggle('active', pRow === row && pCol === col);
+    btn.classList.toggle('active', Number(btn.dataset.row) === row && Number(btn.dataset.col) === col);
   });
 }
 
@@ -268,8 +195,8 @@ function updatePlayButton () {
   btnTogglePlay.textContent = isPlaying ? '暂停' : '继续';
 }
 
-function formatSeconds (sec: number): string {
-  return `${Math.max(0, sec).toFixed(2)}s`;
+function formatTimeRange (cur: number, total: number): string {
+  return `${Math.max(0, cur).toFixed(2)} / ${Math.max(0, total).toFixed(2)}s`;
 }
 
 function syncTimelineUI () {
@@ -280,7 +207,7 @@ function syncTimelineUI () {
   const displayTime = rawTime > duration ? rawTime % duration : rawTime;
 
   timelineSlider.value = String(Math.min(duration, Math.max(0, displayTime)));
-  timelineTimeEl.textContent = `${formatSeconds(displayTime)} / ${formatSeconds(duration)}`;
+  timelineTimeEl.textContent = formatTimeRange(displayTime, duration);
 }
 
 async function fetchCachedScene (url: string): Promise<CachedSceneData> {
@@ -310,6 +237,7 @@ function syncBothToTime (targetTime: number, resumeAfter: boolean) {
   if (resumeAfter) {
     compOriginal?.resume();
     compReduced?.resume();
+    lastFrameTime = 0;
     isPlaying = true;
   } else {
     isPlaying = false;
@@ -317,12 +245,12 @@ function syncBothToTime (targetTime: number, resumeAfter: boolean) {
 
   updatePlayButton();
   timelineSlider.value = String(clampedTime);
-  timelineTimeEl.textContent = `${formatSeconds(clampedTime)} / ${formatSeconds(duration)}`;
+  timelineTimeEl.textContent = formatTimeRange(clampedTime, duration);
 }
 
 async function loadComparison (options: { reloadOriginal: boolean, keepCurrentTime?: boolean }) {
   const token = ++loadToken;
-  const { name, url } = SCENE_LIST[currentSceneIndex];
+  const { url } = SCENE_LIST[currentSceneIndex];
   const { row: targetRow, col: targetCol } = readTargetDimensions();
   const savedTime = options.keepCurrentTime && compOriginal && duration > 0
     ? (compOriginal.time > duration ? compOriginal.time % duration : compOriginal.time)
@@ -331,8 +259,7 @@ async function loadComparison (options: { reloadOriginal: boolean, keepCurrentTi
 
   isLoading = true;
   setControlsDisabled(true);
-  setStatus(`加载 ${name}...`);
-  clearLogs();
+  showError(null);
 
   try {
     const cached = await fetchCachedScene(url);
@@ -341,82 +268,52 @@ async function loadComparison (options: { reloadOriginal: boolean, keepCurrentTi
 
     const { meta } = cached;
 
-    sceneMetaEl.textContent = meta.componentCount > 0
-      ? `检测到 ${meta.componentCount} 个 FFD · 原始晶格 ${meta.gridsLabel}（共 ${meta.totalControlPoints} 点）`
-      : '当前场景未检测到 FFD 组件';
     updateTierPreviews(meta);
     updatePresetHighlight(targetRow, targetCol);
 
-    // 1. 仅在切换场景时重载左侧原始播放器
     if (options.reloadOriginal || !compOriginal) {
       playerOriginal.destroyCurrentCompositions();
       const origJson = structuredClone(cached.jsonScene);
 
       compOriginal = await playerOriginal.loadScene(origJson, { autoplay: false, reusable: true });
+      // SceneServer.loadScene 会调用 engine.ticker?.start()，立即暂停避免双倍驱动。
+      playerOriginal.ticker?.pause();
       if (token !== loadToken) { return; }
       duration = compOriginal.getDuration();
       timelineSlider.max = String(duration > 0 ? duration : 1);
       timelineSlider.step = String(duration > 0 ? Math.max(0.005, duration / 500) : 0.01);
     }
 
-    // 2. 克隆场景并执行降阶
     const reducedJson = structuredClone(cached.jsonScene);
     const startMs = performance.now();
     const didReduce = FFDComponent.reduceSceneOrder(
       reducedJson as unknown as Record<string, unknown>,
       targetRow,
       targetCol,
-      { logger: msg => appendLog(msg) },
     );
     const elapsedMs = performance.now() - startMs;
-
     const reducedMeta = inspectSceneFFD(reducedJson);
 
     playerReduced.destroyCurrentCompositions();
     compReduced = await playerReduced.loadScene(reducedJson, { autoplay: false, reusable: true });
     if (token !== loadToken) { return; }
 
-    // 3. 同步时间并渲染首帧
     const seekTime = options.keepCurrentTime && !wasPlaying ? savedTime : 0;
 
     syncBothToTime(seekTime, wasPlaying || options.reloadOriginal);
 
-    // 4. 更新画布头部徽章与统计指标
-    const origComponents = collectFFDComponents(compOriginal);
-    const reducedComponents = collectFFDComponents(compReduced);
-    const origShaderLabel = summarizeLiveShaderMacros(origComponents);
-    const reducedShaderLabel = summarizeLiveShaderMacros(reducedComponents);
-
-    origGridBadge.textContent = `${meta.gridsLabel} · ${meta.totalControlPoints} 点`;
-    origShaderBadge.textContent = origShaderLabel;
-
-    reducedGridBadge.textContent = `${reducedMeta.gridsLabel} · ${reducedMeta.totalControlPoints} 点`;
-    reducedShaderBadge.textContent = reducedShaderLabel;
-
     const savedPoints = Math.max(0, meta.totalControlPoints - reducedMeta.totalControlPoints);
     const savedPct = meta.totalControlPoints > 0 ? (savedPoints / meta.totalControlPoints) * 100 : 0;
 
-    if (didReduce && savedPoints > 0) {
-      reducedSavingBadge.style.display = 'inline-flex';
-      reducedSavingBadge.textContent = `-${savedPct.toFixed(1)}%`;
-      metricRatioEl.textContent = `-${savedPct.toFixed(1)}%`;
-      setStatus(`已降阶至 ${reducedMeta.gridsLabel}`);
-      appendLog(`降阶完成: ${meta.gridsLabel} → ${reducedMeta.gridsLabel}，耗时 ${elapsedMs.toFixed(2)} ms`);
-    } else {
-      reducedSavingBadge.style.display = 'none';
-      metricRatioEl.textContent = '0%（保持原阶）';
-      setStatus('保持原始阶数');
-      appendLog(`目标 ${targetRow}×${targetCol} ≥ 原始 ${meta.gridsLabel}，无需降阶（耗时 ${elapsedMs.toFixed(2)} ms）`);
-    }
+    origGridBadge.textContent = `${meta.gridsLabel} (${meta.totalControlPoints})`;
+
+    reducedGridBadge.textContent = `${reducedMeta.gridsLabel} (${reducedMeta.totalControlPoints})`;
+    reducedSavingBadge.textContent = didReduce && savedPoints > 0 ? `-${savedPct.toFixed(1)}%` : '';
 
     metricPointsEl.textContent = `${meta.totalControlPoints} → ${reducedMeta.totalControlPoints}`;
     metricTimeEl.textContent = `${elapsedMs.toFixed(2)} ms`;
-    metricShaderEl.textContent = reducedShaderLabel;
   } catch (error) {
-    const errMsg = (error as Error).message;
-
-    setStatus('加载失败');
-    appendLog(`错误: ${errMsg}`, true);
+    showError((error as Error).message);
   } finally {
     if (token === loadToken) {
       isLoading = false;
@@ -469,7 +366,6 @@ function setupResizeSync () {
 }
 
 function bindEvents () {
-  // 视图切换：双屏对比 / 单屏降阶
   btnModeSplit.addEventListener('click', () => {
     viewportsEl.classList.remove('single-mode');
     btnModeSplit.classList.add('active');
@@ -496,7 +392,6 @@ function bindEvents () {
     });
   });
 
-  // 播放 / 暂停
   btnTogglePlay.addEventListener('click', () => {
     if (!compOriginal || !compReduced) { return; }
     if (isPlaying) {
@@ -506,18 +401,17 @@ function bindEvents () {
     } else {
       compOriginal.resume();
       compReduced.resume();
+      lastFrameTime = 0;
       isPlaying = true;
     }
     updatePlayButton();
   });
 
-  // 同步重播
   btnReplay.addEventListener('click', () => {
     if (!compOriginal || !compReduced) { return; }
     syncBothToTime(0, true);
   });
 
-  // 倍速切换
   speedButtons.forEach(btn => {
     btn.addEventListener('click', () => {
       playbackSpeed = Number(btn.dataset.speed) || 1;
@@ -525,19 +419,15 @@ function bindEvents () {
     });
   });
 
-  // 时间轴拖拽
   timelineSlider.addEventListener('input', () => {
     if (!compOriginal || !compReduced) { return; }
     isScrubbing = true;
-    const t = Number(timelineSlider.value);
-
-    syncBothToTime(t, false);
+    syncBothToTime(Number(timelineSlider.value), false);
   });
   timelineSlider.addEventListener('change', () => {
     isScrubbing = false;
   });
 
-  // 场景切换
   sceneButtons.forEach((btn, idx) => {
     btn.addEventListener('click', () => {
       if (idx === currentSceneIndex) { return; }
@@ -549,7 +439,6 @@ function bindEvents () {
     });
   });
 
-  // GPU 档位模拟
   tierButtons.forEach(btn => {
     btn.addEventListener('click', () => {
       const uniforms = Number(btn.dataset.uniforms);
@@ -562,7 +451,7 @@ function bindEvents () {
       const config = resolveShaderConfig(cached.meta.maxRow, cached.meta.maxCol, uniforms);
 
       if (!config) {
-        appendLog(`maxVertexUniforms=${uniforms} 不支持 FFD`, true);
+        showError(`maxVertexUniforms=${uniforms} 不支持 FFD`);
 
         return;
       }
@@ -575,7 +464,6 @@ function bindEvents () {
     });
   });
 
-  // 行列滑块 & 输入框联动
   const onAxisChange = (axis: 'row' | 'col', rawVal: number, applyNow: boolean) => {
     const val = clampDimension(rawVal);
 
@@ -615,7 +503,6 @@ function bindEvents () {
   inputRow.addEventListener('keydown', onEnterApply);
   inputCol.addEventListener('keydown', onEnterApply);
 
-  // 快捷预设芯片
   presetButtons.forEach(btn => {
     btn.addEventListener('click', () => {
       activeTierUniforms = null;
@@ -640,7 +527,6 @@ function bindEvents () {
     });
   });
 
-  // 应用降阶按钮
   btnApply.addEventListener('click', () => {
     activeTierUniforms = null;
     updateTierHighlight();
@@ -648,34 +534,32 @@ function bindEvents () {
   });
 }
 
-// ── 初始化 ──
 (async () => {
-  // 创建左侧播放器后立即暂停其内置 ticker，再创建右侧 manualRender 播放器，
-  // 两者由统一的 requestAnimationFrame 循环同步驱动，实现零帧差对比且无双播放器告警。
+  // 停止左侧播放器内置 ticker（清空回调避免 loadScene 重启后被双倍 tick），
+  // 再创建右侧 manualRender 播放器，两者统一由 requestAnimationFrame 同步驱动。
   playerOriginal = new Player({
     container: containerOriginal,
     pixelRatio: window.devicePixelRatio,
-    onError: err => appendLog(`原始播放器错误: ${err.message}`, true),
+    onError: err => showError(err.message),
   });
-  playerOriginal.pause();
+  playerOriginal.ticker?.stop();
 
   playerReduced = new Player({
     container: containerReduced,
     pixelRatio: window.devicePixelRatio,
     manualRender: true,
-    onError: err => appendLog(`降阶播放器错误: ${err.message}`, true),
+    onError: err => showError(err.message),
   });
 
   const maxVertexUniforms = playerOriginal.gpuCapability.detail.maxVertexUniforms;
   const gpuType = playerOriginal.gpuCapability.type.toUpperCase();
 
-  gpuInfoEl.innerHTML = `<span class="gpu-dot"></span><span>${gpuType} · maxVertexUniforms: ${maxVertexUniforms}</span>`;
+  gpuInfoEl.textContent = `${gpuType} · ${maxVertexUniforms} uniforms`;
 
   bindEvents();
   setupResizeSync();
   startSyncLoop();
 
-  // 默认展示 5x5 降阶对比效果
   setTargetInputs(5, 5);
   await loadComparison({ reloadOriginal: true });
 })();
