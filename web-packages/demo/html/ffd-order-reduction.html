@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ffd order reduction - demo</title>
+  <style>
+    html, body, div, canvas { margin: 0; padding: 0; }
+    body { display: flex; gap: 16px; padding: 16px; background: #1a1a1a; color: #eee; font-family: system-ui, sans-serif; }
+    .container {
+      width: 375px;
+      height: 812px;
+      background-color: rgba(0,0,0,255);
+      flex-shrink: 0;
+    }
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 220px;
+    }
+    .controls h3 { margin: 0 0 4px; font-size: 14px; color: #aaa; }
+    .controls button {
+      padding: 8px 16px;
+      border: 1px solid #555;
+      border-radius: 6px;
+      background: #333;
+      color: #eee;
+      cursor: pointer;
+      font-size: 13px;
+      text-align: left;
+      transition: background 0.15s;
+    }
+    .controls button:hover { background: #444; }
+    .controls button.active { border-color: #4a9eff; background: #2a4a6a; }
+    .controls label { font-size: 13px; color: #ccc; }
+    .controls input[type="number"] {
+      width: 60px;
+      padding: 6px 8px;
+      border: 1px solid #555;
+      border-radius: 4px;
+      background: #2a2a2a;
+      color: #eee;
+      font-size: 13px;
+    }
+    .controls .row { display: flex; align-items: center; gap: 8px; }
+    .controls .status { font-size: 12px; color: #888; min-height: 18px; }
+  </style>
+</head>
+<body>
+<div class="container" id="J-container"></div>
+
+<div class="controls" id="J-controls">
+  <h3>JSON 资源</h3>
+  <button id="btn-static" class="active">静态 FFD</button>
+  <button id="btn-dynamic">动态 FFD</button>
+
+  <h3>FFD 降阶</h3>
+  <div class="row">
+    <label>目标分辨率</label>
+    <input type="number" id="input-resolution" value="5" min="2" max="20" step="1" title="目标降阶分辨率（2~20）">
+  </div>
+  <button id="btn-apply">应用降阶并播放</button>
+  <div class="status" id="J-status"></div>
+</div>
+
+<script type="module" src="../src/ffd-order-reduction.ts"></script>
+</body>
+</html>

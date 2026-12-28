@@ -43,7 +43,7 @@ void main() {
   #ifdef ALPHA_CLIP
   // 如果是蒙版且透明度小于阈值
   // 或者关闭透明像素写入深度缓存
-  if( color.a < 0.04) { // 1/256 = 0.04
+  if( color.a < 0.04) { // 约 10/256 ≈ 0.04
     discard;
   }
 

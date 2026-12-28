@@ -7,14 +7,20 @@ varying vec2 vTexCoord;
 varying vec3 vParams;
 varying vec4 vColor;
 
+// 运行时由 FFDComponent 通过宏覆盖（最高支持 20），此处 13 仅作无宏兜底默认值
+#ifndef MAX_BLOCK_NUM
 #define MAX_BLOCK_NUM 13
+#endif
+#ifndef MAX_CONTROL_POINTS
+#define MAX_CONTROL_POINTS (MAX_BLOCK_NUM * MAX_BLOCK_NUM)
+#endif
 #define EPSILON 1e-6
-#define MAX_K 9        // (MAX_BLOCK_NUM - 1) / 2;
+#define MAX_K ((MAX_BLOCK_NUM - 1) / 2)
 
 uniform mat4 effects_ObjectToWorld;
 uniform mat4 effects_MatrixV;
 uniform mat4 effects_MatrixVP;
-uniform vec3 _ControlPoints[MAX_BLOCK_NUM * MAX_BLOCK_NUM];
+uniform vec3 _ControlPoints[MAX_CONTROL_POINTS];
 uniform vec3 _BoundMin;
 uniform vec3 _BoundMax;
 uniform vec2 _Size;
@@ -51,11 +57,11 @@ float bernstein(int n, int k, float t) {
   
   if(k < 0 || k > n) return 0.0; 
 
-  // 端点精度处理
-  if(abs(t) < EPSILON && k == 0)
-    return 1.0;
-  else if(abs(t - 1.0) < EPSILON && k == n)
-    return 1.0;
+  // 端点精度处理，同时规避 GLSL ES 中 pow(0.0, k) 的未定义行为
+  if(abs(t) < EPSILON)
+    return k == 0 ? 1.0 : 0.0;
+  else if(abs(t - 1.0) < EPSILON)
+    return k == n ? 1.0 : 0.0;
 
   // 计算公式：C(n, k) * t^k * (1-t)^(n-k)
   float coeff = binomialCoefficient(n, k);
@@ -79,6 +85,13 @@ vec3 bezierSurface(vec3 originalPos) {
   float v = (originalPos.y - _BoundMin.y) / (_BoundMax.y - _BoundMin.y);
 
   vec3 newPos = vec3(0.0);
+  float buCache[MAX_BLOCK_NUM];
+
+  for(int col = 0; col < MAX_BLOCK_NUM; ++col) {
+    if(col >= _ColNum)
+      break;
+    buCache[col] = bernstein(_ColNum - 1, col, u);
+  }
 
   for(int row = 0; row < MAX_BLOCK_NUM; ++row) {
     if(row >= _RowNum)
@@ -87,9 +100,8 @@ vec3 bezierSurface(vec3 originalPos) {
     for(int col = 0; col < MAX_BLOCK_NUM; ++col) {
       if(col >= _ColNum)
         break;
-      float bu = bernstein(_ColNum - 1, col, u);
       int idx = row * _ColNum + col;
-      newPos += _ControlPoints[idx] * bu * bv;
+      newPos += _ControlPoints[idx] * buCache[col] * bv;
     }
   }
   return newPos;
@@ -105,19 +117,18 @@ void main() {
       vec3 newPos = bezierSurface(pos);
       gl_Position = effects_MatrixVP * effects_ObjectToWorld * vec4(newPos, 1.0);
   } else { // Billboard
+    // 先在局部空间做 FFD 变形
+    vec3 localPos = vec3(aPos.xy * _Size, aPos.z);
+    vec3 deformedPos = bezierSurface(localPos);
+
+    // 再用变形后的局部坐标做 Billboard
     mat4 view = effects_MatrixV;
-    // 提取摄像机的右向量和上向量
-    vec3 camRight = vec3(view[0][0], view[1][0], view[2][0]); // 视图矩阵的第一列
-    vec3 camUp = vec3(view[0][1], view[1][1], view[2][1]);    // 视图矩阵的第二列
-
-    // 计算模型转换后的位置
+    vec3 camRight = vec3(view[0][0], view[1][0], view[2][0]);
+    vec3 camUp = vec3(view[0][1], view[1][1], view[2][1]);
     vec3 worldPosition = vec3(effects_ObjectToWorld * vec4(0.0, 0.0, 0.0, 1.0));
+    vec3 vertexPosition = worldPosition + camRight * deformedPos.x * _Scale.x + camUp * deformedPos.y * _Scale.y;
 
-    // 根据局部顶点在 billboarding 平面上的方向，调整到面向摄像机的世界坐标
-    vec3 vertexPosition = worldPosition + camRight * aPos.x * _Size.x * _Scale.x + camUp * aPos.y * _Size.y * _Scale.y;
-  
-    vec3 newPos = bezierSurface(vertexPosition);
-    gl_Position = effects_MatrixVP * effects_ObjectToWorld * vec4(newPos, 1.0);
+    gl_Position = effects_MatrixVP * vec4(vertexPosition, 1.0);
   }
 
 #ifdef ENV_EDITOR
