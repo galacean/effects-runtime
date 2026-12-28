@@ -1,67 +1,699 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ffd order reduction - demo</title>
+  <title>FFD 自适应降阶对比 - Galacean Effects Demo</title>
   <style>
-    html, body, div, canvas { margin: 0; padding: 0; }
-    body { display: flex; gap: 16px; padding: 16px; background: #1a1a1a; color: #eee; font-family: system-ui, sans-serif; }
-    .container {
-      width: 375px;
-      height: 812px;
-      background-color: rgba(0,0,0,255);
+    :root {
+      --bg-page: #0f1117;
+      --bg-card: #171a23;
+      --bg-elevated: #1f2430;
+      --bg-input: #12151d;
+      --border: #2a3040;
+      --border-hover: #3c455c;
+      --text-primary: #eef1f6;
+      --text-secondary: #9aa3b5;
+      --text-muted: #6c7588;
+      --accent: #4a9eff;
+      --accent-soft: rgba(74, 158, 255, 0.16);
+      --accent-border: rgba(74, 158, 255, 0.55);
+      --success: #34d399;
+      --success-soft: rgba(52, 211, 153, 0.14);
+      --warn: #f59e0b;
+      --radius: 10px;
+      --radius-sm: 6px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg-page);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Helvetica Neue", sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      min-height: 640px;
+      overflow: hidden;
+    }
+
+    /* ── Header ── */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
       flex-shrink: 0;
     }
-    .controls {
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+    .header-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+    }
+    .gpu-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .gpu-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--success);
+    }
+
+    .segmented {
+      display: inline-flex;
+      padding: 2px;
+      border-radius: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+    }
+    .segmented button {
+      padding: 4px 11px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .segmented button:hover { color: var(--text-primary); }
+    .segmented button.active {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    /* ── Main Layout ── */
+    .main {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* ── Stage (Left) ── */
+    .stage-column {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 14px 16px;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .viewports {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .viewports.single-mode {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .viewports.single-mode .viewport-card--original {
+      display: none;
+    }
+
+    .viewport-card {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .viewport-card--reduced {
+      border-color: rgba(74, 158, 255, 0.35);
+    }
+
+    .viewport-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .viewport-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+    }
+    .tag--accent {
+      background: var(--accent-soft);
+      color: #8cc2ff;
+      border-color: var(--accent-border);
+    }
+    .tag--success {
+      background: var(--success-soft);
+      color: var(--success);
+      border-color: rgba(52, 211, 153, 0.38);
+    }
+    .viewport-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .canvas-stage {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(74, 158, 255, 0.06), transparent 65%),
+        #090b10;
+      position: relative;
+      overflow: hidden;
+    }
+    .canvas-box {
+      height: 100%;
+      max-width: 100%;
+      aspect-ratio: 375 / 812;
+      background: #000;
+      border-radius: 6px;
+      overflow: hidden;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .canvas-box canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* ── Playback Bar ── */
+    .playback-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) {
+      background: #282e3e;
+      border-color: var(--border-hover);
+    }
+    .btn:disabled {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+    .btn--primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0b111c;
+      font-weight: 600;
+    }
+    .btn--primary:hover:not(:disabled) {
+      background: #67aeff;
+      border-color: #67aeff;
+    }
+    .btn--full { width: 100%; padding: 8px 14px; font-size: 13px; }
+
+    .timeline-wrap {
+      flex: 1;
+      min-width: 160px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .timeline-slider {
+      flex: 1;
+      accent-color: var(--accent);
+      cursor: pointer;
+      height: 4px;
+    }
+    .timeline-time {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+      min-width: 88px;
+      text-align: right;
+    }
+
+    /* ── Sidebar (Right) ── */
+    .sidebar {
+      width: 344px;
+      flex-shrink: 0;
       display: flex;
       flex-direction: column;
       gap: 12px;
-      min-width: 220px;
+      padding: 14px 16px 16px 0;
+      overflow-y: auto;
     }
-    .controls h3 { margin: 0 0 4px; font-size: 14px; color: #aaa; }
-    .controls button {
-      padding: 8px 16px;
-      border: 1px solid #555;
-      border-radius: 6px;
-      background: #333;
-      color: #eee;
+
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .panel-title {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .panel-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Scene selector */
+    .scene-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .choice-card {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
       cursor: pointer;
-      font-size: 13px;
       text-align: left;
-      transition: background 0.15s;
+      transition: all 0.15s;
     }
-    .controls button:hover { background: #444; }
-    .controls button.active { border-color: #4a9eff; background: #2a4a6a; }
-    .controls label { font-size: 13px; color: #ccc; }
-    .controls input[type="number"] {
-      width: 60px;
-      padding: 6px 8px;
-      border: 1px solid #555;
-      border-radius: 4px;
-      background: #2a2a2a;
-      color: #eee;
+    .choice-card:hover:not(:disabled) {
+      border-color: var(--border-hover);
+      background: #252b3b;
+    }
+    .choice-card.active {
+      border-color: var(--accent-border);
+      background: var(--accent-soft);
+    }
+    .choice-card:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .choice-title {
       font-size: 13px;
+      font-weight: 600;
     }
-    .controls .row { display: flex; align-items: center; gap: 8px; }
-    .controls .status { font-size: 12px; color: #888; min-height: 18px; }
+    .choice-sub {
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .scene-meta {
+      font-size: 12px;
+      color: var(--text-secondary);
+      padding: 6px 9px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* GPU Tier grid */
+    .tier-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    /* Custom resolution controls */
+    .axis-row {
+      display: grid;
+      grid-template-columns: 56px 1fr 54px;
+      align-items: center;
+      gap: 8px;
+    }
+    .axis-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .axis-slider {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .axis-input {
+      width: 100%;
+      padding: 5px 6px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      color: var(--text-primary);
+      font-size: 12px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .axis-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      cursor: pointer;
+      user-select: none;
+    }
+    .checkbox-label input {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .preset-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .chip {
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .chip:hover:not(:disabled) {
+      color: var(--text-primary);
+      border-color: var(--border-hover);
+    }
+    .chip.active {
+      color: #8cc2ff;
+      border-color: var(--accent-border);
+      background: var(--accent-soft);
+    }
+
+    /* Metrics */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .metric-box {
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .metric-label {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .metric-value {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+    .metric-value--success { color: var(--success); }
+
+    .log-box {
+      max-height: 96px;
+      overflow-y: auto;
+      padding: 7px 9px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      color: var(--text-secondary);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .log-line + .log-line { margin-top: 3px; }
+    .log-line--error { color: #f87171; }
+
+    @media (max-width: 980px) {
+      .app { height: auto; overflow: visible; }
+      .main { flex-direction: column; overflow: visible; }
+      .stage-column { overflow: visible; }
+      .canvas-box { height: 420px; }
+      .sidebar { width: 100%; padding: 0 16px 20px; }
+    }
   </style>
 </head>
 <body>
-<div class="container" id="J-container"></div>
+<div class="app">
+  <header class="header">
+    <div class="header-left">
+      <h1 class="header-title">FFD 自适应降阶对比</h1>
+      <span class="gpu-pill" id="J-gpu-info">
+        <span class="gpu-dot"></span>
+        <span>设备检测中...</span>
+      </span>
+    </div>
+    <div class="segmented" role="group" aria-label="视图切换">
+      <button id="btn-mode-split" class="active" type="button">双屏对比</button>
+      <button id="btn-mode-single" type="button">单屏降阶</button>
+    </div>
+  </header>
 
-<div class="controls" id="J-controls">
-  <h3>JSON 资源</h3>
-  <button id="btn-static" class="active">静态 FFD</button>
-  <button id="btn-dynamic">动态 FFD</button>
+  <main class="main">
+    <section class="stage-column">
+      <div class="viewports" id="J-viewports">
+        <div class="viewport-card viewport-card--original">
+          <div class="viewport-header">
+            <div class="viewport-title">原始 FFD</div>
+            <div class="viewport-badges">
+              <span class="tag" id="J-orig-grid">-</span>
+              <span class="tag" id="J-orig-shader">-</span>
+            </div>
+          </div>
+          <div class="canvas-stage">
+            <div class="canvas-box" id="J-container-original"></div>
+          </div>
+        </div>
 
-  <h3>FFD 降阶</h3>
-  <div class="row">
-    <label>目标分辨率</label>
-    <input type="number" id="input-resolution" value="5" min="2" max="20" step="1" title="目标降阶分辨率（2~20）">
-  </div>
-  <button id="btn-apply">应用降阶并播放</button>
-  <div class="status" id="J-status"></div>
+        <div class="viewport-card viewport-card--reduced">
+          <div class="viewport-header">
+            <div class="viewport-title">降阶后 FFD</div>
+            <div class="viewport-badges">
+              <span class="tag tag--accent" id="J-reduced-grid">-</span>
+              <span class="tag tag--success" id="J-reduced-saving" style="display: none;">-</span>
+              <span class="tag" id="J-reduced-shader">-</span>
+            </div>
+          </div>
+          <div class="canvas-stage">
+            <div class="canvas-box" id="J-container-reduced"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="playback-bar">
+        <button class="btn" id="btn-toggle-play" type="button">暂停</button>
+        <button class="btn" id="btn-replay" type="button">同步重播</button>
+        <div class="segmented" role="group" aria-label="播放倍速">
+          <button class="speed-btn" data-speed="0.25" type="button">0.25x</button>
+          <button class="speed-btn" data-speed="0.5" type="button">0.5x</button>
+          <button class="speed-btn active" data-speed="1" type="button">1x</button>
+        </div>
+        <div class="timeline-wrap">
+          <input class="timeline-slider" id="J-timeline" type="range" min="0" max="1" step="0.01" value="0" aria-label="时间轴进度">
+          <span class="timeline-time" id="J-timeline-time">0.00s / 0.00s</span>
+        </div>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <section class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">场景资源</h2>
+          <span class="panel-hint">自动缓存 JSON</span>
+        </div>
+        <div class="scene-grid">
+          <button id="btn-static" class="choice-card active" type="button">
+            <span class="choice-title">静态 FFD</span>
+            <span class="choice-sub">固定网格变形</span>
+          </button>
+          <button id="btn-dynamic" class="choice-card" type="button">
+            <span class="choice-title">动态 FFD</span>
+            <span class="choice-sub">控制点关键帧动画</span>
+          </button>
+        </div>
+        <div class="scene-meta" id="J-scene-meta">正在加载场景元数据...</div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">GPU 档位模拟</h2>
+          <span class="panel-hint">resolveShaderConfig</span>
+        </div>
+        <div class="tier-grid" id="J-tier-grid">
+          <button class="choice-card tier-btn" data-uniforms="512" type="button">
+            <span class="choice-title">高配 · 512</span>
+            <span class="choice-sub" data-tier-preview="512">计算中...</span>
+          </button>
+          <button class="choice-card tier-btn" data-uniforms="256" type="button">
+            <span class="choice-title">中端 · 256</span>
+            <span class="choice-sub" data-tier-preview="256">计算中...</span>
+          </button>
+          <button class="choice-card tier-btn" data-uniforms="128" type="button">
+            <span class="choice-title">中低端 · 128</span>
+            <span class="choice-sub" data-tier-preview="128">计算中...</span>
+          </button>
+          <button class="choice-card tier-btn" data-uniforms="64" type="button">
+            <span class="choice-title">低端 · 64</span>
+            <span class="choice-sub" data-tier-preview="64">计算中...</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">目标网格分辨率</h2>
+          <label class="checkbox-label">
+            <input type="checkbox" id="chk-sync-axes" checked>
+            联动行列
+          </label>
+        </div>
+
+        <div class="axis-row">
+          <label class="axis-label" for="input-row">行数 Row</label>
+          <input class="axis-slider" id="slider-row" type="range" min="2" max="20" step="1" value="5">
+          <input class="axis-input" id="input-row" type="number" min="2" max="20" step="1" value="5">
+        </div>
+
+        <div class="axis-row">
+          <label class="axis-label" for="input-col">列数 Col</label>
+          <input class="axis-slider" id="slider-col" type="range" min="2" max="20" step="1" value="5">
+          <input class="axis-input" id="input-col" type="number" min="2" max="20" step="1" value="5">
+        </div>
+
+        <div class="preset-chips" id="J-presets">
+          <button class="chip" data-preset="original" type="button">原始</button>
+          <button class="chip" data-row="13" data-col="13" type="button">13×13</button>
+          <button class="chip" data-row="9" data-col="9" type="button">9×9</button>
+          <button class="chip active" data-row="5" data-col="5" type="button">5×5</button>
+          <button class="chip" data-row="3" data-col="3" type="button">3×3</button>
+          <button class="chip" data-row="3" data-col="8" type="button">3×8 非方</button>
+        </div>
+
+        <button class="btn btn--primary btn--full" id="btn-apply" type="button">应用降阶并对比</button>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">降阶指标</h2>
+          <span class="panel-hint" id="J-status-text">就绪</span>
+        </div>
+        <div class="metrics-grid">
+          <div class="metric-box">
+            <span class="metric-label">控制点总数</span>
+            <span class="metric-value" id="J-metric-points">-</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">降阶耗时</span>
+            <span class="metric-value" id="J-metric-time">-</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">Shader 宏分档</span>
+            <span class="metric-value" id="J-metric-shader">-</span>
+          </div>
+          <div class="metric-box">
+            <span class="metric-label">降阶比例</span>
+            <span class="metric-value metric-value--success" id="J-metric-ratio">-</span>
+          </div>
+        </div>
+        <div class="log-box" id="J-log-box">等待加载...</div>
+      </section>
+    </aside>
+  </main>
 </div>
 
 <script type="module" src="../src/ffd-order-reduction.ts"></script>
