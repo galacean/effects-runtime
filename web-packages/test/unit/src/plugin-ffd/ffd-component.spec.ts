@@ -545,6 +545,16 @@ describe('plugin-ffd/ffd-component', () => {
     const reducedMid = evalBezierPoint(0.37, 0.61, 13, 13, reduced13);
 
     expect(Math.hypot(reducedMid.x - origMid.x, reducedMid.y - origMid.y)).lessThan(1e-3);
+
+    // 20×20 -> 19×19 high-order Householder QR numerical stability check (bounded control points & tiny surface error)
+    const reduced19 = reduceControlPoints(source20, 20, 20, 19, 19, 4);
+    const reduced19Mid = evalBezierPoint(0.37, 0.61, 19, 19, reduced19);
+
+    expect(Math.hypot(reduced19Mid.x - origMid.x, reduced19Mid.y - origMid.y)).lessThan(1e-5);
+    for (const pt of reduced19) {
+      expect(Math.abs(pt.x)).lessThan(2);
+      expect(Math.abs(pt.y)).lessThan(2);
+    }
   });
 
   it('preserves static fallback, nonlinear easing, overlapping clip mixing, late starts, and inter-clip gaps', () => {

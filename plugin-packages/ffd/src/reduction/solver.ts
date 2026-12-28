@@ -15,7 +15,7 @@ export interface OrderReductionSolver {
 }
 
 const BERNSTEIN_EPSILON = 1e-6;
-const CHOLESKY_REGULARIZATION = 1e-12;
+const QR_ZERO_PIVOT = 1e-14;
 
 /** 计算 Bernstein 基函数值 B(n, k, t)，与 vertex.glsl 中 bernstein() 逻辑一致 */
 export function bernstein (n: number, k: number, t: number): number {
@@ -66,8 +66,8 @@ export function evaluateBezierSurface (
 
 /**
  * 创建可复用的张量积 Bézier 曲面最小二乘降阶求解器。
- * 利用规则采样网格的 Kronecker 可分离性（B = B_v ⊗ B_u），将二维正规方程等价拆为两次 1D Cholesky 求解：
- * P = R_v · Q · R_uᵀ，其中 R_v = (B_vᵀ B_v)⁻¹(B_vᵀ S_v)、R_u = (B_uᵀ B_u)⁻¹(B_uᵀ S_u)。
+ * 利用规则采样网格的 Kronecker 可分离性（B = B_v ⊗ B_u），将二维最小二乘问题等价拆为两次 1D Householder QR 求解：
+ * P = R_v · Q · R_uᵀ，避免构造条件数平方的正规方程 BᵀB，提高高阶（如 20→19）降阶的数值稳定性。
  */
 export function createOrderReductionSolver (
   sourceRowNum: number,
@@ -164,6 +164,11 @@ function buildBernsteinMatrix1D (pointCount: number, sampleCount: number): Float
   return matrix;
 }
 
+/**
+ * 使用 Householder QR 分解直接求解最小二乘问题 min ||targetBasis · X - sourceBasis||_F：
+ * 直接对 targetBasis 做正交反射变换并同步作用于 sourceBasis，随后回代上三角矩阵 R，
+ * 条件数保持在 κ(B) 而非正规方程的 κ(B)²。
+ */
 function solveReductionMatrix1D (
   targetBasis: Float64Array,
   sourceBasis: Float64Array,
@@ -171,90 +176,83 @@ function solveReductionMatrix1D (
   sourceCount: number,
 ): Float64Array {
   const sampleCount = targetBasis.length / targetCount;
-  const gram = new Float64Array(targetCount * targetCount);
+  const a = new Float64Array(targetBasis);
+  const b = new Float64Array(sourceBasis);
 
-  for (let i = 0; i < targetCount; i++) {
-    for (let j = 0; j <= i; j++) {
-      let sum = 0;
+  for (let k = 0; k < targetCount; k++) {
+    let normSq = 0;
 
-      for (let s = 0; s < sampleCount; s++) {
-        const off = s * targetCount;
+    for (let i = k; i < sampleCount; i++) {
+      const val = a[i * targetCount + k];
 
-        sum += targetBasis[off + i] * targetBasis[off + j];
-      }
-      gram[i * targetCount + j] = sum;
-      gram[j * targetCount + i] = sum;
+      normSq += val * val;
     }
+
+    const norm = Math.sqrt(normSq);
+
+    if (norm <= QR_ZERO_PIVOT) {
+      continue;
+    }
+
+    const akk = a[k * targetCount + k];
+    const sign = akk >= 0 ? 1 : -1;
+    const rkk = -sign * norm;
+    const v0 = akk - rkk;
+    const vNormSq = (normSq - akk * akk) + v0 * v0;
+
+    if (vNormSq <= QR_ZERO_PIVOT) {
+      continue;
+    }
+    const beta = 2 / vNormSq;
+
+    // 将 Householder 反射 H = I - β·v·vᵀ 作用于 A 的剩余列
+    for (let j = k + 1; j < targetCount; j++) {
+      let dot = v0 * a[k * targetCount + j];
+
+      for (let i = k + 1; i < sampleCount; i++) {
+        dot += a[i * targetCount + k] * a[i * targetCount + j];
+      }
+      const scale = beta * dot;
+
+      a[k * targetCount + j] -= scale * v0;
+      for (let i = k + 1; i < sampleCount; i++) {
+        a[i * targetCount + j] -= scale * a[i * targetCount + k];
+      }
+    }
+
+    // 将同一 Householder 反射同步作用于右端矩阵 S（得到 Qᵀ·S）
+    for (let c = 0; c < sourceCount; c++) {
+      let dot = v0 * b[k * sourceCount + c];
+
+      for (let i = k + 1; i < sampleCount; i++) {
+        dot += a[i * targetCount + k] * b[i * sourceCount + c];
+      }
+      const scale = beta * dot;
+
+      b[k * sourceCount + c] -= scale * v0;
+      for (let i = k + 1; i < sampleCount; i++) {
+        b[i * sourceCount + c] -= scale * a[i * targetCount + k];
+      }
+    }
+
+    a[k * targetCount + k] = rkk;
   }
 
-  const lower = choleskyFactor(gram, targetCount);
+  // 上三角回代求解 R · X = (Qᵀ·S)[0..targetCount-1]
   const reduction = new Float64Array(targetCount * sourceCount);
-  const rhs = new Float64Array(targetCount);
 
-  for (let sc = 0; sc < sourceCount; sc++) {
-    for (let ti = 0; ti < targetCount; ti++) {
-      let sum = 0;
+  for (let c = 0; c < sourceCount; c++) {
+    for (let i = targetCount - 1; i >= 0; i--) {
+      let sum = b[i * sourceCount + c];
 
-      for (let s = 0; s < sampleCount; s++) {
-        sum += targetBasis[s * targetCount + ti] * sourceBasis[s * sourceCount + sc];
+      for (let j = i + 1; j < targetCount; j++) {
+        sum -= a[i * targetCount + j] * reduction[j * sourceCount + c];
       }
-      rhs[ti] = sum;
-    }
-    const col = choleskySolveWithFactor(lower, rhs, targetCount);
+      const diag = a[i * targetCount + i];
 
-    for (let ti = 0; ti < targetCount; ti++) {
-      reduction[ti * sourceCount + sc] = col[ti];
+      reduction[i * sourceCount + c] = Math.abs(diag) > QR_ZERO_PIVOT ? sum / diag : 0;
     }
   }
 
   return reduction;
-}
-
-function choleskyFactor (matrix: Float64Array, n: number): Float64Array {
-  const lower = new Float64Array(n * n);
-
-  for (let i = 0; i < n; i++) {
-    const iOff = i * n;
-
-    for (let j = 0; j <= i; j++) {
-      const jOff = j * n;
-      let sum = matrix[iOff + j];
-
-      for (let k = 0; k < j; k++) {
-        sum -= lower[iOff + k] * lower[jOff + k];
-      }
-      lower[iOff + j] = i === j
-        ? Math.sqrt(Math.max(sum, CHOLESKY_REGULARIZATION))
-        : sum / lower[jOff + j];
-    }
-  }
-
-  return lower;
-}
-
-function choleskySolveWithFactor (lower: Float64Array, rhs: Float64Array, n: number): Float64Array {
-  const y = new Float64Array(n);
-
-  for (let i = 0; i < n; i++) {
-    const iOff = i * n;
-    let sum = rhs[i];
-
-    for (let k = 0; k < i; k++) {
-      sum -= lower[iOff + k] * y[k];
-    }
-    y[i] = sum / lower[iOff + i];
-  }
-
-  const x = new Float64Array(n);
-
-  for (let i = n - 1; i >= 0; i--) {
-    let sum = y[i];
-
-    for (let k = i + 1; k < n; k++) {
-      sum -= lower[k * n + i] * x[k];
-    }
-    x[i] = sum / lower[i * n + i];
-  }
-
-  return x;
 }
