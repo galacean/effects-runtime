@@ -231,8 +231,19 @@ export class FFDComponent extends Component {
     this.maxBlockNum = shaderConfig.maxBlockNum;
     this.maxControlPoints = shaderConfig.maxControlPoints;
 
-    // 兜底静态降阶：对未经过 FFDLoader 预处理的静态高阶组件自动降阶
+    // 兜底静态降阶：对未经过 FFDLoader 预处理的静态高阶组件自动降阶；
+    // 若已被 loader 因不支持的动态轨道跳过，则直接禁用 FFD 并保留完整控制点数组避免轨道越界。
     if (shaderConfig.targetRowNum < this.rowNum || shaderConfig.targetColNum < this.colNum) {
+      if ((this.data as FFDComponentDataWithLayers | undefined)?.skipStaticReduction) {
+        this.enableFFD = false;
+        this.restoreOriginalShader(spriteComponent);
+        logger.warn(
+          `[FFDComponent] 设备 maxVertexUniforms=${maxVertexUniforms} 无法容纳 ${this.rowNum}×${this.colNum}，` +
+          '且动态轨道未降阶，已禁用 FFD 并保留完整控制点数组',
+        );
+
+        return;
+      }
       logger.warn(
         `[FFDComponent] 设备 maxVertexUniforms=${maxVertexUniforms}，无法容纳 ${this.rowNum}×${this.colNum}，` +
         `自动降阶至 ${shaderConfig.targetRowNum}×${shaderConfig.targetColNum} ` +

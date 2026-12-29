@@ -1,6 +1,6 @@
-import type { Engine, Shader, SpriteComponent, VFXItem } from '@galacean/effects';
+import type { Composition, Engine, Shader, SpriteComponent, VFXItem } from '@galacean/effects';
 import {
-  AssetManager, AssetServer, CacheDataManager, createValueGetter, EffectsObjectServer, math, Scene, spec,
+  AssetManager, AssetServer, CacheDataManager, createValueGetter, EffectsObjectServer, math, PluginSystem, Scene, spec,
   TimelineAsset, TimelineInstance, TrackAsset, Vector3PropertyMixerPlayable, Vector3ropertyPlayableAsset,
 } from '@galacean/effects';
 import {
@@ -1203,5 +1203,111 @@ describe('plugin-ffd/ffd-component', () => {
     expect(macros.get('MAX_CONTROL_POINTS')).equals(169);
 
     resizeFFD.onDestroy();
+
+    // 8. Loader 因不支持轨道跳过降阶时，低配设备 onStart 应禁用 FFD 并保留完整 controlPoints 而非截短
+    const lowEngine = createMockEngine(128);
+    const lowMacros = new Map<string, number>();
+    const lowShader = {} as Shader;
+    const lowMaterial = {
+      shader: lowShader,
+      enableMacro: (name: string, val: number) => lowMacros.set(name, val),
+      disableMacro: (name: string) => lowMacros.delete(name),
+      setInt: () => {},
+      setVector3: () => {},
+      setVector3Array: () => {},
+    };
+    const lowSprite = { material: lowMaterial } as unknown as SpriteComponent;
+    const lowItem = { components: [], getComponent: () => lowSprite } as unknown as VFXItem;
+
+    (lowEngine.effectsObjectServer as unknown as { findObject: () => unknown }).findObject = () => lowItem;
+    const skipFFDData = {
+      id: 'skip_13_ffd',
+      dataType: spec.DataType.FFDComponent,
+      item: { id: 's' },
+      rowNum: 13,
+      colNum: 13,
+      boundMin: { x: 0, y: 0, z: 0 },
+      boundMax: { x: 1, y: 1, z: 0 },
+      controlPoints: Array.from({ length: 169 }, (_, i) => ({ x: i, y: 0, z: 0 })),
+    };
+    const skipFloatTrack = { id: 'skip_flt', dataType: spec.DataType.FloatPropertyTrack, path: 'controlPoints.168.x', children: [], clips: [] };
+    const skipBinding = { id: 'skip_b', dataType: spec.DataType.ObjectBindingTrack, children: [{ id: skipFloatTrack.id }], clips: [] };
+    const skipScene = new Scene({
+      compositions: [],
+      items: [],
+      images: [],
+      components: [
+        { id: 'skip_comp', dataType: spec.DataType.CompositionComponent, sceneBindings: [{ key: { id: skipBinding.id }, value: { id: skipFFDData.id } }] },
+        skipFFDData,
+      ],
+      miscs: [skipFloatTrack, skipBinding],
+    } as unknown as spec.JSONScene);
+
+    skipScene.prepareDefinitions();
+    PluginSystem.getPlugins().find(plugin => plugin.name === 'ffd')!.onCompositionCreating(
+      { engine: lowEngine } as unknown as Composition,
+      skipScene,
+    );
+    const cachedSkipData = skipScene.objectsDataCache.get(skipFFDData.id) as spec.FFDComponentData;
+    const skipComp = new FFDComponent(lowEngine);
+
+    skipComp.fromData(cachedSkipData);
+    skipComp.onStart();
+    expect(skipComp.getLattice().enabled).equals(false);
+    expect(skipComp.getLattice().rows).equals(13);
+    expect(skipComp.getLattice().columns).equals(13);
+    expect(skipComp.getLattice().points.length).equals(169);
+    expect(lowMaterial.shader).equals(lowShader);
+
+    // 9. 子轨道同时在父 ObjectBindingTrack 和 sceneBindings 直绑指向同一 FFD 时，降阶后应清理悬空直绑
+    const bothAsset = { id: 'both_a', dataType: spec.DataType.Vector3PropertyPlayableAsset, start: 0, duration: 2, endBehavior: spec.EndBehavior.freeze, curveData: [spec.ValueType.VECTOR3_CURVE, [lineCurve(0, 4), zeroCurve, zeroCurve]] };
+    const bothTrack0 = { id: 'both_t0', dataType: spec.DataType.Vector3PropertyTrack, path: 'controlPoints.0', children: [], clips: [{ id: bothAsset.id }] };
+    const bothTrack1 = { id: 'both_t1', dataType: spec.DataType.Vector3PropertyTrack, path: 'controlPoints.1', children: [], clips: [{ id: bothAsset.id }] };
+    const bothBinding = { id: 'both_b', dataType: spec.DataType.ObjectBindingTrack, children: [{ id: bothTrack0.id }, { id: bothTrack1.id }], clips: [] };
+    const bothFFD = { ...lineFFD, id: 'both_ffd', rowNum: 3, colNum: 3, controlPoints: Array.from({ length: 9 }, () => ({ x: 0, y: 0, z: 0 })) };
+    const bothComp = {
+      id: 'both_comp',
+      dataType: spec.DataType.CompositionComponent,
+      sceneBindings: [
+        { key: { id: bothBinding.id }, value: { id: bothFFD.id } },
+        { key: { id: bothTrack0.id }, value: { id: bothFFD.id } },
+      ],
+    };
+    const bothScene: Record<string, unknown> = { compositions: [], items: [], images: [], components: [bothComp, bothFFD], miscs: [bothAsset, bothTrack0, bothTrack1, bothBinding] };
+
+    expect(FFDComponent.reduceSceneOrder(bothScene, 2, 2)).equals(true);
+    expect(bothComp.sceneBindings.some(b => b.key.id === bothTrack0.id)).equals(false);
+    expect(bothComp.sceneBindings.some(b => b.key.id === bothBinding.id)).equals(true);
+    expect(bothBinding.children.length).equals(4);
+
+    // 10. 父 ObjectBindingTrack 下的子轨道若被 sceneBindings 显式绑定到另一个 FFD，不得被第一个 FFD 收集或删除
+    const claimAssetA = { id: 'clm_a', dataType: spec.DataType.Vector3PropertyPlayableAsset, start: 0, duration: 2, endBehavior: spec.EndBehavior.freeze, curveData: [spec.ValueType.VECTOR3_CURVE, [lineCurve(1, 1), zeroCurve, zeroCurve]] };
+    const claimAssetB = { id: 'clm_b', dataType: spec.DataType.Vector3PropertyPlayableAsset, start: 0, duration: 2, endBehavior: spec.EndBehavior.freeze, curveData: [spec.ValueType.VECTOR3_CURVE, [lineCurve(9, 9), zeroCurve, zeroCurve]] };
+    const claimTrackA = { id: 'clm_ta', dataType: spec.DataType.Vector3PropertyTrack, path: 'controlPoints.0', children: [], clips: [{ id: claimAssetA.id }] };
+    const claimTrackOverrideB = { id: 'clm_tb', dataType: spec.DataType.Vector3PropertyTrack, path: 'controlPoints.0', children: [], clips: [{ id: claimAssetB.id }] };
+    const claimBindingA = { id: 'clm_bind_a', dataType: spec.DataType.ObjectBindingTrack, children: [{ id: claimTrackA.id }, { id: claimTrackOverrideB.id }], clips: [] };
+    const claimFFDA = { ...lineFFD, id: 'clm_ffd_a', rowNum: 3, colNum: 3, controlPoints: Array.from({ length: 9 }, () => ({ x: 0, y: 0, z: 0 })) };
+    const claimFFDB = { ...lineFFD, id: 'clm_ffd_b', rowNum: 2, colNum: 2, controlPoints: Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0 })) };
+    const claimComp = {
+      id: 'clm_comp',
+      dataType: spec.DataType.CompositionComponent,
+      sceneBindings: [
+        { key: { id: claimBindingA.id }, value: { id: claimFFDA.id } },
+        { key: { id: claimTrackOverrideB.id }, value: { id: claimFFDB.id } },
+      ],
+    };
+    const claimScene: Record<string, unknown> = {
+      compositions: [],
+      items: [],
+      images: [],
+      components: [claimComp, claimFFDA, claimFFDB],
+      miscs: [claimAssetA, claimAssetB, claimTrackA, claimTrackOverrideB, claimBindingA],
+    };
+
+    expect(FFDComponent.reduceSceneOrder(claimScene, 2, 2)).equals(true);
+    expect(claimFFDA.rowNum).equals(2);
+    expect((claimScene.miscs as Array<{ id: string }>).some(m => m.id === claimTrackOverrideB.id)).equals(true);
+    expect(claimBindingA.children.some(c => c.id === claimTrackOverrideB.id)).equals(true);
+    expect(claimComp.sceneBindings.some(b => b.key.id === claimTrackOverrideB.id && b.value.id === claimFFDB.id)).equals(true);
   });
 });

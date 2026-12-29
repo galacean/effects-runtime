@@ -16,6 +16,8 @@ import {
 /** 附带多层状态初值的 FFD 组件数据（仅在存在多动态区间签名时写入） */
 export type FFDComponentDataWithLayers = spec.FFDComponentData & {
   reducedLayers?: Point3D[][],
+  /** 运行时缓存标记：因存在不支持重建的动画轨道而被跳过，禁止 onStart 静态截短控制点 */
+  skipStaticReduction?: boolean,
 };
 
 /** 场景 FFD 降阶可选项 */
@@ -84,6 +86,7 @@ function applyReducedComponentFields (target: FFDComponentDataWithLayers, res: E
   target.rowNum = res.plan.targetRowNum;
   target.colNum = res.plan.targetColNum;
   target.controlPoints = res.updatedControlPoints;
+  delete target.skipStaticReduction;
   if (res.reducedLayers) {
     target.reducedLayers = res.reducedLayers;
   } else {
@@ -117,7 +120,7 @@ export function reduceFFDOrderForSceneData (
     if (typeof item.id === 'string') { allObjects.set(item.id, item); }
   }
 
-  const results = executeSceneReductions(
+  const { results } = executeSceneReductions(
     components.filter(c => c.dataType === spec.DataType.FFDComponent) as unknown as spec.FFDComponentData[],
     components as CompositionComponentRecord[],
     allObjects,
@@ -224,7 +227,7 @@ export function adaptSceneFFDForDevice (
   });
 
   const tiers = options?.reductionTiers ?? REDUCTION_TIERS;
-  const results = executeSceneReductions(
+  const { results, skippedComponents } = executeSceneReductions(
     ffdComponents,
     compComponents,
     allObjects,
@@ -236,6 +239,13 @@ export function adaptSceneFFDForDevice (
     options,
     log,
   );
+
+  for (const skipped of skippedComponents) {
+    objectsDataCache.set(skipped.id, {
+      ...skipped,
+      skipStaticReduction: true,
+    } as unknown as spec.EffectsObjectData);
+  }
 
   if (results.length === 0) { return false; }
 
@@ -329,8 +339,8 @@ function executeSceneReductions (
   options: ReduceFFDOptions | undefined,
   log: (message: string) => void,
   preferLegacyClipFormat = false,
-): ExecutedReduction[] {
-  if (ffdComponents.length === 0) { return []; }
+): { results: ExecutedReduction[], skippedComponents: spec.FFDComponentData[] } {
+  if (ffdComponents.length === 0) { return { results: [], skippedComponents: [] }; }
 
   const bindingMap = new Map<string, string[]>();
   const claimedBindingIds = new Set<string>();
@@ -353,6 +363,7 @@ function executeSceneReductions (
   }
 
   const results: ExecutedReduction[] = [];
+  const skippedComponents: spec.FFDComponentData[] = [];
   const sampleMultiplier = options?.sampleMultiplier ?? 4;
 
   for (const ffd of ffdComponents) {
@@ -372,6 +383,7 @@ function executeSceneReductions (
 
     if (hasUnsupportedTracks) {
       log(`跳过 FFD 降阶 (${ffd.id}): 存在不支持降阶的控制点属性轨道`);
+      skippedComponents.push(ffd);
       continue;
     }
 
@@ -390,6 +402,8 @@ function executeSceneReductions (
 
       if (executed) {
         results.push(executed);
+      } else {
+        skippedComponents.push(ffd);
       }
     } else {
       log(`静态 FFD 降阶 (${ffd.id}): ${ffd.rowNum}x${ffd.colNum} -> ${target.rowNum}x${target.colNum}`);
@@ -403,7 +417,7 @@ function executeSceneReductions (
     }
   }
 
-  return results;
+  return { results, skippedComponents };
 }
 
 function resolveControlPointTracksForComponent (
@@ -431,9 +445,9 @@ function resolveControlPointTracksForComponent (
     if (obj.dataType === spec.DataType.Vector3PropertyTrack && isFFDTrackPath(obj.path as string)) {
       const track = obj as unknown as Vector3PropertyTrackData;
 
+      if (isDirect) { directBoundTrackIds.add(track.id); }
       if (!seenTrackIds.has(track.id)) {
         seenTrackIds.add(track.id);
-        if (isDirect) { directBoundTrackIds.add(track.id); }
 
         return track;
       }
@@ -449,6 +463,7 @@ function resolveControlPointTracksForComponent (
     const matched: Vector3PropertyTrackData[] = [];
 
     for (const ref of binding.children ?? []) {
+      if (claimedBindingIds.has(ref.id)) { continue; }
       const child = allObjects.get(ref.id);
 
       if (!child) { continue; }
