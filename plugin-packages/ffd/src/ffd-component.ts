@@ -70,8 +70,8 @@ export class FFDComponent extends Component {
       const material = this.currentSpriteComponent.material;
 
       material.shader = this.originalShader;
-      material.disableMacro('MAX_BLOCK_NUM');
-      material.disableMacro('MAX_CONTROL_POINTS');
+      material.disableMacro?.('MAX_BLOCK_NUM');
+      material.disableMacro?.('MAX_CONTROL_POINTS');
     }
     this.ffdShader?.dispose();
     this.ffdShader = undefined;
@@ -112,17 +112,22 @@ export class FFDComponent extends Component {
     if (!this.data || points.length !== this.controlPoints.length || !this.isValidLattice(points)) {
       throw new Error('Invalid FFD control points.');
     }
-    // 动画混合器会缓存数组和控制点引用，必须原地更新。
-    points.forEach((point, i) => this.controlPoints[i].copyFrom(point));
     if (this.reducedLayers.length > 0) {
-      this.reducedLayers.forEach((layer, layerIndex) => {
-        layer.forEach((pt, i) => (layerIndex === 0 ? pt.copyFrom(points[i]) : pt.set(0, 0, 0)));
-      });
+      // 按增量写入首层，保留其余动画层状态，使编辑器取消编辑回滚时无损恢复
+      const baseLayer = this.reducedLayers[0];
+
+      for (let i = 0; i < points.length; i++) {
+        baseLayer[i].x += points[i].x - this.controlPoints[i].x;
+        baseLayer[i].y += points[i].y - this.controlPoints[i].y;
+        baseLayer[i].z += points[i].z - this.controlPoints[i].z;
+      }
       this.layersDirty = false;
       (this.data as FFDComponentDataWithLayers).reducedLayers = this.reducedLayers.map(
         layer => layer.map(pt => pt.clone()),
       );
     }
+    // 动画混合器会缓存数组和控制点引用，必须原地更新。
+    points.forEach((point, i) => this.controlPoints[i].copyFrom(point));
     this.data.controlPoints = this.controlPoints.map(point => point.clone());
     this.uniformsDirty = true;
     this.syncShaderUniforms();
@@ -187,6 +192,69 @@ export class FFDComponent extends Component {
     return true;
   }
 
+  private restoreOriginalShader (spriteComponent: SpriteComponent): void {
+    if (this.originalShader && spriteComponent.material) {
+      const material = spriteComponent.material;
+
+      material.shader = this.originalShader;
+      material.disableMacro?.('MAX_BLOCK_NUM');
+      material.disableMacro?.('MAX_CONTROL_POINTS');
+    }
+  }
+
+  private applyShaderConfig (spriteComponent: SpriteComponent): void {
+    if (!this.enableFFD) {
+      this.restoreOriginalShader(spriteComponent);
+
+      return;
+    }
+
+    if (!this.isValidLattice(this.controlPoints)) {
+      this.enableFFD = false;
+      this.restoreOriginalShader(spriteComponent);
+      logger.warn(`[FFDComponent] 无效的控制点晶格 (${this.rowNum}×${this.colNum})，FFD 已禁用并回退普通渲染`);
+
+      return;
+    }
+
+    const maxVertexUniforms = this.getMaxVertexUniforms();
+    const shaderConfig = resolveShaderConfig(this.rowNum, this.colNum, maxVertexUniforms);
+
+    if (!shaderConfig) {
+      this.enableFFD = false;
+      this.restoreOriginalShader(spriteComponent);
+      logger.warn(`[FFDComponent] 设备 maxVertexUniforms=${maxVertexUniforms}，无法容纳任何预设档位，FFD 已禁用`);
+
+      return;
+    }
+
+    this.maxBlockNum = shaderConfig.maxBlockNum;
+    this.maxControlPoints = shaderConfig.maxControlPoints;
+
+    // 兜底静态降阶：对未经过 FFDLoader 预处理的静态高阶组件自动降阶
+    if (shaderConfig.targetRowNum < this.rowNum || shaderConfig.targetColNum < this.colNum) {
+      logger.warn(
+        `[FFDComponent] 设备 maxVertexUniforms=${maxVertexUniforms}，无法容纳 ${this.rowNum}×${this.colNum}，` +
+        `自动降阶至 ${shaderConfig.targetRowNum}×${shaderConfig.targetColNum} ` +
+        `(MAX_BLOCK_NUM=${this.maxBlockNum}, MAX_CONTROL_POINTS=${this.maxControlPoints})`,
+      );
+      this.reduceOrder(shaderConfig.targetRowNum, shaderConfig.targetColNum);
+    }
+
+    if (!this.originalShader) {
+      this.originalShader = spriteComponent.material.shader;
+    }
+    if (!this.ffdShader) {
+      const shader = new Shader(this.engine);
+
+      shader.fromData({ vertex: vs, fragment: fs, id: generateGUID(), dataType: spec.DataType.Shader });
+      this.ffdShader = shader;
+    }
+    spriteComponent.material.shader = this.ffdShader;
+    spriteComponent.material.enableMacro?.('MAX_BLOCK_NUM', this.maxBlockNum);
+    spriteComponent.material.enableMacro?.('MAX_CONTROL_POINTS', this.maxControlPoints);
+  }
+
   private collectSpriteComponents (): void {
     const currentComponent = this.item?.getComponent(SpriteComponent);
 
@@ -194,45 +262,8 @@ export class FFDComponent extends Component {
       return;
     }
 
-    if (this.enableFFD && !this.currentSpriteComponent) {
-      if (!this.isValidLattice(this.controlPoints)) {
-        this.enableFFD = false;
-        logger.warn(`[FFDComponent] 无效的控制点晶格 (${this.rowNum}×${this.colNum})，FFD 已禁用并回退普通渲染`);
-
-        return;
-      }
-
-      const maxVertexUniforms = this.getMaxVertexUniforms();
-      const shaderConfig = resolveShaderConfig(this.rowNum, this.colNum, maxVertexUniforms);
-
-      if (!shaderConfig) {
-        this.enableFFD = false;
-        logger.warn(`[FFDComponent] 设备 maxVertexUniforms=${maxVertexUniforms}，无法容纳任何预设档位，FFD 已禁用`);
-
-        return;
-      }
-
-      this.maxBlockNum = shaderConfig.maxBlockNum;
-      this.maxControlPoints = shaderConfig.maxControlPoints;
-
-      // 兜底静态降阶：对未经过 FFDLoader 预处理的静态高阶组件自动降阶
-      if (shaderConfig.targetRowNum < this.rowNum || shaderConfig.targetColNum < this.colNum) {
-        logger.warn(
-          `[FFDComponent] 设备 maxVertexUniforms=${maxVertexUniforms}，无法容纳 ${this.rowNum}×${this.colNum}，` +
-          `自动降阶至 ${shaderConfig.targetRowNum}×${shaderConfig.targetColNum} ` +
-          `(MAX_BLOCK_NUM=${this.maxBlockNum}, MAX_CONTROL_POINTS=${this.maxControlPoints})`,
-        );
-        this.reduceOrder(shaderConfig.targetRowNum, shaderConfig.targetColNum);
-      }
-
-      this.originalShader = currentComponent.material.shader;
-      const shader = new Shader(this.engine);
-
-      shader.fromData({ vertex: vs, fragment: fs, id: generateGUID(), dataType: spec.DataType.Shader });
-      this.ffdShader = shader;
-      currentComponent.material.shader = shader;
-      currentComponent.material.enableMacro('MAX_BLOCK_NUM', this.maxBlockNum);
-      currentComponent.material.enableMacro('MAX_CONTROL_POINTS', this.maxControlPoints);
+    if (!this.currentSpriteComponent) {
+      this.applyShaderConfig(currentComponent);
     }
 
     this.currentSpriteComponent = currentComponent;
@@ -256,6 +287,9 @@ export class FFDComponent extends Component {
 
     if (!this.isValidDimensions(rowNum, colNum)) {
       this.enableFFD = false;
+      if (this.currentSpriteComponent) {
+        this.restoreOriginalShader(this.currentSpriteComponent);
+      }
       logger.warn(`[FFDComponent] rowNum(${rowNum}) 或 colNum(${colNum}) 非法，FFD 已禁用`);
 
       return;
@@ -277,6 +311,10 @@ export class FFDComponent extends Component {
       }
       this.layersDirty = true;
       this.composeReducedLayersIfDirty();
+    }
+
+    if (this.currentSpriteComponent) {
+      this.applyShaderConfig(this.currentSpriteComponent);
     }
 
     this.uniformsDirty = true;

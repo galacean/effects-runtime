@@ -76,7 +76,7 @@ export function createOrderReductionSolver (
   targetColNum: number,
   sampleMultiplier = 4,
 ): OrderReductionSolver {
-  const multiplier = Math.max(1, Math.floor(sampleMultiplier));
+  const multiplier = Number.isFinite(sampleMultiplier) ? Math.max(1, Math.floor(sampleMultiplier)) : 4;
   const sampleRows = Math.max(targetRowNum, targetRowNum * multiplier);
   const sampleCols = Math.max(targetColNum, targetColNum * multiplier);
 

@@ -448,6 +448,26 @@ export function isLegacyClipSceneVersion (version: unknown): boolean {
   return match !== null && (Number(match[1]) < 3 || (Number(match[1]) === 3 && Number(match[2]) < 9));
 }
 
+function parseCurveChannelKeyframes (channel: unknown): Keyframe[] {
+  if (!Array.isArray(channel) || channel.length < 2) {
+    return [];
+  }
+  const [valueType, valueData] = channel;
+
+  if (valueType === spec.ValueType.LINE && Array.isArray(valueData)) {
+    const lineKeyframes: spec.LineKeyframeValue[] = valueData.map(
+      pair => [spec.BezierKeyframeType.LINE, pair as [number, number]],
+    );
+
+    return oldBezierKeyFramesToNew(lineKeyframes);
+  }
+  if (valueType === spec.ValueType.BEZIER_CURVE && Array.isArray(valueData)) {
+    return oldBezierKeyFramesToNew(valueData as spec.BezierKeyframeValue[]);
+  }
+
+  return [];
+}
+
 export function resolveClip (
   clipRef: ClipReference,
   allObjects: Map<string, Record<string, unknown>>,
@@ -460,7 +480,7 @@ export function resolveClip (
   }
 
   const legacy = 'asset' in clipRef ? clipRef : undefined;
-  const parsedKeyframes = raw.curveData[1].map(c => oldBezierKeyFramesToNew(c[1]));
+  const parsedKeyframes = raw.curveData[1].map(c => parseCurveChannelKeyframes(c));
 
   return {
     assetId,

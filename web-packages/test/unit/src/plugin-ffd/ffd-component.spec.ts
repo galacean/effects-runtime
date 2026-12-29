@@ -1010,4 +1010,198 @@ describe('plugin-ffd/ffd-component', () => {
       });
     }
   });
+
+  it('handles LINE channels, unsupported/direct/duplicate tracks, non-finite sampleMultiplier, layered edit cancel, and fromData macro updates', () => {
+    const zeroLine = [spec.ValueType.LINE, [[0, 0], [1, 0]]];
+
+    // 1. ValueType.LINE 通道应保留中间折点（u=0.25）而非把时间当关键帧类型解析错乱
+    const lineAsset = {
+      id: 'line_ch_asset',
+      dataType: spec.DataType.Vector3PropertyPlayableAsset,
+      start: 0,
+      duration: 4,
+      endBehavior: spec.EndBehavior.freeze,
+      curveData: [spec.ValueType.VECTOR3_CURVE, [
+        [spec.ValueType.LINE, [[0, 0], [0.25, 10], [1, 10]]],
+        zeroLine,
+        zeroLine,
+      ]],
+    };
+    const lineTracks = Array.from({ length: 9 }, (_, i) => ({
+      id: `line_t_${i}`,
+      dataType: spec.DataType.Vector3PropertyTrack,
+      path: `controlPoints.${i}`,
+      children: [],
+      clips: [{ id: lineAsset.id }],
+    }));
+    const lineBinding = { id: 'line_b', dataType: spec.DataType.ObjectBindingTrack, children: lineTracks.map(t => ({ id: t.id })), clips: [] };
+    const lineFFD = {
+      id: 'line_ffd',
+      dataType: spec.DataType.FFDComponent,
+      item: { id: 's' },
+      rowNum: 3,
+      colNum: 3,
+      boundMin: { x: 0, y: 0, z: 0 },
+      boundMax: { x: 1, y: 1, z: 0 },
+      controlPoints: Array.from({ length: 9 }, () => ({ x: 0, y: 0, z: 0 })),
+    };
+    const lineScene: Record<string, unknown> = { compositions: [], items: [], images: [], components: [lineFFD], miscs: [lineAsset, ...lineTracks, lineBinding] };
+
+    expect(FFDComponent.reduceSceneOrder(lineScene, 2, 2)).equals(true);
+    const linePrepared = new Scene(lineScene as unknown as spec.JSONScene);
+
+    linePrepared.prepareDefinitions();
+    const lineOut = evaluateWithTimeline(linePrepared.objectsDataCache, lineBinding.id, lineFFD.id, [0, 1, 4]);
+
+    expect(lineOut[0][0].x).closeTo(0, 1e-6);
+    expect(lineOut[1][0].x).closeTo(10, 1e-6);
+    expect(lineOut[2][0].x).closeTo(10, 1e-6);
+
+    // 2. FloatPropertyTrack（如 controlPoints.8.x）安全跳过降阶，不破坏晶格尺寸
+    const floatTrack = { id: 'flt_t', dataType: spec.DataType.FloatPropertyTrack, path: 'controlPoints.8.x', children: [], clips: [] };
+    const floatBinding = { id: 'flt_b', dataType: spec.DataType.ObjectBindingTrack, children: [{ id: floatTrack.id }], clips: [] };
+    const floatFFD = { ...lineFFD, id: 'flt_ffd', rowNum: 3, colNum: 3, controlPoints: Array.from({ length: 9 }, () => ({ x: 1, y: 2, z: 0 })) };
+    const floatScene: Record<string, unknown> = {
+      compositions: [],
+      items: [],
+      images: [],
+      components: [
+        { id: 'flt_comp', dataType: spec.DataType.CompositionComponent, sceneBindings: [{ key: { id: floatBinding.id }, value: { id: floatFFD.id } }] },
+        floatFFD,
+      ],
+      miscs: [floatTrack, floatBinding],
+    };
+
+    expect(FFDComponent.reduceSceneOrder(floatScene, 2, 2)).equals(false);
+    expect(floatFFD.rowNum).equals(3);
+    expect(floatFFD.controlPoints.length).equals(9);
+
+    // 3. sceneBindings 直接绑定 Vector3PropertyTrack（无 ObjectBindingTrack 包装）也能识别并重建
+    const directAsset = {
+      id: 'dir_asset',
+      dataType: spec.DataType.Vector3PropertyPlayableAsset,
+      start: 0,
+      duration: 2,
+      endBehavior: spec.EndBehavior.freeze,
+      curveData: [spec.ValueType.VECTOR3_CURVE, [lineCurve(0, 6), zeroCurve, zeroCurve]],
+    };
+    const directTracks = Array.from({ length: 9 }, (_, i) => ({
+      id: `dir_t_${i}`,
+      dataType: spec.DataType.Vector3PropertyTrack,
+      path: `controlPoints.${i}`,
+      children: [],
+      clips: [{ id: directAsset.id }],
+    }));
+    const directTimeline = { id: 'dir_tl', dataType: spec.DataType.TimelineAsset, tracks: directTracks.map(t => ({ id: t.id })) };
+    const directFFD = { ...lineFFD, id: 'dir_ffd', rowNum: 3, colNum: 3, controlPoints: Array.from({ length: 9 }, () => ({ x: 0, y: 0, z: 0 })) };
+    const directCompComp = {
+      id: 'dir_comp',
+      dataType: spec.DataType.CompositionComponent,
+      sceneBindings: directTracks.map(t => ({ key: { id: t.id }, value: { id: directFFD.id } })),
+    };
+    const directScene: Record<string, unknown> = {
+      compositions: [],
+      items: [],
+      images: [],
+      components: [directCompComp, directFFD],
+      miscs: [directAsset, ...directTracks, directTimeline],
+    };
+
+    expect(FFDComponent.reduceSceneOrder(directScene, 2, 2)).equals(true);
+    expect(directFFD.rowNum).equals(2);
+    expect(directTimeline.tracks.length).equals(4);
+    expect(directCompComp.sceneBindings.length).equals(4);
+
+    // 4. 多条轨道重复绑定同一控制点路径时跳过降阶，避免覆盖语义变成叠加求和
+    const dupA = { id: 'dup_a', dataType: spec.DataType.Vector3PropertyPlayableAsset, start: 0, duration: 2, endBehavior: spec.EndBehavior.freeze, curveData: [spec.ValueType.VECTOR3_CURVE, [lineCurve(1, 1), zeroCurve, zeroCurve]] };
+    const dupB = { id: 'dup_b', dataType: spec.DataType.Vector3PropertyPlayableAsset, start: 0, duration: 2, endBehavior: spec.EndBehavior.freeze, curveData: [spec.ValueType.VECTOR3_CURVE, [lineCurve(3, 3), zeroCurve, zeroCurve]] };
+    const dupTracks = [
+      { id: 'dup_t1', dataType: spec.DataType.Vector3PropertyTrack, path: 'controlPoints.0', children: [], clips: [{ id: dupA.id }] },
+      { id: 'dup_t2', dataType: spec.DataType.Vector3PropertyTrack, path: 'controlPoints.0', children: [], clips: [{ id: dupB.id }] },
+    ];
+    const dupBinding = { id: 'dup_bind', dataType: spec.DataType.ObjectBindingTrack, children: dupTracks.map(t => ({ id: t.id })), clips: [] };
+    const dupFFD = { ...lineFFD, id: 'dup_ffd', rowNum: 3, colNum: 3, controlPoints: Array.from({ length: 9 }, () => ({ x: 0, y: 0, z: 0 })) };
+    const dupScene: Record<string, unknown> = { compositions: [], items: [], images: [], components: [dupFFD], miscs: [dupA, dupB, ...dupTracks, dupBinding] };
+
+    expect(FFDComponent.reduceSceneOrder(dupScene, 2, 2)).equals(false);
+    expect(dupFFD.rowNum).equals(3);
+
+    // 5. 非有限 sampleMultiplier（NaN / Infinity）回退默认值而非产生全零或抛错
+    for (const badMultiplier of [Number.NaN, Number.POSITIVE_INFINITY]) {
+      const constFFD = {
+        ...lineFFD,
+        id: `nan_ffd_${String(badMultiplier)}`,
+        rowNum: 3,
+        colNum: 3,
+        controlPoints: Array.from({ length: 9 }, () => ({ x: 5, y: 7, z: 2 })),
+      };
+      const constScene: Record<string, unknown> = { compositions: [], items: [], images: [], components: [constFFD], miscs: [] };
+
+      expect(FFDComponent.reduceSceneOrder(constScene, 2, 2, { sampleMultiplier: badMultiplier })).equals(true);
+      constFFD.controlPoints.forEach(pt => {
+        expect(pt.x).closeTo(5, 1e-6);
+        expect(pt.y).closeTo(7, 1e-6);
+        expect(pt.z).closeTo(2, 1e-6);
+      });
+    }
+
+    // 6. 多层降阶态编辑后取消（通过 setControlPoints 恢复原总值）应保留其余层状态
+    const layerCancelData = {
+      ...lattice(2, 2).data,
+      reducedLayers: [
+        Array.from({ length: 4 }, () => new Vector3(1, 0, 0)),
+        Array.from({ length: 4 }, () => new Vector3(2, 0, 0)),
+      ],
+    } as spec.FFDComponentData;
+    const cancelComp = new FFDComponent(engine);
+
+    cancelComp.fromData(layerCancelData);
+    expect(cancelComp.getLattice().points[0].x).closeTo(3, 1e-6);
+    const beforePts = cancelComp.getLattice().points;
+    const editedPts = beforePts.map((p, i) => (i === 0 ? new Vector3(8, p.y, p.z) : p.clone()));
+
+    cancelComp.setControlPoints(editedPts);
+    expect(cancelComp.getLattice().points[0].x).closeTo(8, 1e-6);
+    cancelComp.setControlPoints(beforePts);
+    // 模拟下一帧首层被动画再次写回 1，第二层应仍保持 2，合成结果为 3
+    const internalLayers = (cancelComp as unknown as { reducedLayers: math.Vector3[][] }).reducedLayers;
+
+    expect(internalLayers[1][0].x).closeTo(2, 1e-6);
+    internalLayers[0][0].set(1, 0, 0);
+    cancelComp.onApplyAnimationProperties();
+    expect(cancelComp.getLattice().points[0].x).closeTo(3, 1e-6);
+
+    // 7. 已启动组件再次 fromData 改变维度时应重新计算 Shader 宏容量
+    const highEngine = createMockEngine(512);
+    const macros = new Map<string, number>();
+    const originalShader = {} as Shader;
+    const mockMaterial = {
+      shader: originalShader,
+      enableMacro: (name: string, val: number) => macros.set(name, val),
+      disableMacro: (name: string) => macros.delete(name),
+      setInt: () => {},
+      setVector3: () => {},
+      setVector3Array: () => {},
+    };
+    const mockSprite = { material: mockMaterial } as unknown as SpriteComponent;
+    const mockItem = { components: [], getComponent: () => mockSprite } as unknown as VFXItem;
+
+    (highEngine.effectsObjectServer as unknown as { findObject: () => unknown }).findObject = () => mockItem;
+    const resizeFFD = new FFDComponent(highEngine);
+
+    resizeFFD.fromData(lattice(5, 5).data);
+    resizeFFD.onStart();
+    expect(resizeFFD.getMaxBlockNum()).equals(5);
+    expect(resizeFFD.getMaxControlPoints()).equals(25);
+    expect(macros.get('MAX_BLOCK_NUM')).equals(5);
+    expect(macros.get('MAX_CONTROL_POINTS')).equals(25);
+
+    resizeFFD.fromData(lattice(13, 13).data);
+    expect(resizeFFD.getMaxBlockNum()).equals(13);
+    expect(resizeFFD.getMaxControlPoints()).equals(169);
+    expect(macros.get('MAX_BLOCK_NUM')).equals(13);
+    expect(macros.get('MAX_CONTROL_POINTS')).equals(169);
+
+    resizeFFD.onDestroy();
+  });
 });

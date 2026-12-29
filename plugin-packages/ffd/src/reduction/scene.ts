@@ -40,6 +40,7 @@ interface ObjectBindingTrackRecord {
 }
 
 interface CompositionComponentRecord {
+  id?: string,
   dataType?: string,
   sceneBindings?: Array<{ key?: { id?: string }, value?: { id?: string } }>,
 }
@@ -49,6 +50,7 @@ interface ReductionPlan {
   targetRowNum: number,
   targetColNum: number,
   bindingTracks: ObjectBindingTrackRecord[],
+  directBoundTrackIds: Set<string>,
   controlPointTracks: Vector3PropertyTrackData[],
 }
 
@@ -64,6 +66,7 @@ interface ExecutedReduction {
 
 const CONTROL_POINT_PATH_REGEX = /^controlPoints\.(\d+)$/;
 const REDUCED_LAYER_PATH_REGEX = /^reducedLayers\.(\d+)\.(\d+)$/;
+const ANY_FFD_PROPERTY_PATH_REGEX = /^(?:controlPoints|reducedLayers)\.\d+(?:\.|$)/;
 
 function isValidDimension (value: number): boolean {
   return Number.isInteger(value) && value >= MIN_BLOCK_NUM && value <= MAX_BLOCK_NUM;
@@ -71,6 +74,10 @@ function isValidDimension (value: number): boolean {
 
 function isFFDTrackPath (path: string): boolean {
   return CONTROL_POINT_PATH_REGEX.test(path) || REDUCED_LAYER_PATH_REGEX.test(path);
+}
+
+function isAnyFFDPropertyPath (path: unknown): boolean {
+  return typeof path === 'string' && ANY_FFD_PROPERTY_PATH_REGEX.test(path);
 }
 
 function applyReducedComponentFields (target: FFDComponentDataWithLayers, res: ExecutedReduction): void {
@@ -136,6 +143,37 @@ export function reduceFFDOrderForSceneData (
 
     for (const binding of res.plan.bindingTracks) {
       binding.children = [...binding.children.filter(c => !res.oldTrackIds.has(c.id)), ...newRefs];
+    }
+
+    if (res.plan.directBoundTrackIds.size > 0) {
+      const insertDirectRefs = res.plan.bindingTracks.length === 0 ? newRefs : [];
+
+      for (const item of miscs) {
+        for (const key of ['tracks', 'children'] as const) {
+          const list = item[key] as Array<{ id: string }> | undefined;
+
+          if (!Array.isArray(list) || !list.some(ref => res.plan.directBoundTrackIds.has(ref.id))) {
+            continue;
+          }
+          item[key] = [...list.filter(ref => !res.plan.directBoundTrackIds.has(ref.id)), ...insertDirectRefs];
+        }
+      }
+
+      const ffdId = res.plan.ffdComponent.id;
+      const newBindings = res.plan.bindingTracks.length === 0
+        ? res.newTracks.map(t => ({ key: { id: t.id }, value: { id: ffdId } }))
+        : [];
+
+      for (const comp of components as CompositionComponentRecord[]) {
+        if (!Array.isArray(comp.sceneBindings)) { continue; }
+        if (!comp.sceneBindings.some(b => b.value?.id === ffdId && b.key?.id && res.plan.directBoundTrackIds.has(b.key.id))) {
+          continue;
+        }
+        comp.sceneBindings = [
+          ...comp.sceneBindings.filter(b => !(b.value?.id === ffdId && b.key?.id && res.plan.directBoundTrackIds.has(b.key.id))),
+          ...newBindings,
+        ];
+      }
     }
   }
 
@@ -227,6 +265,49 @@ export function adaptSceneFFDForDevice (
         children: [...current.children.filter(c => !res.oldTrackIds.has(c.id)), ...newRefs],
       } as unknown as spec.EffectsObjectData);
     }
+
+    if (res.plan.directBoundTrackIds.size > 0) {
+      const insertDirectRefs = res.plan.bindingTracks.length === 0 ? newRefs : [];
+
+      for (const [id, data] of Array.from(objectsDataCache.entries())) {
+        const record = data as unknown as Record<string, unknown>;
+        let updated: Record<string, unknown> | undefined;
+
+        for (const key of ['tracks', 'children'] as const) {
+          const list = record[key] as Array<{ id: string }> | undefined;
+
+          if (!Array.isArray(list) || !list.some(ref => res.plan.directBoundTrackIds.has(ref.id))) {
+            continue;
+          }
+          updated = { ...(updated ?? record), [key]: [...list.filter(ref => !res.plan.directBoundTrackIds.has(ref.id)), ...insertDirectRefs] };
+        }
+        if (updated) {
+          objectsDataCache.set(id, updated as unknown as spec.EffectsObjectData);
+        }
+      }
+
+      const ffdId = res.plan.ffdComponent.id;
+      const newBindings = res.plan.bindingTracks.length === 0
+        ? res.newTracks.map(t => ({ key: { id: t.id }, value: { id: ffdId } }))
+        : [];
+
+      for (const comp of compComponents) {
+        if (!comp.id) { continue; }
+        const current = (objectsDataCache.get(comp.id) as unknown as CompositionComponentRecord | undefined) ?? comp;
+
+        if (!Array.isArray(current.sceneBindings)) { continue; }
+        if (!current.sceneBindings.some(b => b.value?.id === ffdId && b.key?.id && res.plan.directBoundTrackIds.has(b.key.id))) {
+          continue;
+        }
+        objectsDataCache.set(comp.id, {
+          ...current,
+          sceneBindings: [
+            ...current.sceneBindings.filter(b => !(b.value?.id === ffdId && b.key?.id && res.plan.directBoundTrackIds.has(b.key.id))),
+            ...newBindings,
+          ],
+        } as unknown as spec.EffectsObjectData);
+      }
+    }
   }
 
   if (candidateTrackIds.size > 0 || candidateAssetIds.size > 0) {
@@ -285,14 +366,31 @@ function executeSceneReductions (
       continue;
     }
 
-    const { bindingTracks, controlPointTracks } = resolveControlPointTracksForComponent(
+    const { bindingTracks, directBoundTrackIds, controlPointTracks, hasUnsupportedTracks } = resolveControlPointTracksForComponent(
       ffd, ffdComponents.length, allObjects, bindingMap, claimedBindingIds,
     );
-    const plan: ReductionPlan = { ffdComponent: ffd, targetRowNum: target.rowNum, targetColNum: target.colNum, bindingTracks, controlPointTracks };
+
+    if (hasUnsupportedTracks) {
+      log(`跳过 FFD 降阶 (${ffd.id}): 存在不支持降阶的控制点属性轨道`);
+      continue;
+    }
+
+    const plan: ReductionPlan = {
+      ffdComponent: ffd,
+      targetRowNum: target.rowNum,
+      targetColNum: target.colNum,
+      bindingTracks,
+      directBoundTrackIds,
+      controlPointTracks,
+    };
 
     if (controlPointTracks.length > 0) {
       log(`动态 FFD 降阶 (${ffd.id}): ${ffd.rowNum}x${ffd.colNum} -> ${target.rowNum}x${target.colNum}`);
-      results.push(reduceDynamicFFDComponent(plan, allObjects, options, log, preferLegacyClipFormat));
+      const executed = reduceDynamicFFDComponent(plan, allObjects, options, log, preferLegacyClipFormat);
+
+      if (executed) {
+        results.push(executed);
+      }
     } else {
       log(`静态 FFD 降阶 (${ffd.id}): ${ffd.rowNum}x${ffd.colNum} -> ${target.rowNum}x${target.colNum}`);
       const points = ffd.controlPoints ?? [];
@@ -314,10 +412,38 @@ function resolveControlPointTracksForComponent (
   allObjects: Map<string, Record<string, unknown>>,
   bindingMap: Map<string, string[]>,
   claimedBindingIds: Set<string>,
-): { bindingTracks: ObjectBindingTrackRecord[], controlPointTracks: Vector3PropertyTrackData[] } {
+): {
+    bindingTracks: ObjectBindingTrackRecord[],
+    directBoundTrackIds: Set<string>,
+    controlPointTracks: Vector3PropertyTrackData[],
+    hasUnsupportedTracks: boolean,
+  } {
   const bindingTracks: ObjectBindingTrackRecord[] = [];
+  const directBoundTrackIds = new Set<string>();
   const controlPointTracks: Vector3PropertyTrackData[] = [];
   const seenTrackIds = new Set<string>();
+  let hasUnsupportedTracks = false;
+
+  const inspectPropertyTrack = (obj: Record<string, unknown>, isDirect: boolean): Vector3PropertyTrackData | null => {
+    if (!isAnyFFDPropertyPath(obj.path)) {
+      return null;
+    }
+    if (obj.dataType === spec.DataType.Vector3PropertyTrack && isFFDTrackPath(obj.path as string)) {
+      const track = obj as unknown as Vector3PropertyTrackData;
+
+      if (!seenTrackIds.has(track.id)) {
+        seenTrackIds.add(track.id);
+        if (isDirect) { directBoundTrackIds.add(track.id); }
+
+        return track;
+      }
+
+      return null;
+    }
+    hasUnsupportedTracks = true;
+
+    return null;
+  };
 
   const collectFromBinding = (binding: ObjectBindingTrackRecord) => {
     const matched: Vector3PropertyTrackData[] = [];
@@ -325,14 +451,10 @@ function resolveControlPointTracksForComponent (
     for (const ref of binding.children ?? []) {
       const child = allObjects.get(ref.id);
 
-      if (child?.dataType === spec.DataType.Vector3PropertyTrack) {
-        const track = child as unknown as Vector3PropertyTrackData;
+      if (!child) { continue; }
+      const track = inspectPropertyTrack(child, false);
 
-        if (isFFDTrackPath(track.path) && !seenTrackIds.has(track.id)) {
-          seenTrackIds.add(track.id);
-          matched.push(track);
-        }
-      }
+      if (track) { matched.push(track); }
     }
     if (matched.length > 0) {
       bindingTracks.push(binding);
@@ -346,12 +468,17 @@ function resolveControlPointTracksForComponent (
     for (const id of boundIds) {
       const obj = allObjects.get(id);
 
-      if (obj?.dataType === spec.DataType.ObjectBindingTrack) {
+      if (!obj) { continue; }
+      if (obj.dataType === spec.DataType.ObjectBindingTrack) {
         collectFromBinding(obj as unknown as ObjectBindingTrackRecord);
+      } else {
+        const directTrack = inspectPropertyTrack(obj, true);
+
+        if (directTrack) { controlPointTracks.push(directTrack); }
       }
     }
 
-    return { bindingTracks, controlPointTracks };
+    return { bindingTracks, directBoundTrackIds, controlPointTracks, hasUnsupportedTracks };
   }
 
   // 兜底：无 sceneBindings（如精简测试场景）且场景仅有一个 FFDComponent
@@ -361,21 +488,17 @@ function resolveControlPointTracksForComponent (
         collectFromBinding(obj as unknown as ObjectBindingTrackRecord);
       }
     });
-    if (controlPointTracks.length === 0) {
+    if (controlPointTracks.length === 0 && !hasUnsupportedTracks) {
       allObjects.forEach(obj => {
-        if (obj.dataType === spec.DataType.Vector3PropertyTrack) {
-          const track = obj as unknown as Vector3PropertyTrackData;
+        if (claimedBindingIds.has(obj.id as string)) { return; }
+        const track = inspectPropertyTrack(obj, false);
 
-          if (isFFDTrackPath(track.path) && !seenTrackIds.has(track.id)) {
-            seenTrackIds.add(track.id);
-            controlPointTracks.push(track);
-          }
-        }
+        if (track) { controlPointTracks.push(track); }
       });
     }
   }
 
-  return { bindingTracks, controlPointTracks };
+  return { bindingTracks, directBoundTrackIds, controlPointTracks, hasUnsupportedTracks };
 }
 
 function reduceDynamicFFDComponent (
@@ -384,7 +507,7 @@ function reduceDynamicFFDComponent (
   options: ReduceFFDOptions | undefined,
   log: (message: string) => void,
   preferLegacyClipFormat = false,
-): ExecutedReduction {
+): ExecutedReduction | null {
   const startTime = performance.now();
   const { ffdComponent, targetRowNum, targetColNum, controlPointTracks } = plan;
   const sourceCount = ffdComponent.rowNum * ffdComponent.colNum;
@@ -399,6 +522,7 @@ function reduceDynamicFFDComponent (
   const oldTrackIds = new Set<string>();
   const oldAssetIds = new Set<string>();
   const clipsByLayer = new Map<number, { allClips: ResolvedClip[], clipsByCP: Map<number, ResolvedClip[]> }>();
+  const seenTargetPaths = new Set<string>();
   let maxLayerIndex = isLayeredInput && Array.isArray(sourceReducedLayers) ? sourceReducedLayers.length - 1 : 0;
   let hasLegacySourceClip = false;
 
@@ -407,6 +531,14 @@ function reduceDynamicFFDComponent (
     const parsed = parseTrackPath(track.path, isLayeredInput);
 
     if (!parsed || parsed.cpIndex < 0 || parsed.cpIndex >= sourceCount) { continue; }
+    const pathKey = `${parsed.layerIdx}:${parsed.cpIndex}`;
+
+    if (seenTargetPaths.has(pathKey)) {
+      log(`跳过 FFD 降阶 (${ffdComponent.id}): 存在多条轨道重复绑定同一控制点 ${track.path}`);
+
+      return null;
+    }
+    seenTargetPaths.add(pathKey);
     if (parsed.layerIdx > maxLayerIndex) { maxLayerIndex = parsed.layerIdx; }
 
     let bucket = clipsByLayer.get(parsed.layerIdx);

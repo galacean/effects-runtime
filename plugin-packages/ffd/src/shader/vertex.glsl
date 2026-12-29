@@ -125,8 +125,12 @@ void main() {
     mat4 view = effects_MatrixV;
     vec3 camRight = vec3(view[0][0], view[1][0], view[2][0]);
     vec3 camUp = vec3(view[0][1], view[1][1], view[2][1]);
+    vec3 camNormal = vec3(view[0][2], view[1][2], view[2][2]);
     vec3 worldPosition = vec3(effects_ObjectToWorld * vec4(0.0, 0.0, 0.0, 1.0));
-    vec3 vertexPosition = worldPosition + camRight * deformedPos.x * _Scale.x + camUp * deformedPos.y * _Scale.y;
+    vec3 vertexPosition = worldPosition
+      + camRight * deformedPos.x * _Scale.x
+      + camUp * deformedPos.y * _Scale.y
+      + camNormal * deformedPos.z * _Scale.z;
 
     gl_Position = effects_MatrixVP * vec4(vertexPosition, 1.0);
   }

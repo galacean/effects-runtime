@@ -272,13 +272,19 @@ async function loadComparison (options: { reloadOriginal: boolean, keepCurrentTi
     updatePresetHighlight(targetRow, targetCol);
 
     if (options.reloadOriginal || !compOriginal) {
+      compOriginal = null;
       playerOriginal.destroyCurrentCompositions();
       const origJson = structuredClone(cached.jsonScene);
+      const loadedOriginal = await playerOriginal.loadScene(origJson, { autoplay: false, reusable: true });
 
-      compOriginal = await playerOriginal.loadScene(origJson, { autoplay: false, reusable: true });
       // SceneServer.loadScene 会调用 engine.ticker?.start()，立即暂停避免双倍驱动。
       playerOriginal.ticker?.pause();
-      if (token !== loadToken) { return; }
+      if (token !== loadToken) {
+        loadedOriginal.dispose();
+
+        return;
+      }
+      compOriginal = loadedOriginal;
       duration = compOriginal.getDuration();
       timelineSlider.max = String(duration > 0 ? duration : 1);
       timelineSlider.step = String(duration > 0 ? Math.max(0.005, duration / 500) : 0.01);
@@ -294,9 +300,16 @@ async function loadComparison (options: { reloadOriginal: boolean, keepCurrentTi
     const elapsedMs = performance.now() - startMs;
     const reducedMeta = inspectSceneFFD(reducedJson);
 
+    compReduced = null;
     playerReduced.destroyCurrentCompositions();
-    compReduced = await playerReduced.loadScene(reducedJson, { autoplay: false, reusable: true });
-    if (token !== loadToken) { return; }
+    const loadedReduced = await playerReduced.loadScene(reducedJson, { autoplay: false, reusable: true });
+
+    if (token !== loadToken) {
+      loadedReduced.dispose();
+
+      return;
+    }
+    compReduced = loadedReduced;
 
     const seekTime = options.keepCurrentTime && !wasPlaying ? savedTime : 0;
 
