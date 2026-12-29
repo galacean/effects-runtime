@@ -5,9 +5,9 @@ import { GizmoViewportUtils } from '../viewport/viewport-utils';
 import type { GizmoOwner } from '../gizmo-owner';
 import { GizmoType } from '../gizmo-type';
 import { getItemViewBox, getItemViewTransform } from '../items';
-import { drawCorners, toColor } from '../drawing';
+import { drawCorners } from '../drawing';
 import type { TextEditSession, TextInteractionParam, TextResult } from '../text/text-edit-session';
-import { getTransformedBoxCorners } from '../../math';
+import { getTransformedBoxCorners, toColor } from '../../math';
 
 export type {
   TextEmptyResult,

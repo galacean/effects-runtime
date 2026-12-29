@@ -1,7 +1,8 @@
 import { generateGUID, spec } from '@galacean/effects';
 import {
   AreaLightType, BakeMode, createUnlitShaderData, getGeometryDataFromPropsList, getPBRShaderData,
-  type LightComponentOptions, type ModelLightType,
+  REFLECTION_PROBE_COMPONENT, ReflectionProbeClearFlags, ReflectionProbeMode, ReflectionProbeRefreshMode,
+  ReflectionProbeResolution, ReflectionProbeTimeSlicingMode, type LightComponentOptions, type ModelLightType, type ReflectionProbeOptions,
 } from '@galacean/effects-plugin-model';
 import { createPrimitiveGeometryProps, PrimitiveType, type PrimitiveGeometryOptions } from '../geometry/primitives';
 
@@ -17,6 +18,7 @@ export interface SceneItemOptions {
   /** Mesh presets use a PBR material. */
   primitive?: PrimitiveType,
   lightType?: ModelLightType,
+  reflectionProbe?: boolean,
   cameraEnabled?: boolean,
   /** A loaded scene already supplies built-in shaders through the model plugin. */
   includeBuiltinShaders?: boolean,
@@ -156,6 +158,27 @@ export function createSceneItemData (entry: SceneItemOptions, duration: number):
     } else {
       components.push(component(spec.DataType.EffectComponent, { ...surface, _priority: 0 }));
     }
+  } else if (entry.type === spec.ItemType.null && entry.reflectionProbe) {
+    components.push(component(REFLECTION_PROBE_COMPONENT, {
+      mode: ReflectionProbeMode.Baked,
+      size: { x: 10, y: 10, z: 10 },
+      center: { x: 0, y: 0, z: 0 },
+      intensity: 1,
+      importance: 1,
+      blendDistance: 1,
+      boxProjection: false,
+      bakedTexture: null,
+      customBakedTexture: null,
+      resolution: ReflectionProbeResolution.Size128,
+      hdr: true,
+      renderDynamicObjects: false,
+      nearClipPlane: 0.3,
+      farClipPlane: 1000,
+      clearFlags: ReflectionProbeClearFlags.Skybox,
+      backgroundColor: { r: 49 / 255, g: 77 / 255, b: 121 / 255, a: 0 },
+      refreshMode: ReflectionProbeRefreshMode.OnAwake,
+      timeSlicingMode: ReflectionProbeTimeSlicingMode.AllFacesAtOnce,
+    } satisfies ReflectionProbeOptions));
   } else if (entry.type === spec.ItemType.skybox) {
     const environmentTexture = entry.environmentTexture;
 

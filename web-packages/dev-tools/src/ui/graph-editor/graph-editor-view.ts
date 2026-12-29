@@ -1,6 +1,7 @@
 import { setTooltip } from '../controls/tooltip';
 import { EffectsObject, math, MouseButton } from '@galacean/effects';
 import type { Engine, InputEventKey, InputEventMouseButton, InputEventMouseMotion } from '@galacean/effects';
+import { drawMarqueeSelection } from '@galacean/effects-plugin-editor-gizmo';
 import type { Label, LineEdit } from '@galacean/effects-plugin-gui';
 import { Container, Control, FocusMode, MouseFilter, TextOverflow, VerticalAlignment, VBoxContainer } from '@galacean/effects-plugin-gui';
 import { append, column, expand, label, place, screenPosition } from '../controls/layout';
@@ -482,7 +483,7 @@ export class GraphEditorView extends Container {
     if (this.drag?.kind === 'marquee' && this.pointerInteraction.moved) {
       const a = this.drag.origin, b = this.drag.mouse;
 
-      this.fillRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(a.x - b.x), Math.abs(a.y - b.y), GraphStyle.selectionFill); this.drawRect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(a.x - b.x), Math.abs(a.y - b.y), GraphStyle.selectionOutline);
+      drawMarqueeSelection(this, a.x, a.y, b.x, b.y);
     }
     graphics.popClipRect();
   }

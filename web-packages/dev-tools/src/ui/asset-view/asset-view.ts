@@ -2,6 +2,7 @@ import { setTooltip } from '../controls/tooltip';
 import { checkerboard } from '../controls/checkerboard';
 import { math, MouseButton } from '@galacean/effects';
 import type { Engine, InputEventKey, InputEventMouseButton, InputEventMouseMotion } from '@galacean/effects';
+import { drawMarqueeSelection } from '@galacean/effects-plugin-editor-gizmo';
 import type { Control } from '@galacean/effects-plugin-gui';
 import { Container, FocusMode, Label, MouseFilter, TextOverflow, HorizontalAlignment, VerticalAlignment, ellipsizeText } from '@galacean/effects-plugin-gui';
 import { append, place, screenPosition } from '../controls/layout';
@@ -82,6 +83,7 @@ export class AssetCell extends Container {
   private renameEdit?: EditorInlineRename;
   private hovered = false;
   private captionColor = C.foreground;
+  private rowIndex = 0;
   private dropTarget = false;
   private deferred?: SelectionModifiers;
   private imageSize?: math.Vector2;
@@ -94,7 +96,8 @@ export class AssetCell extends Container {
     this.typeLabel.setThemeColorOverride('fontColor', C.muted);
     this.presentation = new TexturePresentation(engine);
   }
-  bind (item: AssetViewItem): void {
+  bind (item: AssetViewItem, index: number): void {
+    this.rowIndex = index;
     this.assetItem = item; setTooltip(this, item.tooltip ?? item.name + '\n' + item.type); this.caption.setName(item.name, this.view.mode === 'tiles' ? this.view.nameLines : 1); this.typeLabel.text = item.type;
     if (this.caption.getThemeFontSize('fontSize') !== this.view.nameFontSize) { setEditorFont(this.caption, this.view.nameFontSize); }
     const typeSize = this.view.mode === 'tiles' ? EDITOR_TINY_FONT_SIZE : EDITOR_FONT_SIZE;
@@ -102,7 +105,12 @@ export class AssetCell extends Container {
     if (this.typeLabel.getThemeFontSize('fontSize') !== typeSize) { setEditorFont(this.typeLabel, typeSize); }
     this.caption.horizontalAlignment = this.view.mode === 'tiles' && item.icon === 'folder' ? HorizontalAlignment.Center : HorizontalAlignment.Left;
     this.caption.verticalAlignment = this.view.mode === 'tiles' || this.view.mode === 'list' && item.icon !== 'folder' ? VerticalAlignment.Top : VerticalAlignment.Center;
-    while (this.detailLabels.length < (item.columns?.length ?? 0)) { this.detailLabels.push(append(this, new Label(this.engine))); }
+    while (this.detailLabels.length < (item.columns?.length ?? 0)) {
+      const label = append(this, new Label(this.engine));
+
+      label.setThemeColorOverride('fontColor', this.captionColor);
+      this.detailLabels.push(label);
+    }
     this.detailLabels.forEach((label, i) => { label.text = item.columns?.[i] ?? ''; label.textOverflow = TextOverflow.Ellipsis; label.verticalAlignment = VerticalAlignment.Center; label.visible = this.view.mode === 'columns'; });
     this.queueSort();
   }
@@ -157,9 +165,17 @@ export class AssetCell extends Container {
   override update (dt: number): void {
     if (!this.root?.guiIsDragging()) { this.dropTarget = false; }
     if (this.assetItem) {
-      const captionColor = this.view.actions.selected(this.assetItem.id) || this.hovered ? C.foregroundHover : C.foreground;
+      const highlighted = this.view.actions.selected(this.assetItem.id) || this.hovered || this.dropTarget;
+      const captionColor = highlighted ? math.Color.WHITE : C.foreground;
 
-      if (captionColor !== this.captionColor) { this.captionColor = captionColor; this.caption.setThemeColorOverride('fontColor', captionColor); }
+      if (captionColor !== this.captionColor) {
+        this.captionColor = captionColor;
+        this.caption.setThemeColorOverride('fontColor', captionColor);
+        this.typeLabel.setThemeColorOverride('fontColor', highlighted ? captionColor : C.muted);
+        for (const label of this.detailLabels) {
+          label.setThemeColorOverride('fontColor', captionColor);
+        }
+      }
       const image = this.assetItem.preview?.(this.hovered);
 
       this.imageSize = image ? new math.Vector2(image.width, image.height) : undefined;
@@ -170,17 +186,25 @@ export class AssetCell extends Container {
   override draw (): void {
     if (!this.assetItem) { return; }
     const selected = this.view.actions.selected(this.assetItem.id), tile = this.view.mode === 'tiles';
-    const folder = this.assetItem.icon === 'folder', active = selected && this.view.focused;
-    const background = this.dropTarget ? C.selectedInactive : selected ? active ? this.hovered ? C.primaryHover : C.primary : C.selectedInactive : this.hovered ? C.hover : C.secondary;
+    const folder = this.assetItem.icon === 'folder', hovered = this.hovered || this.dropTarget;
+    const highlighted = selected || hovered;
+    const tileTint = selected ? hovered ? C.primaryHover : C.primary : C.hover;
 
     if (tile) {
-      this.drawStyleBox(editorBox(folder ? selected || this.hovered ? C.secondary : C.clear : background, 0, 4), 0, 0, this.width, this.height);
+      const background = folder ? highlighted ? C.secondary : C.clear : highlighted ? tileTint : C.secondary;
+
+      this.drawStyleBox(editorBox(background, 0, 4), 0, 0, this.width, this.height);
       if (!folder) {
         const thumbnail = editorBox(C.recessed, 0, 4);
 
         thumbnail.setCornerRadii(4, 4, 0, 0); this.drawStyleBox(thumbnail, 2, 2, this.width - 4, this.width - 4);
       }
-    } else { this.fillRect(0, 0, this.width, this.height, selected ? background : this.hovered ? C.secondary : C.recessed); }
+    } else {
+      const rowColor = this.rowIndex % 2 ? C.background : C.recessed;
+      const background = selected ? this.view.focused ? C.select : C.selectInactive : hovered ? C.selectHover : rowColor;
+
+      this.fillRect(0, 0, this.width, this.height, background);
+    }
     const inset = tile ? 2 : 4, w = tile ? this.width - 4 : this.height - 8, h = w;
     const x = inset + (this.view.mode === 'columns' ? this.view.columnBounds(-1, this.width).x : 0), y = inset;
 
@@ -195,8 +219,9 @@ export class AssetCell extends Container {
       drawAssetIcon(this, this.assetItem.icon, x + (w - size) / 2, y + (h - size) / 2, size);
     }
     if (tile && !folder) { this.fillRect(2, this.width - 2, this.width - 4, 3, this.assetItem.accent); }
-    if (selected || this.hovered || this.dropTarget) { this.drawStyleBox(editorBox(C.clear, 0, 4, selected ? this.hovered ? C.primaryHover : C.primary : C.hover), 0, 0, this.width, this.height); }
-
+    if (tile && highlighted) {
+      this.drawStyleBox(editorBox(C.clear, 0, 4, tileTint), 0, 0, this.width, this.height);
+    }
   }
   override onMouseEnter (): void { this.hovered = true; }
   override onMouseLeave (): void { this.hovered = this.dropTarget = false; }
@@ -233,10 +258,13 @@ export class AssetCell extends Container {
 class AssetRow extends Container {
   private cells: AssetCell[] = [];
   constructor (engine: Engine, readonly view: AssetView) { super(engine); this.mouseFilter = MouseFilter.Pass; }
-  bind (items: AssetViewItem[]): void {
+  bind (items: AssetViewItem[], index: number): void {
     while (this.cells.length > items.length) { this.cells.pop()!.dispose(); }
     while (this.cells.length < items.length) { this.cells.push(append(this, new AssetCell(this.engine, this.view))); }
-    items.forEach((item, i) => this.cells[i].bind(item)); this.queueSort();
+    for (let i = 0; i < items.length; i++) {
+      this.cells[i].bind(items[i], index);
+    }
+    this.queueSort();
   }
   cell (index: number): AssetCell | undefined { return this.cells[index]; }
   get visibleCells (): readonly AssetCell[] { return this.cells; }
@@ -405,9 +433,7 @@ export class AssetView extends VirtualList<AssetViewItem[]> {
     const drag = this.marqueeDrag;
 
     if (drag && this.pointerInteraction.moved) {
-      const x = Math.min(drag.start.x, drag.end.x), y = Math.min(drag.start.y, drag.end.y) - this.vScroll, w = Math.abs(drag.start.x - drag.end.x), h = Math.abs(drag.start.y - drag.end.y);
-
-      this.fillRect(x, y, w, h, new math.Color(0, .44, .88, .15)); this.drawRect(x, y, w, h, C.primary);
+      drawMarqueeSelection(this, drag.start.x, drag.start.y - this.vScroll, drag.end.x, drag.end.y - this.vScroll);
     }
   }
   protected override drawEmpty (): void {

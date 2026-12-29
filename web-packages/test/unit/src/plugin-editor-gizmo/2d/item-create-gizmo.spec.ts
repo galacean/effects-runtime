@@ -3,11 +3,10 @@ import { InputEventMouseButton, InputEventMouseMotion, MouseButton, MouseButtonM
 import type { Control } from '@galacean/effects-plugin-gui';
 import type { GizmoItemCreateActionEvent, GizmoItemCreateInfo } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmo-action';
 import type { GizmoOwner } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmo-owner';
-import { toColor } from '../../../../../../plugin-packages/editor-gizmo/src/2d/drawing';
 import { ItemCreateGizmo, ItemCreateType } from '../../../../../../plugin-packages/editor-gizmo/src/2d/gizmos/item-create-gizmo';
 
 import { Box2 } from '@galacean/effects-math/es/extension/index';
-import { Vector2, getBoxTransformFromBox } from '../../../../../../plugin-packages/editor-gizmo/src/math';
+import { Vector2, getBoxTransformFromBox, toColor } from '../../../../../../plugin-packages/editor-gizmo/src/math';
 import { ConfigManager } from '../../../../../../plugin-packages/editor-gizmo/src/configs/config-manager';
 import { setItemViewTransform, TEST_VIEW_SIZE } from '../helpers/items';
 

@@ -523,8 +523,6 @@
         ]
       ],
       "environment": {
-        "lodGenerationScale": 0.8,
-        "lodGenerationOffset": 0,
         "sphericalPolynomial": {
           "x": [
             0.08732910895378966,

@@ -251,7 +251,7 @@ for (const glType of ['webgl', 'webgl2'] as const) {
 
       Object.assign(data, rectangle(-1, -1, 0, 1));
       data.shapes[0].transform = {
-        position: { x: 0.5, y: 0.5, z: 0 }, scale: { x: 0.5, y: 0.5, z: 1 }, eulerHint: { x: 0, y: 0, z: 90 },
+        position: { x: 0.5, y: 0.5, z: 0 }, scale: { x: 0.5, y: 0.5, z: 1 }, eulerHint: { x: 0, y: 0, z: -90 },
       };
       shape.fromData(data);
       shape.onUpdate(0);

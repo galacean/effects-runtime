@@ -78,7 +78,7 @@ export class LightingBuild extends PanelContainer {
   constructor (engine: Engine) {
     super(engine);
     this.settings = new LightmapSettingsDialog(engine);
-    this.previewStatus = label(engine, '', editorColors.dropTarget);
+    this.previewStatus = label(engine, '', editorColors.accentBlue);
     this.previewStatus.visible = false;
     this.previewStatus.verticalAlignment = VerticalAlignment.Center;
     this.previewStatus.mouseFilter = MouseFilter.Pass;

@@ -6,7 +6,7 @@ import { append, label, place } from '../controls/layout';
 import { EditorVerticalScrollContainer } from '../controls/scroll-container';
 import { EditorMenuButton } from '../controls/menu';
 import { EditorSectionHeader } from '../controls/section-header';
-import { EditorIconButton } from '../icons/control-icons';
+import { EditorIconButton, paintIcon } from '../icons/control-icons';
 import type { EditorIcon } from '../icons/control-icons';
 import { editorDetailBackground, editorColors as C, editorMetrics, EDITOR_SMALL_FONT_SIZE, getEditorFont, setEditorFont } from '../theme/control-theme';
 import { setTooltip } from '../controls/tooltip';
@@ -22,6 +22,7 @@ export interface PropertyEditContext {
 export interface NumberOptions { step?: number, min?: number, max?: number, precision?: number, suffix?: string }
 export interface PropertyOptions {
   height?: number, tooltip?: string,
+  warning?: () => string | undefined,
   visible?: () => boolean,
   enabled?: () => boolean, reset?: () => void, resetVisible?: () => boolean,
   captionAction?: { icon(): EditorIcon, hint: string, pressed(): void },
@@ -39,7 +40,15 @@ class PropertyRow extends Container {
     super(engine);
     this.caption = append(this, label(engine, title));
     this.caption.verticalAlignment = VerticalAlignment.Center;
-    setTooltip(this, () => this.getLocalMousePosition().x < this.divider ? options.tooltip || title : '');
+    setTooltip(this, () => {
+      const x = this.getLocalMousePosition().x;
+
+      if (x < this.divider) {
+        return options.tooltip || title;
+      }
+
+      return x >= valueControl.x + valueControl.width ? options.warning?.() ?? '' : '';
+    });
     this.caption.textOverflow = TextOverflow.Ellipsis;
     append(this, valueControl);
     if (options.captionAction) {
@@ -60,7 +69,7 @@ class PropertyRow extends Container {
     const divider = this.divider;
 
     place(this.caption, 24 + this.group.depth * 10, 0, divider - 30 - this.group.depth * 10 - (this.captionAction ? 24 : 0), this.height - 1);
-    place(this.valueControl, divider + 12, 2, this.width - divider - 42, this.height - 5);
+    place(this.valueControl, divider + 12, 2, this.width - divider - 42 - (this.reset && this.options.warning ? 22 : 0), this.height - 5);
     if (this.captionAction) { place(this.captionAction, divider - 24, 2, 22, 22); }
     if (this.reset) { place(this.reset, this.width - 26, 2, 22, 22); }
   }
@@ -68,6 +77,9 @@ class PropertyRow extends Container {
     this.fillRect(0, 0, this.width, this.height, editorDetailBackground(this.group.depth, this.hasPoint(this.getLocalMousePosition())));
     this.fillRect(this.divider, 0, 1, this.height, C.recessed);
     this.fillRect(0, this.height - 1, this.width, 1, C.recessed);
+    if (this.options.warning?.()) {
+      paintIcon(this, 'warning', this.valueControl.x + this.valueControl.width + 7, (this.height - 16) / 2, 16, C.warning);
+    }
   }
   refresh (): void {
     this.refreshValue?.();

@@ -1,6 +1,6 @@
 import type { Engine, spec } from '@galacean/effects';
 import { Material, Texture, glContext, math } from '@galacean/effects';
-import { transformGizmoStyle } from './gizmo-settings';
+import { transformGizmoStyle } from './gizmo-style';
 
 type vec3 = spec.vec3;
 type Vector3 = math.Vector3;

@@ -1,5 +1,6 @@
 import type { Renderer, RenderingData } from '@galacean/effects';
 import { DrawPass, RenderPass, RenderPassEvent, RendererFeature } from '@galacean/effects';
+import type { SkyboxComponent } from '../plugin/skybox-component';
 
 export const SKYBOX_RENDER_GROUP = 'model-skybox';
 
@@ -12,7 +13,12 @@ export class SkyboxRendererFeature extends RendererFeature {
   }
 
   override addRenderPasses (renderer: Renderer, data: RenderingData): void {
-    if (data.renderList.groups.has(SKYBOX_RENDER_GROUP)) {
+    const skyboxes = data.renderList.groups.get(SKYBOX_RENDER_GROUP) as SkyboxComponent[] | undefined;
+
+    if (skyboxes) {
+      for (const skybox of skyboxes) {
+        skybox.setupDefaultReflection(renderer);
+      }
       renderer.enqueuePass(this.skyboxPass);
     }
   }

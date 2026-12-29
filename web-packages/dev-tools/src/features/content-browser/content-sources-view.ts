@@ -58,7 +58,7 @@ export class ContentSourceRow extends EditorSelectableRow {
   }
   protected override getContentInsets (): ContentInsets { return { left: 34 + (this.entry?.depth ?? 0) * 10, top: 0, right: 6, bottom: 0 }; }
   override draw (): void {
-    if (this.entry?.selectionAncestor) { this.fillRect(0, 0, this.width, this.height, editorColors.selectedParent); }
+    if (this.entry?.selectionAncestor) { this.fillRect(0, 0, this.width, this.height, editorColors.selectParent); }
     super.draw();
   }
   protected override drawDecoration (mode: ButtonDrawMode): void {

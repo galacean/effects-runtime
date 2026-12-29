@@ -1,5 +1,5 @@
 import { Box2, Line2 } from '@galacean/effects-math/es/extension/index';
-import { isEqual, RAD2DEG, Vector2, getBoxCorners, getTransformedBoxCorners, inverseTransformBoxPoint, scaleBox, setBoxFromPoints, transformedBoxContainsPoint, type Matrix3 } from '../../math';
+import { isEqual, RAD2DEG, Vector2, getBoxCorners, getTransformedBoxCorners, inverseTransformBoxPoint, scaleBox, setBoxFromPoints, transformedBoxContainsPoint, type Matrix3, toColor } from '../../math';
 import type { ImageCutConfig } from '../configs/types';
 import { imageCutConfig } from '../configs/builtin-configs';
 import type { VFXItem } from '@galacean/effects';
@@ -11,7 +11,7 @@ import { GizmoType } from '../gizmo-type';
 import { GestureCursorType, type GestureCursorResult } from '../cursor';
 import { ImageInteractionType, type ImageDirectionScaleParam, type ImageMoveParam, type ImageNoneParam } from './image-interaction';
 import { getItemViewBox, getItemViewTransform } from '../items';
-import { toColor, drawCorners, fillBoxByCorners } from '../drawing';
+import { drawCorners, fillBoxByCorners } from '../drawing';
 
 /**
  * 图片裁切工具结果

@@ -1,6 +1,6 @@
 import type { Shader } from '@galacean/effects';
 import { EffectsObject, Material, Texture, spec } from '@galacean/effects';
-import { getPBRShaderData } from '@galacean/effects-plugin-model';
+import { getCompositionSceneManager, getPBRShaderData } from '@galacean/effects-plugin-model';
 import { EditorRuntimeSession } from '../../../platform/effects-runtime/editor-runtime-session';
 import { sceneWorkspace } from '../../scene/scene-workspace';
 import { assetLibrary } from '../asset-library';
@@ -35,7 +35,13 @@ class MaterialPreviews {
   runtime (material: Material, size = 96, request: MaterialPreviewRequest = {}): RenderedPreview | undefined {
     if (!material.isRegistered || material.isDestroyed || !material.shader) { return; }
     const data = material.toData();
+    const skybox = material.shader.shaderData.id === spec.BuiltinObjectGUID.PBRShader && material.enabledMacros.USE_IBL
+      ? getCompositionSceneManager(sceneWorkspace.current?.composition)?.skybox : undefined;
     const textureVersions = Object.values(data.textures).map(value => this.textureVersion(value.texture as unknown as Texture));
+
+    if (skybox?.available) {
+      textureVersions.push(this.textureVersion(skybox.environmentTexture!), skybox.intensity, skybox.reflectionsIntensity);
+    }
     const version = JSON.stringify([data, material.shader.shaderData, material.enabledMacros, material.blending,
       material.blendFunction, material.blendEquation, material.culling, material.cullFace, textureVersions], (key, value) => {
       if (key === '_Time' || key === 'uTime') { return; }
@@ -43,7 +49,7 @@ class MaterialPreviews {
       return value instanceof EffectsObject ? { id: value.getInstanceId() } : value;
     });
 
-    return this.request(material, { data, shader: material.shader.shaderData, version, material }, size, request);
+    return this.request(material, { data, shader: material.shader.shaderData, version, material, skybox }, size, request);
   }
 
   asset (id: string, size = 128, request: MaterialPreviewRequest = {}): RenderedPreview | undefined {
@@ -105,7 +111,7 @@ class MaterialPreviews {
   private data (draft: AssetObject): spec.MaterialData { return draft.objects.find(object => object.id === draft.id)! as unknown as spec.MaterialData; }
 
   private request (owner: object, input: MaterialPreviewInput, size: number, request: MaterialPreviewRequest): RenderedPreview {
-    const engine = EditorRuntimeSession.player.engine;
+    const engine = EditorRuntimeSession.previewEngine;
     const maxSize = engine.displayServer.renderingDevice.gpuCapability.detail.maxTextureSize;
     const requestedWidth = request.width ?? size, requestedHeight = request.height ?? size;
     const scale = Math.min(1, maxSize / Math.max(requestedWidth, requestedHeight));

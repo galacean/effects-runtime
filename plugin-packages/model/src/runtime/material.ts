@@ -96,12 +96,9 @@ export abstract class PMaterialBase {
    */
   build (inFeatureList?: string[]) {
     const finalFeatureList = this.getFeatureList(inFeatureList);
-    const isWebGL2 = PGlobalState.getInstance().isWebGL2;
-    //
     const shaderManager = PShaderManager.getInstance();
     const shaderResult = shaderManager.genShaderCode({
       material: this,
-      isWebGL2,
       featureList: finalFeatureList,
     });
 

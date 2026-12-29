@@ -2,13 +2,13 @@ import { Texture, FrameComponent, spec } from '@galacean/effects';
 import type { Control } from '@galacean/effects-plugin-gui';
 import { Box2 } from '@galacean/effects-math/es/extension/index';
 import type { Matrix3 } from '../../math';
-import { Vector2, Vector3, getBoxTransform, getBoxTransformFromBox, getTransformedBox, getTransformedBoxCorners } from '../../math';
+import { Vector2, Vector3, getBoxTransform, getBoxTransformFromBox, getTransformedBox, getTransformedBoxCorners, toColor } from '../../math';
 import { Gizmo } from '../gizmo';
 import { GizmoType } from '../gizmo-type';
 import { GizmoViewportUtils } from '../viewport/viewport-utils';
 import type { ViewportOverlayConfig } from '../configs/types';
 import { viewportOverlayConfig } from '../configs/builtin-configs';
-import { drawCorners, drawWithBoxTransform, fillBoxByCorners, toColor } from '../drawing';
+import { drawCorners, drawWithBoxTransform, fillBoxByCorners } from '../drawing';
 import { getItemViewBox, getItemViewTransform, isFramePlayerItem } from '../items';
 import { projectPoint } from '../viewport';
 

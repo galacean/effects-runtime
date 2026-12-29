@@ -11,8 +11,13 @@ export class RenderList {
   readonly groups = new Map<string, RendererComponent[]>();
 }
 
+/** Collect the renderers and per-view data for one camera. */
+export interface RenderListSource {
+  collect (data: RenderingData): void,
+}
+
 /** Scene-owned registrations. Clearing registrations never disposes components. */
-export class SceneRendering {
+export class SceneRendering implements RenderListSource {
   /** Selected scene volume. The scene retains ownership of the component. */
   globalVolume?: PostProcessVolume;
   private readonly renderers: RendererComponent[] = [];

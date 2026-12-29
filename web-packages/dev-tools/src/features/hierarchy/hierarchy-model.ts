@@ -1,8 +1,9 @@
-import type { Composition, VFXItem, spec } from '@galacean/effects';
+import { spec, type Composition, type VFXItem } from '@galacean/effects';
+import { LightComponent, REFLECTION_PROBE_COMPONENT, ReflectionProbeComponent } from '@galacean/effects-plugin-model';
 import type { EditorIcon } from '../../ui/icons/control-icons';
 import type { SceneDocument } from '../scene/document/scene-document';
 import type { SceneFolder, SceneHierarchyData } from '../scene/document/scene-types';
-import { SCENE_ITEM_DESCRIPTORS } from '../scene/ui/scene-item-palette';
+import { LIGHT_ICONS, SCENE_ITEM_DESCRIPTORS } from '../scene/ui/scene-item-palette';
 
 export interface HierarchyOptions {
   autoFrame: boolean,
@@ -34,7 +35,13 @@ export interface HierarchyNode {
   depth: number,
 }
 
-const ITEM_TYPES = Object.fromEntries(SCENE_ITEM_DESCRIPTORS.map(entry => [entry.type, [entry.label, entry.icon]])) as Partial<Record<spec.ItemType, [string, EditorIcon]>>;
+const ITEM_TYPES = new Map<string, [string, EditorIcon]>();
+
+for (const entry of SCENE_ITEM_DESCRIPTORS) {
+  const key = entry.type === spec.ItemType.null && entry.reflectionProbe ? REFLECTION_PROBE_COMPONENT : entry.type;
+
+  ITEM_TYPES.set(key, [entry.label, entry.icon]);
+}
 
 export function hierarchyData (document: SceneDocument): SceneHierarchyData {
   return document.editor.hierarchy ?? { folders: [], itemFolders: {} };
@@ -97,8 +104,11 @@ export class HierarchyModel {
 
         return;
       }
-      const [type, icon] = document.serializer.modelAssets.has(item) ? ['Model', 'mesh'] as const : ITEM_TYPES[item.type] ?? ['VFXItem', 'cube'];
-      const node = this.add({ id: itemKey(document, item), label: item.name, type: editable ? type : 'Runtime Object', icon, kind: 'item', item, editable });
+      const key = item.type === spec.ItemType.null && item.getComponent(ReflectionProbeComponent) ? REFLECTION_PROBE_COMPONENT : item.type;
+      const [type, icon] = document.serializer.modelAssets.has(item) ? ['Model', 'mesh'] as const : ITEM_TYPES.get(key) ?? ['VFXItem', 'cube'];
+      const light = item.type === spec.ItemType.light && item.getComponent(LightComponent);
+      const node = this.add({ id: itemKey(document, item), label: item.name, type: editable ? type : 'Runtime Object',
+        icon: light ? LIGHT_ICONS[light.lightType] : icon, kind: 'item', item, editable });
 
       if (editable) { this.items.push(item); }
       const folder = parent === this.level ? folders.get(data.itemFolders[document.serializer.id(item)]) : undefined;

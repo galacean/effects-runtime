@@ -1,6 +1,6 @@
 import type { Engine, GPUFramebuffer } from '@galacean/effects';
 import { Composition, VFXItem, math, spec } from '@galacean/effects';
-import { LightComponent, PGlobalState } from '@galacean/effects-plugin-model';
+import { getCompositionSceneManager, LightComponent, PGlobalState, ReflectionProbeServer } from '@galacean/effects-plugin-model';
 import type { MaterialPreviewSettings } from './material-preview-settings';
 import { materialPreviewCamera, previewFieldOfView } from './material-preview-settings';
 
@@ -71,6 +71,11 @@ export class PreviewScene {
       sceneTicking.update.tick(0);
       sceneTicking.lateUpdate.tick(0);
       camera.updateMatrix();
+      const scene = getCompositionSceneManager(this.composition);
+
+      if (scene) {
+        this.engine.getServer(ReflectionProbeServer).renderProbes(scene);
+      }
       sceneTicking.preRender.tick(0);
       this.engine.renderingServer.renderCamera(sceneRendering, { camera, targetTexture: target, isLastCamera: true });
     });
