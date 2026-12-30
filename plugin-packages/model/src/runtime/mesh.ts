@@ -1,7 +1,7 @@
 import type { Engine, math, Geometry, SphericalPolynomial } from '@galacean/effects';
 import { DrawPass, Material, GLSLVersion, VertexElementType } from '@galacean/effects';
 import { PMaterialType, PGlobalState, PBRShaderGUID, UnlitShaderGUID } from './common';
-import { selectAdditionalLights } from './lighting';
+import { LightData, selectAdditionalLights } from './lighting';
 import type { PMaterial } from './material';
 import { PMaterialPBR, PMaterialUnlit, createPluginMaterial } from './material';
 import { Matrix4, Vector3, Box3, transformBounds } from './math';
@@ -347,11 +347,11 @@ export class PSubMesh {
 
   private updateUniformsByScene (sceneStates: PSceneStates, useProbes: boolean) {
     const material = this.getEffectsMaterial();
+    const lighting = LightData.getOrCreate(this.engine.renderer.renderingData, sceneStates.lightList);
 
-    material.setVector3('_Camera', sceneStates.cameraPosition);
-    //
+    material.setVector3('_Camera', lighting.cameraPosition);
     if (!this.isUnlitMaterial()) {
-      const { maxLightCount, lighting } = sceneStates;
+      const { maxLightCount } = sceneStates;
       const useLightmap = this.parent && bindLightmap(
         material, this.parent.getLightmapBinding(), this.getEffectsGeometry(), this.parent.item.composition,
       );

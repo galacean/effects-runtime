@@ -7,10 +7,8 @@ import { Box3, Vector2 } from './math';
 import type { Matrix4, Vector3 } from './math';
 import { PGlobalState } from './common';
 import type { CompositionCache } from './cache';
-import type { SceneLighting } from './lighting';
 import { ReflectionProbeCapture } from './reflection-probe-capture';
 import { ReflectionProbes } from './reflection-probes';
-import { collectLights } from './lighting';
 import type { ShadowResolution, SoftShadowQuality } from './shadow-options';
 import { WebGLHelper } from '../utility/plugin-helper';
 
@@ -129,7 +127,6 @@ export interface PSceneStates {
    * 灯光对象列表
    */
   lightList: LightComponent[],
-  lighting: SceneLighting,
   /**
    * 每个物体参与着色的附加灯数目上限
    */
@@ -251,22 +248,19 @@ export class PSceneManager {
     if (this.sceneStates) { this.sceneStates.skybox = this.skybox; }
   }
 
-  /** Collect the composition camera and lighting used by model draws this frame. */
+  /** 更新合成相机和场景状态。 */
   tick (deltaTime: number, camera: Camera): void {
-    const inverseViewMatrix = camera.getInverseViewMatrix();
-
     this.sceneStates = {
       deltaSeconds: deltaTime,
       camera,
       cameraPosition: camera.worldPosition,
       viewMatrix: camera.getViewMatrix(),
-      inverseViewMatrix,
+      inverseViewMatrix: camera.getInverseViewMatrix(),
       projectionMatrix: camera.getProjectionMatrix(),
       viewProjectionMatrix: camera.getViewProjectionMatrix(),
       winSize: new Vector2(this.renderer.getWidth(), this.renderer.getHeight()),
       sceneRadius: 1,
       lightList: this.lightList,
-      lighting: collectLights(this.lightList, inverseViewMatrix),
       maxLightCount: this.maxLightCount,
       maxJointCount: this.maxJointCount,
       skybox: this.skybox,

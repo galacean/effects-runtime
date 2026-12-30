@@ -246,7 +246,7 @@ export class Renderer {
     return cullRenderers(renderers, parameters, this.postProcessCullResults);
   }
 
-  /** @internal */
+  /** @hidden */
   onPostCullRenderPasses (): void {
     for (const feature of this.features) {
       if (feature.active) {

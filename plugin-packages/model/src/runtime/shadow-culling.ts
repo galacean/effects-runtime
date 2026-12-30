@@ -2,7 +2,7 @@ import type { Camera, CullingResults, Renderer, RendererListCommand, RenderState
 import { glContext, math } from '@galacean/effects';
 import type { LightComponent } from '../plugin/light-component';
 import type { MeshComponent } from '../plugin/mesh-component';
-import type { SceneLighting } from './lighting';
+import type { LightData } from './lighting';
 import type { ModelRenderSettings } from './scene';
 import { DEFAULT_SHADOW_SETTINGS, LightShadows } from './shadow-options';
 
@@ -70,6 +70,7 @@ function fitShadowSphere (inverseProjection: math.Matrix4, farClip: number, sphe
   }
 }
 
+/** @internal */
 export class DirectionalShadowCulling {
   private readonly viewSphere = new math.Sphere();
   private readonly viewProjection = new math.Matrix4();
@@ -78,7 +79,7 @@ export class DirectionalShadowCulling {
   private readonly frustumPlanes: math.Vector4[] = [];
   private readonly casterPlanes: number[] = [];
 
-  setup (camera: Camera, lighting: SceneLighting, maxTextureSize: number, settings?: ModelRenderSettings): ShadowSliceData | undefined {
+  setup (camera: Camera, lighting: LightData, maxTextureSize: number, settings?: ModelRenderSettings): ShadowSliceData | undefined {
     const { mainLight: light, mainDirection: direction } = lighting;
     const enabled = settings?.supportsMainLightShadows ?? DEFAULT_SHADOW_SETTINGS.supportsMainLightShadows;
     const distance = Math.min(camera.far, settings?.shadowDistance ?? DEFAULT_SHADOW_SETTINGS.shadowDistance);

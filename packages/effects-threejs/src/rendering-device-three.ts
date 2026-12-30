@@ -58,6 +58,7 @@ export class RenderingDeviceThree extends RenderingDevice {
     this.composition = composition;
     try {
       data.cullResults = renderer.cull();
+      renderer.onPostCullRenderPasses();
       renderer.setupCameraProperties(composition.camera);
       data.drawPass = composition.camera.renderMode === ViewMode.Wireframe ? DrawPass.Wireframe : DrawPass.Forward;
       const list = renderer.createRendererList({

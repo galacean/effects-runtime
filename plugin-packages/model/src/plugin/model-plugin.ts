@@ -1,4 +1,4 @@
-import type { Scene, SceneLoadOptions, Composition, Engine, Renderer, RenderingData } from '@galacean/effects';
+import type { Scene, SceneLoadOptions, Composition, Engine, Renderer, RenderingData, SceneRendering } from '@galacean/effects';
 import {
   VFXItem, Plugin, spec, Component, PLAYER_OPTIONS_ENV_EDITOR, effectsClass,
   Geometry, RendererFeature, ViewMode,
@@ -11,9 +11,11 @@ import { MeshComponent } from './mesh-component';
 import { getPBRShaderData, fetchUnlitShaderCode, PluginHelper } from '../utility';
 import { ModelRenderModeFeature } from './model-render-mode';
 import { SkyboxRendererFeature } from '../runtime/skybox-renderer-feature';
+import { LightData } from '../runtime/lighting';
 import { MainLightShadowCasterPass, ShadowData } from '../runtime/main-light-shadow';
-import { DirectionalShadowCulling, type ShadowSliceData } from '../runtime/shadow-culling';
-import { getProbeCaptureStates } from '../runtime/reflection-probes';
+import { DirectionalShadowCulling } from '../runtime/shadow-culling';
+
+const sceneManagers = new WeakMap<SceneRendering, PSceneManager>();
 
 /** Built-in shader definition for loaded scenes and standalone model items. */
 export function createUnlitShaderData (): spec.ShaderData {
@@ -128,6 +130,7 @@ export class ModelPluginComponent extends Component {
     this.cache = new CompositionCache(this.engine);
     this.scene = new PSceneManager(this.engine);
     this.initial(this.sceneParams);
+    sceneManagers.set(this.scene.sceneRendering, this.scene);
   }
 
   /**
@@ -167,6 +170,7 @@ export class ModelPluginComponent extends Component {
    * 组件销毁，同时销毁场景管理器和缓存器
    */
   override onDestroy (): void {
+    sceneManagers.delete(this.scene.sceneRendering);
     this.scene.dispose();
     // @ts-expect-error
     this.scene = null;
@@ -229,10 +233,7 @@ export function getSceneManager (component?: Component): PSceneManager | undefin
 }
 
 export function getCompositionSceneManager (composition?: Composition | null): PSceneManager | undefined {
-  const pluginItem = composition?.getItemByName('ModelPluginItem');
-  const pluginComp = pluginItem?.getComponent(ModelPluginComponent);
-
-  return pluginComp?.scene;
+  return composition ? sceneManagers.get(composition.sceneRendering) : undefined;
 }
 
 class ModelRendererFeature extends RendererFeature {
@@ -244,35 +245,36 @@ class ModelRendererFeature extends RendererFeature {
   }
 
   override onCameraPostCull (renderer: Renderer, data: RenderingData): void {
+    const scene = sceneManagers.get(data.scene!);
+
+    if (!scene) {
+      return;
+    }
+
     const { camera } = data.cameraData!;
+    const lighting = LightData.getOrCreate(data, scene.lightList);
     const { detail } = renderer.engine.displayServer.renderingDevice.gpuCapability;
 
     if (!detail.readableDepthStencilTextures || (camera.renderMode !== ViewMode.Lit && camera.renderMode !== ViewMode.Clay)) {
       return;
     }
 
-    const capture = getProbeCaptureStates(data);
+    const slice = this.shadowCulling.setup(camera, lighting, detail.maxTextureSize, scene.renderSettings);
+
+    if (!slice) {
+      return;
+    }
+
     const candidates: MeshComponent[] = [];
-    let slice: ShadowSliceData | undefined;
 
     // 视锥外的网格也可能向当前视图投射阴影。
     for (const object of data.scene!.renderers) {
-      if (!(object instanceof MeshComponent) || !object.castShadows) {
-        continue;
+      if (object instanceof MeshComponent && object.castShadows) {
+        candidates.push(object);
       }
-      if (!slice) {
-        const scene = object.sceneManager!;
-        const { lighting } = capture ?? scene.sceneStates;
-
-        slice = this.shadowCulling.setup(camera, lighting, detail.maxTextureSize, scene.renderSettings);
-        if (!slice) {
-          return;
-        }
-      }
-      candidates.push(object);
     }
 
-    if (slice) {
+    if (candidates.length) {
       this.shadowCulling.cullShadowCasters(renderer, data.cullResults!, slice.lightIndex, candidates);
       data.frameData.create(ShadowData).mainLightShadowSlice = slice;
     }

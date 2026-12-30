@@ -10,7 +10,6 @@ import { getProbeCopyLevel } from './reflection-probe-filter';
 import { ReflectionProbeClearFlags, ReflectionProbeMode } from './reflection-probe-options';
 import type { ReflectionProbeSlice } from './reflection-probe-server';
 import type { PSceneManager, PSceneStates } from './scene';
-import { collectLights } from './lighting';
 import { type ProbeCameraData, probeGammaToLinear } from './reflection-probes';
 import filterFragment from './shader-libs/standard/reflection-filter.frag.glsl';
 
@@ -174,18 +173,16 @@ export class ReflectionProbeCapture {
     renderer.releaseTemporaryRT(faceTarget);
   }
 
-  /** 每个面使用自己的相机矩阵和相机空间光照。 */
+  /** 每个面使用自己的相机矩阵。 */
   private prepareFace (): PSceneStates {
     const { scene, camera } = this;
     const viewProjectionMatrix = camera.getViewProjectionMatrix();
-    const inverseViewMatrix = camera.getInverseViewMatrix();
 
     return {
       ...scene.sceneStates, camera, cameraPosition: camera.worldPosition,
-      viewMatrix: camera.getViewMatrix(), inverseViewMatrix,
+      viewMatrix: camera.getViewMatrix(), inverseViewMatrix: camera.getInverseViewMatrix(),
       projectionMatrix: camera.getProjectionMatrix(), viewProjectionMatrix,
       winSize: this.winSize,
-      lighting: collectLights(scene.lightList, inverseViewMatrix),
       reflectionProbes: this.mode === ReflectionProbeMode.Custom ? undefined : scene.reflectionProbes,
     };
   }
