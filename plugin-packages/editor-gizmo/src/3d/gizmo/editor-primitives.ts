@@ -1,7 +1,7 @@
 import type { Renderer, RenderingData, RenderPassDestroyOptions } from '@galacean/effects';
 import {
   COPY_VERTEX_SHADER, COPY_FRAGMENT_SHADER, glContext, Material, math,
-  ClearFlag, DrawPass, RenderPass, RenderPassEvent, RendererFeature, ResourceData,
+  ClearFlag, DrawPass, RenderPass, RenderPassEvent, RendererFeature, ResourceData, SortingCriteria,
   EDITOR_PRIMITIVES_RENDER_GROUP,
 } from '@galacean/effects';
 import type { Editor3D } from '../editor-3d';
@@ -80,12 +80,14 @@ class EditorPrimitivesPass extends RenderPass {
       if (gizmo.visible && !gizmo.isActive) { gizmo.draw(renderer); }
     });
     editor.updateBillboards();
-    const primitives = data.renderList.groups.get(EDITOR_PRIMITIVES_RENDER_GROUP);
+    const list = renderer.createRendererList({
+      cullingResults: data.cullResults!,
+      sortingCriteria: SortingCriteria.RendererPriority,
+      group: EDITOR_PRIMITIVES_RENDER_GROUP,
+    });
 
     data.drawPass = DrawPass.Forward;
-    if (primitives) {
-      renderer.drawRendererList(renderer.createRendererList(primitives));
-    }
+    renderer.drawRendererList(list);
     editor.drawComponentVisualizers(renderer);
     const active = editor.activeGizmo;
 

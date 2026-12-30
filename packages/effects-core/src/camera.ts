@@ -6,6 +6,7 @@ import { DEG2RAD } from '@galacean/effects-math/es/core/utils';
 import * as spec from '@galacean/effects-specification';
 import { Transform } from './transform';
 import type { Engine } from './engine';
+import type { CullingParameters } from './render/culling';
 
 /** 相机的主视图模式，同一时间只使用一种。 */
 export enum ViewMode {
@@ -30,6 +31,16 @@ export enum ViewFlags {
   None = 0,
   /** 在模型表面叠加线框，纯线框模式下跳过叠加。 */
   MeshEdges = 1 << 0,
+}
+
+/**
+ * 视锥与包围盒相交测试的运算精度。
+ * @hidden
+ */
+export enum FrustumCullingMode {
+  Disabled = 0,
+  Float64 = 1,
+  Float32 = 2,
 }
 
 interface CameraOptionsBase {
@@ -104,6 +115,8 @@ export class Camera {
   renderMode: ViewMode;
   /** @hidden */
   renderFlags: ViewFlags;
+  /** @hidden */
+  frustumCullingMode = FrustumCullingMode.Disabled;
   engine: Engine;
   /**
    * @internal
@@ -117,6 +130,7 @@ export class Camera {
   private viewMatrix = Matrix4.fromIdentity();
   private projectionMatrix = Matrix4.fromIdentity();
   private viewProjectionMatrix = Matrix4.fromIdentity();
+  private frustumPlanes?: Float32Array;
   private inverseViewMatrix = Matrix4.fromIdentity();
   private inverseProjectionMatrix: Matrix4 | null;
   private inverseViewProjectionMatrix: Matrix4 | null;
@@ -323,6 +337,31 @@ export class Camera {
     this.updateMatrix();
 
     return this.viewProjectionMatrix.clone();
+  }
+
+  /**
+   * 从当前视图投影矩阵提取六个平面，平面缓冲区由同一相机的后续调用复用。
+   * @internal
+   */
+  getCullingParameters (): CullingParameters | undefined {
+    if (this.frustumCullingMode === FrustumCullingMode.Disabled) {
+      return;
+    }
+
+    this.updateMatrix();
+    const m = this.viewProjectionMatrix.elements;
+    const planes = this.frustumPlanes ??= new Float32Array(6 * 4);
+    let offset = 0;
+
+    for (let axis = 0; axis < 3; axis++) {
+      for (let sign = -1; sign <= 1; sign += 2) {
+        for (let column = 0; column < 16; column += 4) {
+          planes[offset++] = m[column + 3] + sign * m[column + axis];
+        }
+      }
+    }
+
+    return { planes, useFloat32: this.frustumCullingMode === FrustumCullingMode.Float32 };
   }
 
   /**

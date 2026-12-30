@@ -30,6 +30,7 @@ export enum PMaterialType {
 
 export const PBRShaderGUID = spec.BuiltinObjectGUID.PBRShader;
 export const UnlitShaderGUID = spec.BuiltinObjectGUID.UnlitShader;
+export const SKYBOX_RENDER_GROUP = 'model-skybox';
 
 /**
  * 插件变换类

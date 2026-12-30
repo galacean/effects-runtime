@@ -77,7 +77,7 @@ function captureInputs (document: SceneDocument): Map<string, string> {
           inputs.set(serializer.id(component), values);
         }
       } else if (component instanceof MeshComponent) {
-        if (!component.hide && !component.rootBone && !component.morph && !component.defaultMorphWeights) {
+        if (!component.forceRenderingOff && !component.rootBone && !component.morph && !component.defaultMorphWeights) {
           inputs.set(serializer.id(component), meshInputs(component, document));
         }
       } else if (component instanceof SkyboxComponent && component.environmentTexture) {

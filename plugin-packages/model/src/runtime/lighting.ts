@@ -13,6 +13,7 @@ interface AdditionalLight {
 
 export interface SceneLighting {
   mainLight?: LightComponent,
+  mainLightIndex: number,
   mainDirection: Vector3,
   mainColor: Vector3,
   mainLightBaked: boolean,
@@ -69,13 +70,17 @@ function directionToLight (light: LightComponent, inverseViewMatrix: Matrix4): V
 /** Prepare world-space light constants once per camera, shared by all model draws. */
 export function collectLights (lights: LightComponent[], inverseViewMatrix: Matrix4): SceneLighting {
   let main: LightComponent | undefined;
+  let mainLightIndex = -1;
   const ambientColor = new Vector3();
   const additionalLights: AdditionalLight[] = [];
   const lightmapAdditionalLights: AdditionalLight[] = [];
 
-  for (const light of lights) {
+  for (let i = 0; i < lights.length; i++) {
+    const light = lights[i];
+
     if (light.lightType === spec.LightType.directional && light.getVisible() && light.intensity > (main?.intensity ?? 0)) {
       main = light;
+      mainLightIndex = i;
     }
   }
 
@@ -111,6 +116,7 @@ export function collectLights (lights: LightComponent[], inverseViewMatrix: Matr
 
   return {
     mainLight: main,
+    mainLightIndex,
     mainDirection: main ? directionToLight(main, inverseViewMatrix) : Vector3.ZERO,
     mainColor: main ? new Vector3(main.color.r, main.color.g, main.color.b).multiply(main.intensity) : Vector3.ZERO,
     mainLightBaked: main?.isDirectLightBaked === true,

@@ -5,9 +5,6 @@ import { Vector3 } from '@galacean/effects-math/es/core/vector3';
 import { GLSLVersion } from './shader';
 import { glContext } from '../gl';
 import { Material } from '../material';
-import { Geometry } from './geometry';
-import { VertexElementType } from './vertex-element-type';
-import { Mesh } from './mesh';
 import { DrawPass, getTextureSize } from './rendering-data';
 import type { RenderingData } from './rendering-data';
 import type { RenderPassDestroyOptions } from './render-pass';
@@ -188,30 +185,14 @@ export class BloomPass extends RenderPass {
 
 // 合并Bloom的高斯模糊结果，并应用ACES Tonemapping
 export class ToneMappingPass extends RenderPass {
-  private screenMesh: Mesh;
+  private readonly material: Material;
 
   constructor (renderer: Renderer) {
     super(renderer);
     this.renderPassEvent = RenderPassEvent.BeforeRenderingPostProcessing;
     this.name = 'ToneMappingPass';
-    const name = 'PostProcess';
-    const engine = this.renderer.engine;
-
-    const geometry = Geometry.create(engine, {
-      name,
-      mode: glContext.TRIANGLE_STRIP,
-      attributes: {
-        [VertexElementType.Position]: {
-          type: glContext.FLOAT,
-          size: 2,
-          data: new Float32Array([-1, 1, -1, -1, 1, 1, 1, -1]),
-        },
-      },
-      drawCount: 4,
-    });
-
-    const material = Material.create(engine, {
-      name,
+    const material = Material.create(renderer.engine, {
+      name: 'PostProcess',
       shader: {
         vertex: screenMeshVert,
         fragment: colorGradingFrag,
@@ -226,10 +207,7 @@ export class ToneMappingPass extends RenderPass {
     material.depthMask = false;
     material.culling = false;
 
-    this.screenMesh = Mesh.create(engine, {
-      name, geometry, material,
-      priority: 0,
-    });
+    this.material = material;
   }
 
   override onCameraSetup (renderer: Renderer, data: RenderingData): void {
@@ -268,38 +246,38 @@ export class ToneMappingPass extends RenderPass {
       ...globalVolume?.tonemapping,
     };
 
-    this.screenMesh.material.setTexture('_SceneTex', resourceData.cameraColor!);
-    this.screenMesh.material.setTexture('_GaussianTex', resourceData.bloom?.getColorTextures()[0] ?? resourceData.cameraColor!);
-    this.screenMesh.material.setFloat('_BloomIntensity', bloom.active ? bloom.intensity : 0);
+    this.material.setTexture('_SceneTex', resourceData.cameraColor!);
+    this.material.setTexture('_GaussianTex', resourceData.bloom?.getColorTextures()[0] ?? resourceData.cameraColor!);
+    this.material.setFloat('_BloomIntensity', bloom.active ? bloom.intensity : 0);
 
-    this.screenMesh.material.setFloat('_Brightness', colorAdjustments.active ? Math.pow(2, colorAdjustments.brightness) : 1);
-    this.screenMesh.material.setFloat('_Saturation', colorAdjustments.active ? (colorAdjustments.saturation * 0.01) + 1 : 1);
-    this.screenMesh.material.setFloat('_Contrast', colorAdjustments.active ? (colorAdjustments.contrast * 0.01) + 1 : 1);
+    this.material.setFloat('_Brightness', colorAdjustments.active ? Math.pow(2, colorAdjustments.brightness) : 1);
+    this.material.setFloat('_Saturation', colorAdjustments.active ? (colorAdjustments.saturation * 0.01) + 1 : 1);
+    this.material.setFloat('_Contrast', colorAdjustments.active ? (colorAdjustments.contrast * 0.01) + 1 : 1);
 
-    this.screenMesh.material.setInt('_UseBloom', Number(bloom.active));
-    this.screenMesh.material.setFloat('_VignetteIntensity', vignette.active ? vignette.intensity : 0);
+    this.material.setInt('_UseBloom', Number(bloom.active));
+    this.material.setFloat('_VignetteIntensity', vignette.active ? vignette.intensity : 0);
     if (vignette.active && vignette.intensity > 0) {
-      this.screenMesh.material.setFloat('_VignetteSmoothness', vignette.smoothness);
-      this.screenMesh.material.setFloat('_VignetteRoundness', vignette.roundness);
-      this.screenMesh.material.setVector2('_VignetteCenter', new Vector2(0.5, 0.5));
-      this.screenMesh.material.setVector3('_VignetteColor', new Vector3(0.0, 0.0, 0.0));
+      this.material.setFloat('_VignetteSmoothness', vignette.smoothness);
+      this.material.setFloat('_VignetteRoundness', vignette.roundness);
+      this.material.setVector2('_VignetteCenter', new Vector2(0.5, 0.5));
+      this.material.setVector3('_VignetteColor', new Vector3(0.0, 0.0, 0.0));
     }
-    this.screenMesh.material.setInt('_UseToneMapping', Number(tonemapping.active));
+    this.material.setInt('_UseToneMapping', Number(tonemapping.active));
     data.drawPass = DrawPass.Forward;
-    renderer.drawRendererList(renderer.createRendererList([this.screenMesh]));
+    renderer.drawFullscreen(this.material);
   }
 
   override onCameraCleanup (renderer: Renderer): void {
     this.target = undefined;
-    this.screenMesh.material.setTexture('_SceneTex', renderer.engine.assetServer.transparentTexture);
-    this.screenMesh.material.setTexture('_GaussianTex', renderer.engine.assetServer.transparentTexture);
+    this.material.setTexture('_SceneTex', renderer.engine.assetServer.transparentTexture);
+    this.material.setTexture('_GaussianTex', renderer.engine.assetServer.transparentTexture);
   }
 
   override dispose (options?: RenderPassDestroyOptions): void {
     if (this.isDisposed) {
       return;
     }
-    this.screenMesh.dispose();
+    this.material.dispose();
     super.dispose(options);
   }
 

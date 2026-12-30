@@ -1,5 +1,5 @@
 import { Composition, Geometry, Material, math, type Player, spec, VFXItem } from '@galacean/effects';
-import { fetchPBRShaderCode, LightComponent, LightShadows, MeshComponent, PBRShaderGUID, ShadowResolution } from '@galacean/effects-plugin-model';
+import { fetchPBRShaderCode, LightComponent, LightShadows, MeshComponent, PBRShaderGUID } from '@galacean/effects-plugin-model';
 import { createPrimitiveGeometryProps, PrimitiveType } from '../../../editor-gizmo/src/geometry/primitives';
 import { createCheckbox, createSlider } from './utility';
 
@@ -67,7 +67,6 @@ export function loadScene (player: Player) {
   sphere.transform.setScale(0.85, 0.85, 0.85);
   light.transform.setRotation(-48, -64, 0);
   light.shadows = LightShadows.Soft;
-  light.shadowResolution = ShadowResolution.Size256;
 
   const controls = document.querySelector<HTMLElement>('.demo-info')!;
   const mode = document.createElement('select');

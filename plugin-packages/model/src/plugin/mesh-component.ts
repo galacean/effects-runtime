@@ -1,11 +1,11 @@
-import type { Engine, Geometry, HitTestCustomParams, RenderStateOverrides, Renderer, SubMeshRenderer, Transform } from '@galacean/effects';
+import type { Engine, Geometry, HitTestCustomParams, RenderStateOverrides, Renderer, Transform } from '@galacean/effects';
 import { DrawPass, effectsClass, HitTestType, math, RendererComponent, spec, VertexElementType, VFXItem, ViewMode } from '@galacean/effects';
 import type { ModelItemBounding, MeshComponentData } from '../index';
 import { PMorph, PSkin } from '../runtime/animation';
 import { PGlobalState } from '../runtime/common';
 import { PSubMesh } from '../runtime/mesh';
-import { getProbeCaptureStates } from '../runtime/reflection-probe-capture';
 import { ReflectionProbeUsage } from '../runtime/reflection-probe-options';
+import { getProbeCaptureStates } from '../runtime/reflection-probes';
 import type { PSceneManager } from '../runtime/scene';
 import { setupWireframe } from '../runtime/wireframe';
 import { RayBoxTesting } from '../utility/hit-test-helper';
@@ -23,7 +23,7 @@ export interface LightmapBinding {
 }
 
 @effectsClass(spec.DataType.MeshComponent)
-export class MeshComponent extends RendererComponent implements SubMeshRenderer {
+export class MeshComponent extends RendererComponent {
   static readonly defaultLightmapTexelSize = 0.2;
 
   /** World units per texel used when unwrapping this model. */
@@ -35,7 +35,6 @@ export class MeshComponent extends RendererComponent implements SubMeshRenderer 
   reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
   probeAnchor: Transform | null = null;
   rootBone?: VFXItem;
-  hide?: boolean;
   defaultMorphWeights?: number[];
   sceneManager?: PSceneManager;
   skin?: PSkin;
@@ -53,7 +52,6 @@ export class MeshComponent extends RendererComponent implements SubMeshRenderer 
   };
   private _geometry?: Geometry;
   private _interaction?: ModelItemBounding;
-  private visible = false;
   private boundingBoxMesh?: BoxMesh;
   private readonly renderWorldMatrix = new math.Matrix4();
   private readonly worldRenderBounds = new math.Box3();
@@ -97,7 +95,6 @@ export class MeshComponent extends RendererComponent implements SubMeshRenderer 
     this.receiveShadows = data.receiveShadows ?? true;
     this.reflectionProbeUsage = data.reflectionProbeUsage ?? ReflectionProbeUsage.BlendProbes;
     this.probeAnchor = data.probeAnchor ? this.findObject(data.probeAnchor, VFXItem)?.transform ?? null : null;
-    this.hide = data.hide;
     this.defaultMorphWeights = data.morph?.weights;
     this.interaction = data.interaction;
     this.geometry = this.findObject<Geometry>(data.geometry);
@@ -105,18 +102,18 @@ export class MeshComponent extends RendererComponent implements SubMeshRenderer 
 
   override onAwake (): void {
     this.priority = this.item.renderOrder;
-    this.visible = true;
     this.item.getHitTestParams = this.getHitTestParams;
   }
 
   override onEnable (): void {
-    super.onEnable();
     this.updateRenderTransform();
     const scene = getSceneManager(this);
 
     if (this.sceneManager !== scene) {
       this.sceneManager = scene;
       this.rebuildMesh();
+    } else if (scene) {
+      super.onEnable();
     }
     scene?.addMesh(this);
   }
@@ -134,14 +131,16 @@ export class MeshComponent extends RendererComponent implements SubMeshRenderer 
     this.worldRenderBounds.makeEmpty();
     const { geometry, rootBone } = this;
 
-    if (!geometry) {
+    if (!this.sceneManager || !geometry) {
+      this.setIsRenderable(false);
+
       return;
     }
     const skin = geometry.getSkinProps();
 
     if (rootBone && skin.rootBoneName && skin.boneNames && skin.inverseBindMatrices) {
       this.skin = new PSkin();
-      this.skin.create(skin, this.engine, rootBone, this.sceneManager?.maxJointCount ?? 0);
+      this.skin.create(skin, this.engine, rootBone, this.sceneManager.maxJointCount);
       if (this.item.parentId && this.item.parent) {
         this.skin.updateParentItem(this.item.parent);
       }
@@ -165,6 +164,7 @@ export class MeshComponent extends RendererComponent implements SubMeshRenderer 
     if (!this.subMeshes.length) {
       console.warn(`No primitive inside mesh item ${this.item.name}.`);
     }
+    this.setIsRenderable(this.subMeshes.length > 0);
   }
 
   override onUpdate (): void {
@@ -194,7 +194,7 @@ export class MeshComponent extends RendererComponent implements SubMeshRenderer 
   }
 
   /** @internal All submeshes share geometry, skin matrices and the sampled render transform. */
-  getWorldRenderBounds (): math.Box3 {
+  override getWorldRenderBounds (): math.Box3 {
     if (this.worldRenderBounds.isEmpty() && this.subMeshes.length) {
       this.subMeshes[0].getWorldBoundingBox(this.worldRenderBounds, this.renderWorldMatrix);
     }
@@ -203,7 +203,7 @@ export class MeshComponent extends RendererComponent implements SubMeshRenderer 
   }
 
   override render (renderer: Renderer): void {
-    if (renderer.renderingData.drawPass === DrawPass.None || !this.visible || this.hide || !this.sceneManager) {
+    if (renderer.renderingData.drawPass === DrawPass.None || this.forceRenderingOff || !this.sceneManager) {
       return;
     }
     this.maskProcessor.applyMasks(renderer, this);
@@ -267,7 +267,6 @@ export class MeshComponent extends RendererComponent implements SubMeshRenderer 
       this.item.getHitTestParams = VFXItem.prototype.getHitTestParams;
     }
     this.sceneManager = undefined;
-    this.visible = false;
     this.releaseMesh();
   }
 
@@ -282,14 +281,6 @@ export class MeshComponent extends RendererComponent implements SubMeshRenderer 
     this.boundingBoxMesh?.dispose();
     this.boundingBoxMesh = undefined;
     this.isBuilt = false;
-  }
-
-  setVisible (visible: boolean): void {
-    this.visible = visible;
-  }
-
-  getVisible (): boolean {
-    return this.visible;
   }
 
   override getBoundingBox (out = new math.Box3()): math.Box3 {

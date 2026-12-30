@@ -232,7 +232,7 @@ vec3 getLighting(MaterialInfo material, vec3 normal, vec3 view, float occlusion)
     vec3 color = getIndirectLighting(material, normal, view) * occlusion;
 #ifdef USE_PUNCTUAL
     float shadow = 1.0;
-#if defined(MAIN_LIGHT_SHADOWS) && !defined(SHADOW_CASTER)
+#ifdef MAIN_LIGHT_CALCULATE_SHADOWS
     shadow = mainLightShadow(v_Position - _Camera);
 #endif
     color += getDirectLighting(material, normal, view, _MainLightDirection, _MainLightColor, shadow);

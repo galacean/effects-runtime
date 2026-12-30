@@ -6,8 +6,9 @@ import { EngineServer } from './engine-server';
 import { Graphics } from './render/graphics';
 import { Renderer } from './render/renderer';
 import { CameraType, type CameraData } from './render/camera-data';
+import type { CullResultsPostProcessor } from './render/culling';
 import type { GPUFramebuffer } from './render/gpu-framebuffer';
-import type { RenderListSource } from './render/scene-rendering';
+import type { SceneRendering } from './render/scene-rendering';
 import { RenderTargetPool } from './render/render-target-pool';
 import { ClearFlag } from './render/render-pass';
 
@@ -64,7 +65,7 @@ export class RenderingServer extends EngineServer {
   }
 
   /** Check camera requirements before acquiring entries in the shared frame data. */
-  renderCamera (scene: RenderListSource, cameraData: CameraData): void {
+  renderCamera (scene: SceneRendering, cameraData: CameraData, postProcessCullResults?: CullResultsPostProcessor): void {
     if (cameraData.postProcessEnabled) {
       const {
         halfFloatTexture, halfFloatColorAttachment, halfFloatLinear, readableDepthStencilTextures, writableFragDepth,
@@ -77,8 +78,14 @@ export class RenderingServer extends EngineServer {
 
     const data = this.renderer.renderingData;
 
-    data.reset(cameraData);
-    scene.collect(data);
+    data.reset(cameraData, scene);
+    this.renderer.setCullingPostprocessing(postProcessCullResults);
+
+    const cullingParameters = cameraData.camera.getCullingParameters();
+
+    this.renderer.onPreCullRenderPasses();
+    data.cullResults = this.renderer.cull(cullingParameters);
+    this.renderer.onPostCullRenderPasses();
     this.renderer.execute();
     data.clear();
   }

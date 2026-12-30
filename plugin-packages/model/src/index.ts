@@ -43,7 +43,12 @@ export type ModelAnimationOptions = spec.ModelAnimationOptions<'studio'>;
 export type ModelMeshSkinData = spec.SkinData;
 export type ModelMeshMorphData = spec.MorphData;
 export type ModelMeshPrimitiveData = spec.PrimitiveData;
-export interface MeshComponentData extends spec.ModelMeshComponentData {
+export interface MeshComponentData extends spec.RendererComponentData {
+  geometry: spec.DataPath,
+  materials: spec.DataPath[],
+  rootBone?: spec.DataPath,
+  morph?: ModelMeshMorphData,
+  interaction?: ModelItemBounding,
   castShadows?: boolean,
   receiveShadows?: boolean,
   reflectionProbeUsage?: ReflectionProbeUsage,

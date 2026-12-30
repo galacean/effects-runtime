@@ -52,9 +52,10 @@ function isRuntimeField (object: EffectsObject, key: string): boolean {
   return key.startsWith('_') || TRANSIENT.has(key) || object instanceof ParticleSystem || object instanceof TimelineClip ||
     object instanceof ParticleSystemRenderer || object instanceof ShapeComponent || object instanceof InteractComponent ||
     object instanceof VFXItem && key === 'props' ||
+    object instanceof RendererComponent && ['forceRenderingOff', 'isRenderable', 'registeredScene'].includes(key) ||
     object instanceof CameraController && ['near', 'far', 'fov', 'clipMode'].includes(key) ||
     object instanceof MeshComponent && [
-      'rootBone', 'probeAnchor', 'hide', 'castShadows', 'receiveShadows', 'defaultMorphWeights', 'skin', 'morph',
+      'rootBone', 'probeAnchor', 'castShadows', 'receiveShadows', 'defaultMorphWeights', 'skin', 'morph',
       'subMeshes', 'bounding', 'isBuilt', 'visBoundingBox', 'lightmapBinding',
     ].includes(key) ||
     object instanceof ReflectionProbeComponent && [
@@ -532,7 +533,6 @@ export class SceneSerializer {
       data.receiveShadows = object.receiveShadows;
       data.reflectionProbeUsage = object.reflectionProbeUsage;
       data.probeAnchor = anchor ? this.reference(anchor) : null;
-      data.hide = object.hide;
       data.interaction = object.interaction;
       data.morph = object.defaultMorphWeights && { weights: object.defaultMorphWeights };
     }

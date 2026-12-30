@@ -1,5 +1,5 @@
 import {
-  Composition, DrawPass, Player, RenderPass, RenderPassEvent, ResourceData, ViewFlags, ViewMode, math, type Geometry,
+  Composition, DrawPass, Player, RenderPass, RenderPassEvent, ResourceData, SortingCriteria, ViewFlags, ViewMode, math, type Geometry,
 } from '@galacean/effects';
 import { Editor } from '@galacean/effects-plugin-editor-gizmo';
 import { createModelTriangle } from '../../plugin-model/model-triangle';
@@ -49,7 +49,10 @@ describe('plugin-editor-gizmo/3d/viewport-render', () => {
 
     probe.renderPassEvent = RenderPassEvent.AfterRendering;
     probe.execute = (target, data) => {
-      const list = target.createRendererList([component]);
+      const list = target.createRendererList({
+        cullingResults: data.cullResults!,
+        sortingCriteria: SortingCriteria.RendererPriority,
+      });
 
       data.drawPass = DrawPass.None;
       target.drawRendererList(list);
@@ -141,7 +144,9 @@ describe('plugin-editor-gizmo/3d/viewport-render', () => {
       feature.active = false;
       composition.camera.renderFlags = ViewFlags.None;
       const other = createModelTriangle(composition, true);
-      const both = [original, other.geometry];
+
+      other.item.renderOrder = item.renderOrder - 1;
+      const both = [other.geometry, original];
 
       const checkDepth = (selected: Geometry[]) => {
         draws.length = 0;
@@ -156,6 +161,8 @@ describe('plugin-editor-gizmo/3d/viewport-render', () => {
         composition.postProcessingEnabled = enabled;
         checkDepth([original]);
       }
+      gizmoEditor.editor3D.select([item, other.item]);
+      checkDepth(both);
 
       // Without an outline, gizmos can use the bound depth buffer directly.
       gizmoEditor.editor3D.select([]);

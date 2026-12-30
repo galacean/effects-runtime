@@ -4,6 +4,7 @@ import type { Material, Maskable } from '../material';
 import { MaskProcessor } from '../material';
 import { Component } from './component';
 import type { Renderer } from '../render/renderer';
+import type { SceneRendering } from '../render/scene-rendering';
 
 /**
  * 所有渲染组件的基类
@@ -11,6 +12,12 @@ import type { Renderer } from '../render/renderer';
  */
 export class RendererComponent extends Component {
   materials: Material[] = [];
+
+  /**
+   * @hidden
+   * 运行时临时关闭渲染，保留组件的启用状态和场景注册顺序。
+   */
+  forceRenderingOff = false;
 
   /**
    * @hidden
@@ -27,6 +34,8 @@ export class RendererComponent extends Component {
   maskProcessor: MaskProcessor = new MaskProcessor();
 
   protected _priority = 0;
+  private isRenderable = true;
+  private registeredScene?: SceneRendering;
 
   get priority (): number {
     return this._priority;
@@ -58,11 +67,28 @@ export class RendererComponent extends Component {
   }
 
   override onEnable (): void {
-    this.item.composition?.sceneRendering.addRenderer(this);
+    this.updateSceneRegistration(this.isActiveAndEnabled);
   }
 
   override onDisable (): void {
-    this.item.composition?.sceneRendering.removeRenderer(this);
+    this.updateSceneRegistration(false);
+  }
+
+  /** 禁用期间也保留可渲染状态，重新启用时按最新状态注册。 */
+  protected setIsRenderable (renderable: boolean): void {
+    this.isRenderable = renderable;
+    this.updateSceneRegistration(this.isActiveAndEnabled);
+  }
+
+  private updateSceneRegistration (active: boolean): void {
+    const scene = active && this.isRenderable ? this.item?.composition?.sceneRendering : undefined;
+
+    if (scene === this.registeredScene) {
+      return;
+    }
+    this.registeredScene?.removeRenderer(this);
+    this.registeredScene = scene;
+    scene?.addRenderer(this);
   }
 
   override onParentChanged (): void {
@@ -78,6 +104,12 @@ export class RendererComponent extends Component {
   getRenderBounds (out = new Box3()): Box3 {
     return this.getBoundingBox(out);
   }
+
+  /**
+   * @hidden
+   * 提供世界空间渲染边界的组件参与相机的视锥剔除。
+   */
+  getWorldRenderBounds? (): Box3;
 
   render (renderer: Renderer): void {
     // OVERRIDE

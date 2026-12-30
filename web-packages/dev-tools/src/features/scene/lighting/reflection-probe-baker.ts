@@ -1,5 +1,5 @@
 import type { Engine, GPUFramebuffer, SerializedRawCubemap, Texture } from '@galacean/effects';
-import { FilterMode, glContext, RenderTextureFormat, RenderTextureReadWrite, StaticFlags, TextureDimension } from '@galacean/effects';
+import { FilterMode, glContext, RenderTextureFormat, RenderTextureReadWrite, TextureDimension } from '@galacean/effects';
 import type { PSceneManager, ReflectionProbeComponent } from '@galacean/effects-plugin-model';
 import { getSceneManager, maxSpecularMip, ReflectionProbeCapture, ReflectionProbeMode, reflectionProbeTextureType } from '@galacean/effects-plugin-model';
 import type { EditorRenderingDevice } from '../../../platform/effects-runtime/editor-rendering-device';
@@ -74,9 +74,8 @@ function captureFaces (scene: PSceneManager, probe: ReflectionProbeComponent, ty
   const target = probe.engine.renderer.getTemporaryRT(
     'Reflection capture', resolution, resolution, 0, filter, format, RenderTextureReadWrite.Linear, 1, TextureDimension.Cube, mipCount,
   );
-  const includeDynamic = probe.mode === ReflectionProbeMode.Custom && probe.renderDynamicObjects;
 
-  scene.reflectionProbeCapture.captureFaces(probe, target, includeDynamic ? StaticFlags.None : StaticFlags.ReflectionProbe);
+  scene.reflectionProbeCapture.captureFaces(probe, target);
 
   return target;
 }

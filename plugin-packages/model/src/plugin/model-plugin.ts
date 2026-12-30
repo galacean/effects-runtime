@@ -11,9 +11,9 @@ import { MeshComponent } from './mesh-component';
 import { getPBRShaderData, fetchUnlitShaderCode, PluginHelper } from '../utility';
 import { ModelRenderModeFeature } from './model-render-mode';
 import { SkyboxRendererFeature } from '../runtime/skybox-renderer-feature';
-import { MainLightShadowCasterPass } from '../runtime/main-light-shadow';
-import { LightShadows } from '../runtime/shadow-options';
-import { getProbeCaptureStates } from '../runtime/reflection-probe-capture';
+import { MainLightShadowCasterPass, ShadowData } from '../runtime/main-light-shadow';
+import { DirectionalShadowCulling, type ShadowSliceData } from '../runtime/shadow-culling';
+import { getProbeCaptureStates } from '../runtime/reflection-probes';
 
 /** Built-in shader definition for loaded scenes and standalone model items. */
 export function createUnlitShaderData (): spec.ShaderData {
@@ -38,7 +38,7 @@ export class ModelPlugin extends Plugin {
   override name = 'model';
 
   override onEngineCreated (engine: Engine): void {
-    engine.renderer.addRendererFeature(new MainLightShadowFeature());
+    engine.renderer.addRendererFeature(new ModelRendererFeature());
     engine.renderer.addRendererFeature(new SkyboxRendererFeature());
     engine.renderer.addRendererFeature(new ModelRenderModeFeature());
   }
@@ -205,6 +205,7 @@ export class ModelPluginComponent extends Component {
     this.scene.initial({
       componentName: `${composition.id}`,
       renderer: this.engine.renderer,
+      sceneRendering: composition.sceneRendering,
       sceneCache: this.cache,
       runtimeEnv: this.runtimeEnv,
       compatibleMode: this.compatibleMode,
@@ -234,14 +235,15 @@ export function getCompositionSceneManager (composition?: Composition | null): P
   return pluginComp?.scene;
 }
 
-class MainLightShadowFeature extends RendererFeature {
+class ModelRendererFeature extends RendererFeature {
   private pass: MainLightShadowCasterPass;
+  private readonly shadowCulling = new DirectionalShadowCulling();
 
   override create (renderer: Renderer): void {
     this.pass = new MainLightShadowCasterPass(renderer);
   }
 
-  override addRenderPasses (renderer: Renderer, data: RenderingData): void {
+  override onCameraPostCull (renderer: Renderer, data: RenderingData): void {
     const { camera } = data.cameraData!;
     const { detail } = renderer.engine.displayServer.renderingDevice.gpuCapability;
 
@@ -249,22 +251,39 @@ class MainLightShadowFeature extends RendererFeature {
       return;
     }
 
-    const meshes: MeshComponent[] = [];
+    const capture = getProbeCaptureStates(data);
+    const candidates: MeshComponent[] = [];
+    let slice: ShadowSliceData | undefined;
 
-    for (const object of data.renderList.objects) {
-      if (object instanceof MeshComponent && object.sceneManager && object.getVisible() && !object.hide) {
-        meshes.push(object);
+    // 视锥外的网格也可能向当前视图投射阴影。
+    for (const object of data.scene!.renderers) {
+      if (!(object instanceof MeshComponent) || !object.castShadows) {
+        continue;
       }
-    }
-    if (!meshes.length) {
-      return;
-    }
-    const { lighting } = getProbeCaptureStates(data) ?? meshes[0].sceneManager!.sceneStates;
-    const { mainLight, mainDirection } = lighting;
+      if (!slice) {
+        const { lighting } = capture ?? object.sceneManager!.sceneStates;
 
-    if (mainLight && mainLight.shadows !== LightShadows.None && mainLight.shadowStrength > 0 && mainLight.shadowDistance > camera.near
-      && this.pass.setup(camera, meshes, mainLight, mainDirection)) {
-      renderer.enqueuePass(this.pass);
+        slice = this.shadowCulling.setup(camera, lighting, detail.maxTextureSize);
+        if (!slice) {
+          return;
+        }
+      }
+      candidates.push(object);
+    }
+
+    if (slice) {
+      this.shadowCulling.cullShadowCasters(renderer, data.cullResults!, slice.lightIndex, candidates);
+      data.frameData.create(ShadowData).mainLightShadowSlice = slice;
+    }
+  }
+
+  override addRenderPasses (renderer: Renderer, data: RenderingData): void {
+    if (data.frameData.contains(ShadowData)) {
+      const slice = data.frameData.get(ShadowData).mainLightShadowSlice!;
+
+      if (this.pass.setup(data.cullResults!, slice)) {
+        renderer.enqueuePass(this.pass);
+      }
     }
   }
 

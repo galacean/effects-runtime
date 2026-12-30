@@ -1,8 +1,8 @@
 import type { Renderer, RenderingData } from '@galacean/effects';
-import { DrawPass, RenderPass, RenderPassEvent, RendererFeature } from '@galacean/effects';
+import { DrawPass, RenderPass, RenderPassEvent, RendererFeature, SortingCriteria } from '@galacean/effects';
 import type { SkyboxComponent } from '../plugin/skybox-component';
-
-export const SKYBOX_RENDER_GROUP = 'model-skybox';
+import { SKYBOX_RENDER_GROUP } from './common';
+import { getProbeCaptureStates } from './reflection-probes';
 
 /** Schedules the current scene's skyboxes before ordinary objects. */
 export class SkyboxRendererFeature extends RendererFeature {
@@ -13,13 +13,15 @@ export class SkyboxRendererFeature extends RendererFeature {
   }
 
   override addRenderPasses (renderer: Renderer, data: RenderingData): void {
-    const skyboxes = data.renderList.groups.get(SKYBOX_RENDER_GROUP) as SkyboxComponent[] | undefined;
+    const skyboxes = data.cullResults!.groups.get(SKYBOX_RENDER_GROUP) as SkyboxComponent[] | undefined;
 
     if (skyboxes) {
       for (const skybox of skyboxes) {
         skybox.setupDefaultReflection(renderer);
       }
       renderer.enqueuePass(this.skyboxPass);
+    } else {
+      getProbeCaptureStates(data)?.skybox?.setupDefaultReflection(renderer);
     }
   }
 
@@ -36,9 +38,13 @@ class SkyboxPass extends RenderPass {
   }
 
   override execute (renderer: Renderer, data: RenderingData): void {
-    const skyboxes = data.renderList.groups.get(SKYBOX_RENDER_GROUP)!;
+    const list = renderer.createRendererList({
+      cullingResults: data.cullResults!,
+      sortingCriteria: SortingCriteria.RendererPriority,
+      group: SKYBOX_RENDER_GROUP,
+    });
 
     data.drawPass = DrawPass.Forward;
-    renderer.drawRendererList(renderer.createRendererList(skyboxes));
+    renderer.drawRendererList(list);
   }
 }

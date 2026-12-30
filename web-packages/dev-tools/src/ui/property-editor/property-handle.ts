@@ -35,6 +35,8 @@ export class PropertyHandle<T = unknown> {
   }
 }
 
+const HIDDEN_PROPERTIES = new Set<PropertyKey>(['constructor', 'forceRenderingOff', 'isRenderable', 'registeredScene']);
+
 export function reflectProperties (object: object, inherited = false): ReflectedProperty[] {
   const result: ReflectedProperty[] = [], seen = new Set<PropertyKey>();
   let owner: object | null = object;
@@ -43,7 +45,9 @@ export function reflectProperties (object: object, inherited = false): Reflected
     const keys = inherited ? Reflect.ownKeys(owner) : Object.keys(owner);
 
     for (const key of keys) {
-      if (key === 'constructor' || seen.has(key)) { continue; }
+      if (HIDDEN_PROPERTIES.has(key) || seen.has(key)) {
+        continue;
+      }
       seen.add(key);
       const descriptor = Object.getOwnPropertyDescriptor(owner, key)!;
 

@@ -1,16 +1,17 @@
-import type { CameraData, GPUFramebuffer, Renderer, RenderingData, RenderListSource, SerializedRawCubemap } from '@galacean/effects';
+import type { CullResultsPostProcessor, GPUFramebuffer, Renderer, SerializedRawCubemap } from '@galacean/effects';
 import {
-  Camera, CameraType, ContextItem, FilterMode, glContext, Material, math, RenderTextureFormat, RenderTextureReadWrite,
+  Camera, CameraType, FilterMode, FrustumCullingMode, glContext, Material, math, RenderTextureFormat, RenderTextureReadWrite,
   screenMeshVert, StaticFlags, Texture, TextureDimension, TextureSourceType,
 } from '@galacean/effects';
+import { MeshComponent } from '../plugin/mesh-component';
 import type { ReflectionProbeComponent } from '../plugin/reflection-probe-component';
+import { SKYBOX_RENDER_GROUP } from './common';
 import { getProbeCopyLevel } from './reflection-probe-filter';
 import { ReflectionProbeClearFlags, ReflectionProbeMode } from './reflection-probe-options';
 import type { ReflectionProbeSlice } from './reflection-probe-server';
 import type { PSceneManager, PSceneStates } from './scene';
 import { collectLights } from './lighting';
-import { SKYBOX_RENDER_GROUP } from './skybox-renderer-feature';
-import { probeGammaToLinear, projectedExtent } from './reflection-probes';
+import { type ProbeCameraData, probeGammaToLinear } from './reflection-probes';
 import filterFragment from './shader-libs/standard/reflection-filter.frag.glsl';
 
 // Columns are the screen right, screen up and camera back axes for +X, -X, +Y, -Y, +Z, -Z.
@@ -42,72 +43,12 @@ export interface ReflectionProbeUpdate {
   view?: CaptureView,
 }
 
-function extractFrustumPlanes (viewProjection: math.Matrix4, planes: Float32Array): void {
-  const m = viewProjection.elements;
-  let offset = 0;
-
-  for (let axis = 0; axis < 3; axis++) {
-    for (let sign = -1; sign <= 1; sign += 2) {
-      for (let column = 0; column < 16; column += 4) {
-        planes[offset++] = m[column + 3] + sign * m[column + axis];
-      }
-    }
-  }
-}
-
-function intersectsFrustum (bounds: math.Box3, planes: Float32Array, useFloat32: boolean): boolean {
-  const { min, max } = bounds;
-  const cx = (min.x + max.x) * 0.5;
-  const cy = (min.y + max.y) * 0.5;
-  const cz = (min.z + max.z) * 0.5;
-  const ex = (max.x - min.x) * 0.5;
-  const ey = (max.y - min.y) * 0.5;
-  const ez = (max.z - min.z) * 0.5;
-
-  for (let i = 0; i < planes.length; i += 4) {
-    const x = planes[i];
-    const y = planes[i + 1];
-    const z = planes[i + 2];
-    let distance: number;
-    let radius: number;
-
-    if (useFloat32) {
-      const f = Math.fround;
-      const dx = f(f(x * f(cx)) + planes[i + 3]);
-
-      distance = f(f(dx + f(y * f(cy))) + f(z * f(cz)));
-      radius = projectedExtent(x, y, z, f(ex), f(ey), f(ez));
-    } else {
-      distance = x * cx + y * cy + z * cz + planes[i + 3];
-      radius = Math.abs(x) * ex + Math.abs(y) * ey + Math.abs(z) * ez;
-    }
-
-    if (distance + radius < 0) {
-      return false;
-    }
-  }
-
-  return true;
-}
-
 function backgroundChannel (value: number, useFloat32: boolean): number {
   const f = Math.fround;
   const channel = Math.min(1, Math.max(0, value));
   const rounded = useFloat32 ? f(f(f(channel) * 255) + 0.5) : channel * 255 + 0.5;
 
   return probeGammaToLinear(Math.floor(rounded) / 255);
-}
-
-class ProbeCaptureData extends ContextItem {
-  states?: PSceneStates;
-
-  override reset (): void {
-    this.states = undefined;
-  }
-}
-
-export function getProbeCaptureStates ({ frameData }: RenderingData): PSceneStates | undefined {
-  return frameData.contains(ProbeCaptureData) ? frameData.get(ProbeCaptureData).states : undefined;
 }
 
 export function reflectionProbeTextureType (probe: ReflectionProbeComponent): SerializedRawCubemap['type'] {
@@ -123,17 +64,14 @@ function captureFormat (type: GLenum): RenderTextureFormat {
 const allFaces = (1 << faces.length) - 1;
 
 /** Scene capture camera shared by all cubemap views in this scene. */
-export class ReflectionProbeCapture implements RenderListSource {
+export class ReflectionProbeCapture {
   static readonly faces = faces;
 
   private readonly camera = new Camera('Reflection Probe', { fov: 90, aspect: 1 });
   private readonly position = new math.Vector3();
   private readonly rotation = new math.Quaternion();
   private readonly winSize = new math.Vector2();
-  private readonly frustumPlanes = new Float32Array(6 * 4);
   private filter?: Material;
-  private staticFlags = StaticFlags.None;
-  private drawSky = false;
   private mode = ReflectionProbeMode.Baked;
 
   constructor (
@@ -147,10 +85,13 @@ export class ReflectionProbeCapture implements RenderListSource {
     return detail.shaderTextureLod && detail.fboRenderMipmap;
   }
 
-  /** Capture six faces and filter the allocated mip levels for subsequent sampling. */
-  captureFaces (probe: ReflectionProbeComponent, target: GPUFramebuffer, staticFlags = StaticFlags.None): void {
+  /**
+   * Capture six faces and filter the allocated mip levels for subsequent sampling.
+   * @hidden
+   */
+  captureFaces (probe: ReflectionProbeComponent, target: GPUFramebuffer): void {
     this.mode = probe.mode;
-    this.renderFaces(probe, target, allFaces, staticFlags);
+    this.renderFaces(probe, target, allFaces);
 
     const cube = target.getColorTextures()[0];
     const { mipmapCount } = cube;
@@ -168,25 +109,38 @@ export class ReflectionProbeCapture implements RenderListSource {
     }
   }
 
-  private renderFaces (
-    probe: ReflectionProbeComponent, target: GPUFramebuffer, faceMask: number, staticFlags = StaticFlags.None, view?: CaptureView,
-  ): void {
-    const { camera, renderer } = this;
+  private renderFaces (probe: ReflectionProbeComponent, target: GPUFramebuffer, faceMask: number, view?: CaptureView): void {
+    const { camera, renderer, scene } = this;
     const resolution = target.viewport[2];
     const cube = target.getColorTextures()[0];
     const format = captureFormat(cube.source.type!);
     const readWrite = cube.useSRGBBuffer ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear;
     const faceTarget = renderer.getTemporaryRT('Reflection camera', resolution, resolution, 16, FilterMode.Bilinear, format, readWrite);
     const { r, g, b } = probe.backgroundColor;
-    const { reflectionProbes } = this.scene;
+    const { reflectionProbes } = scene;
     const realtime = this.mode === ReflectionProbeMode.Realtime;
     const singleBounce = realtime && reflectionProbes.bounces === 1;
     const useFloat32 = realtime && renderer.engine.displayServer.renderingDevice.gpuCapability.isWebGL2;
-    const cameraData: CameraData = {
-      camera,
-      cameraType: CameraType.Reflection,
-      targetTexture: faceTarget,
-      clearColor: new math.Color(backgroundChannel(r, useFloat32), backgroundChannel(g, useFloat32), backgroundChannel(b, useFloat32), 1),
+    const clearColor = new math.Color(backgroundChannel(r, useFloat32), backgroundChannel(g, useFloat32), backgroundChannel(b, useFloat32), 1);
+    const skybox = probe.clearFlags === ReflectionProbeClearFlags.Skybox ? scene.skybox : undefined;
+    // 每个面和投射物按各自的可见索引筛选，保留能向面内投影的面外网格。
+    const postProcessCullResultsForReflectionProbes: CullResultsPostProcessor = (renderers, indices, group) => {
+      const includeDynamic = realtime || (this.mode === ReflectionProbeMode.Custom && probe.renderDynamicObjects);
+      let count = 0;
+
+      for (const index of indices) {
+        const object = renderers[index];
+
+        if (group !== undefined) {
+          if (group !== SKYBOX_RENDER_GROUP || object !== skybox) {
+            continue;
+          }
+        } else if (!(object instanceof MeshComponent) || (!includeDynamic && !(object.item.staticFlags & StaticFlags.ReflectionProbe))) {
+          continue;
+        }
+        indices[count++] = index;
+      }
+      indices.length = count;
     };
 
     if (!view) {
@@ -195,9 +149,8 @@ export class ReflectionProbeCapture implements RenderListSource {
     camera.position = view?.position ?? this.position;
     camera.near = view?.near ?? probe.nearClipPlane;
     camera.far = view?.far ?? probe.farClipPlane;
+    camera.frustumCullingMode = useFloat32 ? FrustumCullingMode.Float32 : FrustumCullingMode.Float64;
     this.winSize.set(resolution, resolution);
-    this.drawSky = probe.clearFlags === ReflectionProbeClearFlags.Skybox;
-    this.staticFlags = staticFlags;
     if (singleBounce) {
       for (const registeredProbe of reflectionProbes.registeredProbes) {
         reflectionProbes.forceProbeToUseTexture(registeredProbe, null);
@@ -206,7 +159,12 @@ export class ReflectionProbeCapture implements RenderListSource {
     for (let face = 0; face < faces.length; face++) {
       if (faceMask & (1 << face)) {
         camera.setQuat(this.rotation.setFromRotationMatrix(faces[face]));
-        renderer.engine.renderingServer.renderCamera(this, cameraData);
+        const cameraData: ProbeCameraData = {
+          camera, cameraType: CameraType.Reflection, targetTexture: faceTarget, clearColor,
+          states: this.prepareFace(),
+        };
+
+        renderer.engine.renderingServer.renderCamera(scene.sceneRendering, cameraData, postProcessCullResultsForReflectionProbes);
         renderer.copyTexture(faceTarget, cube, face, 0);
       }
     }
@@ -216,13 +174,13 @@ export class ReflectionProbeCapture implements RenderListSource {
     renderer.releaseTemporaryRT(faceTarget);
   }
 
-  /** Collect just the visible meshes and optional sky for the current cubemap face. */
-  collect (data: RenderingData): void {
-    const { scene, camera, staticFlags } = this;
+  /** 每个面使用自己的相机矩阵和相机空间光照。 */
+  private prepareFace (): PSceneStates {
+    const { scene, camera } = this;
     const viewProjectionMatrix = camera.getViewProjectionMatrix();
     const inverseViewMatrix = camera.getInverseViewMatrix();
 
-    data.frameData.create(ProbeCaptureData).states = {
+    return {
       ...scene.sceneStates, camera, cameraPosition: camera.worldPosition,
       viewMatrix: camera.getViewMatrix(), inverseViewMatrix,
       projectionMatrix: camera.getProjectionMatrix(), viewProjectionMatrix,
@@ -230,25 +188,6 @@ export class ReflectionProbeCapture implements RenderListSource {
       lighting: collectLights(scene.lightList, inverseViewMatrix),
       reflectionProbes: this.mode === ReflectionProbeMode.Custom ? undefined : scene.reflectionProbes,
     };
-
-    if (this.drawSky && scene.skybox) {
-      data.renderList.groups.set(SKYBOX_RENDER_GROUP, [scene.skybox]);
-    } else {
-      scene.skybox?.setupDefaultReflection(this.renderer);
-    }
-    const { objects } = data.renderList;
-    const useFloat32 = this.mode === ReflectionProbeMode.Realtime && this.renderer.engine.displayServer.renderingDevice.gpuCapability.isWebGL2;
-
-    extractFrustumPlanes(viewProjectionMatrix, this.frustumPlanes);
-    for (const mesh of scene.meshList) {
-      if (!mesh.subMeshes.length || (staticFlags && !(mesh.item.staticFlags & staticFlags))) {
-        continue;
-      }
-      if (!mesh.maskProcessor.isTrackMatteSourceOnly && intersectsFrustum(mesh.getWorldRenderBounds(), this.frustumPlanes, useFloat32)) {
-        objects.push(mesh);
-      }
-    }
-    objects.sort((a, b) => a.priority - b.priority);
   }
 
   /** @internal */
@@ -295,7 +234,7 @@ export class ReflectionProbeCapture implements RenderListSource {
       const mask = slice && slice.faceSteps > 1 ? 1 << slice.step : allFaces;
 
       this.mode = ReflectionProbeMode.Realtime;
-      this.renderFaces(probe, targets[0], mask, StaticFlags.None, state.view);
+      this.renderFaces(probe, targets[0], mask, state.view);
     }
     if (targets.length > 1 && slice && slice.step === slice.faceSteps) {
       this.convolve(targets, 1);

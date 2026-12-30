@@ -12,6 +12,7 @@ export * from './lightmap-gi-data';
 export * from './shadow-options';
 export * from './reflection-probe-options';
 export * from './reflection-probe-capture';
+export { getProbeCaptureStates } from './reflection-probes';
 export * from './reflection-probe-filter';
 export * from './reflection-probe-server';
 export * from './wireframe';

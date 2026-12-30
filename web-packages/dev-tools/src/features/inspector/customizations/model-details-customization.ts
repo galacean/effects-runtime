@@ -11,7 +11,7 @@ export class MeshDetailsCustomization implements DetailsCustomization {
   target: MeshComponent;
 
   getSearchTerms (): string[] {
-    return ['Geometry', 'Root Bone', 'Hide Geometry', 'Cast Shadows', 'Receive Shadows', 'Anchor Override', 'Lightmap Texel Scale', 'Hit Behavior', 'Morph Weight', 'Render Order'];
+    return ['Geometry', 'Root Bone', 'Cast Shadows', 'Receive Shadows', 'Anchor Override', 'Lightmap Texel Scale', 'Hit Behavior', 'Morph Weight', 'Render Order'];
   }
 
   build (group: PropertyGroup): void {
@@ -20,7 +20,6 @@ export class MeshDetailsCustomization implements DetailsCustomization {
     if (component.geometry) {
       group.reference('Geometry', propertyBinding(component, 'geometry'), 'Geometry', true);
       if (component.rootBone) { group.reference('Root Bone', propertyBinding(component, 'rootBone'), 'VFXItem', true); }
-      group.boolean('Hide Geometry', { read: () => component.hide === true, write: hidden => { component.hide = hidden; } });
       group.boolean('Cast Shadows', propertyBinding(component, 'castShadows'),
         { tooltip: 'Cast real-time shadows from opaque or alpha-clipped surfaces.' });
       group.boolean('Receive Shadows', propertyBinding(component, 'receiveShadows'),

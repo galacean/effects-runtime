@@ -62,7 +62,7 @@ export class RenderTargetPool {
       if (!entry.isOccupied && entry.descriptionHash === hash) {
         entry.isOccupied = true;
         entry.RT.name = name;
-        if (format !== RenderTextureFormat.Shadowmap) {
+        if (format !== RenderTextureFormat.Depth) {
           entry.RT.getColorTextures()[0].filterMode = filter;
         }
 
@@ -72,7 +72,7 @@ export class RenderTargetPool {
 
     let depthType = RenderPassAttachmentStorageType.none;
 
-    if (format === RenderTextureFormat.Shadowmap) {
+    if (format === RenderTextureFormat.Depth) {
       depthType = RenderPassAttachmentStorageType.depth_16_texture;
     } else if (depthBuffer === 16) {
       depthType = RenderPassAttachmentStorageType.depth_stencil_opaque;
@@ -82,7 +82,7 @@ export class RenderTargetPool {
 
     const attachments: Texture[] = [];
 
-    if (format !== RenderTextureFormat.Shadowmap) {
+    if (format !== RenderTextureFormat.Depth) {
       const colorAttachment = Texture.create(this.engine, {
         sourceType: TextureSourceType.framebuffer,
         target: dimension === TextureDimension.Cube ? glContext.TEXTURE_CUBE_MAP : glContext.TEXTURE_2D,

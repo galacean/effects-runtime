@@ -1,7 +1,6 @@
 import type { Engine, math, Geometry, SphericalPolynomial } from '@galacean/effects';
 import { DrawPass, Material, GLSLVersion, VertexElementType } from '@galacean/effects';
 import { PMaterialType, PGlobalState, PBRShaderGUID, UnlitShaderGUID } from './common';
-import { LightShadows } from './shadow-options';
 import { selectAdditionalLights } from './lighting';
 import type { PMaterial } from './material';
 import { PMaterialPBR, PMaterialUnlit, createPluginMaterial } from './material';
@@ -364,14 +363,11 @@ export class PSubMesh {
       const count = Math.min(lights.length, maxLightCount);
 
       const bakedMain = useLightmap && lighting.mainLightBaked;
-      const shadowmap = this.engine.renderer.renderingData.globalUniforms.textures._MainLightShadowmapTexture;
 
-      if (shadowmap && this.parent?.receiveShadows && !bakedMain) {
-        material.enableMacro('MAIN_LIGHT_SHADOWS', true);
-        material.enableMacro('SHADOWS_SOFT', lighting.mainLight?.shadows === LightShadows.Soft);
+      if (!this.parent?.receiveShadows || bakedMain) {
+        material.enableMacro('RECEIVE_SHADOWS_OFF', true);
       } else {
-        material.disableMacro('MAIN_LIGHT_SHADOWS');
-        material.disableMacro('SHADOWS_SOFT');
+        material.disableMacro('RECEIVE_SHADOWS_OFF');
       }
       material.setVector3('_MainLightDirection', lighting.mainDirection);
       material.setVector3('_MainLightColor', bakedMain ? Vector3.ZERO : lighting.mainColor);
@@ -563,31 +559,6 @@ export class PGeometry {
     });
 
     return index !== -1;
-  }
-
-  /**
-   * 设置隐藏，通过修改几何体中的渲染数目
-   * @param hide - 隐藏值
-   */
-  setHide (hide: boolean) {
-    const { geometry } = this;
-
-    if (geometry.getDrawCount() === 0) {
-      const indexArray = geometry.getIndexData();
-
-      if (indexArray !== undefined) {
-        geometry.setDrawCount(indexArray.length);
-      }
-    }
-    if (hide) {
-      if (geometry.getDrawCount() >= 0) {
-        geometry.setDrawCount(-geometry.getDrawCount());
-      }
-    } else {
-      if (geometry.getDrawCount() < 0) {
-        geometry.setDrawCount(-geometry.getDrawCount());
-      }
-    }
   }
 
   /**

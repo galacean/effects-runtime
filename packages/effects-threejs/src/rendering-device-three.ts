@@ -2,7 +2,7 @@ import type {
   Composition, GPUBuffer, IndicesArray, spec,
 } from '@galacean/effects-core';
 import {
-  DrawPass, RenderingDevice, GPUCapability, ViewMode, toBufferView,
+  DrawPass, RenderingDevice, GPUCapability, SortingCriteria, ViewMode, toBufferView,
 } from '@galacean/effects-core';
 import type * as THREE from 'three';
 import { GPUBufferThree } from './gpu-buffer-three';
@@ -53,14 +53,19 @@ export class RenderingDeviceThree extends RenderingDevice {
       camera: composition.camera,
       targetTexture: null,
       postProcessEnabled: false,
-    });
+    }, composition.sceneRendering);
 
     this.composition = composition;
     try {
-      composition.sceneRendering.collect(data);
+      data.cullResults = renderer.cull();
       renderer.setupCameraProperties(composition.camera);
       data.drawPass = composition.camera.renderMode === ViewMode.Wireframe ? DrawPass.Wireframe : DrawPass.Forward;
-      renderer.drawRendererList(renderer.createRendererList(data.renderList.objects));
+      const list = renderer.createRendererList({
+        cullingResults: data.cullResults,
+        sortingCriteria: SortingCriteria.RendererPriority,
+      });
+
+      renderer.drawRendererList(list);
     } finally {
       renderer.clearRendererLists();
       data.clear();

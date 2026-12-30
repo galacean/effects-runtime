@@ -1,6 +1,6 @@
 import {
   ClearFlag, Engine, RenderingDevice, ContextContainer, ContextItem, Composition, Player, PostProcessVolume, RenderPass, RendererComponent,
-  DrawPass, FilterMode, Material, RendererFeature, RenderPassEvent, RenderTextureFormat, VFXItem, math,
+  DrawPass, FilterMode, Material, RendererFeature, RenderPassEvent, RenderTextureFormat, SortingCriteria, VFXItem, math,
 } from '@galacean/effects';
 import type { Renderer, RenderingData } from '@galacean/effects';
 import type { RenderingDeviceWebGL } from '@galacean/effects-webgl';
@@ -94,7 +94,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       second.camera.position = second.camera.position.set(-3, 0, 8);
       addDraw(first, renderer => {
         expect(renderer.renderingData.cameraData!.camera).equals(first.camera);
-        expect(renderer.renderingData.renderList.objects).has.length(1);
+        expect(renderer.renderingData.cullResults!.visibleRenderers).has.length(1);
         expect(renderer.renderingData.globalUniforms.floats.firstOnly).equals(undefined);
         renderer.setGlobalFloat('firstOnly', 42);
       });
@@ -102,7 +102,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
         expect(renderer.renderingData.cameraData!.camera).equals(second.camera);
         expect(renderer.renderingData.globalUniforms.vector3s.effects_WorldSpaceCameraPos.x).equals(-3);
         expect(renderer.renderingData.globalUniforms.floats.firstOnly).equals(undefined);
-        expect(renderer.renderingData.renderList.objects).has.length(1);
+        expect(renderer.renderingData.cullResults!.visibleRenderers).has.length(1);
       });
       player.engine.renderingServer.render([first, second]);
       player.engine.renderingServer.render([second, first]);
@@ -198,7 +198,11 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       class Extension extends RenderPass {
         override execute (renderer: Renderer, data: RenderingData) {
           data.drawPass = DrawPass.Forward;
-          renderer.drawRendererList(renderer.createRendererList(data.renderList.groups.get('extension') ?? []));
+          renderer.drawRendererList(renderer.createRendererList({
+            cullingResults: data.cullResults!,
+            sortingCriteria: SortingCriteria.RendererPriority,
+            group: 'extension',
+          }));
         }
       }
       class Feature extends RendererFeature {
@@ -228,15 +232,21 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       const mesh = new RendererComponent(player.engine);
 
       mesh.render = target => draws.push(target.renderingData.drawPass);
-      const list = renderer.createRendererList([mesh]);
+      first.sceneRendering.addRenderer(mesh, 'extension');
+      second.sceneRendering.addRenderer(mesh, 'extension');
+      renderer.renderingData.reset({ camera: first.camera }, first.sceneRendering);
+      const list = renderer.createRendererList({
+        cullingResults: renderer.cull(),
+        sortingCriteria: SortingCriteria.None,
+        group: 'extension',
+      });
 
       renderer.drawRendererList(list);
       renderer.renderingData.drawPass = DrawPass.Wireframe;
       renderer.drawRendererList(list);
       expect(draws).deep.equals([DrawPass.None, DrawPass.Wireframe]);
       draws.length = 0;
-      first.sceneRendering.addRenderer(mesh, 'extension');
-      second.sceneRendering.addRenderer(mesh, 'extension');
+      renderer.clearRendererLists();
       renderCamera(first);
       renderCamera(second);
       expect(creations).equals(1);

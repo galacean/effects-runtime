@@ -1,4 +1,4 @@
-import type { RenderStateOverrides } from '../material';
+import type { CullingResults } from './culling';
 import type { Renderer } from './renderer';
 
 export enum RendererListType {
@@ -6,17 +6,32 @@ export enum RendererListType {
   Shadows = 1,
 }
 
-/** 按原始子网格索引绘制，保留几何体与材质的对应关系。 */
-export interface SubMeshRenderer {
-  drawSubMeshes (renderer: Renderer, subMeshIndices: readonly number[], stateOverrides?: RenderStateOverrides): void,
+/** @hidden */
+export enum SortingCriteria {
+  None = 0,
+  RendererPriority = 1 << 6,
 }
 
-export interface RendererListDraw {
-  readonly renderer: SubMeshRenderer,
-  readonly subMeshIndices: readonly number[],
+/** @hidden */
+export interface RendererListParams {
+  readonly cullingResults: CullingResults,
+  readonly sortingCriteria: SortingCriteria,
+  /** 指定扩展绘制分组，省略时使用主场景的可见物体。 */
+  readonly group?: string,
 }
 
-/** 列表索引在清理后会复用，调用方应在本次绘制中将列表交给创建它的 Renderer。 */
+/** 一份准备好的列表命令可以在当前视图内重复执行。 */
+export interface RendererListCommand {
+  execute (renderer: Renderer): void,
+}
+
+/** @hidden */
+export interface ShadowDrawingSettings {
+  readonly cullingResults: CullingResults,
+  readonly lightIndex: number,
+}
+
+/** 索引按类型独立分配，清理后会复用。列表只在创建它的 Renderer 的本次绘制中有效。 */
 export interface RendererList {
   readonly index: number,
   readonly type: RendererListType,

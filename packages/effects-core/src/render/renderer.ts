@@ -1,21 +1,24 @@
 import { ResourceData } from './resource-data';
 import type { Matrix4, Vector3, Vector4 } from '@galacean/effects-math/es/core/index';
 import { Color } from '@galacean/effects-math/es/core/color';
-import type { RendererComponent } from '../components';
 import type { Engine } from '../engine';
 import type { Camera } from '../camera';
+import type { RendererComponent } from '../components/renderer-component';
 import { Material, type RenderStateOverrides } from '../material';
 import { FilterMode, RenderTextureFormat, RenderTextureReadWrite } from './gpu-framebuffer';
 import type { GPUFramebuffer, TextureDimension } from './gpu-framebuffer';
 import { Geometry } from './geometry';
 import { VertexElementType } from './vertex-element-type';
 import { RenderingData } from './rendering-data';
+import { cullRenderers, cullScene, type CullingParameters, type CullingResults, type CullResultsPostProcessor } from './culling';
 import { CameraType } from './camera-data';
 import { DrawOpaquePass } from './draw-opaque-pass';
 import { DrawTransparentPass } from './draw-transparent-pass';
 import { BloomPass, ToneMappingPass } from './post-process-pass';
 import type { RendererFeature } from './renderer-feature';
-import { RendererListType, type RendererList, type RendererListDraw } from './renderer-list';
+import {
+  RendererListType, SortingCriteria, type RendererList, type RendererListCommand, type RendererListParams, type ShadowDrawingSettings,
+} from './renderer-list';
 import type { RenderPass } from './render-pass';
 import { ClearFlag, RenderPassEvent, RenderPassInput } from './render-pass';
 import type { ShaderLibrary, ShaderVariant } from './shader';
@@ -41,9 +44,18 @@ void main(){
     gl_FragColor = texture2D(_MainTex, vTex);
 }`;
 
-interface DrawShadowsCommand {
-  readonly draws: readonly RendererListDraw[],
-  readonly stateOverrides: RenderStateOverrides,
+function comparePriority (a: RendererComponent, b: RendererComponent): number {
+  return a.priority - b.priority;
+}
+
+class DrawRenderersCommand implements RendererListCommand {
+  constructor (private readonly renderers: readonly RendererComponent[]) {}
+
+  execute (renderer: Renderer): void {
+    for (const item of this.renderers) {
+      item.render(renderer);
+    }
+  }
 }
 
 export class Renderer {
@@ -61,14 +73,17 @@ export class Renderer {
   protected disposed = false;
   /** Default target for passes that do not specify their own framebuffer. */
   private cameraTarget: GPUFramebuffer | null = null;
+  private postProcessCullResults?: CullResultsPostProcessor;
   private readonly drawOpaquePass: DrawOpaquePass;
   private readonly drawTransparentPass: DrawTransparentPass;
   private readonly bloomPass: BloomPass;
   private readonly toneMappingPass: ToneMappingPass;
   private readonly features: RendererFeature[] = [];
   private readonly customRenderPassQueue: RenderPass[] = [];
-  private readonly rendererLists: (readonly RendererComponent[])[] = [];
-  private readonly shadowRendererLists: DrawShadowsCommand[] = [];
+  private readonly drawRenderersCommands: RendererListParams[] = [];
+  private readonly drawShadowCommands: ShadowDrawingSettings[] = [];
+  private readonly preparedRenderers: DrawRenderersCommand[] = [];
+  private readonly preparedShadows: RendererListCommand[] = [];
 
   private blitGeometry: Geometry | null = null;
   private blitMaterial: Material | null = null;
@@ -201,6 +216,45 @@ export class Renderer {
     this.customRenderPassQueue.push(pass);
   }
 
+  /** @internal */
+  onPreCullRenderPasses (): void {
+    for (const feature of this.features) {
+      if (feature.active) {
+        feature.onCameraPreCull?.(this, this.renderingData);
+      }
+    }
+  }
+
+  /**
+   * 当前相机渲染期间，各次空间剔除共用此回调。
+   * @internal
+   */
+  setCullingPostprocessing (callback?: CullResultsPostProcessor): void {
+    this.postProcessCullResults = callback;
+  }
+
+  /** @hidden */
+  cull (parameters?: CullingParameters): CullingResults {
+    return cullScene(this.renderingData.scene!, parameters, this.postProcessCullResults);
+  }
+
+  /**
+   * 用独立的剔除平面筛选候选物体，保留输入顺序。
+   * @hidden
+   */
+  cullRenderers<T extends RendererComponent> (renderers: readonly T[], parameters: CullingParameters): T[] {
+    return cullRenderers(renderers, parameters, this.postProcessCullResults);
+  }
+
+  /** @internal */
+  onPostCullRenderPasses (): void {
+    for (const feature of this.features) {
+      if (feature.active) {
+        feature.onCameraPostCull?.(this, this.renderingData);
+      }
+    }
+  }
+
   /** Execute passes for the prepared camera view. */
   execute (): void {
     if (this.disposed) {
@@ -312,6 +366,7 @@ export class Renderer {
     this.setViewport(...previousViewport);
     this.setGlobalDepthBias(...previousDepthBias);
     this.clearRendererLists();
+    this.postProcessCullResults = undefined;
   }
 
   /** Executes custom passes from startEvent up to, but excluding, endEvent. */
@@ -349,44 +404,55 @@ export class Renderer {
     pass.execute(this, this.renderingData);
   }
 
-  /** 复用已排序的组件数组，按原顺序绘制。 */
-  createRendererList (renderers: readonly RendererComponent[]): RendererList {
-    const index = this.rendererLists.length;
+  /** 记录剔除结果和绘制设置，首次绘制时选择分组并排序。 */
+  createRendererList (params: RendererListParams): RendererList {
+    const index = this.drawRenderersCommands.length;
 
-    this.rendererLists.push(renderers);
+    this.drawRenderersCommands.push(params);
 
     return { index, type: RendererListType.Renderers };
   }
 
-  /** 阴影列表只绘制已筛选的子网格，整份列表共用一组状态覆盖。 */
-  createShadowRendererList (draws: readonly RendererListDraw[], stateOverrides: RenderStateOverrides): RendererList {
-    const index = this.shadowRendererLists.length;
+  createShadowRendererList (settings: ShadowDrawingSettings): RendererList {
+    const index = this.drawShadowCommands.length;
 
-    this.shadowRendererLists.push({ draws, stateOverrides });
+    this.drawShadowCommands.push(settings);
 
     return { index, type: RendererListType.Shadows };
   }
 
+  /** 首次绘制时准备命令，重复绘制时仍使用当前的渲染状态。 */
   drawRendererList (list: RendererList): void {
-    if (list.type === RendererListType.Shadows) {
-      const { draws, stateOverrides } = this.shadowRendererLists[list.index];
+    const { type, index } = list;
 
-      for (const draw of draws) {
-        draw.renderer.drawSubMeshes(this, draw.subMeshIndices, stateOverrides);
-      }
-
-      return;
-    }
-
-    for (const component of this.rendererLists[list.index]) {
-      component.render(this);
+    switch (type) {
+      case RendererListType.Renderers:
+        return this.prepareDrawRenderersCommand(index).execute(this);
+      case RendererListType.Shadows:
+        return this.prepareDrawShadowsCommand(index).execute(this);
     }
   }
 
-  /** 释放本次绘制的普通列表和阴影列表引用。 */
+  private prepareDrawRenderersCommand (index: number): DrawRenderersCommand {
+    const { cullingResults, group, sortingCriteria } = this.drawRenderersCommands[index];
+    const renderers = group === undefined ? cullingResults.visibleRenderers : cullingResults.groups.get(group) ?? [];
+
+    return this.preparedRenderers[index] ??= new DrawRenderersCommand(
+      (sortingCriteria & SortingCriteria.RendererPriority) !== 0 ? renderers.slice().sort(comparePriority) : renderers,
+    );
+  }
+
+  private prepareDrawShadowsCommand (index: number): RendererListCommand {
+    const { cullingResults, lightIndex } = this.drawShadowCommands[index];
+
+    return this.preparedShadows[index] ??= cullingResults.prepareDrawShadowsCommand(lightIndex);
+  }
+
   clearRendererLists (): void {
-    this.rendererLists.length = 0;
-    this.shadowRendererLists.length = 0;
+    this.drawRenderersCommands.length = 0;
+    this.drawShadowCommands.length = 0;
+    this.preparedRenderers.length = 0;
+    this.preparedShadows.length = 0;
   }
 
   drawGeometry (geometry: Geometry, matrix: Matrix4, material: Material, subMeshIndex = 0, stateOverrides?: RenderStateOverrides) {

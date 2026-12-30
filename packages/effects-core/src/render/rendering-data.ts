@@ -5,8 +5,9 @@ import type { Vector4 } from '@galacean/effects-math/es/core/vector4';
 import type { PostProcessVolume } from '../components';
 import type { Texture } from '../texture';
 import type { CameraData } from './camera-data';
-import { RenderList } from './scene-rendering';
+import type { SceneRendering } from './scene-rendering';
 import { ContextContainer } from './context-container';
+import type { CullingResults } from './culling';
 import { ResourceData } from './resource-data';
 
 /** 绘制用途的位标记。执行一次绘制时选择其中一种。 */
@@ -23,10 +24,12 @@ export enum DrawPass {
 /** Reused for successive camera views. Passes must not retain per-view data. */
 export class RenderingData {
   readonly frameData = new ContextContainer();
-  readonly renderList = new RenderList();
   readonly globalUniforms = new GlobalUniforms();
   readonly globalMacros: Record<string, number | boolean> = {};
   cameraData?: CameraData;
+  scene?: SceneRendering;
+  /** @hidden */
+  cullResults?: CullingResults;
   /** 调用 drawRendererList 前选择本次绘制用途。 */
   drawPass = DrawPass.None;
   /** Scene-selected post-processing volume for this render invocation. */
@@ -38,20 +41,22 @@ export class RenderingData {
     }
   }
 
-  reset (cameraData: CameraData): void {
+  reset (cameraData: CameraData, scene?: SceneRendering): void {
     // An interrupted camera can leave its context items active.
     if (this.cameraData) {
       this.clear();
     }
     this.cameraData = cameraData;
+    this.scene = scene;
+    this.globalVolume = scene?.globalVolume;
     this.frameData.create(ResourceData);
   }
 
   clear (): void {
     this.frameData.dispose();
     this.cameraData = undefined;
-    this.renderList.objects.length = 0;
-    this.renderList.groups.clear();
+    this.scene = undefined;
+    this.cullResults = undefined;
     this.globalUniforms.clear();
     this.globalVolume = undefined;
     clearUniforms(this.globalMacros);

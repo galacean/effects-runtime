@@ -24,7 +24,7 @@ export enum RenderTextureFormat {
   RGBA32 = 0,
   RGBAHalf = 1,
   /** Sampleable depth attachment without a color buffer. */
-  Shadowmap = 2,
+  Depth = 2,
 }
 
 export enum RenderTextureReadWrite {

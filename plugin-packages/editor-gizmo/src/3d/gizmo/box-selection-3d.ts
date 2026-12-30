@@ -97,7 +97,7 @@ export class BoxSelection3D {
         candidate = candidate.parent;
       }
       if (!candidate || hits.has(candidate)) { continue; }
-      const geometryHit = item.getComponents(RendererComponent).some(renderer => renderer.enabled && !renderer.isVisualizationComponent
+      const geometryHit = item.getComponents(RendererComponent).some(renderer => renderer.enabled && !renderer.forceRenderingOff && !renderer.isVisualizationComponent
         && this.intersectsFrustum(renderer.getBoundingBox(), renderer.transform.getWorldMatrix(), viewProjection, planes));
       const iconHit = item.getComponents(BillboardComponent).some(component => component.enabled
         && this.intersectsFrustum(component.bounds, component.worldMatrix, viewProjection, planes));

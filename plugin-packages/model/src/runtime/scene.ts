@@ -1,4 +1,4 @@
-import type { Camera, Engine, Renderer, math } from '@galacean/effects';
+import type { Camera, Engine, Renderer, SceneRendering, math } from '@galacean/effects';
 import { spec, addItem, removeItem, PLAYER_OPTIONS_ENV_EDITOR } from '@galacean/effects';
 import type { LightComponent } from '../plugin/light-component';
 import type { MeshComponent } from '../plugin/mesh-component';
@@ -34,6 +34,7 @@ export interface PSceneOptions {
    * 渲染器
    */
   renderer: Renderer,
+  sceneRendering: SceneRendering,
   /**
    * 场景缓存
    */
@@ -152,6 +153,7 @@ export class PSceneManager {
   maxLightCount = 4;
   maxJointCount = 0;
   sceneStates: PSceneStates;
+  sceneRendering: SceneRendering;
   private renderer: Renderer;
   private _reflectionProbeCapture?: ReflectionProbeCapture;
   private sceneCache?: CompositionCache;
@@ -178,6 +180,7 @@ export class PSceneManager {
     this.lastTickSecond = -1;
     this.compName = opts.componentName;
     this.renderer = opts.renderer;
+    this.sceneRendering = opts.sceneRendering;
     this.sceneCache = opts.sceneCache;
     this.enableDynamicSort = opts.enableDynamicSort === true;
     this.renderSkybox = opts.renderSkybox;
@@ -323,7 +326,9 @@ export class PSceneManager {
     for (let i = this.meshList.length - 1; i >= 0; i--) {
       const mesh = this.meshList[i];
 
-      if (mesh.item.parentId === parentId) { return mesh.getVisible() ? mesh : undefined; }
+      if (mesh.item.parentId === parentId && !mesh.forceRenderingOff) {
+        return mesh;
+      }
     }
   }
 

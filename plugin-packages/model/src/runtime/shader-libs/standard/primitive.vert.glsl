@@ -3,6 +3,7 @@ precision highp float;
 #define FEATURES
 
 #include <animation.vert.glsl>
+#include "./shadow-coord.glsl"
 
 attribute vec4 aPos;
 varying vec3 v_Position;
@@ -50,14 +51,12 @@ uniform mat4 effects_MatrixVP;
 uniform mat4 effects_ObjectToWorld;
 uniform mat4 _NormalMatrix;
 
-#if defined(SHADOW_CASTER) || defined(MAIN_LIGHT_SHADOWS)
+#if defined(SHADOW_CASTER) || defined(MAIN_LIGHT_CALCULATE_SHADOWS)
 uniform mat4 _MainLightViewProjection;
 #endif
 #ifdef SHADOW_CASTER
 uniform vec3 _ShadowLightDirection;
 uniform vec3 _ShadowBias;
-#elif defined(MAIN_LIGHT_SHADOWS)
-varying vec3 v_ShadowCoord;
 #endif
 
 vec4 getPosition()
@@ -147,7 +146,7 @@ void main()
     gl_Position = _MainLightViewProjection * vec4(caster, 1.0);
     gl_Position.z = max(gl_Position.z, -gl_Position.w);
     #else
-    #ifdef MAIN_LIGHT_SHADOWS
+    #ifdef MAIN_LIGHT_CALCULATE_SHADOWS
     v_ShadowCoord = (_MainLightViewProjection * vec4(v_Position, 1.0)).xyz * 0.5 + 0.5;
     #endif
     gl_Position = effects_MatrixVP * pos;

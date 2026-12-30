@@ -1,8 +1,9 @@
-#if defined(MAIN_LIGHT_SHADOWS) && !defined(SHADOW_CASTER)
+#include "./shadow-coord.glsl"
+
+#ifdef MAIN_LIGHT_CALCULATE_SHADOWS
 uniform highp sampler2D _MainLightShadowmapTexture;
 // Strength, inverse resolution, squared-distance fade scale and offset.
 uniform vec4 _MainLightShadowParams;
-varying vec3 v_ShadowCoord;
 
 float sampleShadow(vec2 uv, float depth)
 {
@@ -31,6 +32,20 @@ float sampleShadowPCF(vec3 coord)
     }
     return visibility * 0.25;
 }
+#else
+// Compare at texel centers before interpolating the four visibility values.
+float sampleShadowBilinear(vec3 coord)
+{
+    float texel = _MainLightShadowParams.y;
+    vec2 pixel = coord.xy / texel - 0.5;
+    vec2 uv = (floor(pixel) + 0.5) * texel;
+    vec2 f = fract(pixel);
+    float lower = mix(sampleShadow(uv, coord.z),
+                      sampleShadow(uv + vec2(texel, 0.0), coord.z), f.x);
+    float upper = mix(sampleShadow(uv + vec2(0.0, texel), coord.z),
+                      sampleShadow(uv + vec2(texel), coord.z), f.x);
+    return mix(lower, upper, f.y);
+}
 #endif
 
 float mainLightShadow(vec3 cameraOffset)
@@ -41,7 +56,7 @@ float mainLightShadow(vec3 cameraOffset)
 #ifdef SHADOWS_SOFT
     float visibility = sampleShadowPCF(v_ShadowCoord);
 #else
-    float visibility = sampleShadow(v_ShadowCoord.xy, v_ShadowCoord.z);
+    float visibility = sampleShadowBilinear(v_ShadowCoord);
 #endif
     float distanceSqr = dot(cameraOffset, cameraOffset);
     float fade = clamp(distanceSqr * _MainLightShadowParams.z + _MainLightShadowParams.w, 0.0, 1.0);

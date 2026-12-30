@@ -1,7 +1,7 @@
 import {
   CacheDataManager, ClearFlag, Composition, CompositionComponent, DrawPass, Engine, FloatPropertyMixerPlayable, FloatPropertyPlayableAsset,
   Geometry, RendererComponent, MaskComponent, Material, Player, ShapeComponent, SerializationHelper,
-  ParticleSystem, ParticleSystemRenderer,
+  ParticleSystem, ParticleSystemRenderer, SortingCriteria,
   TrackAsset, VFXItem, glContext, math, spec,
 } from '@galacean/effects';
 import type { PropertyClipPlayable } from '@galacean/effects-core';
@@ -208,6 +208,7 @@ for (const glType of ['webgl', 'webgl2'] as const) {
       composition.camera.aspect = 1;
       composition.camera.position = new math.Vector3(0, 0, 1);
       shapeItem.composition = composition;
+      engine.renderer.renderingData.reset({ camera: composition.camera }, composition.sceneRendering);
       engine.renderer.setGlobalMatrix('effects_MatrixVP', composition.camera.getViewProjectionMatrix());
       const shape = shapeItem.addComponent(ShapeComponent);
       const data: spec.CustomShapeData = {
@@ -226,9 +227,13 @@ for (const glType of ['webgl', 'webgl2'] as const) {
       resources.push(composition, shapeItem);
       SerializationHelper.deserialize(JSON.parse(JSON.stringify(data)), shape);
       shape.onUpdate(0);
+      composition.sceneRendering.addRenderer(shape);
       engine.renderer.renderingData.drawPass = DrawPass.Forward;
       engine.renderer.clear(ClearFlag.Color, math.Color.CLEAR);
-      const list = engine.renderer.createRendererList([shape]);
+      const list = engine.renderer.createRendererList({
+        cullingResults: engine.renderer.cull(),
+        sortingCriteria: SortingCriteria.None,
+      });
 
       engine.renderer.drawRendererList(list);
       const gl = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;
@@ -265,6 +270,8 @@ for (const glType of ['webgl', 'webgl2'] as const) {
       expect(transformed).deep.equals(expected((x, y) => x > 0 && y > 0.5));
       mask.setMaskPath('shape', data);
       expect(render()).deep.equals(transformed);
+      engine.renderer.clearRendererLists();
+      engine.renderer.renderingData.clear();
     });
 
     it('clips indexed compound contours with a hole and skips open contours', () => {
