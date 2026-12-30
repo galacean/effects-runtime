@@ -610,7 +610,7 @@ describe('videoComponent:texture binding', function () {
   });
 
   it('applies configured settings after a placeholder and resetting manual overrides', function () {
-    component.setTexture(player.renderer.engine.assetServer.whiteTexture);
+    component.setTexture(player.engine.assetServer.whiteTexture);
     expect(component.video).to.be.undefined;
 
     component.setLoop(false);
@@ -1092,10 +1092,10 @@ describe('videoComponent:texture binding', function () {
     it(`applies serialized settings to a new video after binding (placeholder: ${usePlaceholder})`, function () {
       component.setTexture(texture);
       if (usePlaceholder) {
-        component.setTexture(player.renderer.engine.assetServer.whiteTexture);
+        component.setTexture(player.engine.assetServer.whiteTexture);
       }
       const replacementVideo = document.createElement('video');
-      const asset = new DataAsset<HTMLVideoElement>(player.renderer.engine);
+      const asset = new DataAsset<HTMLVideoElement>(player.engine);
 
       replacementVideo.muted = true;
       asset.data = replacementVideo;
@@ -1138,7 +1138,7 @@ describe('videoComponent:texture binding', function () {
     replacementVideo.loop = false;
     replacementVideo.playbackRate = 1.25;
     try {
-      component.setTexture(player.renderer.engine.assetServer.whiteTexture);
+      component.setTexture(player.engine.assetServer.whiteTexture);
       component.setTexture(replacement);
       expect(replacementVideo.preservesPitch).to.be.false;
       expect(replacementVideo.volume).to.equal(0.8);

@@ -13,6 +13,7 @@ import { RenderingData } from './rendering-data';
 import { CameraType } from './camera-data';
 import { DrawOpaquePass } from './draw-opaque-pass';
 import { DrawTransparentPass } from './draw-transparent-pass';
+import { FEATHER_GROUP, FeatherOffscreenPass } from './feather-offscreen-pass';
 import { BloomPass, ToneMappingPass } from './post-process-pass';
 import type { RendererFeature } from './renderer-feature';
 import type { RenderPass } from './render-pass';
@@ -57,6 +58,7 @@ export class Renderer {
   private cameraTarget: GPUFramebuffer | null = null;
   private readonly drawOpaquePass: DrawOpaquePass;
   private readonly drawTransparentPass: DrawTransparentPass;
+  private readonly featherOffscreenPass: FeatherOffscreenPass;
   private readonly bloomPass: BloomPass;
   private readonly toneMappingPass: ToneMappingPass;
   private readonly features: RendererFeature[] = [];
@@ -70,6 +72,7 @@ export class Renderer {
     this.msaaSamples = engine.options.antialias === false ? 1 : 4;
     this.drawOpaquePass = new DrawOpaquePass(this);
     this.drawTransparentPass = new DrawTransparentPass(this);
+    this.featherOffscreenPass = new FeatherOffscreenPass(this);
     this.bloomPass = new BloomPass(this, 7);
     this.toneMappingPass = new ToneMappingPass(this);
   }
@@ -200,6 +203,10 @@ export class Renderer {
     this.customRenderPassQueue.length = 0;
     this.setGlobalMacro('OUTPUT_LINEAR_SPACE', cameraData.cameraType === CameraType.Reflection || !!cameraData.postProcessEnabled);
     this.setupCameraProperties(cameraData.camera);
+
+    if (data.renderList.groups.get(FEATHER_GROUP)?.length) {
+      this.enqueuePass(this.featherOffscreenPass);
+    }
 
     for (const feature of this.features) {
       if (feature.active) {
@@ -383,6 +390,20 @@ export class Renderer {
     }
   }
 
+  drawGeometryInstanced (geometry: Geometry, material: Material, instanceCount: number, subMeshIndex = 0): void {
+    if (!geometry || !material || instanceCount <= 0) {
+      return;
+    }
+    const previousInstanceCount = geometry.instanceCount;
+
+    try {
+      geometry.instanceCount = instanceCount;
+      this.drawGeometry(geometry, math.Matrix4.IDENTITY, material, subMeshIndex);
+    } finally {
+      geometry.instanceCount = previousInstanceCount;
+    }
+  }
+
   getTemporaryRT (
     name: string,
     width: number,
@@ -394,8 +415,11 @@ export class Renderer {
     samples?: number,
     dimension?: TextureDimension,
     mipCount?: number,
+    anisotropic?: number,
   ): GPUFramebuffer {
-    return this.engine.renderingServer.renderTargetPool.get(name, width, height, depthBuffer, filter, format, readWrite, samples, dimension, mipCount);
+    return this.engine.renderingServer.renderTargetPool.get(
+      name, width, height, depthBuffer, filter, format, readWrite, samples, dimension, mipCount, anisotropic,
+    );
   }
 
   releaseTemporaryRT (rt: GPUFramebuffer): void {
@@ -492,6 +516,7 @@ export class Renderer {
     this.renderingData.clear();
     this.drawOpaquePass.dispose();
     this.drawTransparentPass.dispose();
+    this.featherOffscreenPass.dispose();
     this.bloomPass.dispose();
     this.toneMappingPass.dispose();
     for (const feature of this.features) {

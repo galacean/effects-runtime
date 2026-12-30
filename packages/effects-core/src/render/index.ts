@@ -22,3 +22,4 @@ export * from './graphics';
 export * from './draw-opaque-pass';
 export * from './draw-transparent-pass';
 export * from './text-cache';
+export * from './feather-offscreen-pass';

@@ -69,7 +69,12 @@ function ensureExplicitlyClosed (contours: number[][]): number[][] {
 
 /** Resolve the odd-winding regions of a self-intersecting contour. */
 export function split (contour: number[], closeOutput = true): number[][] {
-  const result = resolveContours([contour], 'ODD');
+  return splitContours([contour], closeOutput);
+}
+
+/** Resolve all contours together using the odd winding rule. */
+export function splitContours (contours: number[][], closeOutput = true): number[][] {
+  const result = resolveContours(contours, 'ODD');
 
   return closeOutput ? ensureExplicitlyClosed(result) : result;
 }
