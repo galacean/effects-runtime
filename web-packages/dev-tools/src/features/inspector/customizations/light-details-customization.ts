@@ -1,18 +1,16 @@
 import { math, SerializationHelper, spec } from '@galacean/effects';
 import {
-  AreaLightType, BakeMode, LightComponent, LightShadows, ShadowResolution,
-  type LightComponentData, type LightShadowOptions, type ModelLightType,
+  AreaLightType, BakeMode, DEFAULT_SHADOW_SETTINGS, LightComponent, LightShadows,
+  type LightComponentData, type LightShadowOptions, type ModelLightType, type SoftShadowQuality,
 } from '@galacean/effects-plugin-model';
 import type { DetailsCustomization } from '../../../framework/registry/details-customization';
 import { detailsCustomization } from '../../../framework/registry/editor-registry';
 import type { PropertyGroup } from '../../../ui/property-editor/property-sheet';
+import { sceneWorkspace } from '../../scene/scene-workspace';
 
 const lightTypes: ModelLightType[] = [spec.LightType.directional, spec.LightType.point, spec.LightType.spot, AreaLightType.Rectangle, spec.LightType.ambient];
 const typeNames = ['Directional', 'Point', 'Spot', 'Area', 'Ambient'];
 const bakeModes = [BakeMode.Dynamic, BakeMode.Static, BakeMode.Disabled];
-const shadowResolutions = [
-  ShadowResolution.Size256, ShadowResolution.Size512, ShadowResolution.Size1024, ShadowResolution.Size2048, ShadowResolution.Size4096,
-];
 
 interface LightProperties extends LightShadowOptions {
   lightType?: ModelLightType,
@@ -31,7 +29,7 @@ export class LightDetailsCustomization implements DetailsCustomization {
 
   getSearchTerms (): string[] {
     return ['Type', ...typeNames, 'Bake Mode', 'Shape', 'Rectangle', 'Width', 'Height', 'Color', 'Intensity', 'Range', 'Inner Cone Angle', 'Outer Cone Angle', 'Follow Camera',
-      'Shadows', 'Mode', 'Hard', 'Soft', 'PCF', 'Resolution', 'Strength', 'Depth Bias', 'Normal Bias', 'Distance'];
+      'Shadows', 'Mode', 'Hard', 'Soft', 'PCF', 'Strength', 'Depth Bias', 'Normal Bias', 'Near Plane', 'Soft Shadow Quality'];
   }
 
   build (group: PropertyGroup): void {
@@ -117,6 +115,7 @@ export class LightDetailsCustomization implements DetailsCustomization {
 
     const shadow = group.group('shadows', 'Shadows');
     const enabled = () => component.shadows !== LightShadows.None;
+    const customBias = () => enabled() && !component.usePipelineSettings;
     const bias = { min: 0, max: 10, step: 0.01 };
 
     shadow.visibleWhen = () => component.lightType === spec.LightType.directional;
@@ -126,18 +125,37 @@ export class LightDetailsCustomization implements DetailsCustomization {
         edit({ shadows });
         group.sheet.invalidateRows();
       },
-    }, ['None', 'Hard', 'Soft (PCF)'], { tooltip: 'Only the brightest visible directional light casts real-time shadows.' });
-    shadow.choice('Resolution', {
-      read: () => shadowResolutions.indexOf(component.shadowResolution),
-      write: index => edit({ shadowResolution: shadowResolutions[index] }),
-    }, ['256', '512', '1024', '2048', '4096'], { visible: enabled });
+    }, ['None', 'Hard', 'Soft (PCF)'], {
+      tooltip: 'Only the brightest visible directional light casts real-time shadows.',
+      warning: () => {
+        const settings = sceneWorkspace.current?.modelRenderSettings;
+
+        if (enabled() && !(settings?.supportsMainLightShadows ?? DEFAULT_SHADOW_SETTINGS.supportsMainLightShadows)) {
+          return 'Enable Main Light Shadows in Composition → Rendering → Shadows.';
+        }
+        if (component.shadows === LightShadows.Soft && !(settings?.supportsSoftShadows ?? DEFAULT_SHADOW_SETTINGS.supportsSoftShadows)) {
+          return 'This light casts hard shadows. Enable Soft Shadows in Composition → Rendering → Shadows.';
+        }
+      },
+    });
     shadow.slider('Strength', { read: () => component.shadowStrength, write: shadowStrength => edit({ shadowStrength }) },
       { min: 0, max: 1, step: 0.01 }, { visible: enabled });
+    shadow.choice('Bias', {
+      read: () => component.usePipelineSettings ? 0 : 1,
+      write: index => {
+        edit({ usePipelineSettings: index === 0 });
+        group.sheet.invalidateRows();
+      },
+    }, ['Use Pipeline Settings', 'Custom'], { visible: enabled });
     shadow.number('Depth Bias', { read: () => component.shadowBias, write: shadowBias => edit({ shadowBias }) },
-      bias, { visible: enabled, tooltip: 'Offset along the light direction in shadow map texels.' });
+      bias, { visible: customBias, tooltip: 'Offset along the light direction in shadow map texels.' });
     shadow.number('Normal Bias', { read: () => component.shadowNormalBias, write: shadowNormalBias => edit({ shadowNormalBias }) },
-      bias, { visible: enabled, tooltip: 'Offset along the surface normal in shadow map texels.' });
-    shadow.number('Distance', { read: () => component.shadowDistance, write: shadowDistance => edit({ shadowDistance }) },
-      { min: 0, step: 0.1 }, { visible: enabled, tooltip: 'Maximum distance from the camera for real-time shadows, in world units.' });
+      bias, { visible: customBias, tooltip: 'Offset along the surface normal in shadow map texels.' });
+    shadow.slider('Near Plane', { read: () => component.shadowNearPlane, write: shadowNearPlane => edit({ shadowNearPlane }) },
+      { min: 0.1, max: 10, step: 0.01 }, { visible: enabled, tooltip: 'Near clip offset for the directional shadow projection.' });
+    shadow.choice('Soft Shadow Quality', {
+      read: () => component.softShadowQuality,
+      write: (softShadowQuality: SoftShadowQuality) => edit({ softShadowQuality }),
+    }, ['Use Pipeline Settings', 'Low', 'Medium', 'High'], { visible: () => component.shadows === LightShadows.Soft });
   }
 }

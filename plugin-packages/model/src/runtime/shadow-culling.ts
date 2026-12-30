@@ -3,10 +3,10 @@ import { glContext, math } from '@galacean/effects';
 import type { LightComponent } from '../plugin/light-component';
 import type { MeshComponent } from '../plugin/mesh-component';
 import type { SceneLighting } from './lighting';
-import { LightShadows } from './shadow-options';
+import type { ModelRenderSettings } from './scene';
+import { DEFAULT_SHADOW_SETTINGS, LightShadows } from './shadow-options';
 
 const sphereIterations = 64;
-const shadowNearPlane = 0.2;
 const shadowOverrides: RenderStateOverrides = {
   blending: false,
   depthTest: true,
@@ -30,6 +30,7 @@ class DrawShadowsCommand implements RendererListCommand {
 }
 
 export interface ShadowSliceData {
+  readonly settings?: ModelRenderSettings,
   readonly lightIndex: number,
   readonly light: LightComponent,
   readonly direction: math.Vector3,
@@ -77,17 +78,18 @@ export class DirectionalShadowCulling {
   private readonly frustumPlanes: math.Vector4[] = [];
   private readonly casterPlanes: number[] = [];
 
-  setup (camera: Camera, lighting: SceneLighting, maxTextureSize: number): ShadowSliceData | undefined {
+  setup (camera: Camera, lighting: SceneLighting, maxTextureSize: number, settings?: ModelRenderSettings): ShadowSliceData | undefined {
     const { mainLight: light, mainDirection: direction } = lighting;
+    const enabled = settings?.supportsMainLightShadows ?? DEFAULT_SHADOW_SETTINGS.supportsMainLightShadows;
+    const distance = Math.min(camera.far, settings?.shadowDistance ?? DEFAULT_SHADOW_SETTINGS.shadowDistance);
 
-    if (!light || light.shadows === LightShadows.None || light.shadowStrength <= 0 || light.shadowDistance <= camera.near) {
+    if (!enabled || !light || light.shadows === LightShadows.None || light.shadowStrength <= 0 || distance <= camera.near) {
       return;
     }
-    const distance = Math.min(camera.far, light.shadowDistance);
 
     this.updateCullingPlanes(camera, distance, direction);
 
-    const resolution = Math.min(light.shadowResolution, maxTextureSize);
+    const resolution = Math.min(settings?.mainLightShadowmapResolution ?? DEFAULT_SHADOW_SETTINGS.mainLightShadowmapResolution, maxTextureSize);
     const { center, radius } = this.viewSphere;
     const inverseView = camera.getInverseViewMatrix();
     const up = light.transform.getWorldMatrix().transformNormal(math.Vector3.Y, new math.Vector3());
@@ -101,13 +103,13 @@ export class DirectionalShadowCulling {
     const x = lightCenter.x - lightCenter.x % texelSize;
     const y = lightCenter.y - lightCenter.y % texelSize;
     // 深度范围在包围球两侧各扩展 10%，向光源侧额外留出近裁剪偏移。
-    const near = -lightCenter.z - 1.1 * radius - 10 * shadowNearPlane;
+    const near = -lightCenter.z - 1.1 * radius - 10 * light.shadowNearPlane;
     const far = -lightCenter.z + 1.1 * radius;
 
     this.viewProjection.orthographic(x - radius, x + radius, y + radius, y - radius, near, far).multiply(view);
 
     return {
-      light, lightIndex: lighting.mainLightIndex, direction, distance, resolution, texelSize, viewProjection: this.viewProjection,
+      settings, light, lightIndex: lighting.mainLightIndex, direction, distance, resolution, texelSize, viewProjection: this.viewProjection,
     };
   }
 

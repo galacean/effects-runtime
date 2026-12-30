@@ -261,9 +261,10 @@ class ModelRendererFeature extends RendererFeature {
         continue;
       }
       if (!slice) {
-        const { lighting } = capture ?? object.sceneManager!.sceneStates;
+        const scene = object.sceneManager!;
+        const { lighting } = capture ?? scene.sceneStates;
 
-        slice = this.shadowCulling.setup(camera, lighting, detail.maxTextureSize);
+        slice = this.shadowCulling.setup(camera, lighting, detail.maxTextureSize, scene.renderSettings);
         if (!slice) {
           return;
         }

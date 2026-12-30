@@ -458,6 +458,7 @@ export class LoaderImpl implements Loader {
       compositions: [this.composition],
       images: this.images,
       plugins: ['model'],
+      renderSettings: this.sceneOptions.effects.renderSettings,
       textures: this.textures,
       items: this.items,
       components: this.components,
@@ -501,11 +502,12 @@ export class LoaderImpl implements Loader {
       outerConeAngle: data.outerConeAngle,
       followCamera: data.followCamera,
       shadows: data.shadows,
-      shadowResolution: data.shadowResolution,
       shadowStrength: data.shadowStrength,
+      usePipelineSettings: data.usePipelineSettings,
       shadowBias: data.shadowBias,
       shadowNormalBias: data.shadowNormalBias,
-      shadowDistance: data.shadowDistance,
+      shadowNearPlane: data.shadowNearPlane,
+      softShadowQuality: data.softShadowQuality,
     };
     const item: spec.VFXItemData = {
       id: itemId,

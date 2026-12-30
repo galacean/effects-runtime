@@ -4,7 +4,7 @@ import type { MeshComponent } from '../plugin/mesh-component';
 import type { ReflectionProbeComponent } from '../plugin/reflection-probe-component';
 import { transformBounds } from './math';
 import { ReflectionProbeUsage } from './reflection-probe-options';
-import type { ModelRenderSettings, PSceneStates } from './scene';
+import type { PSceneManager, PSceneStates } from './scene';
 
 export interface ProbeCameraData extends CameraData {
   cameraType: CameraType.Reflection,
@@ -239,21 +239,22 @@ class ReflectionProbeCullResults extends ContextItem {
 }
 
 export class ReflectionProbes {
-  settings?: ModelRenderSettings;
   private readonly volumes = new Map<ReflectionProbeComponent, ProbeVolume>();
   private blackCube?: Texture;
   private secondProbe = false;
 
+  constructor (private readonly scene: PSceneManager) {}
+
   get blendingEnabled (): boolean {
-    return this.settings?.reflectionProbeBlending ?? false;
+    return this.scene.renderSettings?.reflectionProbeBlending ?? false;
   }
 
   get rotationEnabled (): boolean {
-    return this.settings?.reflectionProbeRotation ?? true;
+    return this.scene.renderSettings?.reflectionProbeRotation ?? true;
   }
 
   get bounces (): number {
-    return this.settings?.reflectionBounces ?? 1;
+    return this.scene.renderSettings?.reflectionBounces ?? 1;
   }
 
   get hasProbes (): boolean {
@@ -338,7 +339,7 @@ export class ReflectionProbes {
 
   configureMaterial (material: Material): void {
     material.enableMacro('REFLECTION_PROBE_BLENDING', this.blendingEnabled);
-    material.enableMacro('REFLECTION_PROBE_BOX_PROJECTION', this.settings?.reflectionProbeBoxProjection ?? false);
+    material.enableMacro('REFLECTION_PROBE_BOX_PROJECTION', this.scene.renderSettings?.reflectionProbeBoxProjection ?? false);
     material.enableMacro('REFLECTION_PROBE_ROTATION', this.rotationEnabled);
     material.enableMacro('SECOND_REFLECTION_PROBE', this.secondProbe);
   }

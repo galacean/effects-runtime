@@ -12,12 +12,31 @@ export enum ShadowResolution {
   Size4096 = 4096,
 }
 
+export enum SoftShadowQuality {
+  UsePipelineSettings = 0,
+  Low = 1,
+  Medium = 2,
+  High = 3,
+}
+
+export const DEFAULT_SHADOW_SETTINGS = {
+  supportsMainLightShadows: true,
+  mainLightShadowmapResolution: ShadowResolution.Size2048,
+  shadowDistance: 50,
+  cascadeBorder: 0.2,
+  shadowDepthBias: 1,
+  shadowNormalBias: 1,
+  supportsSoftShadows: false,
+  softShadowQuality: SoftShadowQuality.Medium,
+} as const;
+
 /** Realtime shadows are evaluated for the main directional light. */
 export interface LightShadowOptions {
   shadows?: LightShadows,
-  shadowResolution?: ShadowResolution,
   shadowStrength?: number,
+  usePipelineSettings?: boolean,
   shadowBias?: number,
   shadowNormalBias?: number,
-  shadowDistance?: number,
+  shadowNearPlane?: number,
+  softShadowQuality?: SoftShadowQuality,
 }

@@ -12,6 +12,7 @@ import type { spec, TextureSourceOptions, Texture, Geometry } from '@galacean/ef
 import type {
   ModelAnimationOptions,
   ModelMaterialOptions,
+  ModelRenderSettings,
   LightComponentData,
   LightShadowOptions,
 } from '../index';
@@ -39,6 +40,7 @@ export interface LoadSceneOptions {
     checkSerializer?: boolean,
   },
   effects: {
+    renderSettings?: ModelRenderSettings,
     /**
      * 播放时间，单位秒
      */

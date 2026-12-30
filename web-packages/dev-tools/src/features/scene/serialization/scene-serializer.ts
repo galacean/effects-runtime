@@ -64,7 +64,7 @@ function isRuntimeField (object: EffectsObject, key: string): boolean {
     ].includes(key) ||
     object instanceof AnimationComponent && ['data', 'clips', 'elapsedTime'].includes(key) ||
     object instanceof LightComponent && [
-      'data', 'shadows', 'shadowResolution', 'shadowStrength', 'shadowBias', 'shadowNormalBias', 'shadowDistance',
+      'data', 'shadows', 'shadowStrength', 'usePipelineSettings', 'shadowBias', 'shadowNormalBias', 'shadowNearPlane', 'softShadowQuality',
     ].includes(key) ||
     object instanceof SkyboxComponent && (key === 'data' || key === 'reflectionDecode' || key === 'skyboxDecode');
 }
@@ -502,11 +502,12 @@ export class SceneSerializer {
       data.lightBakeMode = object.lightBakeMode;
       if (object.lightType === spec.LightType.directional) {
         data.shadows = object.shadows;
-        data.shadowResolution = object.shadowResolution;
         data.shadowStrength = object.shadowStrength;
+        data.usePipelineSettings = object.usePipelineSettings;
         data.shadowBias = object.shadowBias;
         data.shadowNormalBias = object.shadowNormalBias;
-        data.shadowDistance = object.shadowDistance;
+        data.shadowNearPlane = object.shadowNearPlane;
+        data.softShadowQuality = object.softShadowQuality;
       }
       if (object.isAreaLight) {
         data.areaSize = { x: object.areaSize.x, y: object.areaSize.y };

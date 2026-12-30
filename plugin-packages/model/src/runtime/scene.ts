@@ -11,11 +11,21 @@ import type { SceneLighting } from './lighting';
 import { ReflectionProbeCapture } from './reflection-probe-capture';
 import { ReflectionProbes } from './reflection-probes';
 import { collectLights } from './lighting';
+import type { ShadowResolution, SoftShadowQuality } from './shadow-options';
 import { WebGLHelper } from '../utility/plugin-helper';
 
 type Box3 = math.Box3;
 
 export interface ModelRenderSettings extends spec.RenderSettings {
+  supportsMainLightShadows?: boolean,
+  mainLightShadowmapResolution?: ShadowResolution,
+  shadowDistance?: number,
+  /** Fraction of the shadow distance over which the last cascade fades out. */
+  cascadeBorder?: number,
+  shadowDepthBias?: number,
+  shadowNormalBias?: number,
+  supportsSoftShadows?: boolean,
+  softShadowQuality?: SoftShadowQuality.Low | SoftShadowQuality.Medium | SoftShadowQuality.High,
   reflectionProbeBlending?: boolean,
   reflectionProbeBoxProjection?: boolean,
   reflectionProbeRotation?: boolean,
@@ -140,7 +150,8 @@ export interface PSceneStates {
  */
 export class PSceneManager {
   compName = '';
-  readonly reflectionProbes = new ReflectionProbes();
+  renderSettings?: ModelRenderSettings;
+  readonly reflectionProbes = new ReflectionProbes(this);
   readonly meshList: MeshComponent[] = [];
   readonly lightList: LightComponent[] = [];
   private readonly skyboxes: SkyboxComponent[] = [];
@@ -184,7 +195,7 @@ export class PSceneManager {
     this.sceneCache = opts.sceneCache;
     this.enableDynamicSort = opts.enableDynamicSort === true;
     this.renderSkybox = opts.renderSkybox;
-    this.reflectionProbes.settings = opts.renderSettings;
+    this.renderSettings = opts.renderSettings;
     this.maxJointCount = opts.maxJointCount;
     this.maxLightCount = Math.max(0, Math.min(8, Math.floor(opts.maxAdditionalLightsCount ?? 4)));
     this.initGlobalState(opts);

@@ -4,7 +4,7 @@ import type { Engine } from '@galacean/effects';
 import type { InputEventKey } from '@galacean/effects';
 import type { Label, Control, LineEdit } from '@galacean/effects-plugin-gui';
 import { UIControl } from '@galacean/effects-plugin-gui';
-import { LightComponent, MeshComponent, SkyboxComponent } from '@galacean/effects-plugin-model';
+import { DEFAULT_SHADOW_SETTINGS, LightComponent, MeshComponent, ShadowResolution, SkyboxComponent, SoftShadowQuality } from '@galacean/effects-plugin-model';
 import { editorPanel, menuItem, resolveDetailsCustomization } from '../../framework/registry/editor-registry';
 import { EditorSelection } from '../../framework/selection/editor-selection';
 import { EditorWindow } from '../../framework/windows/editor-window';
@@ -30,6 +30,10 @@ import { DebugInspector } from './debug-inspector';
 import { buildControlLayout } from './layout-details';
 
 const END_BEHAVIORS = [spec.EndBehavior.destroy, spec.EndBehavior.forward, spec.EndBehavior.freeze, spec.EndBehavior.restart];
+const shadowResolutions = [
+  ShadowResolution.Size256, ShadowResolution.Size512, ShadowResolution.Size1024, ShadowResolution.Size2048, ShadowResolution.Size4096,
+];
+const shadowQualities = [SoftShadowQuality.Low, SoftShadowQuality.Medium, SoftShadowQuality.High] as const;
 
 class ObjectNameEdit extends EditorTextField {
   committed?: () => void;
@@ -301,6 +305,53 @@ export class InspectorPanel extends EditorWindow {
     group.vector('Size', { read: () => transform.size.toArray(), write: values => transform.setSize(values[0], values[1]) }, 2,
       { reset: () => transform.setSize(1, 1), resetVisible: () => transform.size.toArray().some(value => Math.abs(value - 1) > 1e-6) });
   }
+  private buildShadowSettings (rendering: PropertyGroup, document: SceneDocument): void {
+    const shadows = rendering.group('shadows', 'Shadows');
+    const defaults = DEFAULT_SHADOW_SETTINGS;
+    const enabled = () => document.modelRenderSettings?.supportsMainLightShadows ?? defaults.supportsMainLightShadows;
+    const soft = () => document.modelRenderSettings?.supportsSoftShadows ?? defaults.supportsSoftShadows;
+    const bias = { min: 0, max: 10, step: 0.01 };
+
+    shadows.boolean('Main Light Shadows', {
+      read: enabled,
+      write: value => {
+        document.setModelRenderSetting('supportsMainLightShadows', value);
+        shadows.sheet.invalidateRows();
+      },
+    });
+    shadows.choice('Resolution', {
+      read: () => shadowResolutions.indexOf(document.modelRenderSettings?.mainLightShadowmapResolution ?? defaults.mainLightShadowmapResolution),
+      write: index => document.setModelRenderSetting('mainLightShadowmapResolution', shadowResolutions[index]),
+    }, ['256', '512', '1024', '2048', '4096'], { visible: enabled });
+    shadows.number('Max Distance', {
+      read: () => document.modelRenderSettings?.shadowDistance ?? defaults.shadowDistance,
+      write: value => document.setModelRenderSetting('shadowDistance', value),
+    }, { min: 0, step: 0.1 }, { visible: enabled, tooltip: 'Maximum distance from the camera for real-time shadows, in world units.' });
+    shadows.slider('Last Border', {
+      read: () => (document.modelRenderSettings?.cascadeBorder ?? defaults.cascadeBorder) * 100,
+      write: value => document.setModelRenderSetting('cascadeBorder', value / 100),
+    }, { min: 0, max: 100, step: 0.1, suffix: '%' }, { visible: enabled, tooltip: 'Percentage of the shadow distance used to fade out shadows.' });
+    shadows.number('Depth Bias', {
+      read: () => document.modelRenderSettings?.shadowDepthBias ?? defaults.shadowDepthBias,
+      write: value => document.setModelRenderSetting('shadowDepthBias', value),
+    }, bias, { visible: enabled });
+    shadows.number('Normal Bias', {
+      read: () => document.modelRenderSettings?.shadowNormalBias ?? defaults.shadowNormalBias,
+      write: value => document.setModelRenderSetting('shadowNormalBias', value),
+    }, bias, { visible: enabled });
+    shadows.boolean('Soft Shadows', {
+      read: soft,
+      write: value => {
+        document.setModelRenderSetting('supportsSoftShadows', value);
+        shadows.sheet.invalidateRows();
+      },
+    }, { visible: enabled });
+    shadows.choice('Soft Shadow Quality', {
+      read: () => shadowQualities.indexOf(document.modelRenderSettings?.softShadowQuality ?? defaults.softShadowQuality),
+      write: index => document.setModelRenderSetting('softShadowQuality', shadowQualities[index]),
+    }, ['Low', 'Medium', 'High'], { visible: () => enabled() && soft() });
+  }
+
   private buildAsset (object: object): void {
     const document = sceneWorkspace.current;
 
@@ -311,23 +362,24 @@ export class InspectorPanel extends EditorWindow {
         read: () => !!document.scene.renderSettings?.postProcessingEnabled,
         write: enabled => document.setPostProcessingEnabled(enabled),
       });
+      this.buildShadowSettings(rendering, document);
       const probes = rendering.group('reflectionProbes', 'Reflection Probes');
 
       probes.boolean('Probe Blending', {
         read: () => document.modelRenderSettings?.reflectionProbeBlending ?? false,
-        write: enabled => document.setProbeSetting('reflectionProbeBlending', enabled),
+        write: enabled => document.setModelRenderSetting('reflectionProbeBlending', enabled),
       });
       probes.boolean('Box Projection', {
         read: () => document.modelRenderSettings?.reflectionProbeBoxProjection ?? false,
-        write: enabled => document.setProbeSetting('reflectionProbeBoxProjection', enabled),
+        write: enabled => document.setModelRenderSetting('reflectionProbeBoxProjection', enabled),
       });
       probes.boolean('Probe Rotation', {
         read: () => document.modelRenderSettings?.reflectionProbeRotation ?? true,
-        write: enabled => document.setProbeSetting('reflectionProbeRotation', enabled),
+        write: enabled => document.setModelRenderSetting('reflectionProbeRotation', enabled),
       });
       probes.number('Reflection Bounces', {
         read: () => document.modelRenderSettings?.reflectionBounces ?? 1,
-        write: value => document.setProbeSetting('reflectionBounces', Math.round(value)),
+        write: value => document.setModelRenderSetting('reflectionBounces', Math.round(value)),
       }, { min: 1, step: 1, precision: 0 });
       probes.button(' ', 'Bake All Reflection Probes', () => {
         void bakeSceneReflectionProbes(document);

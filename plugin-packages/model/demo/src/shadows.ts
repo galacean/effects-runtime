@@ -1,5 +1,5 @@
 import { Composition, Geometry, Material, math, type Player, spec, VFXItem } from '@galacean/effects';
-import { fetchPBRShaderCode, LightComponent, LightShadows, MeshComponent, PBRShaderGUID } from '@galacean/effects-plugin-model';
+import { fetchPBRShaderCode, getCompositionSceneManager, LightComponent, LightShadows, MeshComponent, PBRShaderGUID, SoftShadowQuality } from '@galacean/effects-plugin-model';
 import { createPrimitiveGeometryProps, PrimitiveType } from '../../../editor-gizmo/src/geometry/primitives';
 import { createCheckbox, createSlider } from './utility';
 
@@ -70,15 +70,24 @@ export function loadScene (player: Player) {
 
   const controls = document.querySelector<HTMLElement>('.demo-info')!;
   const mode = document.createElement('select');
+  const quality = document.createElement('select');
 
+  quality.add(new Option('Low', String(SoftShadowQuality.Low)));
+  quality.add(new Option('Medium', String(SoftShadowQuality.Medium)));
+  quality.add(new Option('High', String(SoftShadowQuality.High)));
+  quality.value = String(SoftShadowQuality.Medium);
+  quality.onchange = () => {
+    light.softShadowQuality = Number(quality.value);
+  };
   mode.add(new Option('关闭', String(LightShadows.None)));
   mode.add(new Option('硬阴影', String(LightShadows.Hard)));
   mode.add(new Option('PCF 软阴影', String(LightShadows.Soft)));
   mode.value = String(light.shadows);
   mode.onchange = () => {
     light.shadows = Number(mode.value);
+    quality.disabled = light.shadows !== LightShadows.Soft;
   };
-  controls.append('主光阴影 ', mode);
+  controls.append('主光阴影 ', mode, ' PCF ', quality);
   controls.append(createSlider('灯光角度', -120, 120, 1, -64, angle => {
     light.transform.setRotation(-48, angle, 0);
   }));
@@ -92,4 +101,5 @@ export function loadScene (player: Player) {
     floor.receiveShadows = this.checked;
   });
   player.play();
+  getCompositionSceneManager(composition)!.renderSettings = { postProcessingEnabled: false, supportsSoftShadows: true };
 }
