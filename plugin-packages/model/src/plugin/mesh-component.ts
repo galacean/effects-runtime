@@ -1,4 +1,4 @@
-import type { Engine, Geometry, HitTestCustomParams, RenderStateOverrides, Renderer, Transform } from '@galacean/effects';
+import type { Engine, Geometry, HitTestCustomParams, RenderStateOverrides, Renderer, SubMeshRenderer, Transform } from '@galacean/effects';
 import { DrawPass, effectsClass, HitTestType, math, RendererComponent, spec, VertexElementType, VFXItem, ViewMode } from '@galacean/effects';
 import type { ModelItemBounding, MeshComponentData } from '../index';
 import { PMorph, PSkin } from '../runtime/animation';
@@ -23,13 +23,15 @@ export interface LightmapBinding {
 }
 
 @effectsClass(spec.DataType.MeshComponent)
-export class MeshComponent extends RendererComponent {
+export class MeshComponent extends RendererComponent implements SubMeshRenderer {
   static readonly defaultLightmapTexelSize = 0.2;
 
   /** World units per texel used when unwrapping this model. */
   lightmapTexelSize = MeshComponent.defaultLightmapTexelSize;
   /** Per-instance density multiplier applied when packing the lightmap. */
   lightmapTexelScale = 1;
+  castShadows = true;
+  receiveShadows = true;
   reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
   probeAnchor: Transform | null = null;
   rootBone?: VFXItem;
@@ -91,6 +93,8 @@ export class MeshComponent extends RendererComponent {
     super.fromData(data);
     this.name = data.name ?? '';
     this.rootBone = data.rootBone ? this.findObject(data.rootBone, VFXItem) : undefined;
+    this.castShadows = data.castShadows ?? true;
+    this.receiveShadows = data.receiveShadows ?? true;
     this.reflectionProbeUsage = data.reflectionProbeUsage ?? ReflectionProbeUsage.BlendProbes;
     this.probeAnchor = data.probeAnchor ? this.findObject(data.probeAnchor, VFXItem)?.transform ?? null : null;
     this.hide = data.hide;
@@ -199,27 +203,33 @@ export class MeshComponent extends RendererComponent {
   }
 
   override render (renderer: Renderer): void {
-    const { drawPass, globalMacros, globalUniforms } = renderer.renderingData;
-
-    if (drawPass === DrawPass.None || !this.visible || this.hide || !this.sceneManager) {
+    if (renderer.renderingData.drawPass === DrawPass.None || !this.visible || this.hide || !this.sceneManager) {
       return;
     }
-    const debugMode = globalMacros.DEBUG_OUTPUT ? globalUniforms.ints._DebugMaterialMode : undefined;
+    this.maskProcessor.applyMasks(renderer, this);
+    this.drawSubMeshes(renderer);
+  }
+
+  /** 按原始子网格索引绘制，未指定列表时绘制整个网格。 */
+  drawSubMeshes (renderer: Renderer, subMeshIndices?: readonly number[], stateOverrides?: RenderStateOverrides): void {
+    const { drawPass, globalMacros, globalUniforms } = renderer.renderingData;
+    const debugMode: ViewMode | undefined = drawPass === DrawPass.Forward && globalMacros.DEBUG_OUTPUT ? globalUniforms.ints._DebugMaterialMode : undefined;
     const wireframe = drawPass === DrawPass.Wireframe ? setupWireframe(renderer, this) : undefined;
     const worldMatrix = this.renderWorldMatrix;
     const normalMatrix = worldMatrix.clone().invert().transpose();
     const capture = getProbeCaptureStates(renderer.renderingData);
-    const states = capture ?? this.sceneManager.sceneStates;
+    const states = capture ?? this.sceneManager!.sceneStates;
     const probes = states.reflectionProbes;
+    const count = subMeshIndices ? subMeshIndices.length : this.subMeshes.length;
     let useProbes: boolean | undefined;
 
-    this.maskProcessor.applyMasks(renderer, this);
-    for (let index = 0; index < this.subMeshes.length; index++) {
+    for (let i = 0; i < count; i++) {
+      const index = subMeshIndices ? subMeshIndices[i] : i;
       const subMesh = this.subMeshes[index];
       const material = subMesh.getEffectsMaterial();
       const geometry = subMesh.getEffectsGeometry();
 
-      if (!wireframe && useProbes === undefined && probes?.hasProbes && !subMesh.isUnlitMaterial()) {
+      if (drawPass === DrawPass.Forward && useProbes === undefined && probes?.hasProbes && !subMesh.isUnlitMaterial()) {
         useProbes = probes.bind(renderer, this);
       }
       subMesh.updateMaterial(worldMatrix, normalMatrix, states, useProbes);
@@ -232,9 +242,9 @@ export class MeshComponent extends RendererComponent {
         renderer.drawGeometry(geometry, worldMatrix, material, index);
         renderer.setGlobalMacro('DEBUG_OUTPUT', true);
       } else {
-        const stateOverrides = debugMode !== undefined && debugMode !== ViewMode.Unlit ? debugOverrides : undefined;
+        const overrides = debugMode !== undefined && debugMode !== ViewMode.Unlit ? debugOverrides : stateOverrides;
 
-        renderer.drawGeometry(geometry, worldMatrix, material, index, stateOverrides);
+        renderer.drawGeometry(geometry, worldMatrix, material, index, overrides);
       }
     }
 

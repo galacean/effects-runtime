@@ -48,7 +48,7 @@ class ModelMeshEdgesPass extends RenderPass {
   override execute (renderer: Renderer, data: RenderingData): void {
     data.drawPass = DrawPass.Wireframe;
     renderer.setGlobalMacro('PREVIEW_BORDER', true);
-    renderer.drawRenderers(data.renderList.objects);
+    renderer.drawRendererList(renderer.createRendererList(data.renderList.objects));
     renderer.setGlobalMacro('PREVIEW_BORDER', false);
   }
 }

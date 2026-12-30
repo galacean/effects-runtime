@@ -13,6 +13,7 @@ import type {
   ModelAnimationOptions,
   ModelMaterialOptions,
   LightComponentData,
+  LightShadowOptions,
 } from '../index';
 
 /**
@@ -66,7 +67,7 @@ export interface LoadSceneResult {
   },
 }
 
-export interface ModelLight {
+export interface ModelLight extends LightShadowOptions {
   lightType: spec.LightType,
   color: spec.ColorData,
   intensity: number,

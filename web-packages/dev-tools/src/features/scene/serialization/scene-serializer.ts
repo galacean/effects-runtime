@@ -1,7 +1,7 @@
-import type { Asset, Composition, Scene, TextComponentBase, spec } from '@galacean/effects';
+import type { Asset, Composition, Scene, TextComponentBase } from '@galacean/effects';
 import {
   CameraController, Component, CompositionComponent, EffectsObject, InteractComponent, MaskableGraphic, Material, ParticleSystem, ParticleSystemRenderer, PostProcessVolume, RendererComponent, ShapeComponent,
-  SpriteComponent, TimelineAsset, TimelineClip, TrackAsset, VFXItem, effectsClassStore, math,
+  SpriteComponent, TimelineAsset, TimelineClip, TrackAsset, VFXItem, effectsClassStore, math, spec,
 } from '@galacean/effects';
 import { UICanvas, UIControl } from '@galacean/effects-plugin-gui';
 import type { AppliedLighting } from '@galacean/effects-plugin-lightmap-baker';
@@ -54,14 +54,17 @@ function isRuntimeField (object: EffectsObject, key: string): boolean {
     object instanceof VFXItem && key === 'props' ||
     object instanceof CameraController && ['near', 'far', 'fov', 'clipMode'].includes(key) ||
     object instanceof MeshComponent && [
-      'rootBone', 'probeAnchor', 'hide', 'defaultMorphWeights', 'skin', 'morph', 'subMeshes', 'bounding', 'isBuilt', 'visBoundingBox', 'lightmapBinding',
+      'rootBone', 'probeAnchor', 'hide', 'castShadows', 'receiveShadows', 'defaultMorphWeights', 'skin', 'morph',
+      'subMeshes', 'bounding', 'isBuilt', 'visBoundingBox', 'lightmapBinding',
     ].includes(key) ||
     object instanceof ReflectionProbeComponent && [
       'sceneManager', 'capture', 'realtimeTexture', 'previousRefreshMode', 'refreshOnEnable',
       'requestId', 'completedFrame', 'targetTexture', 'billboard', 'bakedTexture', 'customBakedTexture',
     ].includes(key) ||
     object instanceof AnimationComponent && ['data', 'clips', 'elapsedTime'].includes(key) ||
-    object instanceof LightComponent && key === 'data' ||
+    object instanceof LightComponent && [
+      'data', 'shadows', 'shadowResolution', 'shadowStrength', 'shadowBias', 'shadowNormalBias', 'shadowDistance',
+    ].includes(key) ||
     object instanceof SkyboxComponent && (key === 'data' || key === 'reflectionDecode' || key === 'skyboxDecode');
 }
 
@@ -496,6 +499,14 @@ export class SceneSerializer {
     if (object instanceof AnimationComponent) { data.animation = object.animation; }
     if (object instanceof LightComponent) {
       data.lightBakeMode = object.lightBakeMode;
+      if (object.lightType === spec.LightType.directional) {
+        data.shadows = object.shadows;
+        data.shadowResolution = object.shadowResolution;
+        data.shadowStrength = object.shadowStrength;
+        data.shadowBias = object.shadowBias;
+        data.shadowNormalBias = object.shadowNormalBias;
+        data.shadowDistance = object.shadowDistance;
+      }
       if (object.isAreaLight) {
         data.areaSize = { x: object.areaSize.x, y: object.areaSize.y };
         data.range = object.range;
@@ -517,6 +528,8 @@ export class SceneSerializer {
       data.name = object.name;
       data.geometry = geometry && this.reference(geometry);
       data.rootBone = object.rootBone && this.reference(object.rootBone);
+      data.castShadows = object.castShadows;
+      data.receiveShadows = object.receiveShadows;
       data.reflectionProbeUsage = object.reflectionProbeUsage;
       data.probeAnchor = anchor ? this.reference(anchor) : null;
       data.hide = object.hide;

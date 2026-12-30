@@ -18,7 +18,6 @@ precision mediump samplerCube;
 #include "../../../../../../packages/effects-core/src/shader/color-space.glsl"
 #include <textures.vert.glsl>
 #include <functions.frag.glsl>
-#include <shadow-common.vert.glsl>
 #include <shadow.frag.glsl>
 
 #ifdef PREVIEW_BORDER
@@ -233,8 +232,8 @@ vec3 getLighting(MaterialInfo material, vec3 normal, vec3 view, float occlusion)
     vec3 color = getIndirectLighting(material, normal, view) * occlusion;
 #ifdef USE_PUNCTUAL
     float shadow = 1.0;
-#ifdef USE_SHADOW_MAPPING
-    shadow = getShadowContribution();
+#if defined(MAIN_LIGHT_SHADOWS) && !defined(SHADOW_CASTER)
+    shadow = mainLightShadow(v_Position - _Camera);
 #endif
     color += getDirectLighting(material, normal, view, _MainLightDirection, _MainLightColor, shadow);
 
@@ -382,7 +381,9 @@ void main()
     baseColor.a = 1.0;
 #endif
 
-#ifdef DEBUG_OUTPUT
+#ifdef SHADOW_CASTER
+    gl_FragColor = vec4(0.0);
+#elif defined(DEBUG_OUTPUT)
     if (_DebugMaterialMode == VIEW_MODE_UNLIT) {
         gl_FragColor = getSurfaceColor(baseColor.rgb, baseColor.a);
         return;

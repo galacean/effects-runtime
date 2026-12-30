@@ -20,6 +20,8 @@ export enum RenderPassInput {
  */
 export enum RenderPassEvent {
   BeforeRendering = 0,
+  BeforeRenderingShadows = 50,
+  AfterRenderingShadows = 100,
   BeforeRenderingOpaques = 250,
   AfterRenderingOpaques = 300,
   BeforeRenderingSkybox = 350,

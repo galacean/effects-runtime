@@ -1,7 +1,7 @@
-import type { Scene, SceneLoadOptions, Composition, Engine } from '@galacean/effects';
+import type { Scene, SceneLoadOptions, Composition, Engine, Renderer, RenderingData } from '@galacean/effects';
 import {
   VFXItem, Plugin, spec, Component, PLAYER_OPTIONS_ENV_EDITOR, effectsClass,
-  Geometry,
+  Geometry, RendererFeature, ViewMode,
 } from '@galacean/effects';
 import {
   CompositionCache, PSceneManager,
@@ -11,6 +11,9 @@ import { MeshComponent } from './mesh-component';
 import { getPBRShaderData, fetchUnlitShaderCode, PluginHelper } from '../utility';
 import { ModelRenderModeFeature } from './model-render-mode';
 import { SkyboxRendererFeature } from '../runtime/skybox-renderer-feature';
+import { MainLightShadowCasterPass } from '../runtime/main-light-shadow';
+import { LightShadows } from '../runtime/shadow-options';
+import { getProbeCaptureStates } from '../runtime/reflection-probe-capture';
 
 /** Built-in shader definition for loaded scenes and standalone model items. */
 export function createUnlitShaderData (): spec.ShaderData {
@@ -35,6 +38,7 @@ export class ModelPlugin extends Plugin {
   override name = 'model';
 
   override onEngineCreated (engine: Engine): void {
+    engine.renderer.addRendererFeature(new MainLightShadowFeature());
     engine.renderer.addRendererFeature(new SkyboxRendererFeature());
     engine.renderer.addRendererFeature(new ModelRenderModeFeature());
   }
@@ -228,4 +232,43 @@ export function getCompositionSceneManager (composition?: Composition | null): P
   const pluginComp = pluginItem?.getComponent(ModelPluginComponent);
 
   return pluginComp?.scene;
+}
+
+class MainLightShadowFeature extends RendererFeature {
+  private pass: MainLightShadowCasterPass;
+
+  override create (renderer: Renderer): void {
+    this.pass = new MainLightShadowCasterPass(renderer);
+  }
+
+  override addRenderPasses (renderer: Renderer, data: RenderingData): void {
+    const { camera } = data.cameraData!;
+    const { detail } = renderer.engine.displayServer.renderingDevice.gpuCapability;
+
+    if (!detail.readableDepthStencilTextures || (camera.renderMode !== ViewMode.Lit && camera.renderMode !== ViewMode.Clay)) {
+      return;
+    }
+
+    const meshes: MeshComponent[] = [];
+
+    for (const object of data.renderList.objects) {
+      if (object instanceof MeshComponent && object.sceneManager && object.getVisible() && !object.hide) {
+        meshes.push(object);
+      }
+    }
+    if (!meshes.length) {
+      return;
+    }
+    const { lighting } = getProbeCaptureStates(data) ?? meshes[0].sceneManager!.sceneStates;
+    const { mainLight, mainDirection } = lighting;
+
+    if (mainLight && mainLight.shadows !== LightShadows.None && mainLight.shadowStrength > 0 && mainLight.shadowDistance > camera.near
+      && this.pass.setup(camera, meshes, mainLight, mainDirection)) {
+      renderer.enqueuePass(this.pass);
+    }
+  }
+
+  override dispose (): void {
+    this.pass.dispose();
+  }
 }

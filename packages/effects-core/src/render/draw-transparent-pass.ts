@@ -14,10 +14,11 @@ export class DrawTransparentPass extends RenderPass {
   override execute (renderer: Renderer, data: RenderingData): void {
     const mode = data.cameraData!.camera.renderMode;
     const wireframe = mode === ViewMode.Wireframe;
+    const list = renderer.createRendererList(data.renderList.objects);
 
     data.drawPass = wireframe ? DrawPass.Wireframe : DrawPass.Forward;
     if (mode === ViewMode.Lit) {
-      renderer.drawRenderers(data.renderList.objects);
+      renderer.drawRendererList(list);
 
       return;
     }
@@ -28,7 +29,7 @@ export class DrawTransparentPass extends RenderPass {
     if (!wireframe) {
       renderer.setGlobalInt('_DebugMaterialMode', mode);
     }
-    renderer.drawRenderers(data.renderList.objects);
+    renderer.drawRendererList(list);
     renderer.setGlobalMacro(keyword, false);
   }
 }

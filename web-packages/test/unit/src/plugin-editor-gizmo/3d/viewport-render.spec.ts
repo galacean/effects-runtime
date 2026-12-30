@@ -49,10 +49,12 @@ describe('plugin-editor-gizmo/3d/viewport-render', () => {
 
     probe.renderPassEvent = RenderPassEvent.AfterRendering;
     probe.execute = (target, data) => {
+      const list = target.createRendererList([component]);
+
       data.drawPass = DrawPass.None;
-      target.drawRenderers([component]);
+      target.drawRendererList(list);
       data.drawPass = DrawPass.Forward;
-      target.drawRenderers([component]);
+      target.drawRendererList(list);
     };
     const feature = {
       active: true, create: () => {}, addRenderPasses: () => renderer.enqueuePass(probe), dispose: () => probe.dispose(),

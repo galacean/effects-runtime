@@ -488,7 +488,7 @@ export class LoaderImpl implements Loader {
 
   addLight (data: ModelLight) {
     const itemId = generateGUID();
-    const component: spec.ModelLightComponentData = {
+    const component: LightComponentData = {
       id: generateGUID(),
       item: { id: itemId },
       dataType: spec.DataType.LightComponent,
@@ -500,6 +500,12 @@ export class LoaderImpl implements Loader {
       innerConeAngle: data.innerConeAngle,
       outerConeAngle: data.outerConeAngle,
       followCamera: data.followCamera,
+      shadows: data.shadows,
+      shadowResolution: data.shadowResolution,
+      shadowStrength: data.shadowStrength,
+      shadowBias: data.shadowBias,
+      shadowNormalBias: data.shadowNormalBias,
+      shadowDistance: data.shadowDistance,
     };
     const item: spec.VFXItemData = {
       id: itemId,
@@ -1123,8 +1129,6 @@ class MaterialProxy {
 
     const side = mat.doubleSided ? spec.SideMode.DOUBLE : spec.SideMode.FRONT;
 
-    const enableShadow = false;
-
     const alphaCutOff = mat.alphaCutOff ?? 0.5;
 
     const name = mat.name;
@@ -1180,7 +1184,6 @@ class MaterialProxy {
         blending: blending,
         alphaCutOff: alphaCutOff,
         side: side,
-        enableShadow: enableShadow,
       };
     }
   }

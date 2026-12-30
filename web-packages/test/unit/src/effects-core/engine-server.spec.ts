@@ -564,7 +564,7 @@ describe('core/engine/servers', () => {
       composition.camera.updateMatrix = () => calls.push(`camera:${index}`);
       composition.sceneTicking.preRender.tick = () => calls.push(`prepare:${index}`);
     }
-    engine.renderer.drawRenderers = () => calls.push(`scene:${[first.camera, second.camera].indexOf(engine.renderer.renderingData.cameraData!.camera)}`);
+    engine.renderer.drawRendererList = () => calls.push(`scene:${[first.camera, second.camera].indexOf(engine.renderer.renderingData.cameraData!.camera)}`);
     engine.renderer.clear = clearFlag => {
       if (clearFlag & ClearFlag.Color) {
         calls.push('clear');

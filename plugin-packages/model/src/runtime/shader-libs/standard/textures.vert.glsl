@@ -81,10 +81,6 @@ struct SphericalPolynomial
 uniform SphericalPolynomial _SphericalPolynomial;
 #endif
 
-#ifdef USE_SHADOW_MAPPING
-uniform sampler2D _ShadowSampler;
-#endif
-
 vec2 getNormalUV()
 {
     vec3 uv = vec3(v_UVCoord1, 1.0);

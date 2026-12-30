@@ -1,5 +1,8 @@
 import { math, SerializationHelper, spec } from '@galacean/effects';
-import { AreaLightType, BakeMode, LightComponent, type LightComponentData, type ModelLightType } from '@galacean/effects-plugin-model';
+import {
+  AreaLightType, BakeMode, LightComponent, LightShadows, ShadowResolution,
+  type LightComponentData, type LightShadowOptions, type ModelLightType,
+} from '@galacean/effects-plugin-model';
 import type { DetailsCustomization } from '../../../framework/registry/details-customization';
 import { detailsCustomization } from '../../../framework/registry/editor-registry';
 import type { PropertyGroup } from '../../../ui/property-editor/property-sheet';
@@ -7,8 +10,11 @@ import type { PropertyGroup } from '../../../ui/property-editor/property-sheet';
 const lightTypes: ModelLightType[] = [spec.LightType.directional, spec.LightType.point, spec.LightType.spot, AreaLightType.Rectangle, spec.LightType.ambient];
 const typeNames = ['Directional', 'Point', 'Spot', 'Area', 'Ambient'];
 const bakeModes = [BakeMode.Dynamic, BakeMode.Static, BakeMode.Disabled];
+const shadowResolutions = [
+  ShadowResolution.Size256, ShadowResolution.Size512, ShadowResolution.Size1024, ShadowResolution.Size2048, ShadowResolution.Size4096,
+];
 
-interface LightProperties {
+interface LightProperties extends LightShadowOptions {
   lightType?: ModelLightType,
   areaSize?: math.Vector2Like,
   color?: spec.ColorData,
@@ -24,7 +30,8 @@ export class LightDetailsCustomization implements DetailsCustomization {
   target: LightComponent;
 
   getSearchTerms (): string[] {
-    return ['Type', ...typeNames, 'Bake Mode', 'Shape', 'Rectangle', 'Width', 'Height', 'Color', 'Intensity', 'Range', 'Inner Cone Angle', 'Outer Cone Angle', 'Follow Camera'];
+    return ['Type', ...typeNames, 'Bake Mode', 'Shape', 'Rectangle', 'Width', 'Height', 'Color', 'Intensity', 'Range', 'Inner Cone Angle', 'Outer Cone Angle', 'Follow Camera',
+      'Shadows', 'Mode', 'Hard', 'Soft', 'PCF', 'Resolution', 'Strength', 'Depth Bias', 'Normal Bias', 'Distance'];
   }
 
   build (group: PropertyGroup): void {
@@ -107,5 +114,30 @@ export class LightDetailsCustomization implements DetailsCustomization {
     } }, { ...degrees, min: 2.6 }, { visible: spot });
     group.boolean('Follow Camera', { read: () => component.followCamera, write: followCamera => edit({ followCamera }) },
       { visible: () => component.lightType !== spec.LightType.ambient && !area() });
+
+    const shadow = group.group('shadows', 'Shadows');
+    const enabled = () => component.shadows !== LightShadows.None;
+    const bias = { min: 0, max: 10, step: 0.01 };
+
+    shadow.visibleWhen = () => component.lightType === spec.LightType.directional;
+    shadow.choice('Mode', {
+      read: () => component.shadows,
+      write: (shadows: LightShadows) => {
+        edit({ shadows });
+        group.sheet.invalidateRows();
+      },
+    }, ['None', 'Hard', 'Soft (PCF)'], { tooltip: 'Only the brightest visible directional light casts real-time shadows.' });
+    shadow.choice('Resolution', {
+      read: () => shadowResolutions.indexOf(component.shadowResolution),
+      write: index => edit({ shadowResolution: shadowResolutions[index] }),
+    }, ['256', '512', '1024', '2048', '4096'], { visible: enabled });
+    shadow.slider('Strength', { read: () => component.shadowStrength, write: shadowStrength => edit({ shadowStrength }) },
+      { min: 0, max: 1, step: 0.01 }, { visible: enabled });
+    shadow.number('Depth Bias', { read: () => component.shadowBias, write: shadowBias => edit({ shadowBias }) },
+      bias, { visible: enabled, tooltip: 'Offset along the light direction in shadow map texels.' });
+    shadow.number('Normal Bias', { read: () => component.shadowNormalBias, write: shadowNormalBias => edit({ shadowNormalBias }) },
+      bias, { visible: enabled, tooltip: 'Offset along the surface normal in shadow map texels.' });
+    shadow.number('Distance', { read: () => component.shadowDistance, write: shadowDistance => edit({ shadowDistance }) },
+      { min: 0, step: 0.1 }, { visible: enabled, tooltip: 'Maximum distance from the camera for real-time shadows, in world units.' });
   }
 }

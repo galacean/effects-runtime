@@ -140,14 +140,14 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       const volume = new PostProcessVolume(player.engine);
       const composition = createComposition(true, volume);
       const renderer = player.renderer;
-      const drawRenderers = renderer.drawRenderers.bind(renderer);
+      const drawGeometry = renderer.drawGeometry.bind(renderer);
       let material: Material | undefined;
 
-      renderer.drawRenderers = meshes => {
-        const toneMappingMesh = meshes.find(mesh => mesh.name === 'PostProcess');
-
-        if (toneMappingMesh) { material = toneMappingMesh.material; }
-        drawRenderers(meshes);
+      renderer.drawGeometry = (geometry, matrix, drawMaterial, subMeshIndex, stateOverrides) => {
+        if (drawMaterial.name === 'PostProcess') {
+          material = drawMaterial;
+        }
+        drawGeometry(geometry, matrix, drawMaterial, subMeshIndex, stateOverrides);
       };
       volume.colorAdjustments = { active: true, brightness: 2, saturation: 50, contrast: 50 };
       volume.vignette = { active: true, intensity: 1, smoothness: 1, roundness: 1 };

@@ -228,7 +228,9 @@ for (const glType of ['webgl', 'webgl2'] as const) {
       shape.onUpdate(0);
       engine.renderer.renderingData.drawPass = DrawPass.Forward;
       engine.renderer.clear(ClearFlag.Color, math.Color.CLEAR);
-      engine.renderer.drawRenderers([shape]);
+      const list = engine.renderer.createRendererList([shape]);
+
+      engine.renderer.drawRendererList(list);
       const gl = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;
       const pixels = new Uint8Array(8 * 8 * 4);
 
@@ -256,7 +258,7 @@ for (const glType of ['webgl', 'webgl2'] as const) {
       shape.fromData(data);
       shape.onUpdate(0);
       engine.renderer.clear(ClearFlag.Color, math.Color.CLEAR);
-      engine.renderer.drawRenderers([shape]);
+      engine.renderer.drawRendererList(list);
       gl.readPixels(0, 0, 8, 8, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
       const transformed = Array.from({ length: 64 }, (_, i) => pixels[i * 4 + 3] > 127);
 

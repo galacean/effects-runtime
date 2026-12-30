@@ -1,0 +1,96 @@
+import { Composition, Geometry, Material, math, type Player, spec, VFXItem } from '@galacean/effects';
+import { fetchPBRShaderCode, LightComponent, LightShadows, MeshComponent, PBRShaderGUID, ShadowResolution } from '@galacean/effects-plugin-model';
+import { createPrimitiveGeometryProps, PrimitiveType } from '../../../editor-gizmo/src/geometry/primitives';
+import { createCheckbox, createSlider } from './utility';
+
+function addMesh (composition: Composition, type: PrimitiveType, color: math.Color) {
+  const { engine } = composition;
+  const item = new VFXItem(engine);
+  const mesh = item.addComponent(MeshComponent);
+  const props = createPrimitiveGeometryProps(type, { widthSegments: 48, heightSegments: 32 });
+  const { a_Position: aPos, a_Normal: aNormal, a_UV1: aUV } = props.attributes;
+  const geometry = Geometry.create(engine, { ...props, attributes: { aPos, aNormal, aUV } });
+  const { vertexShaderCode, fragmentShaderCode } = fetchPBRShaderCode();
+  const material = Material.create(engine, { shader: { vertex: vertexShaderCode, fragment: fragmentShaderCode } });
+
+  material.shader.shaderData.id = PBRShaderGUID;
+  material.setColor('_BaseColorFactor', color);
+  material.setFloat('_RoughnessFactor', 0.65);
+  material.setFloat('_MetallicFactor', 0);
+  mesh.material = material;
+  mesh.geometry = geometry;
+  item.type = spec.ItemType.mesh;
+  item.addSceneAssets([geometry, material]);
+  composition.addItem(item);
+
+  return mesh;
+}
+
+function addLight (composition: Composition, type: spec.LightType, intensity: number) {
+  const item = new VFXItem(composition.engine);
+  const light = item.addComponent(LightComponent);
+
+  item.type = spec.ItemType.light;
+  light.lightType = type;
+  light.intensity = intensity;
+  composition.addItem(item);
+
+  return light;
+}
+
+export function getEnv () {
+  return '';
+}
+
+export function createUI () {
+  document.getElementById('J-container')!.style.background = '#dce3ed';
+}
+
+export function loadScene (player: Player) {
+  const composition = new Composition(player.engine);
+  const floor = addMesh(composition, PrimitiveType.Box, new math.Color(0.82, 0.84, 0.9, 1));
+  const box = addMesh(composition, PrimitiveType.Box, new math.Color(0.1, 0.36, 0.9, 1));
+  const sphere = addMesh(composition, PrimitiveType.Sphere, new math.Color(1, 0.29, 0.08, 1));
+  const light = addLight(composition, spec.LightType.directional, 1);
+
+  addLight(composition, spec.LightType.ambient, 0.22);
+  composition.camera.position = new math.Vector3(0, 5.2, 8);
+  composition.camera.rotation = new math.Euler(-29, 0, 0);
+  composition.camera.fov = 44;
+  floor.transform.setPosition(0, -0.12, 0);
+  floor.transform.setScale(6.5, 0.24, 5);
+  floor.castShadows = false;
+  box.transform.setPosition(-1.2, 0.8, -0.25);
+  box.transform.setScale(1.4, 1.6, 1.4);
+  box.transform.setRotation(0, -28, 0);
+  sphere.transform.setPosition(0.95, 0.85, 0.35);
+  sphere.transform.setScale(0.85, 0.85, 0.85);
+  light.transform.setRotation(-48, -64, 0);
+  light.shadows = LightShadows.Soft;
+  light.shadowResolution = ShadowResolution.Size256;
+
+  const controls = document.querySelector<HTMLElement>('.demo-info')!;
+  const mode = document.createElement('select');
+
+  mode.add(new Option('关闭', String(LightShadows.None)));
+  mode.add(new Option('硬阴影', String(LightShadows.Hard)));
+  mode.add(new Option('PCF 软阴影', String(LightShadows.Soft)));
+  mode.value = String(light.shadows);
+  mode.onchange = () => {
+    light.shadows = Number(mode.value);
+  };
+  controls.append('主光阴影 ', mode);
+  controls.append(createSlider('灯光角度', -120, 120, 1, -64, angle => {
+    light.transform.setRotation(-48, angle, 0);
+  }));
+  controls.append(createSlider('阴影强度', 0, 1, 0.05, 1, strength => {
+    light.shadowStrength = strength;
+  }));
+  createCheckbox(controls, '方块投射阴影', true, function () {
+    box.castShadows = this.checked;
+  });
+  createCheckbox(controls, '地面接收阴影', true, function () {
+    floor.receiveShadows = this.checked;
+  });
+  player.play();
+}

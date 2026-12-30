@@ -1,6 +1,7 @@
 import type { Engine, math, Geometry, SphericalPolynomial } from '@galacean/effects';
 import { DrawPass, Material, GLSLVersion, VertexElementType } from '@galacean/effects';
-import { PMaterialType, PGlobalState } from './common';
+import { PMaterialType, PGlobalState, PBRShaderGUID, UnlitShaderGUID } from './common';
+import { LightShadows } from './shadow-options';
 import { selectAdditionalLights } from './lighting';
 import type { PMaterial } from './material';
 import { PMaterialPBR, PMaterialUnlit, createPluginMaterial } from './material';
@@ -224,11 +225,23 @@ export class PSubMesh {
    * @param useProbes - 当前网格已绑定反射探针
    */
   updateMaterial (worldMatrix: Matrix4, normalMatrix: Matrix4, sceneStates: PSceneStates, useProbes = false) {
+    const { drawPass } = this.engine.renderer.renderingData;
+
     this.updateUniformsByAnimation(worldMatrix, normalMatrix);
-    if (this.engine.renderer.renderingData.drawPass !== DrawPass.Wireframe) {
+    if (drawPass === DrawPass.Depth) {
+      if (this.material.isAlphaClip() || this.material.isTransparent()) {
+        this.material.updateUniforms(this.getEffectsMaterial());
+      }
+    } else if (drawPass !== DrawPass.Wireframe) {
       this.updateUniformsByScene(sceneStates, useProbes);
       this.material.updateUniforms(this.getEffectsMaterial());
     }
+  }
+
+  canCastShadows (): boolean {
+    const id = this.getEffectsMaterial().shader.shaderData.id;
+
+    return (id === PBRShaderGUID || id === UnlitShaderGUID) && (this.material.isOpaque() || this.material.isAlphaClip());
   }
 
   /**
@@ -350,8 +363,18 @@ export class PSubMesh {
         : additionalLights;
       const count = Math.min(lights.length, maxLightCount);
 
+      const bakedMain = useLightmap && lighting.mainLightBaked;
+      const shadowmap = this.engine.renderer.renderingData.globalUniforms.textures._MainLightShadowmapTexture;
+
+      if (shadowmap && this.parent?.receiveShadows && !bakedMain) {
+        material.enableMacro('MAIN_LIGHT_SHADOWS', true);
+        material.enableMacro('SHADOWS_SOFT', lighting.mainLight?.shadows === LightShadows.Soft);
+      } else {
+        material.disableMacro('MAIN_LIGHT_SHADOWS');
+        material.disableMacro('SHADOWS_SOFT');
+      }
       material.setVector3('_MainLightDirection', lighting.mainDirection);
-      material.setVector3('_MainLightColor', useLightmap && lighting.mainLightBaked ? Vector3.ZERO : lighting.mainColor);
+      material.setVector3('_MainLightColor', bakedMain ? Vector3.ZERO : lighting.mainColor);
       material.setVector3('_AmbientColor', lighting.ambientColor);
       material.setInt('_AdditionalLightsCount', count);
       for (let i = 0; i < count; i++) {

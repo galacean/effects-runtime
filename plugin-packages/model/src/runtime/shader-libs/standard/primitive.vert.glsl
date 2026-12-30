@@ -50,11 +50,14 @@ uniform mat4 effects_MatrixVP;
 uniform mat4 effects_ObjectToWorld;
 uniform mat4 _NormalMatrix;
 
-#ifdef USE_SHADOW_MAPPING
-uniform mat4 _LightViewProjectionMatrix;
-uniform float _DeltaSceneSize;
-varying vec4 v_PositionLightSpace;
-varying vec4 v_dPositionLightSpace;
+#if defined(SHADOW_CASTER) || defined(MAIN_LIGHT_SHADOWS)
+uniform mat4 _MainLightViewProjection;
+#endif
+#ifdef SHADOW_CASTER
+uniform vec3 _ShadowLightDirection;
+uniform vec3 _ShadowBias;
+#elif defined(MAIN_LIGHT_SHADOWS)
+varying vec3 v_ShadowCoord;
 #endif
 
 vec4 getPosition()
@@ -135,11 +138,18 @@ void main()
     v_Color = aColor;
     #endif
 
-    #ifdef USE_SHADOW_MAPPING
-    v_PositionLightSpace = _LightViewProjectionMatrix * pos;
-    vec3 dpos = vec3(_DeltaSceneSize);
-    v_dPositionLightSpace = _LightViewProjectionMatrix * (pos + vec4(dpos, 0));
+    #ifdef SHADOW_CASTER
+    vec3 caster = v_Position + _ShadowLightDirection * _ShadowBias.x;
+    #ifdef HAS_NORMALS
+    float slope = 1.0 - clamp(dot(_ShadowLightDirection, v_Normal), 0.0, 1.0);
+    caster += v_Normal * (_ShadowBias.y * slope);
     #endif
-
+    gl_Position = _MainLightViewProjection * vec4(caster, 1.0);
+    gl_Position.z = max(gl_Position.z, -gl_Position.w);
+    #else
+    #ifdef MAIN_LIGHT_SHADOWS
+    v_ShadowCoord = (_MainLightViewProjection * vec4(v_Position, 1.0)).xyz * 0.5 + 0.5;
+    #endif
     gl_Position = effects_MatrixVP * pos;
+    #endif
 }

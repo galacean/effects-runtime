@@ -478,6 +478,7 @@ export class RenderingDeviceWebGL extends RenderingDevice {
 
   reset () {
     this.glCapabilityCache = {};
+    this.setGlobalDepthBias(0, 0);
     this.activeTextureIndex = glContext.TEXTURE0;
     this.textureUnitDict = {};
     this.currentFramebuffer = {};
@@ -725,8 +726,19 @@ export class RenderingDeviceWebGL extends RenderingDevice {
     this.set1('depthMask', flag);
   }
 
-  override polygonOffset (factor: number, unit: number) {
-    this.set2('polygonOffset', factor, unit);
+  override setDepthBias (bias: number, slopeBias: number): void {
+    // 仅在叠加全局偏移时将常量项向零截断，材质单独绘制时保留原始精度。
+    if (this.globalDepthBias !== 0 || this.globalSlopeDepthBias !== 0) {
+      bias = Math.trunc(bias + this.globalDepthBias);
+      slopeBias += this.globalSlopeDepthBias;
+    }
+
+    this.polygonOffset(slopeBias, bias);
+    this.setPolygonOffsetFill(slopeBias !== 0 || bias !== 0);
+  }
+
+  override polygonOffset (factor: number, units: number) {
+    this.set2('polygonOffset', factor, units);
   }
 
   /**

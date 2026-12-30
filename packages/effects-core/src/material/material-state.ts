@@ -287,7 +287,6 @@ export class MaterialState {
     device.setDepthTest(depthTest);
     device.setStencilTest(this.stencilTest);
     device.setCulling(this.culling);
-    device.setPolygonOffsetFill(this.polygonOffsetFill);
 
     if (this.stencilTest) {
       device.stencilMaskSeparate(glContext.BACK, this.stencilWriteMask[1]);
@@ -324,7 +323,11 @@ export class MaterialState {
     }
 
     if (this.polygonOffsetFill) {
-      device.polygonOffset(this.polygonOffset[0], this.polygonOffset[1]);
+      const [factor, units] = this.polygonOffset;
+
+      device.setDepthBias(units, factor);
+    } else {
+      device.setDepthBias(0, 0);
     }
   }
 }

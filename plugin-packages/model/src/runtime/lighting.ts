@@ -12,6 +12,7 @@ interface AdditionalLight {
 }
 
 export interface SceneLighting {
+  mainLight?: LightComponent,
   mainDirection: Vector3,
   mainColor: Vector3,
   mainLightBaked: boolean,
@@ -109,6 +110,7 @@ export function collectLights (lights: LightComponent[], inverseViewMatrix: Matr
   }
 
   return {
+    mainLight: main,
     mainDirection: main ? directionToLight(main, inverseViewMatrix) : Vector3.ZERO,
     mainColor: main ? new Vector3(main.color.r, main.color.g, main.color.b).multiply(main.intensity) : Vector3.ZERO,
     mainLightBaked: main?.isDirectLightBaked === true,

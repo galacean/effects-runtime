@@ -15,6 +15,7 @@ import { DrawOpaquePass } from './draw-opaque-pass';
 import { DrawTransparentPass } from './draw-transparent-pass';
 import { BloomPass, ToneMappingPass } from './post-process-pass';
 import type { RendererFeature } from './renderer-feature';
+import { RendererListType, type RendererList, type RendererListDraw } from './renderer-list';
 import type { RenderPass } from './render-pass';
 import { ClearFlag, RenderPassEvent, RenderPassInput } from './render-pass';
 import type { ShaderLibrary, ShaderVariant } from './shader';
@@ -40,6 +41,11 @@ void main(){
     gl_FragColor = texture2D(_MainTex, vTex);
 }`;
 
+interface DrawShadowsCommand {
+  readonly draws: readonly RendererListDraw[],
+  readonly stateOverrides: RenderStateOverrides,
+}
+
 export class Renderer {
   static create (engine: Engine): Renderer {
     return new Renderer(engine);
@@ -61,6 +67,8 @@ export class Renderer {
   private readonly toneMappingPass: ToneMappingPass;
   private readonly features: RendererFeature[] = [];
   private readonly customRenderPassQueue: RenderPass[] = [];
+  private readonly rendererLists: (readonly RendererComponent[])[] = [];
+  private readonly shadowRendererLists: DrawShadowsCommand[] = [];
 
   private blitGeometry: Geometry | null = null;
   private blitMaterial: Material | null = null;
@@ -82,6 +90,15 @@ export class Renderer {
     } else {
       globalMacros[keyword] = value;
     }
+  }
+
+  /** 设置后续绘制的常量偏移和斜率偏移，与材质已启用的深度偏移相加。 */
+  setGlobalDepthBias (bias: number, slopeBias: number): void {
+    this.engine.displayServer.renderingDevice.setGlobalDepthBias(bias, slopeBias);
+  }
+
+  getGlobalDepthBias (): [bias: number, slopeBias: number] {
+    return this.engine.displayServer.renderingDevice.getGlobalDepthBias();
   }
 
   setGlobalFloat (name: string, value: number) {
@@ -196,6 +213,7 @@ export class Renderer {
     const previousTarget = this.getFramebuffer();
     const previousCameraTarget = this.cameraTarget;
     const previousViewport = this.getViewport();
+    const previousDepthBias = this.getGlobalDepthBias();
 
     this.customRenderPassQueue.length = 0;
     this.setGlobalMacro('OUTPUT_LINEAR_SPACE', cameraData.cameraType === CameraType.Reflection || !!cameraData.postProcessEnabled);
@@ -292,6 +310,8 @@ export class Renderer {
     this.cameraTarget = previousCameraTarget;
     this.setFramebuffer(previousTarget);
     this.setViewport(...previousViewport);
+    this.setGlobalDepthBias(...previousDepthBias);
+    this.clearRendererLists();
   }
 
   /** Executes custom passes from startEvent up to, but excluding, endEvent. */
@@ -329,10 +349,44 @@ export class Renderer {
     pass.execute(this, this.renderingData);
   }
 
-  drawRenderers (renderers: RendererComponent[]) {
-    for (const component of renderers) {
+  /** 复用已排序的组件数组，按原顺序绘制。 */
+  createRendererList (renderers: readonly RendererComponent[]): RendererList {
+    const index = this.rendererLists.length;
+
+    this.rendererLists.push(renderers);
+
+    return { index, type: RendererListType.Renderers };
+  }
+
+  /** 阴影列表只绘制已筛选的子网格，整份列表共用一组状态覆盖。 */
+  createShadowRendererList (draws: readonly RendererListDraw[], stateOverrides: RenderStateOverrides): RendererList {
+    const index = this.shadowRendererLists.length;
+
+    this.shadowRendererLists.push({ draws, stateOverrides });
+
+    return { index, type: RendererListType.Shadows };
+  }
+
+  drawRendererList (list: RendererList): void {
+    if (list.type === RendererListType.Shadows) {
+      const { draws, stateOverrides } = this.shadowRendererLists[list.index];
+
+      for (const draw of draws) {
+        draw.renderer.drawSubMeshes(this, draw.subMeshIndices, stateOverrides);
+      }
+
+      return;
+    }
+
+    for (const component of this.rendererLists[list.index]) {
       component.render(this);
     }
+  }
+
+  /** 释放本次绘制的普通列表和阴影列表引用。 */
+  clearRendererLists (): void {
+    this.rendererLists.length = 0;
+    this.shadowRendererLists.length = 0;
   }
 
   drawGeometry (geometry: Geometry, matrix: Matrix4, material: Material, subMeshIndex = 0, stateOverrides?: RenderStateOverrides) {
@@ -489,6 +543,7 @@ export class Renderer {
       return;
     }
 
+    this.clearRendererLists();
     this.renderingData.clear();
     this.drawOpaquePass.dispose();
     this.drawTransparentPass.dispose();

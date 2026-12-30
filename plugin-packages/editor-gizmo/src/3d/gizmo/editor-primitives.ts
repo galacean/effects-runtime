@@ -80,8 +80,12 @@ class EditorPrimitivesPass extends RenderPass {
       if (gizmo.visible && !gizmo.isActive) { gizmo.draw(renderer); }
     });
     editor.updateBillboards();
+    const primitives = data.renderList.groups.get(EDITOR_PRIMITIVES_RENDER_GROUP);
+
     data.drawPass = DrawPass.Forward;
-    renderer.drawRenderers(data.renderList.groups.get(EDITOR_PRIMITIVES_RENDER_GROUP) ?? []);
+    if (primitives) {
+      renderer.drawRendererList(renderer.createRendererList(primitives));
+    }
     editor.drawComponentVisualizers(renderer);
     const active = editor.activeGizmo;
 

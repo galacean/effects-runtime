@@ -286,7 +286,7 @@ export class ToneMappingPass extends RenderPass {
     }
     this.screenMesh.material.setInt('_UseToneMapping', Number(tonemapping.active));
     data.drawPass = DrawPass.Forward;
-    renderer.drawRenderers([this.screenMesh]);
+    renderer.drawRendererList(renderer.createRendererList([this.screenMesh]));
   }
 
   override onCameraCleanup (renderer: Renderer): void {

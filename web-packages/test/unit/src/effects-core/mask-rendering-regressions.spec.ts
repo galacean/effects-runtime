@@ -52,7 +52,7 @@ for (const glType of ['webgl', 'webgl2'] as const) {
       scene.collect(data);
       engine.renderer.clear(ClearFlag.All, math.Color.CLEAR);
       engine.renderer.renderingData.drawPass = DrawPass.Forward;
-      engine.renderer.drawRenderers(data.renderList.objects);
+      engine.renderer.drawRendererList(engine.renderer.createRendererList(data.renderList.objects));
       data.frameData.dispose();
       const gl = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;
       const pixels = new Uint8Array(8 * 8 * 4);

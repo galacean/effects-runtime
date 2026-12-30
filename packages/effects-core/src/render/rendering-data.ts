@@ -27,7 +27,7 @@ export class RenderingData {
   readonly globalUniforms = new GlobalUniforms();
   readonly globalMacros: Record<string, number | boolean> = {};
   cameraData?: CameraData;
-  /** 调用 drawRenderers 前选择本次绘制用途。 */
+  /** 调用 drawRendererList 前选择本次绘制用途。 */
   drawPass = DrawPass.None;
   /** Scene-selected post-processing volume for this render invocation. */
   globalVolume?: PostProcessVolume;

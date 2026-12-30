@@ -4,12 +4,14 @@ import * as json from './json';
 import * as hitTest from './hit-test';
 import * as renderMode from './render-mode';
 import * as editorMode from './editor-mode';
+import * as shadows from './shadows';
 
 const demoMap = {
   json,
   hitTest,
   renderMode,
   editorMode,
+  shadows,
 };
 
 function getDemoIndex (idxOrModule: any) {

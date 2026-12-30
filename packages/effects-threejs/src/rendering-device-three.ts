@@ -60,8 +60,9 @@ export class RenderingDeviceThree extends RenderingDevice {
       composition.sceneRendering.collect(data);
       renderer.setupCameraProperties(composition.camera);
       data.drawPass = composition.camera.renderMode === ViewMode.Wireframe ? DrawPass.Wireframe : DrawPass.Forward;
-      renderer.drawRenderers(data.renderList.objects);
+      renderer.drawRendererList(renderer.createRendererList(data.renderList.objects));
     } finally {
+      renderer.clearRendererLists();
       data.clear();
       this.composition = previousComposition;
     }

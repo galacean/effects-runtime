@@ -44,6 +44,8 @@ export type ModelMeshSkinData = spec.SkinData;
 export type ModelMeshMorphData = spec.MorphData;
 export type ModelMeshPrimitiveData = spec.PrimitiveData;
 export interface MeshComponentData extends spec.ModelMeshComponentData {
+  castShadows?: boolean,
+  receiveShadows?: boolean,
   reflectionProbeUsage?: ReflectionProbeUsage,
   probeAnchor?: spec.DataPath | null,
 }

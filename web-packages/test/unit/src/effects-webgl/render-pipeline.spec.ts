@@ -198,7 +198,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       class Extension extends RenderPass {
         override execute (renderer: Renderer, data: RenderingData) {
           data.drawPass = DrawPass.Forward;
-          renderer.drawRenderers(data.renderList.groups.get('extension') ?? []);
+          renderer.drawRendererList(renderer.createRendererList(data.renderList.groups.get('extension') ?? []));
         }
       }
       class Feature extends RendererFeature {
@@ -228,9 +228,11 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       const mesh = new RendererComponent(player.engine);
 
       mesh.render = target => draws.push(target.renderingData.drawPass);
-      renderer.drawRenderers([mesh]);
+      const list = renderer.createRendererList([mesh]);
+
+      renderer.drawRendererList(list);
       renderer.renderingData.drawPass = DrawPass.Wireframe;
-      renderer.drawRenderers([mesh]);
+      renderer.drawRendererList(list);
       expect(draws).deep.equals([DrawPass.None, DrawPass.Wireframe]);
       draws.length = 0;
       first.sceneRendering.addRenderer(mesh, 'extension');
@@ -477,7 +479,9 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       expect(calls).equals(1);
       const previousComposition = device.composition;
 
-      renderer.drawRenderers = () => { throw new Error('render failed'); };
+      renderer.drawRendererList = () => {
+        throw new Error('render failed');
+      };
       expect(() => device.drawComposition(composition)).to.throw('render failed');
       expect(engine.renderer.renderingData).equals(previousData);
       expect(device.composition).equals(previousComposition);

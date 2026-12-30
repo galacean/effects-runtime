@@ -42,8 +42,8 @@ export class GPUFramebufferWebGL extends GPUFramebuffer {
     } = props;
 
     this.props = props;
-    this.useFbo = props.attachments.length > 0;
     this.depthStencilStorageType = depthStencilAttachment?.storageType ?? RenderPassAttachmentStorageType.none;
+    this.useFbo = props.attachments.length > 0 || this.depthStencilStorageType === RenderPassAttachmentStorageType.depth_16_texture;
     this.viewport = viewport;
     this.name = name;
     this.storeAction = storeAction;
@@ -222,6 +222,7 @@ export class GPUFramebufferWebGL extends GPUFramebuffer {
           format: glContext.DEPTH_COMPONENT,
           internalFormat: gpuCapability.internalFormatDepth16,
           type: glContext.UNSIGNED_SHORT,
+          anisotropic: 1,
           minFilter: glContext.NEAREST,
           magFilter: glContext.NEAREST,
           name: `${this.name}##depthTex`,
@@ -546,7 +547,10 @@ export class GPUFramebufferWebGL extends GPUFramebuffer {
       );
       buffers.push(true);
     });
-    gpuCapability.drawBuffers(gl, buffers);
+    if (!buffers.length && isWebGL2(gl)) {
+      gl.readBuffer(gl.NONE);
+    }
+    gpuCapability.drawBuffers(gl, buffers.length ? buffers : [false]);
     this.updateAttachmentTextures();
   }
 

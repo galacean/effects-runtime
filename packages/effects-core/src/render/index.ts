@@ -17,6 +17,7 @@ export * from './vertex-buffer';
 export * from './vertex-element-type';
 export * from './gpu-framebuffer';
 export * from './renderer';
+export * from './renderer-list';
 export * from './renderer-feature';
 export * from './graphics';
 export * from './draw-opaque-pass';

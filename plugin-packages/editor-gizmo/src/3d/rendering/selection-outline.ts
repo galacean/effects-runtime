@@ -152,7 +152,7 @@ class SelectionDepthPass extends RenderPass {
         material.sampleAlphaToCoverage = false;
       }
       renderer.setGlobalVector3('_SelectionId', id);
-      renderer.drawRenderers([component]);
+      renderer.drawRendererList(renderer.createRendererList([component]));
       for (const { material, state } of savedMaterials) {
         Object.assign(material, state);
       }

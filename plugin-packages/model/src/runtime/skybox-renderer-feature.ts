@@ -36,7 +36,9 @@ class SkyboxPass extends RenderPass {
   }
 
   override execute (renderer: Renderer, data: RenderingData): void {
+    const skyboxes = data.renderList.groups.get(SKYBOX_RENDER_GROUP)!;
+
     data.drawPass = DrawPass.Forward;
-    renderer.drawRenderers(data.renderList.groups.get(SKYBOX_RENDER_GROUP)!);
+    renderer.drawRendererList(renderer.createRendererList(skyboxes));
   }
 }
