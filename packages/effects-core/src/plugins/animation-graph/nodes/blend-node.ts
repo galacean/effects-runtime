@@ -64,12 +64,13 @@ export class BlendNode extends PoseNode {
 
     const blendWeight = this.inputParameterValueNode.getValue<number>(context);
 
-    if (this.source0 && !this.source1) {
+    if (this.source0) {
+      // 两个输入都从上游姿势开始，保留各自没有动画曲线的属性。
+      this.source0Result.pose.copyFrom(result.pose);
+      this.source1Result.pose.copyFrom(result.pose);
+
       this.source0.evaluate(context, this.source0Result);
-      this.localBlend(this.source0Result.pose, this.source1Result.pose, blendWeight, result.pose);
-    } else if (this.source0 && this.source1) {
-      this.source0.evaluate(context, this.source0Result);
-      this.source1.evaluate(context, this.source1Result);
+      this.source1?.evaluate(context, this.source1Result);
       this.localBlend(this.source0Result.pose, this.source1Result.pose, blendWeight, result.pose);
     }
 
