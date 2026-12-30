@@ -1,6 +1,7 @@
 import { math, MouseButton, InterpolationMode } from '@galacean/effects';
 import type { Engine, TrackAsset, InputEventMouseButton, InputEventMouseMotion, InputEventKey } from '@galacean/effects';
 import { InputEventMouseButton as MouseEventButton } from '@galacean/effects';
+import { drawMarqueeSelection } from '@galacean/effects-plugin-editor-gizmo';
 import type { CursorStyle } from '@galacean/effects-plugin-gui';
 import { Button, Container, Control, FocusMode, MouseFilter, VScrollBar } from '@galacean/effects-plugin-gui';
 import { append, place, screenPosition } from '../../ui/controls/layout';
@@ -14,7 +15,7 @@ import { propertyTrackKind } from './sequencer-properties';
 import { CurveEditor } from '../../ui/curve-editor/curve-editor';
 import { CurveDragGesture, moveCurveKeys } from '../../ui/curve-editor/curve-interaction';
 import { CurveScreenSpace, zoomCurveBounds } from '../../ui/curve-editor/curve-screen-space';
-import { editorBox, editorColors, EDITOR_FONT, EDITOR_FONT_SIZE, EDITOR_COMPACT_FONT_SIZE, EDITOR_SMALL_FONT_SIZE, getEditorFont } from '../../ui/theme/control-theme';
+import { copyWithNewOpacity, editorBox, editorColors, EDITOR_FONT, EDITOR_FONT_SIZE, EDITOR_COMPACT_FONT_SIZE, EDITOR_SMALL_FONT_SIZE, getEditorFont } from '../../ui/theme/control-theme';
 import { sceneWorkspace } from '../scene/scene-workspace';
 import { inspectedObjectIcon } from '../inspector/inspected-object-icons';
 import type { SequenceKey } from './curve-data';
@@ -163,12 +164,16 @@ export class SequencerCanvas extends Container {
     const hovered = this.hoveredRow === row.id;
 
     if (this.isRowSelected(row)) {
-      return this.root?.guiGetFocusOwner()?.parent === this.rowLayer ? C.selection : editorColors.selectedInactive;
+      return this.root?.guiGetFocusOwner()?.parent === this.rowLayer ? editorColors.select : editorColors.selectInactive;
     }
-    if (this.parentHighlights.has(row.id)) { return hovered ? C.rowHover : editorColors.selectedParent; }
-    if (row.depth === 0) { return hovered ? C.headerHover : C.header; }
+    if (this.parentHighlights.has(row.id)) {
+      return hovered ? editorColors.selectHover : editorColors.selectParent;
+    }
+    if (row.depth === 0) {
+      return hovered ? C.brighterHeader : editorColors.header;
+    }
 
-    return hovered ? C.rowHover : row.index % 2 ? C.rowAlt : C.row;
+    return hovered ? editorColors.selectHover : row.index % 2 ? editorColors.background : editorColors.recessed;
   }
   private updateParentHighlights (): void {
     const document = this.document;
@@ -411,7 +416,7 @@ export class SequencerCanvas extends Container {
       const labelEnd = x + 4 + this.measureText(label, EDITOR_SMALL_FONT_SIZE, getEditorFont(this.engine, EDITOR_SMALL_FONT_SIZE)).width;
 
       if (labelEnd <= this.plot.x + this.plot.width && (x + 4 > playheadRight || labelEnd < playheadLeft)) {
-        this.text(x + 4, this.rect.y + 3, label, C.text, EDITOR_SMALL_FONT_SIZE);
+        this.text(x + 4, this.rect.y + 3, label, editorColors.foreground, EDITOR_SMALL_FONT_SIZE);
       }
       if (frames >= 5) {
         for (let i = 1; i < 5; i++) {
@@ -426,7 +431,7 @@ export class SequencerCanvas extends Container {
     if (playheadX >= this.plot.x && playheadX <= this.plot.x + this.plot.width) {
       this.fill({ x: playheadX - 7, y: this.rect.y + 1, width: 14, height: L.rulerHeight - 9 }, C.playhead);
       this.fillTriangle(playheadX - 7, this.plot.y - 8, playheadX + 7, this.plot.y - 8, playheadX, this.plot.y - 1, C.playhead);
-      this.text(playheadLabelX, this.rect.y + 3, playheadLabel, C.selectedText);
+      this.text(playheadLabelX, this.rect.y + 3, playheadLabel, math.Color.WHITE);
     }
     this.line(this.plot.x, this.plot.y - 1, this.plot.x + this.plot.width, this.plot.y - 1, C.line);
     graphics.popClipRect();
@@ -436,7 +441,7 @@ export class SequencerCanvas extends Container {
     for (const row of this.visibleRows) {
       const y = this.plot.y + row.top - this.state.scrollY;
 
-      const background = row.kind === 'object' ? C.header : row.index % 2 ? C.rowAlt : C.row;
+      const background = row.kind === 'object' ? editorColors.header : row.index % 2 ? editorColors.background : editorColors.recessed;
 
       this.fill({ x: this.plot.x, y, width: this.plot.width, height: row.height }, background);
       if (row.kind === 'object') {
@@ -477,10 +482,17 @@ export class SequencerCanvas extends Container {
 
         this.fill(rect, expanded ? body : header, 4);
         if (expanded) { this.fill({ ...rect, height: row.height - 3 }, header, 4, true); }
-        if (selected) { this.drawSectionSelection(rect, expanded ? row.height - 3 : rect.height, expanded); }
-        this.border(rect, selected ? C.selectedKey : C.line, 1, 4);
+        if (selected) {
+          const headerHeight = expanded ? row.height - 3 : rect.height;
+
+          this.drawSectionSelection(rect, rect.y, headerHeight, C.sectionSelectionColor);
+          if (expanded) {
+            this.drawSectionSelection(rect, rect.y + headerHeight, rect.height - headerHeight, C.sectionBodySelectionColor);
+          }
+        }
+        this.border(rect, selected ? editorColors.selectionColor : C.line, 1, 4);
         if (selected || hovered) {
-          const tint = selected ? C.selectedKey : C.text;
+          const tint = selected ? editorColors.selectionColor : editorColors.foreground;
 
           this.line(x + 3, rect.y + 5, x + 3, rect.y + rect.height - 5, tint);
           this.line(end - 3, rect.y + 5, end - 3, rect.y + rect.height - 5, tint);
@@ -491,7 +503,7 @@ export class SequencerCanvas extends Container {
           graphics.pushClipRect(Math.max(this.plot.x, x + 7), y, Math.max(0, Math.min(this.plot.x + this.plot.width, end - 6) - Math.max(this.plot.x, x + 7)), row.height);
           const title = clip.name?.startsWith('TimelineClip') ? row.label : clip.name || row.label;
 
-          this.text(x + 8, y + (row.height - this.measureText(title, EDITOR_FONT_SIZE, EDITOR_FONT).lineHeight) / 2, title, C.text);
+          this.text(x + 8, y + (row.height - this.measureText(title, EDITOR_FONT_SIZE, EDITOR_FONT).lineHeight) / 2, title, editorColors.foreground);
           graphics.popClipRect();
         }
         this.sectionHits.push({ ...rect, height: row.height - 4, section });
@@ -499,7 +511,7 @@ export class SequencerCanvas extends Container {
     }
     for (const row of this.visibleRows) {
       const y = this.plot.y + row.top - this.state.scrollY;
-      const tint = this.isRowSelected(row) ? C.selectionTint : this.parentHighlights.has(row.id) ? C.highlightTint : this.hoveredRow === row.id ? C.hoverTint : undefined;
+      const tint = this.isRowSelected(row) ? C.trackSelectionColor : this.parentHighlights.has(row.id) ? C.highlightTint : this.hoveredRow === row.id ? C.hoverTint : undefined;
 
       if (tint) {
         this.fill({ x: this.plot.x, y, width: this.plot.width, height: row.height }, tint);
@@ -519,9 +531,9 @@ export class SequencerCanvas extends Container {
         } else { this.line(start, center, end, center, tint); }
       }
       for (const { x, items, selected } of layout.keys) {
-        if (row.kind === 'channel' && items.length === 1 && items[0].channel.kind === 'number') {
-          this.drawNumericKey(x, center, items[0].key, selected);
-        } else { this.diamond(x, center, selected ? C.selectedKey : C.text, selected ? 4.5 : 4); }
+        const numeric = row.kind === 'channel' && items.length === 1 && items[0].channel.kind === 'number';
+
+        this.drawKey(x, center, selected, numeric ? items[0].key : undefined);
         this.keyHits.push({ x, y: center, keys: items });
       }
     }
@@ -545,7 +557,7 @@ export class SequencerCanvas extends Container {
         const xAt = (index: number) => this.timeX(start + keys[index].time * duration);
 
         if (row.kind === 'channel' && duration > 0 && keys.length > 1) {
-          const color = C.axes[channel.axis] ?? C.text, tint = new math.Color(color.r, color.g, color.b, 0.38);
+          const tint = copyWithNewOpacity(C.axes[channel.axis] ?? editorColors.foreground, 0.38);
 
           // Include the neighboring keys for segments crossing either viewport edge.
           for (let i = Math.max(0, first - 1); i < Math.min(end, keys.length - 1); i++) {
@@ -574,19 +586,22 @@ export class SequencerCanvas extends Container {
     return layout;
   }
 
-  private drawSectionSelection (rect: Rect, headerHeight: number, expanded: boolean): void {
+  private drawSectionSelection (rect: Rect, y: number, height: number, tint: math.Color): void {
     const graphics = this.engine.renderingServer.graphics;
-    const color = C.selectedKey;
     const left = Math.max(this.plot.x, rect.x + 2), right = Math.min(this.plot.x + this.plot.width, rect.x + rect.width - 2);
-    const top = rect.y + 2, bottom = rect.y + headerHeight - 2;
+    const top = Math.max(this.plot.y, y), bottom = Math.min(this.plot.y + this.plot.height, y + height);
 
-    this.fill({ ...rect, height: headerHeight }, new math.Color(color.r, color.g, color.b, 0.12), 4, expanded);
-    if (right <= left || bottom <= top) { return; }
+    if (right <= left || bottom <= top) {
+      return;
+    }
     graphics.pushClipRect(left, top, right - left, bottom - top);
-    const start = rect.x + Math.floor((left - rect.x) / 16) * 16 - headerHeight;
-    const tint = new math.Color(color.r, color.g, color.b, 0.24);
+    const span = bottom - top;
+    const origin = rect.x + 1 - (top - y);
+    const start = origin + Math.ceil((left - origin) / 4) * 4;
 
-    for (let x = start; x < right; x += 16) { this.line(x, bottom, x + headerHeight, top, tint, 1); }
+    for (let x = start; x < right + span; x += 4) {
+      this.line(x, top, x - span, bottom, tint);
+    }
     graphics.popClipRect();
   }
 
@@ -617,7 +632,7 @@ export class SequencerCanvas extends Container {
     let model = this.curveModels.get(channel);
 
     if (!model || model.document !== document) {
-      model = new SequencerCurveModel(document, section, channel, C.axes[channel.axis] ?? C.text); this.curveModels.set(channel, model);
+      model = new SequencerCurveModel(document, section, channel, C.axes[channel.axis] ?? editorColors.foreground); this.curveModels.set(channel, model);
     }
 
     return model;
@@ -635,7 +650,7 @@ export class SequencerCanvas extends Container {
 
     this.curveEditor.draw({ rect: space.rect, bounds: space.bounds, models, selected: document.selectedKeys, showTangents: this.state.showTangents,
       selectedTangents: new Set(this.selectedTangents.map(hit => hit.item.key.id + ':' + hit.side)), valueGrid: true,
-      selectedColor: C.selectedKey, borderColor: C.line, textColor: C.muted, gridColor: C.grid, zeroColor: C.inputBorder });
+      borderColor: C.line, textColor: C.muted, gridColor: C.grid, zeroColor: editorColors.outline });
     for (const hit of this.curveEditor.keys) {
       const item = (hit.model as SequencerCurveModel).resolve(hit.key.id);
 
@@ -669,23 +684,20 @@ export class SequencerCanvas extends Container {
     const sections = document.allSections();
 
     this.overviewExtent = Math.max(this.state.playbackEnd, this.state.viewEnd, ...sections.map(section => section.clip.start + section.clip.duration), 1) * 1.04;
-    this.fill(this.overview, C.input, 2);
+    this.fill(this.overview, editorColors.input, 2);
     const x = this.overview.x + Math.max(0, this.state.viewStart) / this.overviewExtent * this.overview.width;
     const end = this.overview.x + this.state.viewEnd / this.overviewExtent * this.overview.width;
 
-    this.fill({ x, y: this.overview.y + 1, width: Math.min(this.overview.x + this.overview.width, end) - x, height: this.overview.height - 2 }, C.hover, 2);
+    this.fill({ x, y: this.overview.y + 1, width: Math.min(this.overview.x + this.overview.width, end) - x, height: this.overview.height - 2 }, editorColors.hover, 2);
     for (const edge of [x, end]) {
       this.line(edge + (edge === x ? 3 : -3), this.overview.y + 3, edge + (edge === x ? 3 : -3), this.overview.y + this.overview.height - 3, C.muted);
     }
   }
 
   private drawMarquee (): void {
-    if (this.drag?.kind !== 'marquee' || !this.drag.moved) { return; }
-    const mouse = this.pointer;
-    const rect = { x: Math.min(this.drag.x, mouse.x), y: Math.min(this.drag.y, mouse.y),
-      width: Math.abs(mouse.x - this.drag.x), height: Math.abs(mouse.y - this.drag.y) };
-
-    this.fill(rect, new math.Color(0.2, 0.5, 0.9, 0.16)); this.border(rect, C.active);
+    if (this.drag?.kind === 'marquee' && this.drag.moved) {
+      drawMarqueeSelection(this, this.drag.x, this.drag.y, this.pointer.x, this.pointer.y);
+    }
   }
 
   private start (kind: Drag['kind'], document: SequencerDocument): Drag {
@@ -1176,12 +1188,30 @@ export class SequencerCanvas extends Container {
   }
   private text (x: number, y: number, value: string, color: math.Color, fontSize = EDITOR_FONT_SIZE): void { this.drawText(x, y, value, fontSize, color, getEditorFont(this.engine, fontSize)); }
   private line (x1: number, y1: number, x2: number, y2: number, color: math.Color, width = 1): void { this.drawLine(x1, y1, x2, y2, color, width); }
-  private diamond (x: number, y: number, color: math.Color, radius: number): void { CurveEditor.diamond(this, x, y, color, radius, C.line); }
-  private drawNumericKey (x: number, y: number, key: SequenceKey, selected: boolean): void {
-    const hovered = Math.hypot(this.pointer.x - x, this.pointer.y - y) <= 7, radius = selected || hovered ? 5 : 4;
-    const color = selected ? C.selectedKey : hovered ? editorColors.foregroundHover : key.interpolationMode === InterpolationMode.Linear ? C.keyLinear : key.interpolationMode === InterpolationMode.Constant ? C.keyConstant : key.tangentMode === 'auto' ? C.keyAuto : key.tangentMode === 'break' ? C.keyBreak : C.keyUser;
+  private drawKey (x: number, y: number, selected: boolean, key?: SequenceKey): void {
+    const hovered = Math.hypot(this.pointer.x - x, this.pointer.y - y) <= 7;
+    const tint = selected ? editorColors.selectionColor : hovered ? math.Color.WHITE : undefined;
+    const border = tint ?? C.keyBorderTint;
 
-    if (key.interpolationMode === InterpolationMode.Linear) { this.fillTriangle(x, y - radius, x + radius, y + radius, x - radius, y + radius, color); this.drawTriangle(x, y - radius, x + radius, y + radius, x - radius, y + radius, C.line, .8); } else if (key.interpolationMode === InterpolationMode.Constant) { this.fillRect(x - radius, y - radius, radius * 2, radius * 2, color); this.drawRect(x - radius, y - radius, radius * 2, radius * 2, C.line, .8); } else { this.fillCircle(x, y, radius, color); this.drawCircle(x, y, radius, C.line, .8); }
+    if (!key) {
+      CurveEditor.diamond(this, x, y, tint ?? editorColors.foreground, selected ? 4.5 : 4, border);
+
+      return;
+    }
+    const radius = selected || hovered ? 5 : 4;
+
+    if (key.interpolationMode === InterpolationMode.Linear) {
+      this.fillTriangle(x, y - radius, x + radius, y + radius, x - radius, y + radius, tint ?? C.keyLinear);
+      this.drawTriangle(x, y - radius, x + radius, y + radius, x - radius, y + radius, border, 0.8);
+    } else if (key.interpolationMode === InterpolationMode.Constant) {
+      this.fillRect(x - radius, y - radius, radius * 2, radius * 2, tint ?? C.keyConstant);
+      this.drawRect(x - radius, y - radius, radius * 2, radius * 2, border, 0.8);
+    } else {
+      const color = key.tangentMode === 'auto' ? C.keyAuto : key.tangentMode === 'break' ? C.keyBreak : C.keyUser;
+
+      this.fillCircle(x, y, radius, tint ?? color);
+      this.drawCircle(x, y, radius, border, 0.8);
+    }
   }
 }
 
@@ -1276,7 +1306,7 @@ class SequenceRowControl extends Container {
     const icon = row.kind === 'object' ? inspectedObjectIcon(this.document.component.getBinding(row.track) ?? {}) : row.track.constructor.name === 'TransformTrack' ? 'transform' : row.track.constructor.name === 'ActivationTrack' ? 'view' :
       row.track.constructor.name === 'MaterialTrack' ? 'materialAsset' : row.track.constructor.name === 'SubCompositionTrack' ? 'scene' :
         kind === 'reference' ? row.channels[0]?.channel.referenceType === 'Texture' ? 'texture' : 'sprite' : kind ? 'key' : 'opacity';
-    const tint = selected ? C.selectedText : C.text;
+    const tint = selected ? editorColors.foregroundHover : editorColors.foreground;
     const animated = (row.kind === 'group' || row.kind === 'channel') && row.channels.some(entry => entry.channel.keys.length > 0);
     const fontSize = animated ? EDITOR_FONT_SIZE : EDITOR_COMPACT_FONT_SIZE, fontStyle = animated ? 'italic' : 'normal';
 

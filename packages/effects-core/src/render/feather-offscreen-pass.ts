@@ -1,10 +1,10 @@
+import { Color } from '@galacean/effects-math/es/core/color';
 import type { ShapeComponent } from '../plugins/shape/shape-component';
 import type { GPUFramebuffer } from './gpu-framebuffer';
-import { FilterMode, RenderTextureFormat } from './gpu-framebuffer';
-import { RenderPass, RenderPassEvent } from './render-pass';
+import { FilterMode, RenderTextureFormat, RenderTextureReadWrite, TextureDimension } from './gpu-framebuffer';
+import { ClearFlag, RenderPass, RenderPassEvent } from './render-pass';
 import type { Renderer } from './renderer';
 import type { RenderingData } from './rendering-data';
-import { TextureLoadAction } from '../texture';
 import type { AtlasRect } from '../math/shape/atlas-allocator';
 import { AtlasAllocator } from '../math/shape/atlas-allocator';
 import type { FeatherRenderParams, VectorFeatherRenderer } from '../math/shape/vector-feather-renderer';
@@ -98,13 +98,13 @@ export class FeatherOffscreenPass extends RenderPass {
   private createAtlas (renderer: Renderer, width: number, height: number): GPUFramebuffer {
     const atlas = renderer.getTemporaryRT(
       '_FeatherAtlas', width, height, 0,
-      FilterMode.Nearest, RenderTextureFormat.RGBAHalf, 1,
+      FilterMode.Point, RenderTextureFormat.RGBAHalf, RenderTextureReadWrite.Linear, 1, TextureDimension.Tex2D, 1,
       1, // 禁用各向异性过滤。upsample 用 texture2D 模拟 texelFetch，必须关闭各向异性。
     );
 
     this.atlases.push(atlas);
     renderer.setFramebuffer(atlas);
-    renderer.clear({ colorAction: TextureLoadAction.clear, clearColor: [0, 0, 0, 0] });
+    renderer.clear(ClearFlag.Color, Color.CLEAR);
 
     return atlas;
   }

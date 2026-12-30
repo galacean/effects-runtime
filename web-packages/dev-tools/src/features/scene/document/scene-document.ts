@@ -2,7 +2,7 @@ import type { GizmoDataChange } from '@galacean/effects-plugin-editor-gizmo';
 import type { Composition } from '@galacean/effects';
 import { CompositionComponent, EffectsObject, PostProcessVolume, TimelineClip, VFXItem, getConfig, spec } from '@galacean/effects';
 import type { LightingBake } from '@galacean/effects-plugin-lightmap-baker';
-import { LIGHTMAP_SETTINGS, LightmapGI, type LightmapSettings as RuntimeLightmapSettings } from '@galacean/effects-plugin-model';
+import { LIGHTMAP_SETTINGS, getCompositionSceneManager, LightmapGI, type ModelRenderSettings, type LightmapSettings as RuntimeLightmapSettings } from '@galacean/effects-plugin-model';
 import { EditorHistory, historyBytes } from '../../../framework/history/editor-history';
 import { EditorSelection } from '../../../framework/selection/editor-selection';
 import type { ObjectState } from '../serialization/scene-serializer';
@@ -357,7 +357,28 @@ export class SceneDocument {
     this.syncPostProcessing();
   }
 
+  get modelRenderSettings (): ModelRenderSettings | undefined {
+    return this.scene.renderSettings;
+  }
+
+  setProbeSetting<K extends 'reflectionProbeBlending' | 'reflectionProbeBoxProjection' | 'reflectionProbeRotation' | 'reflectionBounces'> (
+    key: K, value: ModelRenderSettings[K],
+  ): void {
+    this.begin('Reflection Probe Settings');
+    this.scene.renderSettings = { postProcessingEnabled: false, ...this.scene.renderSettings, [key]: value };
+    this.syncProbeSettings();
+  }
+
+  private syncProbeSettings (): void {
+    const scene = getCompositionSceneManager(this.composition);
+
+    if (scene) {
+      scene.reflectionProbes.settings = this.scene.renderSettings;
+    }
+  }
+
   refreshRenderSettings (refreshLightmaps = false): void {
+    this.syncProbeSettings();
     if (refreshLightmaps) {
       this.serializer.lighting?.refreshUsers();
     }

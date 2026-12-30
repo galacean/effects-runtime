@@ -77,6 +77,7 @@ export class ModelPlugin extends Plugin {
 
     modelPluginComponent.sceneParams = scene ? {
       ...scene.options.pluginData,
+      renderSettings: scene.jsonScene.renderSettings,
       runtimeEnv: scene.options.env ?? '',
     } : {};
     composition.addItem(item);
@@ -206,6 +207,7 @@ export class ModelPluginComponent extends Component {
       visBoundingBox: this.visBoundingBox,
       enableDynamicSort: this.enableDynamicSort,
       renderSkybox: this.renderSkybox,
+      renderSettings: sceneParams['renderSettings'],
       maxAdditionalLightsCount: sceneParams['maxAdditionalLightsCount'],
       maxJointCount,
     });
@@ -218,7 +220,10 @@ export class ModelPluginComponent extends Component {
  * @returns
  */
 export function getSceneManager (component?: Component): PSceneManager | undefined {
-  const composition = component?.item?.composition;
+  return getCompositionSceneManager(component?.item?.composition);
+}
+
+export function getCompositionSceneManager (composition?: Composition | null): PSceneManager | undefined {
   const pluginItem = composition?.getItemByName('ModelPluginItem');
   const pluginComp = pluginItem?.getComponent(ModelPluginComponent);
 

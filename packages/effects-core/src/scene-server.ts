@@ -12,6 +12,7 @@ import { effectsClass } from './decorators';
 export class SceneServer extends EngineServer {
   private disposed = false;
   private readonly _compositions: Composition[] = [];
+  private readonly _activeCompositions: Composition[] = [];
 
   constructor (engine: Engine) {
     super(engine, 200);
@@ -33,6 +34,11 @@ export class SceneServer extends EngineServer {
     return this._compositions.sort((a, b) => a.getIndex() - b.getIndex());
   }
 
+  /** 已激活的合成，暂停后仍参与更新和渲染。 */
+  get activeCompositions (): readonly Composition[] {
+    return this._activeCompositions.sort((a, b) => a.getIndex() - b.getIndex());
+  }
+
   addComposition (composition: Composition) {
     if (this.engine.disposed) {
       return;
@@ -40,8 +46,14 @@ export class SceneServer extends EngineServer {
     addItem(this._compositions, composition);
   }
 
+  /** @internal */
+  activateComposition (composition: Composition) {
+    addItem(this._activeCompositions, composition);
+  }
+
   removeComposition (composition: Composition) {
     removeItem(this._compositions, composition);
+    removeItem(this._activeCompositions, composition);
   }
 
   /** Resolve source options and apply the options supplied for this composition. */
@@ -105,25 +117,25 @@ export class SceneServer extends EngineServer {
   }
 
   override onUpdate (deltaTime: number): void {
-    for (const composition of this.compositions) {
+    for (const composition of this.activeCompositions) {
       composition.sceneTicking.update.tick(deltaTime);
     }
   }
 
   override onLateUpdate (deltaTime: number): void {
-    for (const composition of this.compositions) {
+    for (const composition of this.activeCompositions) {
       composition.sceneTicking.lateUpdate.tick(deltaTime);
     }
   }
 
   override onFixedUpdate (deltaTime: number): void {
-    for (const composition of this.compositions) {
+    for (const composition of this.activeCompositions) {
       composition.sceneTicking.fixedUpdate.tick(deltaTime);
     }
   }
 
   override onLateFixedUpdate (deltaTime: number): void {
-    for (const composition of this.compositions) {
+    for (const composition of this.activeCompositions) {
       composition.sceneTicking.lateFixedUpdate.tick(deltaTime);
     }
   }

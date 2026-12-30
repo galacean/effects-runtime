@@ -170,10 +170,12 @@ export class StyleBoxEmpty extends StyleBox {
 }
 
 export class StyleBoxFlat extends StyleBox {
+  private static roundedGeometry?: RoundedBoxGeometry;
   private backgroundColor = Color.CLEAR.clone();
   private borderColor = Color.CLEAR.clone();
   private borderWidths = cloneMargins(ZERO_MARGINS);
   private cornerRadii = cloneMargins(ZERO_MARGINS);
+  private roundedVertices?: number[];
 
   getBackgroundColor (): Color { return this.backgroundColor.clone(); }
   getBorderColor (): Color { return this.borderColor.clone(); }
@@ -227,24 +229,35 @@ export class StyleBoxFlat extends StyleBox {
   }
 
   override draw (graphics: Graphics, rect: StyleBoxRect): void {
-    if (rect.width <= 0 || rect.height <= 0) {
+    const border = this.borderWidths;
+    const hasBorder = border.left > 0 || border.top > 0 || border.right > 0 || border.bottom > 0;
+    const drawBorder = hasBorder && this.borderColor.a !== 0;
+
+    if (rect.width <= 0 || rect.height <= 0 || (!drawBorder && this.backgroundColor.a === 0)) {
       return;
     }
     if (this.hasRoundedCorners()) {
-      this.drawRounded(graphics, rect);
+      this.drawRounded(graphics, rect, hasBorder);
 
       return;
     }
-    graphics.fillRectangle(rect.x, rect.y, rect.width, rect.height, this.backgroundColor);
-    const border = this.borderWidths;
-
-    if (border.top > 0) {graphics.fillRectangle(rect.x, rect.y, rect.width, Math.min(border.top, rect.height), this.borderColor);}
+    if (this.backgroundColor.a !== 0) {
+      graphics.fillRectangle(rect.x, rect.y, rect.width, rect.height, this.backgroundColor);
+    }
+    if (!drawBorder) {
+      return;
+    }
+    if (border.top > 0) {
+      graphics.fillRectangle(rect.x, rect.y, rect.width, Math.min(border.top, rect.height), this.borderColor);
+    }
     if (border.bottom > 0) {
       const height = Math.min(border.bottom, rect.height);
 
       graphics.fillRectangle(rect.x, rect.y + rect.height - height, rect.width, height, this.borderColor);
     }
-    if (border.left > 0) {graphics.fillRectangle(rect.x, rect.y, Math.min(border.left, rect.width), rect.height, this.borderColor);}
+    if (border.left > 0) {
+      graphics.fillRectangle(rect.x, rect.y, Math.min(border.left, rect.width), rect.height, this.borderColor);
+    }
     if (border.right > 0) {
       const width = Math.min(border.right, rect.width);
 
@@ -258,28 +271,31 @@ export class StyleBoxFlat extends StyleBox {
     return radii.left > 0 || radii.top > 0 || radii.right > 0 || radii.bottom > 0;
   }
 
-  private drawRounded (graphics: Graphics, rect: StyleBoxRect): void {
-    const border = adaptBorderWidths(this.borderWidths, rect.width, rect.height);
+  private drawRounded (graphics: Graphics, rect: StyleBoxRect, hasBorder: boolean): void {
+    const border = hasBorder ? adaptBorderWidths(this.borderWidths, rect.width, rect.height) : this.borderWidths;
     const radii = adaptCornerRadii(this.cornerRadii, border, rect.width, rect.height);
-    const hasBorder = border.left > 0 || border.top > 0 || border.right > 0 || border.bottom > 0;
+    const geometry = StyleBoxFlat.roundedGeometry ??= new RoundedBoxGeometry();
+    const vertices = this.roundedVertices ??= geometry.createVertices();
+    const innerWidth = rect.width - border.left - border.right;
+    const innerHeight = rect.height - border.top - border.bottom;
 
-    if (!hasBorder) {
-      drawRoundedFill(graphics, rect, radii, this.backgroundColor);
+    if (!hasBorder || innerWidth <= 0 || innerHeight <= 0) {
+      const color = hasBorder ? this.borderColor : this.backgroundColor;
+
+      if (color.a !== 0) {
+        geometry.writeFill(vertices, rect, radii);
+        geometry.drawFill(graphics, vertices, color);
+      }
 
       return;
     }
+    // A transparent border still insets the background.
     const inner = {
       x: rect.x + border.left,
       y: rect.y + border.top,
-      width: Math.max(0, rect.width - border.left - border.right),
-      height: Math.max(0, rect.height - border.top - border.bottom),
+      width: innerWidth,
+      height: innerHeight,
     };
-
-    if (inner.width <= 0 || inner.height <= 0) {
-      drawRoundedFill(graphics, rect, radii, this.borderColor);
-
-      return;
-    }
     const innerRadii = {
       left: Math.max(0, radii.left - Math.min(border.left, border.top)),
       top: Math.max(0, radii.top - Math.min(border.right, border.top)),
@@ -287,8 +303,13 @@ export class StyleBoxFlat extends StyleBox {
       bottom: Math.max(0, radii.bottom - Math.min(border.left, border.bottom)),
     };
 
-    drawRoundedRing(graphics, rect, radii, inner, innerRadii, this.borderColor);
-    drawRoundedFill(graphics, inner, innerRadii, this.backgroundColor);
+    geometry.writeFill(vertices, inner, innerRadii);
+    if (this.borderColor.a !== 0) {
+      geometry.drawBorder(graphics, vertices, rect, radii, this.borderColor);
+    }
+    if (this.backgroundColor.a !== 0) {
+      geometry.drawFill(graphics, vertices, this.backgroundColor);
+    }
   }
 }
 
@@ -342,68 +363,75 @@ function createInfiniteMargins (): StyleBoxMargins {
   };
 }
 
-function drawRoundedFill (
-  graphics: Graphics,
-  rect: StyleBoxRect,
-  radii: StyleBoxMargins,
-  color: Color,
-): void {
-  const points = getRoundedPoints(rect, radii);
-  const centerX = rect.x + rect.width * 0.5;
-  const centerY = rect.y + rect.height * 0.5;
+class RoundedBoxGeometry {
+  private readonly cornerSegments = 5;
+  private readonly contourSize = 4 * (this.cornerSegments + 1);
+  private readonly borderVertexCount = this.contourSize * 2;
+  private readonly cornerSamples: number[] = [];
+  private readonly fillIndices: number[] = [];
+  private readonly borderIndices: number[] = [];
 
-  for (let index = 0; index < points.length; index++) {
-    const current = points[index];
-    const next = points[(index + 1) % points.length];
+  constructor () {
+    const { cornerSegments, contourSize } = this;
 
-    graphics.fillTriangle(centerX, centerY, current[0], current[1], next[0], next[1], color);
-  }
-}
+    for (const start of [Math.PI, Math.PI * 1.5, 0, Math.PI * 0.5]) {
+      for (let index = 0; index <= cornerSegments; index++) {
+        const angle = start + index / cornerSegments * Math.PI * 0.5;
 
-function drawRoundedRing (
-  graphics: Graphics,
-  outerRect: StyleBoxRect,
-  outerRadii: StyleBoxMargins,
-  innerRect: StyleBoxRect,
-  innerRadii: StyleBoxMargins,
-  color: Color,
-): void {
-  const outer = getRoundedPoints(outerRect, outerRadii);
-  const inner = getRoundedPoints(innerRect, innerRadii);
+        this.cornerSamples.push(Math.cos(angle), Math.sin(angle));
+      }
+    }
 
-  for (let index = 0; index < outer.length; index++) {
-    const next = (index + 1) % outer.length;
+    for (let index = 0; index < contourSize; index++) {
+      const next = (index + 1) % contourSize;
 
-    graphics.fillTriangle(
-      outer[index][0], outer[index][1], outer[next][0], outer[next][1],
-      inner[index][0], inner[index][1], color,
-    );
-    graphics.fillTriangle(
-      outer[next][0], outer[next][1], inner[next][0], inner[next][1],
-      inner[index][0], inner[index][1], color,
-    );
-  }
-}
-
-function getRoundedPoints (rect: StyleBoxRect, radii: StyleBoxMargins): Array<[number, number]> {
-  const points: Array<[number, number]> = [];
-  const segments = 5;
-  const corners: Array<[number, number, number, number]> = [
-    [rect.x + radii.left, rect.y + radii.left, radii.left, Math.PI],
-    [rect.x + rect.width - radii.top, rect.y + radii.top, radii.top, Math.PI * 1.5],
-    [rect.x + rect.width - radii.right, rect.y + rect.height - radii.right, radii.right, 0],
-    [rect.x + radii.bottom, rect.y + rect.height - radii.bottom, radii.bottom, Math.PI * 0.5],
-  ];
-
-  for (const [cx, cy, radius, start] of corners) {
-    for (let index = 0; index <= segments; index++) {
-      const angle = start + index / segments * Math.PI * 0.5;
-
-      points.push([cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius]);
+      this.fillIndices.push(contourSize, index, next);
+      this.borderIndices.push(index, next, contourSize + index, next, contourSize + next, contourSize + index);
     }
   }
 
-  return points;
+  createVertices (): number[] {
+    // Outer contour, shared inner contour, then the fill center.
+    return new Array<number>((this.borderVertexCount + 1) * 2);
+  }
+
+  writeFill (vertices: number[], rect: StyleBoxRect, radii: StyleBoxMargins): void {
+    const center = this.borderVertexCount * 2;
+
+    this.writeContour(vertices, this.contourSize, rect, radii);
+    vertices[center] = rect.x + rect.width * 0.5;
+    vertices[center + 1] = rect.y + rect.height * 0.5;
+  }
+
+  drawBorder (graphics: Graphics, vertices: number[], rect: StyleBoxRect, radii: StyleBoxMargins, color: Color): void {
+    this.writeContour(vertices, 0, rect, radii);
+    graphics.fillTriangles(vertices, this.borderIndices, color, 0, this.borderVertexCount);
+  }
+
+  drawFill (graphics: Graphics, vertices: number[], color: Color): void {
+    graphics.fillTriangles(vertices, this.fillIndices, color, this.contourSize);
+  }
+
+  private writeContour (vertices: number[], firstVertex: number, rect: StyleBoxRect, radii: StyleBoxMargins): void {
+    const base = firstVertex * 2;
+    const right = rect.x + rect.width;
+    const bottom = rect.y + rect.height;
+
+    this.writeCorner(vertices, base, 0, rect.x + radii.left, rect.y + radii.left, radii.left);
+    this.writeCorner(vertices, base, 1, right - radii.top, rect.y + radii.top, radii.top);
+    this.writeCorner(vertices, base, 2, right - radii.right, bottom - radii.right, radii.right);
+    this.writeCorner(vertices, base, 3, rect.x + radii.bottom, bottom - radii.bottom, radii.bottom);
+  }
+
+  private writeCorner (vertices: number[], base: number, corner: number, x: number, y: number, radius: number): void {
+    const start = corner * (this.cornerSegments + 1) * 2;
+    const end = start + (this.cornerSegments + 1) * 2;
+
+    for (let offset = start; offset < end; offset += 2) {
+      vertices[base + offset] = x + this.cornerSamples[offset] * radius;
+      vertices[base + offset + 1] = y + this.cornerSamples[offset + 1] * radius;
+    }
+  }
 }
 
 export class StyleBoxTexture extends StyleBox {

@@ -7,6 +7,7 @@ import { TextureSourceType } from './types';
 import { getTextureLayerSource, getTextureSourceSize } from './utils';
 import type { TextureFactorySourceFrom, TextureSourceOptions, TextureDataType, TextureOptionsBase, EnvironmentTextureData } from './types';
 import { glContext } from '../gl';
+import { FilterMode } from '../render/gpu-framebuffer';
 import type { Engine } from '../engine';
 import { loadImage, loadVideo } from '../downloader';
 import { generateGUID, throwDestroyedError } from '../utils';
@@ -15,6 +16,7 @@ import { VideoFrameTracker } from './video-frame-tracker';
 import { expandRGBDTexture } from './rgbd-texture';
 
 let seed = 1;
+const mipFilters = [glContext.NEAREST_MIPMAP_NEAREST, glContext.LINEAR_MIPMAP_NEAREST, glContext.LINEAR_MIPMAP_LINEAR];
 
 /**
  * Texture 资产，组合后端 GPUTexture。
@@ -28,10 +30,9 @@ export class Texture extends Asset {
   sourceFrom?: TextureFactorySourceFrom;
   sourceType?: TextureSourceType;
   source: TextureSourceOptions;
-  /** Owned single-level cubemaps for environment sampling without shader texture LOD. */
-  lodTextureHigh?: Texture;
-  lodTextureMid?: Texture;
-  lodTextureLow?: Texture;
+  private _filterMode?: FilterMode;
+  /** Includes the base level, even after the CPU pixels have been released. */
+  mipmapCount: number;
   private layerCount = 0;
   /** Individual layers requested by renderers without array texture support. */
   private layerTextures?: Texture[];
@@ -143,6 +144,32 @@ export class Texture extends Asset {
     return this.destroyed;
   }
 
+  get filterMode (): FilterMode {
+    const { minFilter, magFilter } = this.source;
+
+    return this._filterMode ?? (minFilter === glContext.LINEAR_MIPMAP_LINEAR ? FilterMode.Trilinear
+      : magFilter === glContext.NEAREST ? FilterMode.Point : FilterMode.Bilinear);
+  }
+
+  set filterMode (mode: FilterMode) {
+    if (this._filterMode === mode) {
+      return;
+    }
+    this._filterMode = mode;
+    const { source } = this;
+    const magFilter = mode === FilterMode.Point ? glContext.NEAREST : glContext.LINEAR;
+    const minFilter = this.mipmapCount > 1 ? mipFilters[mode] : magFilter;
+
+    if (source.minFilter === minFilter && source.magFilter === magFilter) {
+      return;
+    }
+    source.minFilter = minFilter;
+    source.magFilter = magFilter;
+    if (this.gpuTexture?.isInitialized) {
+      this.engine.displayServer.renderingDevice.setTextureSamplingParams(this.gpuTexture, source);
+    }
+  }
+
   /** Whether the uploaded texture still requires RGBD decoding when sampled. */
   get isRGBD (): boolean {
     this.initialize();
@@ -159,10 +186,7 @@ export class Texture extends Asset {
 
   /** @hidden Whether environment samples require shader gamma decoding. */
   get gammaSpace (): boolean {
-    const { isRGBD, gammaSpace, type } = this.source;
-
-    // RGBD decoding already returns linear radiance, including after GPU expansion.
-    return !isRGBD && !this.useSRGBBuffer && (gammaSpace ?? (type === glContext.UNSIGNED_BYTE && !this.environment));
+    return this.source.gammaSpace === true && !this.useSRGBBuffer;
   }
 
   get environment (): EnvironmentTextureData | undefined {
@@ -289,14 +313,7 @@ export class Texture extends Asset {
    * @param options - 创建 Texture 选项
    */
   updateSource (options: TextureSourceOptions): void {
-    this.disposeVideoFrameTracker();
-    this.source = this.assembleOptions({ ...this.source, ...options } as TextureSourceOptions);
-    this.disposeOwnedVideo(this.source);
-    this.sourceType = this.source.sourceType;
-    this.sourceFrom = this.source.sourceFrom;
-    [this.width, this.height] = getTextureSourceSize(this.source);
-    this.updateLayerTextures();
-    this.updateLodTextures();
+    this.setSource({ ...this.source, ...options } as TextureSourceOptions);
     this.update(this.source);
   }
 
@@ -346,46 +363,6 @@ export class Texture extends Asset {
     this.layerTextures.length = Math.min(this.layerTextures.length, this.layerCount);
   }
 
-  private updateLodTextures (): void {
-    this.disposeLodTextures();
-    const source = this.source;
-
-    if (source.target !== glContext.TEXTURE_CUBE_MAP || source.sourceType !== TextureSourceType.mipmaps
-      || !source.environment || this.engine.displayServer.renderingDevice.gpuCapability.detail.shaderTextureLod) {
-      return;
-    }
-    const { lodGenerationScale, lodGenerationOffset } = source.environment;
-    const maxLod = Math.floor(Math.log2(this.width)) * lodGenerationScale + lodGenerationOffset;
-
-    const createLodTexture = (roughness: number) => {
-      const mipLevel = lodGenerationOffset + (maxLod - lodGenerationOffset) * roughness;
-      const lod = Math.round(Math.max(0, Math.min(maxLod, mipLevel)));
-
-      return Texture.create(this.engine, {
-        ...source,
-        id: generateGUID(),
-        sourceFrom: undefined,
-        gammaSpace: this.gammaSpace,
-        environment: undefined,
-        mipmaps: [source.mipmaps[lod]],
-        minFilter: glContext.LINEAR,
-      });
-    };
-
-    this.lodTextureHigh = createLodTexture(0);
-    this.lodTextureMid = createLodTexture(0.5);
-    this.lodTextureLow = createLodTexture(1);
-  }
-
-  private disposeLodTextures (): void {
-    this.lodTextureHigh?.dispose();
-    this.lodTextureMid?.dispose();
-    this.lodTextureLow?.dispose();
-    this.lodTextureHigh = undefined;
-    this.lodTextureMid = undefined;
-    this.lodTextureLow = undefined;
-  }
-
   /**
    * 初始化 GPU 资源
    * @override
@@ -425,16 +402,31 @@ export class Texture extends Asset {
   }
 
   override fromData (data: spec.EffectsObjectData): void {
-    this.disposeVideoFrameTracker();
     super.fromData(data);
-    this.source = this.assembleOptions(data as unknown as TextureSourceOptions);
-    this.disposeOwnedVideo(this.source);
-    this.sourceType = this.source.sourceType;
-    this.sourceFrom = this.source.sourceFrom;
+    this.setSource(data as unknown as TextureSourceOptions);
     this.name = this.source.name ?? '';
-    [this.width, this.height] = getTextureSourceSize(this.source);
+  }
+
+  private setSource (options: TextureSourceOptions): void {
+    this.disposeVideoFrameTracker();
+    const source = this.assembleOptions(options);
+
+    this.source = source;
+    this.disposeOwnedVideo(source);
+    this.sourceType = source.sourceType;
+    this.sourceFrom = source.sourceFrom;
+    [this.width, this.height] = getTextureSourceSize(source);
+    this._filterMode = undefined;
+    if (source.sourceType === TextureSourceType.framebuffer) {
+      this.mipmapCount = source.mipLevelCount ?? 1;
+    } else if (source.sourceType === TextureSourceType.mipmaps || source.sourceType === TextureSourceType.compressed) {
+      this.mipmapCount = source.mipmaps.length;
+    } else if (source.generateMipmap) {
+      this.mipmapCount = Math.floor(Math.log2(Math.max(1, this.width, this.height))) + 1;
+    } else {
+      this.mipmapCount = source.sourceType === TextureSourceType.layers ? source.layers.length : 1;
+    }
     this.updateLayerTextures();
-    this.updateLodTextures();
   }
 
   private disposeOwnedVideo (nextSource?: TextureSourceOptions): void {
@@ -494,7 +486,6 @@ export class Texture extends Asset {
 
   override dispose (): void {
     this.disposeVideoFrameTracker();
-    this.disposeLodTextures();
     if (this.layerTextures) {
       for (const texture of this.layerTextures) {
         texture?.dispose();
@@ -542,6 +533,7 @@ export class Texture extends Asset {
       format,
       internalFormat: options.internalFormat || format,
       type: options.type ?? glContext.UNSIGNED_BYTE,
+      gammaSpace: options.gammaSpace ?? !('environment' in options),
       minFilter: options.minFilter ?? glContext.LINEAR,
       magFilter: options.magFilter ?? glContext.LINEAR,
     };

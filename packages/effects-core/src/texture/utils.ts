@@ -1,7 +1,7 @@
 import type * as spec from '@galacean/effects-specification';
 import type {
-  SerializedTexture2DArray, Texture2DArraySourceOptions, Texture2DSourceOptions,
-  TextureCubeSourceOptions, TextureDataType, TextureSourceOptions,
+  SerializedRawCubemap, SerializedTexture2DArray, Texture2DArraySourceOptions, Texture2DSourceOptions,
+  TextureCubeSourceOptions, TextureCubeSourceOptionsImageMipmaps, TextureDataType, TextureSourceCubeData, TextureSourceOptions,
 } from './types';
 import { TextureSourceType } from './types';
 import { loadImage } from '../downloader';
@@ -43,6 +43,26 @@ export function getTextureSourceSize (source: TextureSourceOptions): spec.vec2 {
   }
 
   return [width, height];
+}
+
+export function deserializeRawCubemap (texture: SerializedRawCubemap, bins: ArrayBuffer[]): TextureCubeSourceOptionsImageMipmaps {
+  const mipmaps: TextureSourceCubeData[] = [];
+  const PixelArray = texture.type === glContext.HALF_FLOAT ? Uint16Array : Uint8Array;
+
+  for (let level = 0; level < texture.mipmaps.length; level++) {
+    const size = texture.faceSize >> level;
+    const faces = texture.mipmaps[level];
+    const read = (index: number) => {
+      const [bin, offset] = faces[index][1];
+      const data = new PixelArray(bins[bin], offset, size * size * 4);
+
+      return { width: size, height: size, data };
+    };
+
+    mipmaps.push([read(0), read(1), read(2), read(3), read(4), read(5)]);
+  }
+
+  return { ...texture, mipmaps, sourceType: TextureSourceType.mipmaps };
 }
 
 /** @internal Reuse the selected layer's pixel buffers for a 2D sampler. */
@@ -88,6 +108,9 @@ export async function deserializeMipmapTexture (
     return { ...options, sourceType: TextureSourceType.layers, layers, compressed: false };
   }
   if (textureOptions.target === 34067) {
+    if ('faceSize' in textureOptions) {
+      return deserializeRawCubemap(textureOptions as SerializedRawCubemap, bins);
+    }
     const { mipmaps, target } = textureOptions;
     const jobs = mipmaps.map(mipmap => Promise.all(mipmap.map(pointer => {
       // @ts-expect-error

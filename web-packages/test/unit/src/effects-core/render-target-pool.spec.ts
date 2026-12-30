@@ -1,6 +1,6 @@
 import type { Renderer } from '@galacean/effects-core';
 import { Engine } from '@galacean/effects-core';
-import { RenderTargetPool, FilterMode, RenderTextureFormat } from '@galacean/effects-core';
+import { RenderTargetPool, FilterMode, RenderTextureFormat, RenderTextureReadWrite, TextureDimension } from '@galacean/effects-core';
 import { RenderingDeviceWebGL } from '@galacean/effects-webgl';
 
 const { expect } = chai;
@@ -63,8 +63,8 @@ describe('effects-core/render-target-pool', () => {
     });
 
     it('should create framebuffer with custom filter mode', () => {
-      const fb1 = pool.get('linear', 64, 64, 0, FilterMode.Linear);
-      const fb2 = pool.get('nearest', 64, 64, 0, FilterMode.Nearest);
+      const fb1 = pool.get('linear', 64, 64, 0, FilterMode.Bilinear);
+      const fb2 = pool.get('nearest', 64, 64, 0, FilterMode.Point);
 
       expect(fb1).to.not.be.null;
       expect(fb2).to.not.be.null;
@@ -73,19 +73,20 @@ describe('effects-core/render-target-pool', () => {
     });
 
     it('keeps feather atlas textures separate from targets with anisotropic filtering', () => {
-      const atlas = pool.get('atlas', 64, 64, 0, FilterMode.Nearest, RenderTextureFormat.RGBA32, 1, 1);
+      const params = [64, 64, 0, FilterMode.Point, RenderTextureFormat.RGBA32, RenderTextureReadWrite.Linear, 1, TextureDimension.Tex2D, 1] as const;
+      const atlas = pool.get('atlas', ...params, 1);
 
       pool.release(atlas);
-      const filtered = pool.get('filtered', 64, 64, 0, FilterMode.Nearest, RenderTextureFormat.RGBA32, 1, 4);
+      const filtered = pool.get('filtered', ...params, 4);
 
       expect(filtered).not.equals(atlas);
       pool.release(filtered);
-      expect(pool.get('atlas-again', 64, 64, 0, FilterMode.Nearest, RenderTextureFormat.RGBA32, 1, 1)).equals(atlas);
+      expect(pool.get('atlas-again', ...params, 1)).equals(atlas);
     });
 
     it('should create framebuffer with different formats', () => {
-      const fb1 = pool.get('rgba32', 32, 32, 0, FilterMode.Linear, RenderTextureFormat.RGBA32);
-      const fb2 = pool.get('rgbahalf', 32, 32, 0, FilterMode.Linear, RenderTextureFormat.RGBAHalf);
+      const fb1 = pool.get('rgba32', 32, 32, 0, FilterMode.Bilinear, RenderTextureFormat.RGBA32);
+      const fb2 = pool.get('rgbahalf', 32, 32, 0, FilterMode.Bilinear, RenderTextureFormat.RGBAHalf);
 
       expect(fb1).to.not.be.null;
       expect(fb2).to.not.be.null;
@@ -103,13 +104,13 @@ describe('effects-core/render-target-pool', () => {
 
     it('should reuse framebuffer from pool with same parameters', () => {
       // 创建一个framebuffer
-      const fb1 = pool.get('test1', 100, 100, 0, FilterMode.Linear, RenderTextureFormat.RGBA32);
+      const fb1 = pool.get('test1', 100, 100, 0, FilterMode.Bilinear, RenderTextureFormat.RGBA32);
 
       // 释放它
       pool.release(fb1);
 
       // 用相同参数获取应该返回同一个framebuffer
-      const fb2 = pool.get('test2', 100, 100, 0, FilterMode.Linear, RenderTextureFormat.RGBA32);
+      const fb2 = pool.get('test2', 100, 100, 0, FilterMode.Bilinear, RenderTextureFormat.RGBA32);
 
       expect(fb2).to.equal(fb1);
       expect(fb2.name).to.equal('test2'); // 名称应该被更新
@@ -256,10 +257,10 @@ describe('effects-core/render-target-pool', () => {
   describe('parameter hashing', () => {
     it('should correctly hash parameters for cache key', () => {
       // 测试不同参数组合产生不同的缓存行为
-      const fb1 = pool.get('hash1', 64, 64, 0, FilterMode.Linear, RenderTextureFormat.RGBA32);
-      const fb2 = pool.get('hash2', 64, 64, 16, FilterMode.Linear, RenderTextureFormat.RGBA32);
-      const fb3 = pool.get('hash3', 64, 64, 0, FilterMode.Nearest, RenderTextureFormat.RGBA32);
-      const fb4 = pool.get('hash4', 64, 64, 0, FilterMode.Linear, RenderTextureFormat.RGBAHalf);
+      const fb1 = pool.get('hash1', 64, 64, 0, FilterMode.Bilinear, RenderTextureFormat.RGBA32);
+      const fb2 = pool.get('hash2', 64, 64, 16, FilterMode.Bilinear, RenderTextureFormat.RGBA32);
+      const fb3 = pool.get('hash3', 64, 64, 0, FilterMode.Point, RenderTextureFormat.RGBA32);
+      const fb4 = pool.get('hash4', 64, 64, 0, FilterMode.Bilinear, RenderTextureFormat.RGBAHalf);
 
       // 所有framebuffer都应该是不同的实例
       expect(fb1).to.not.equal(fb2);

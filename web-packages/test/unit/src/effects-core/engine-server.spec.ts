@@ -1,7 +1,7 @@
 import {
   Asset, Component, Texture, Geometry, Engine, RenderingDevice, EffectsObjectServer, AssetServer, Composition,
   AssetManager, EngineServer, Player, Renderer, Scene, SceneServer, VFXItem, effectsClass, effectsClassStore, spec,
-  RenderPass, RenderPassEvent, RendererFeature, TextureLoadAction,
+  ClearFlag, RenderPass, RenderPassEvent, RendererFeature,
 } from '@galacean/effects';
 import type { RenderingData } from '@galacean/effects';
 import { RenderingDeviceThree } from '../../../../../packages/effects-threejs/src/rendering-device-three';
@@ -86,6 +86,7 @@ describe('core/engine/servers', () => {
     const engine = player.engine;
     const composition = new Composition(engine);
 
+    composition.play();
     composition.sceneTicking.update.tick = () => calls.push('composition:update');
     composition.sceneTicking.lateUpdate.tick = () => calls.push('composition:lateUpdate');
     composition.sceneTicking.preRender.tick = () => calls.push('composition:preRender');
@@ -130,6 +131,7 @@ describe('core/engine/servers', () => {
 
     probe.setParent(composition.root);
     probe.enable();
+    composition.play();
     engine.speed = 2;
     player.tick(1000 / 120);
     expect(calls).to.deep.equal(['update', 'late', 'draw']);
@@ -538,6 +540,7 @@ describe('core/engine/servers', () => {
     const engine = createPlayer().engine;
     const composition = new Composition(engine);
 
+    composition.play();
     composition.sceneTicking.update.tick = () => calls.push('update');
     composition.sceneTicking.lateUpdate.tick = () => calls.push('lateUpdate');
     composition.camera.updateMatrix = () => calls.push('camera');
@@ -557,12 +560,13 @@ describe('core/engine/servers', () => {
     first.setIndex(2);
     second.setIndex(1);
     for (const [index, composition] of [first, second].entries()) {
+      composition.play();
       composition.camera.updateMatrix = () => calls.push(`camera:${index}`);
       composition.sceneTicking.preRender.tick = () => calls.push(`prepare:${index}`);
     }
     engine.renderer.drawRenderers = () => calls.push(`scene:${[first.camera, second.camera].indexOf(engine.renderer.renderingData.cameraData!.camera)}`);
-    engine.renderer.clear = action => {
-      if (action.colorAction === TextureLoadAction.clear) {
+    engine.renderer.clear = clearFlag => {
+      if (clearFlag & ClearFlag.Color) {
         calls.push('clear');
       }
     };
@@ -591,6 +595,8 @@ describe('core/engine/servers', () => {
     const first = new Composition(engine);
     const second = new Composition(engine);
 
+    first.play();
+    second.play();
     first.sceneTicking.update.tick = () => calls.push('composition:update');
     second.sceneTicking.update.tick = () => calls.push('second:update');
     engine.renderErrors.add(new Error('render failed'));

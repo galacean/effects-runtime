@@ -26,7 +26,7 @@ describe('webgl/gl-mesh', () => {
     const geometry = result.geometry;
     const material = result.material;
 
-    mesh.material.initialize();
+    mesh.material.use(renderer);
     mesh.geometry.initialize();
     const resultGeom = mesh.geometry;
     const gpubuffer = resultGeom.getVertexBuffer('aPosition')?.buffer;

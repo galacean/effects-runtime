@@ -173,28 +173,28 @@ export class ThreeDisplayObject extends THREE.Group {
 
   pause () {
     this.dispatchEvent({ type: 'pause' });
-    this.compositions.forEach(composition => {
+    for (const composition of this.engine.sceneServer.activeCompositions) {
       composition.pause();
-    });
+    }
   }
 
   resume () {
     this.dispatchEvent({ type: 'resume' });
-    this.compositions.forEach(composition => {
+    for (const composition of this.engine.sceneServer.activeCompositions) {
       composition.resume();
-    });
+    }
   }
 
   /**
    * @param delta
    */
   update (delta: number) {
-    const compositions = this.compositions;
+    const { activeCompositions } = this.engine.sceneServer;
 
-    for (const composition of compositions) {
+    for (const composition of activeCompositions) {
       composition.sceneTicking.update.tick(delta);
     }
-    for (const composition of compositions) {
+    for (const composition of activeCompositions) {
       composition.sceneTicking.lateUpdate.tick(delta);
     }
     this.engine.time.advance(delta);
@@ -204,7 +204,7 @@ export class ThreeDisplayObject extends THREE.Group {
       this.engine.onFixedUpdate(dt);
       this.engine.onLateFixedUpdate(dt);
     }
-    for (const composition of compositions) {
+    for (const composition of activeCompositions) {
       composition.camera.updateMatrix();
       composition.sceneTicking.preRender.tick(0);
       (this.engine.displayServer.renderingDevice as RenderingDeviceThree).drawComposition(composition);

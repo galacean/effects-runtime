@@ -1,4 +1,5 @@
-import { spec } from '@galacean/effects';
+import { math, spec } from '@galacean/effects';
+import { editorStyleSettings, marqueeSelectionStyle } from '../../editor-style';
 import { defineConfig } from '../../configs/config-definition';
 import type {
   EffectsEditModeConfig,
@@ -9,6 +10,7 @@ import type {
   ImageExpandConfig,
   SelectionBehaviorConfig,
   SelectionPreviewConfig,
+  SelectionTransformConfig,
   SnapConfig,
   SpriteTextEditConfig,
   ResizeSelectionConfig,
@@ -39,6 +41,7 @@ export const rulerConfig = defineConfig<'ruler', RulerConfig>({
     snapMode: 'shift',
     snapTargets: 'scene',
     enabled: true,
+    editable: true,
     rulerSize: 20,
     rulerValueScale: 1,
     guideSelectionMode: 'ruler',
@@ -85,15 +88,20 @@ export const selectionPreviewConfig = defineConfig<'selection.preview', Selectio
     videoPreSelectedPlay: true,
     preSelectedColor: 0x3b82f6ff,
     preSelectedWidth: 2,
-    regionBoxColor: 0x3b82f62b,
-    regionWireframeColor: 0x3b82f6c7,
-    regionWireframeWidth: 1,
+    regionBoxColor: marqueeSelectionStyle.fillColor,
+    regionWireframeColor: marqueeSelectionStyle.lineColor,
+    regionWireframeWidth: marqueeSelectionStyle.lineThickness,
   },
 });
 
 export const selectionBehaviorConfig = defineConfig<'selection.behavior', SelectionBehaviorConfig>({
   id: 'selection.behavior',
   defaults: { compositionSelection: 'children' },
+});
+
+export const selectionTransformConfig = defineConfig<'selection.transform', SelectionTransformConfig>({
+  id: 'selection.transform',
+  defaults: {},
 });
 
 export const selectionSnapConfig = defineConfig<'selection.snap', SnapConfig>({
@@ -106,16 +114,19 @@ export const selectionSnapConfig = defineConfig<'selection.snap', SnapConfig>({
   },
 });
 
+const xAxisColor = parseInt(new math.Color(...editorStyleSettings.xAxisColor, 1).toHexString().slice(1), 16);
+const yAxisColor = parseInt(new math.Color(...editorStyleSettings.yAxisColor, 1).toHexString().slice(1), 16);
+
 export const transformHandlesConfig = defineConfig<'transform-handles', TransformHandlesConfig>({
   id: 'transform-handles',
   defaults: {
     xAxisEnabled: true,
     yAxisEnabled: true,
     anchorEnabled: true,
-    xAxisLineColor: 0xDD3F17FF,
-    yAxisLineColor: 0x36DD17FF,
-    xAxisFillColor: 0xDD3F17FF,
-    yAxisFillColor: 0x36DD17FF,
+    xAxisLineColor: xAxisColor,
+    yAxisLineColor: yAxisColor,
+    xAxisFillColor: xAxisColor,
+    yAxisFillColor: yAxisColor,
     axisLineWidth: 2,
     activeAxisLineWidth: 3,
     axisLength: 60,
@@ -238,9 +249,9 @@ export const crystalLatticeConfig = defineConfig<'crystal-lattice', CrystalLatti
     centerLineWidth: 1,
     softRangeLineColor: 0xFFB34F99,
     softRangeLineWidth: 1,
-    marqueeLineColor: 0x41FAEFFF,
-    marqueeLineWidth: 1,
-    marqueeFillColor: 0x41FAEF00,
+    marqueeLineColor: marqueeSelectionStyle.lineColor,
+    marqueeLineWidth: marqueeSelectionStyle.lineThickness,
+    marqueeFillColor: marqueeSelectionStyle.fillColor,
     labelFontSize: 12,
     labelTextColor: 0xFFFFFFFF,
     labelBackgroundColor: 0x000000BF,
@@ -273,6 +284,8 @@ export const resizeSelectionConfig = defineConfig<'resize-selection', ResizeSele
     scaleCircleSize: 4,
     rotationCircleSize: 7,
     infoShowEnabled: true,
+    nameShowEnabled: true,
+    sizeShowEnabled: true,
     sizeTextColor: 0x666666FF,
     nameTextColor: 0x666666FF,
     frameMoveLineColor: 0x3b82f6ff,
@@ -361,6 +374,7 @@ export const iconConfig = defineConfig<'feedback.icon', IconConfig>({
   id: 'feedback.icon',
   defaults: {
     autoShow: true,
+    videoPlayButtonEnabled: true,
     videoPlayUrl: 'https://mdn.alipayobjects.com/huamei_ixsp8m/afts/img/A*ORMmSYYHIHUAAAAAJbAAAAgAev-aAQ/original',
     videoPlayShift: [20, 20],
     videoPlayWidth: 20,

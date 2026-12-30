@@ -19,10 +19,19 @@ export interface MenuAction {
   icon?: EditorIcon,
 }
 
-type MenuAppearance = { iconColumn: boolean, checkColumn: boolean, selectionList: boolean, rowFontSize: number };
+const menuCheckSize = 16;
+const menuIconSize = 14;
+const submenuArrowSize = 16;
+const menuSeparatorWidth = 12 + 16 + 12;
+
+interface MenuAppearance {
+  checkWidth: number,
+  selectionList: boolean,
+  rowFontSize: number,
+}
 
 export class EditorMenuActionButton extends Button {
-  constructor (engine: Engine, readonly entry: MenuAction, private readonly appearance: MenuAppearance = { iconColumn: !!entry.icon, checkColumn: entry.checked !== undefined, selectionList: false, rowFontSize: EDITOR_FONT_SIZE }) {
+  constructor (engine: Engine, readonly entry: MenuAction, private readonly appearance: MenuAppearance = { checkWidth: entry.checked ? menuCheckSize : 0, selectionList: false, rowFontSize: EDITOR_FONT_SIZE }) {
     super(engine, entry.label);
     this.themeTypeVariation = appearance.selectionList ? 'EditorChoiceRow' : 'EditorMenuButton';
     this.textAlignment = HorizontalAlignment.Left;
@@ -35,27 +44,52 @@ export class EditorMenuActionButton extends Button {
     if (this.disabled) { return; }
     this.entry.action?.();
   }
+  private get trailingInset (): number {
+    return 5 + (this.entry.children ? 7 + submenuArrowSize : 0);
+  }
   protected override getContentInsets (): ContentInsets {
     if (this.appearance.selectionList) { return { left: 8, top: 3, right: 8, bottom: 3 }; }
-    const shortcut = this.entry.shortcut ? this.measureText(this.entry.shortcut, EDITOR_SMALL_FONT_SIZE, getEditorFont(this.engine, EDITOR_SMALL_FONT_SIZE)).width + 41 : 0;
+    // The check slot keeps its side padding even when the menu has no check marks.
+    const left = 26 + this.appearance.checkWidth + (this.entry.icon ? menuIconSize + 10 : 0);
+    const offset = this.isPressing() ? 1 : 0;
+    let right = this.trailingInset + 6;
 
-    return { left: 14 + (this.appearance.iconColumn ? 24 : 0) + (this.appearance.checkColumn ? 24 : 0), top: 3, right: this.entry.shortcut ? 12 + shortcut : 26, bottom: 3 };
-  }
-  override getMinimumSize (): math.Vector2 {
-    const text = this.measureText(this.entry.label, this.appearance.rowFontSize, getEditorFont(this.engine, this.appearance.rowFontSize)), insets = this.getContentInsets();
-
-    return new math.Vector2(Math.max(this.appearance.selectionList ? 100 : 180, text.width + insets.left + insets.right), Math.max(14, text.lineHeight) + 6);
-  }
-  protected override drawDecoration (mode: ButtonDrawMode): void {
-    const c = this.disabled || mode === ButtonDrawMode.Disabled ? editorColors.disabled : mode !== ButtonDrawMode.Normal || this.hasFocus() ? editorColors.foregroundHover : editorColors.foreground;
-
-    if (this.entry.checked && this.appearance.checkColumn) { paintIcon(this, 'check', 15, (this.height - 14) / 2, 14, c); }
-    if (this.entry.icon) { paintIcon(this, this.entry.icon, 15 + (this.appearance.checkColumn ? 24 : 0), (this.height - 14) / 2, 14, c); }
-    if (this.entry.children) { paintIcon(this, 'caretRight', this.width - 20, (this.height - 14) / 2, 14, c); }
     if (this.entry.shortcut) {
       const metrics = this.measureText(this.entry.shortcut, EDITOR_SMALL_FONT_SIZE, getEditorFont(this.engine, EDITOR_SMALL_FONT_SIZE));
 
-      this.drawText(this.width - 12 - metrics.width, (this.height - metrics.lineHeight) / 2, this.entry.shortcut, EDITOR_SMALL_FONT_SIZE, c, getEditorFont(this.engine, EDITOR_SMALL_FONT_SIZE));
+      right += 25 + 16 + metrics.width + 4;
+    }
+
+    return { left, top: 3 + offset, right, bottom: 3 - offset };
+  }
+  override getMinimumSize (): math.Vector2 {
+    const text = this.measureText(this.entry.label, this.appearance.rowFontSize, getEditorFont(this.engine, this.appearance.rowFontSize)), insets = this.getContentInsets();
+    const width = text.width + insets.left + insets.right;
+
+    if (this.appearance.selectionList) {
+      return new math.Vector2(Math.max(100, width), Math.max(14, text.lineHeight) + 6);
+    }
+    const iconHeight = this.entry.children ? submenuArrowSize : this.entry.icon ? menuIconSize : 0;
+
+    return new math.Vector2(width, Math.max(this.appearance.checkWidth, iconHeight, text.lineHeight) + 6);
+  }
+  protected override drawDecoration (mode: ButtonDrawMode): void {
+    const c = this.disabled || mode === ButtonDrawMode.Disabled ? editorColors.disabled : mode !== ButtonDrawMode.Normal || this.hasFocus() ? editorColors.foregroundHover : editorColors.foreground;
+    const centerY = this.height / 2 + (this.isPressing() ? 1 : 0);
+
+    if (this.entry.checked && this.appearance.checkWidth) {
+      paintIcon(this, 'check', 14, centerY - menuCheckSize / 2, menuCheckSize, c);
+    }
+    if (this.entry.icon) {
+      paintIcon(this, this.entry.icon, 27 + this.appearance.checkWidth, centerY - menuIconSize / 2, menuIconSize, c);
+    }
+    if (this.entry.children) {
+      paintIcon(this, 'chevronRight', this.width - 5 - submenuArrowSize, centerY - submenuArrowSize / 2, submenuArrowSize, c);
+    }
+    if (this.entry.shortcut) {
+      const metrics = this.measureText(this.entry.shortcut, EDITOR_SMALL_FONT_SIZE, getEditorFont(this.engine, EDITOR_SMALL_FONT_SIZE));
+
+      this.drawText(this.width - this.trailingInset - 4 - metrics.width, centerY - metrics.lineHeight / 2, this.entry.shortcut, EDITOR_SMALL_FONT_SIZE, c, getEditorFont(this.engine, EDITOR_SMALL_FONT_SIZE));
     }
   }
 }
@@ -83,7 +117,7 @@ class MenuRow extends EditorMenuActionButton {
 }
 
 class MenuSeparator extends Control {
-  override getMinimumSize (): math.Vector2 { return new math.Vector2(0, 13); }
+  override getMinimumSize (): math.Vector2 { return new math.Vector2(menuSeparatorWidth, 13); }
   override draw (): void { this.drawLine(12, 6, this.width - 12, 6, new math.Color(1, 1, 1, .25)); }
 }
 
@@ -93,7 +127,7 @@ export class MenuHeading extends Control {
   override getMinimumSize (): math.Vector2 {
     const layout = this.textLayout, count = layout.lines[0].characters.length;
 
-    return new math.Vector2(layout.width + Math.max(0, count - 1) * EDITOR_TINY_FONT_SIZE * .25 + 50, layout.lineHeight + 12);
+    return new math.Vector2(layout.width + Math.max(0, count - 1) * EDITOR_TINY_FONT_SIZE * .25 + 14 + menuSeparatorWidth, layout.lineHeight + 12);
   }
   override draw (): void {
     const layout = this.textLayout, line = layout.lines[0], spacing = EDITOR_TINY_FONT_SIZE * .25;
@@ -147,18 +181,25 @@ export class EditorMenu extends EditorPopupPanel {
   setActions (actions: MenuAction[]): void {
     this.closeSubmenu(); disposeChildren(this.content); this.rows = [];
     this.themeTypeVariation = this.selectionList ? 'EditorChoiceMenu' : 'EditorMenu';
-    const sections: MenuAction[][] = [[]];
+    const appearance: MenuAppearance = { checkWidth: 0, selectionList: this.selectionList, rowFontSize: this.rowFontSize };
 
-    for (const action of actions) { if (action.heading || action.separator) { sections.push([]); } else { sections[sections.length - 1].push(action); } }
-    const appearances = new Map<MenuAction, MenuAppearance>();
+    if (!this.selectionList) {
+      for (const action of actions) {
+        if (action.checked) {
+          appearance.checkWidth = menuCheckSize;
 
-    for (const section of sections) {
-      const appearance = { iconColumn: !this.selectionList && section.some(action => !!action.icon), checkColumn: !this.selectionList && section.some(action => action.checked !== undefined), selectionList: this.selectionList, rowFontSize: this.rowFontSize };
-
-      for (const action of section) { appearances.set(action, appearance); }
+          break;
+        }
+      }
     }
     for (const action of actions) {
-      if (action.heading) { append(this.content, new MenuHeading(this.engine, action.label)); } else if (action.separator) { append(this.content, new MenuSeparator(this.engine)); } else { this.rows.push(append(this.content, new MenuRow(this.engine, action, this, appearances.get(action)!))); }
+      if (action.heading) {
+        append(this.content, new MenuHeading(this.engine, action.label));
+      } else if (action.separator) {
+        append(this.content, new MenuSeparator(this.engine));
+      } else {
+        this.rows.push(append(this.content, new MenuRow(this.engine, action, this, appearance)));
+      }
     }
     this.setSize(0, 0);
   }
@@ -296,7 +337,7 @@ export class EditorMenuButton extends Button {
     if (this.openMenu) { this.openMenu(); } else {
       this.menu.selectionList = this.themeTypeVariation === 'EditorComboButton';
       this.menu.rowFontSize = this.menu.selectionList ? this.getThemeFontSize('fontSize') : EDITOR_FONT_SIZE;
-      this.menu.setCustomMinimumSize(this.menu.selectionList ? this.width : 0, 0);
+      this.menu.setCustomMinimumSize(this.menuBar ? 0 : this.width, 0);
       this.menu.setActions(this.actions()); this.menu.show(this); if (keyboard) { this.menu.focusBoundary(); }
     }
   }

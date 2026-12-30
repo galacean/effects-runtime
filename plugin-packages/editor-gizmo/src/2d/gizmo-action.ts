@@ -97,15 +97,48 @@ export interface GizmoActionEvent {
   /** 触发事件的 Gizmo。 */
   source: Gizmo,
   /** Changes from gesture start to the current result; canceled updates contain restored data. */
-  changes?: readonly GizmoDataChange[],
+  changes?: GizmoDataChange[],
   /** 本次预览已经恢复起始数据；通过 actionupdate 通知，不产生提交。 */
   canceled?: boolean,
 }
+
+/**
+ * runtime 由运行时提交变换。previewOnly 只预览变换，运行时在 actioncommit 前还原预览，
+ * 所有数据变更（包括画板归属和自动布局）均由宿主负责。
+ */
+export type TransformWriteMode = 'runtime' | 'previewOnly';
+
+/** 变换属性的动画绑定信息。 */
+export interface TransformWriteBinding {
+  /** Runtime 是否可以编辑该属性的多点贝塞尔位置路径。 */
+  nativeMotionPath: boolean,
+}
+
+/** 本次手势可能写入的变换属性。 */
+export interface TransformWriteProperty {
+  itemId: string,
+  targetId: string,
+  propertyPath: string,
+  /** 属性受动画驱动时提供。 */
+  binding?: TransformWriteBinding,
+}
+
+/** 在手势开始时为整个选区选择写入方。 */
+export interface TransformWriteContext {
+  transformType: TransformType,
+  /** Alt 轴手柄可以在同一次手势中平移和旋转。 */
+  transformTypes: TransformType[],
+  properties: TransformWriteProperty[],
+}
+
+export type TransformWriteModeResolver = (context: TransformWriteContext) => TransformWriteMode;
 
 /** 选区变换事件。 */
 export interface GizmoTransformActionEvent extends GizmoActionEvent {
   /** 变换类型。 */
   transformType: TransformType,
+  /** 宿主在 actioncommit 中提交 changes，运行时已恢复临时预览。 */
+  writeMode?: TransformWriteMode,
   /** 本次拖拽实际执行的类型。仅切换修饰键不计入；transformType 为 MIXED 时包含多项。 */
   transformTypes?: TransformType[],
   /** 本次直接变换的顶层元素 ID。 */

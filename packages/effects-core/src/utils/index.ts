@@ -132,7 +132,7 @@ export function randomInRange (min: number, max: number) {
   return min + Math.random() * (max - min);
 }
 
-export function throwDestroyedError () {
+export function throwDestroyedError (): never {
   throw new Error('Destroyed item cannot be used again.');
 }
 

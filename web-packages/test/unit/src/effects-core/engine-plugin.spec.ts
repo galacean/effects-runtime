@@ -21,6 +21,7 @@ describe('core/engine/plugin-engine-lifetime', () => {
     });
     const composition = new Composition(player.engine);
 
+    composition.play();
     composition.sceneTicking.update.tick = () => order.push('composition-update');
     composition.sceneTicking.lateUpdate.tick = () => order.push('composition-lateupdate');
     composition.sceneTicking.preRender.tick = () => order.push('composition-prerender');

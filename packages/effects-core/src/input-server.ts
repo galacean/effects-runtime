@@ -726,7 +726,7 @@ export class InputServer extends EngineServer implements Disposable {
   private onClick (event: TouchEventType): void {
     const hitResults: Region[] = [];
 
-    for (const composition of this.engine.sceneServer.compositions) {
+    for (const composition of this.engine.sceneServer.activeCompositions) {
       hitResults.push(...composition.hitTest(event.x, event.y));
     }
 
@@ -764,7 +764,7 @@ export class InputServer extends EngineServer implements Disposable {
     let hitRegion: Region | null = null;
 
     if (!(type === PointerEventType.PointerMove && this.skipPointerMovePicking)) {
-      for (const composition of this.engine.sceneServer.compositions) {
+      for (const composition of this.engine.sceneServer.activeCompositions) {
         const regions = composition.hitTest(event.x, event.y);
 
         if (regions.length > 0) {

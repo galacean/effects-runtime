@@ -1,7 +1,7 @@
 import { Transform, math, type Engine, type Geometry, type GeometryDrawMode, type Material, type Renderer, type Texture, type spec } from '@galacean/effects';
 import { createPrimitiveGeometry, PrimitiveType, type PrimitiveGeometryOptions } from '../../geometry/primitives';
 import { type GizmoBounds } from './gizmo-bounds';
-import { color as palette, renderMode } from './gizmo-settings';
+import { renderMode, transformGizmoStyle } from './gizmo-style';
 import { createGizmoMaterial, createRotationRingMaterial, createTransparentGizmoMaterial, createGizmoIconMaterial } from './gizmo-materials';
 
 const { Matrix4, Vector3 } = math;
@@ -65,7 +65,7 @@ export function highlightGizmo (drawing: GizmoDrawing, key?: string): void {
     const selected = !!handle && handle === active;
 
     if (color) {
-      data.material.setVector3('u_color', selected ? Vector3.fromArray(palette.hoverColor) : color);
+      data.material.setVector3('u_color', selected ? Vector3.fromArray(transformGizmoStyle.hoverColor) : color);
     } else {
       data.material.setFloat('u_highlight', selected ? 1 : 0);
     }

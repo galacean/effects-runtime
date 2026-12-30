@@ -102,7 +102,7 @@ float getAARoughnessFactor(vec3 normal)
     return max(max(dxy.x, dxy.y), dxy.z) * 2.0;
 }
 
-#ifdef DEBUG_UV
+#ifdef DEBUG_OUTPUT
 
 float getDebugUVColor(vec2 uv, vec3 n) {
     const float gridSize = 1.0 / 32.0;

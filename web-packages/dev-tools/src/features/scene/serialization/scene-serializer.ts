@@ -5,7 +5,7 @@ import {
 } from '@galacean/effects';
 import { UICanvas, UIControl } from '@galacean/effects-plugin-gui';
 import type { AppliedLighting } from '@galacean/effects-plugin-lightmap-baker';
-import { AnimationComponent, LightComponent, MeshComponent, SkyboxComponent } from '@galacean/effects-plugin-model';
+import { AnimationComponent, LightComponent, MeshComponent, ReflectionProbeComponent, SkyboxComponent } from '@galacean/effects-plugin-model';
 import type { Resource, ResourceKind } from '../../assets/model/resource-identity';
 import { isPersistentResource, isResource, resourceIdentity } from '../../assets/model/resource-identity';
 import { applyMaterialData, applyMaterialSlot } from '../../assets/runtime/apply-material-data';
@@ -54,10 +54,15 @@ function isRuntimeField (object: EffectsObject, key: string): boolean {
     object instanceof VFXItem && key === 'props' ||
     object instanceof CameraController && ['near', 'far', 'fov', 'clipMode'].includes(key) ||
     object instanceof MeshComponent && [
-      'rootBone', 'hide', 'defaultMorphWeights', 'skin', 'morph', 'subMeshes', 'bounding', 'isBuilt', 'visBoundingBox', 'lightmapBinding',
+      'rootBone', 'probeAnchor', 'hide', 'defaultMorphWeights', 'skin', 'morph', 'subMeshes', 'bounding', 'isBuilt', 'visBoundingBox', 'lightmapBinding',
+    ].includes(key) ||
+    object instanceof ReflectionProbeComponent && [
+      'sceneManager', 'capture', 'realtimeTexture', 'previousRefreshMode', 'refreshOnEnable',
+      'requestId', 'completedFrame', 'targetTexture', 'billboard', 'bakedTexture', 'customBakedTexture',
     ].includes(key) ||
     object instanceof AnimationComponent && ['data', 'clips', 'elapsedTime'].includes(key) ||
-    (object instanceof LightComponent || object instanceof SkyboxComponent) && key === 'data';
+    object instanceof LightComponent && key === 'data' ||
+    object instanceof SkyboxComponent && (key === 'data' || key === 'reflectionDecode' || key === 'skyboxDecode');
 }
 
 function editableValue (value: any, scene?: Scene, depth = 0, visited = new Set<object>()): any {
@@ -496,14 +501,24 @@ export class SceneSerializer {
         data.range = object.range;
       }
     }
+    if (object instanceof ReflectionProbeComponent) {
+      data.mode = object.mode;
+      data.refreshMode = object.refreshMode;
+      data.importance = object.importance;
+      data.bakedTexture = this.isPersistentResource(object.bakedTexture, 'texture') ? this.reference(object.bakedTexture) : null;
+      data.customBakedTexture = this.isPersistentResource(object.customBakedTexture, 'texture') ? this.reference(object.customBakedTexture) : null;
+    }
     if (object instanceof SkyboxComponent) { data.backgroundIntensity = object.backgroundIntensity; }
     if (object instanceof MeshComponent) {
       // Keep ordinary edits and their history independent of the generated UV buffers.
       const geometry = this.lighting?.originals.get(object) ?? object.geometry;
+      const anchor = object.probeAnchor && this.composition.items.find(item => item.transform === object.probeAnchor);
 
       data.name = object.name;
       data.geometry = geometry && this.reference(geometry);
       data.rootBone = object.rootBone && this.reference(object.rootBone);
+      data.reflectionProbeUsage = object.reflectionProbeUsage;
+      data.probeAnchor = anchor ? this.reference(anchor) : null;
       data.hide = object.hide;
       data.interaction = object.interaction;
       data.morph = object.defaultMorphWeights && { weights: object.defaultMorphWeights };

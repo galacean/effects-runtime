@@ -12,7 +12,7 @@
 #else
   precision mediump float;
 #endif
-
+precision mediump samplerCube;
 
 #include <extensions.frag.glsl>
 #include "../../../../../../packages/effects-core/src/shader/color-space.glsl"
@@ -23,6 +23,11 @@
 
 #ifdef PREVIEW_BORDER
 uniform vec3 _WireframeColor;
+#endif
+
+#ifdef DEBUG_OUTPUT
+#include <view-mode.glsl>
+uniform int _DebugMaterialMode;
 #endif
 
 #ifdef USE_PUNCTUAL
@@ -127,7 +132,7 @@ vec3 safeNormalize(vec3 direction)
     }
 #endif
 
-#ifdef USE_IBL
+#if defined(USE_IBL) && !defined(SPECULAR_IBL_ONLY)
 vec3 getEnvironmentIrradiance(vec3 normal)
 {
     return _SphericalPolynomial.x * normal.x
@@ -140,29 +145,9 @@ vec3 getEnvironmentIrradiance(vec3 normal)
         + _SphericalPolynomial.zx * normal.z * normal.x
         + _SphericalPolynomial.xy * normal.x * normal.y;
 }
-
-vec4 sampleEnvironment(vec3 direction, float perceptualRoughness)
-{
-    float lod = perceptualRoughness * (1.7 - 0.7 * perceptualRoughness);
-#ifdef ENVIRONMENT_LOD_FALLBACK
-    float lodBlend = lod * 2.0;
-    vec4 middleSample = textureCube(_SpecularEnvSampler, direction);
-
-    if (lodBlend < 1.0)
-    {
-        vec4 highSample = textureCube(_SpecularEnvHigh, direction);
-
-        return mix(highSample, middleSample, lodBlend);
-    }
-
-    vec4 lowSample = textureCube(_SpecularEnvLow, direction);
-
-    return mix(middleSample, lowSample, lodBlend - 1.0);
-#else
-    return _textureCubeLodEXT(_SpecularEnvSampler, direction, lod * 6.0);
 #endif
-}
-#endif
+
+#include <reflection-probe.frag.glsl>
 
 #if defined(USE_PUNCTUAL) || defined(USE_SH_LIGHTMAP)
 float directBRDFSpecular(MaterialInfo material, vec3 normal, vec3 lightDir, vec3 view)
@@ -190,23 +175,30 @@ vec3 getIndirectLighting(MaterialInfo material, vec3 normal, vec3 view)
 #ifdef USE_PUNCTUAL
     irradiance += _AmbientColor;
 #endif
-#ifdef USE_IBL
-    irradiance += max(getEnvironmentIrradiance(normal), vec3(0.0)) * _IblIntensity.x;
+#if defined(USE_IBL) && !defined(SPECULAR_IBL_ONLY)
+    irradiance += max(getEnvironmentIrradiance(normal), vec3(0.0)) * _IblIntensity;
 #endif
     vec3 color = irradiance * material.diffuseColor;
 #endif
-#ifdef USE_IBL
-    vec4 reflection = sampleEnvironment(reflect(-view, normal), material.perceptualRoughness);
-#ifdef REFLECTION_RGBD
-    reflection.rgb = pow(reflection.rgb, vec3(2.2)) / reflection.a;
-#elif defined(REFLECTION_GAMMA)
-    reflection.rgb = sRGBToLinear(reflection.rgb);
-#endif
-    float fresnel = 1.0 - clamp(dot(normal, view), 0.0, 1.0);
+#if defined(USE_IBL) || defined(USE_REFLECTION_PROBES)
+    PROBE_HALF vec3 reflectionNormal = normal;
+    PROBE_HALF vec3 viewDirection = view;
+    PROBE_HALF vec3 reflection = glossyEnvironmentReflection(reflect(-viewDirection, reflectionNormal), v_Position, material.perceptualRoughness);
+    PROBE_HALF float noV = clamp(dot(reflectionNormal, viewDirection), 0.0, 1.0);
+    PROBE_HALF float fresnel = 1.0 - noV;
     fresnel *= fresnel;
     fresnel *= fresnel;
+#ifdef WEBGL2
+    mediump vec3 specular = material.specularColor;
+    mediump float grazingTerm = material.grazingTerm;
+    mediump float roughness2 = material.roughness2;
+    highp float surfaceReduction = 1.0 / (1.0 + roughness2);
+    mediump vec3 reflectance = surfaceReduction * mix(specular, vec3(grazingTerm), fresnel);
+    color += reflection * reflectance;
+#else
     vec3 reflectance = mix(material.specularColor, vec3(material.grazingTerm), fresnel);
-    color += reflection.rgb * _IblIntensity.y * (reflectance / (1.0 + material.roughness2));
+    color += reflection * (reflectance / (1.0 + material.roughness2));
+#endif
 #endif
     return color;
 }
@@ -269,6 +261,43 @@ vec3 getLighting(MaterialInfo material, vec3 normal, vec3 view, float occlusion)
     return color;
 }
 
+float getRoughness(float perceptualRoughness, vec3 normal)
+{
+#ifdef USE_SPECULAR_AA
+    perceptualRoughness += getAARoughnessFactor(normal);
+#endif
+    return clamp(perceptualRoughness, 0.0, 1.0);
+}
+
+float getOcclusion()
+{
+#ifdef HAS_OCCLUSION_MAP
+    return min(1.0, mix(1.0, texture2D(_OcclusionSampler, getOcclusionUV()).r, _OcclusionStrength));
+#else
+    return 1.0;
+#endif
+}
+
+vec3 getEmissive()
+{
+    vec3 emissive = vec3(0.0);
+#ifdef HAS_EMISSIVE
+    emissive += _EmissiveFactor.rgb * _EmissiveIntensity;
+#endif
+#ifdef HAS_EMISSIVE_MAP
+    emissive += sRGBToLinear(texture2D(_EmissiveSampler, getEmissiveUV())).rgb * _EmissiveFactor.rgb * _EmissiveIntensity;
+#endif
+    return emissive;
+}
+
+vec4 getSurfaceColor(vec3 color, float alpha)
+{
+#ifdef ADD_FOG
+    color = getMixFogColor(color);
+#endif
+    return vec4(linearToOutput(color) * alpha, alpha);
+}
+
 void main()
 {
     // Metallic and Roughness material properties are packed together
@@ -310,11 +339,6 @@ void main()
     reflectivity = max(max(f0.r, f0.g), f0.b);
     float oneMinusSpecularStrength = 1.0 - reflectivity;
     diffuseColor = baseColor.rgb * oneMinusSpecularStrength;
-
-#ifdef DEBUG_METALLIC
-    // do conversion between metallic M-R and S-G metallic
-    metallic = solveMetallic(baseColor.rgb, specularColor, oneMinusSpecularStrength);
-#endif // ! DEBUG_METALLIC
 
 #endif // ! MATERIAL_SPECULARGLOSSINESS
 
@@ -358,141 +382,49 @@ void main()
     baseColor.a = 1.0;
 #endif
 
-#ifdef MATERIAL_UNLIT
-    #ifndef DEBUG_OUTPUT // no debug
-        #ifdef ADD_FOG
-            vec3 mixColor = getMixFogColor(baseColor.rgb);
-            vec4 fragColorUnlit = vec4(linearToOutput(mixColor) * baseColor.a, baseColor.a);
-        #else
-            vec4 fragColorUnlit = vec4(linearToOutput(baseColor.rgb) * baseColor.a, baseColor.a);
-        #endif
-        gl_FragColor = fragColorUnlit;
-    #else
-        #ifdef DEBUG_UV
-            gl_FragColor.rgb = vec3(getDebugUVColor(getBaseColorUV(), getNormal()));
-        #endif
+#ifdef DEBUG_OUTPUT
+    if (_DebugMaterialMode == VIEW_MODE_UNLIT) {
+        gl_FragColor = getSurfaceColor(baseColor.rgb, baseColor.a);
+        return;
+    }
 
-        #ifdef DEBUG_METALLIC
-            gl_FragColor.rgb = vec3(metallic);
-        #endif
-
-        #ifdef DEBUG_ROUGHNESS
-            gl_FragColor.rgb = vec3(perceptualRoughness);
-        #endif
-
-        #ifdef DEBUG_NORMAL
-            gl_FragColor.rgb = getNormal() * 0.5 + 0.5;
-        #endif
-
-        #ifdef DEBUG_BASECOLOR
-            gl_FragColor.rgb = linearToSRGB(baseColor.rgb);
-        #endif
-
-        #ifdef DEBUG_OCCLUSION
-            gl_FragColor.rgb = vec3(1.0);
-        #endif
-
-        #ifdef DEBUG_EMISSIVE
-            gl_FragColor.rgb = vec3(0.0);
-        #endif
-
-        #ifdef DEBUG_ALPHA
-            gl_FragColor.rgb = vec3(baseColor.a);
-        #endif
-
-        gl_FragColor.rgb = sRGBToOutput(gl_FragColor.rgb);
-        gl_FragColor.a = 1.0;
-    #endif
-    return;
+    vec3 debugColor;
+    if (_DebugMaterialMode == VIEW_MODE_CLAY) {
+        MaterialInfo clay = getMaterialInfo(vec3(0.35), vec3(0.04), 0.04, 1.0);
+        vec3 view = safeNormalize(_Camera - v_Position);
+        debugColor = linearToOutput(getLighting(clay, getNormal(), view, 1.0));
+    } else if (_DebugMaterialMode == VIEW_MODE_BASE_COLOR) {
+        debugColor = linearToOutput(baseColor.rgb);
+    } else if (_DebugMaterialMode == VIEW_MODE_WORLD_NORMAL) {
+        debugColor = sRGBToOutput(getNormal() * 0.5 + 0.5);
+    } else if (_DebugMaterialMode == VIEW_MODE_METALLIC) {
+#ifdef MATERIAL_SPECULARGLOSSINESS
+        metallic = solveMetallic(baseColor.rgb, specularColor, oneMinusSpecularStrength);
 #endif
-
+        debugColor = sRGBToOutput(vec3(metallic));
+    } else if (_DebugMaterialMode == VIEW_MODE_ROUGHNESS) {
+        debugColor = sRGBToOutput(vec3(getRoughness(perceptualRoughness, getNormal())));
+    } else if (_DebugMaterialMode == VIEW_MODE_MATERIAL_AO) {
+        debugColor = sRGBToOutput(vec3(getOcclusion()));
+    } else if (_DebugMaterialMode == VIEW_MODE_OPACITY) {
+        debugColor = sRGBToOutput(vec3(baseColor.a));
+    } else if (_DebugMaterialMode == VIEW_MODE_EMISSIVE) {
+        debugColor = linearToOutput(getEmissive());
+    } else if (_DebugMaterialMode == VIEW_MODE_UV) {
+        debugColor = sRGBToOutput(vec3(getDebugUVColor(getBaseColorUV(), getNormal())));
+    }
+    gl_FragColor = vec4(debugColor, 1.0);
+#elif defined(MATERIAL_UNLIT)
+    gl_FragColor = getSurfaceColor(baseColor.rgb, baseColor.a);
+#else
     vec3 normal = getNormal();
     vec3 view = safeNormalize(_Camera - v_Position);
-#ifdef DEBUG_DIFFUSE
-    MaterialInfo diffuseMaterial = getMaterialInfo(vec3(0.35), vec3(0.04), 0.04, 1.0);
-    gl_FragColor = vec4(linearToOutput(getLighting(diffuseMaterial, normal, view, 1.0)), 1.0);
-    return;
-#endif
-
-#ifdef USE_SPECULAR_AA
-    perceptualRoughness += getAARoughnessFactor(normal);
-#endif
-    perceptualRoughness = clamp(perceptualRoughness, 0.0, 1.0);
-
-    float ao = 1.0;
-#ifdef HAS_OCCLUSION_MAP
-    ao = min(1.0, mix(1.0, texture2D(_OcclusionSampler, getOcclusionUV()).r, _OcclusionStrength));
-#endif
-
-    MaterialInfo materialInfo = getMaterialInfo(diffuseColor, specularColor, reflectivity, perceptualRoughness);
-    vec3 color = getLighting(materialInfo, normal, view, ao);
-
-    vec3 emissive = vec3(0.0);
-#ifdef HAS_EMISSIVE
-    emissive += _EmissiveFactor.rgb * _EmissiveIntensity;
-#endif
-#ifdef HAS_EMISSIVE_MAP
-    emissive += sRGBToLinear(texture2D(_EmissiveSampler, getEmissiveUV())).rgb * _EmissiveFactor.rgb * _EmissiveIntensity;
-#endif
-
-#ifndef DEBUG_OUTPUT
-    color += emissive;
+    float roughness = getRoughness(perceptualRoughness, normal);
+    MaterialInfo materialInfo = getMaterialInfo(diffuseColor, specularColor, reflectivity, roughness);
+    vec3 color = getLighting(materialInfo, normal, view, getOcclusion()) + getEmissive();
 #ifndef GL_FRAGMENT_PRECISION_HIGH
     color = min(color, vec3(65504.0));
 #endif
-#ifdef ADD_FOG
-    color = getMixFogColor(color);
+    gl_FragColor = getSurfaceColor(color, baseColor.a);
 #endif
-    gl_FragColor = vec4(linearToOutput(color) * baseColor.a, baseColor.a);
-#else // debug output
-
-    #ifdef DEBUG_UV
-        gl_FragColor.rgb = vec3(getDebugUVColor(getBaseColorUV(), normal));
-    #endif
-
-    #ifdef DEBUG_METALLIC
-        gl_FragColor.rgb = vec3(metallic);
-    #endif
-
-    #ifdef DEBUG_ROUGHNESS
-        gl_FragColor.rgb = vec3(perceptualRoughness);
-    #endif
-
-    #ifdef DEBUG_NORMAL
-        gl_FragColor.rgb = normal * 0.5 + 0.5;
-    #endif
-
-    #ifdef DEBUG_BASECOLOR
-        gl_FragColor.rgb = linearToSRGB(baseColor.rgb);
-    #endif
-
-    #ifdef DEBUG_OCCLUSION
-        gl_FragColor.rgb = vec3(ao);
-    #endif
-
-    #ifdef DEBUG_EMISSIVE
-        // fetch emissive data
-        #ifdef HAS_EMISSIVE
-            emissive = _EmissiveFactor.rgb * _EmissiveIntensity;
-        #endif
-
-        #ifdef HAS_EMISSIVE_MAP
-            emissive = sRGBToLinear(texture2D(_EmissiveSampler, getEmissiveUV())).rgb * _EmissiveFactor.rgb * _EmissiveIntensity;
-        #endif
-
-        gl_FragColor.rgb = linearToSRGB(emissive);
-    #endif
-
-    #ifdef DEBUG_F0
-        gl_FragColor.rgb = vec3(f0);
-    #endif
-
-    #ifdef DEBUG_ALPHA
-        gl_FragColor.rgb = vec3(baseColor.a);
-    #endif
-
-    gl_FragColor.rgb = sRGBToOutput(gl_FragColor.rgb);
-    gl_FragColor.a = 1.0;
-
-#endif // !DEBUG_OUTPUT
 }

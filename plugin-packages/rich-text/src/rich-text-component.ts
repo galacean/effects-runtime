@@ -169,7 +169,6 @@ export class RichTextComponent extends MaskableGraphic implements IRichTextCompo
   }
 
   override onUpdate (dt: number): void {
-    super.onUpdate(dt);
     this.updateTexture();
   }
 

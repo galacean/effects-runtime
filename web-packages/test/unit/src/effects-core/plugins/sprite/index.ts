@@ -1,4 +1,5 @@
 import './sprite-base.spec';
+import './sprite-asset.spec';
 import './sprite-graphic.spec';
 import './sprite-renderder.spec';
 import './sprite-interact.spec';

@@ -1,5 +1,5 @@
 import { ParticleSystem, PluginSystem, RendererComponent, Transform, spec, type Composition, type Geometry, type Material, type Player, type Renderer } from '@galacean/effects';
-import { Editor, Gizmo3D, createGizmoMesh, createGizmoIcon, createEditorPrimitivesMaterial, createLineShapeGeometry, type Editor3D, type PrimitiveType, type GizmoGeometryOptions, type GizmoMesh } from '@galacean/effects-plugin-editor-gizmo';
+import { Editor, Gizmo3D, createGizmoMesh, createGizmoIcon, createEditorPrimitivesMaterial, createLineShapeGeometry, iconConfig, type Editor3D, type PrimitiveType, type GizmoGeometryOptions, type GizmoMesh } from '@galacean/effects-plugin-editor-gizmo';
 import { createWireFrustumGeometry, createWireDirectionalLightGeometry, createWirePointLightGeometry, createWireSpotLightGeometry } from '../../src/3d/gizmo/debug-draw';
 import { createGizmoMaterial } from '../../src/3d/gizmo/gizmo-materials';
 import type { EditorGizmoPlugin } from '../../src/3d/editor-gizmo-plugin';
@@ -49,6 +49,17 @@ export function attachEditor (player: Player, composition: Composition): Editor 
     player.canvas.focus();
   };
   toolbar.appendChild(space);
+  const videoButton = document.createElement('label');
+  const videoButtonInput = document.createElement('input');
+
+  videoButtonInput.type = 'checkbox';
+  videoButtonInput.checked = true;
+  videoButtonInput.onchange = () => {
+    editor.configs.set(iconConfig, { videoPlayButtonEnabled: videoButtonInput.checked });
+  };
+  videoButton.appendChild(videoButtonInput);
+  videoButton.appendChild(document.createTextNode('视频播放按钮'));
+  toolbar.appendChild(videoButton);
   document.getElementById('J-container')!.before(toolbar);
   window.addEventListener('beforeunload', () => editor.dispose(), { once: true });
 

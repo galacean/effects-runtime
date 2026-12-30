@@ -14,8 +14,8 @@ import type { GizmoActionEvent, GizmoActionPhase } from '../gizmo-action';
 import { GizmoType } from '../gizmo-type';
 import { GestureCursorType } from '../cursor';
 import type { Matrix4 } from '../../math';
-import { Vector2, Vector3 } from '../../math';
-import { toColor } from '../drawing';
+import { Vector2, Vector3, toColor } from '../../math';
+import { drawMarqueeSelection } from '../../marquee-selection';
 import { crystalLatticeConfig } from '../configs/builtin-configs';
 import type { CrystalLatticeConfig } from '../configs/types';
 import { localToView, snapTranslation, viewToLocal, viewportSize } from './content-edit-utils';
@@ -795,16 +795,9 @@ export class CrystalLatticeGizmo extends Gizmo {
     }
     if (session?.kind === 'marquee' && session.active) {
       const { start, current } = session;
-      const x = Math.min(start.x, current.x);
-      const y = Math.min(start.y, current.y);
-      const width = Math.abs(current.x - start.x);
-      const height = Math.abs(current.y - start.y);
-      const fill = toColor(config.marqueeFillColor);
 
-      if (fill.a > 0) {
-        control.fillRect(x, y, width, height, fill);
-      }
-      control.drawRect(x, y, width, height, toColor(config.marqueeLineColor), config.marqueeLineWidth);
+      drawMarqueeSelection(control, start.x, start.y, current.x, current.y,
+        config.marqueeFillColor, config.marqueeLineColor, config.marqueeLineWidth);
     } else if (session?.active && (config.showMoveLabel || session.kind === 'scale' || session.kind === 'rotate')) {
       const label = session.kind === 'scale' ? `${Math.round(session.scale * 100)}%`
         : session.kind === 'rotate' ? `${Math.round(this.rotation(session) * 180 / Math.PI)}°`

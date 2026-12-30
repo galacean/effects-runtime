@@ -187,15 +187,14 @@ Main methods:
 
 ### 8. Render Pass [RenderPass](./src/render/render-pass.ts)
 
-Manages a group of objects to be rendered:
+Use `ClearFlag` to select which buffers to clear before a pass draws. The default is `ClearFlag.None`. Depth clears to 1 and stencil clears to 0.
 
 ```typescript
-interface RenderPassClearAction {
-  clearColor?: vec4,
-  colorAction?: TextureLoadAction,
-  clearDepth?: number,
-  depthAction?: TextureLoadAction,
-}
+// Clear a new render target to transparent black.
+pass.configureClear(ClearFlag.All, math.Color.CLEAR);
+
+// Clear only depth and stencil on the currently bound target.
+renderer.clear(ClearFlag.DepthStencil);
 ```
 
 Features:

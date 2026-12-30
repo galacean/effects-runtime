@@ -19,8 +19,6 @@ export interface SphericalPolynomial {
 // TODO: 将环境贴图数据 EnvironmentTextureData 移入 spec。
 export interface EnvironmentTextureData {
   sphericalPolynomial: SphericalPolynomial,
-  lodGenerationScale: number,
-  lodGenerationOffset: number,
 }
 
 interface TextureEncoding {
@@ -32,6 +30,13 @@ interface TextureEncoding {
 // TODO: spec.SerializedTextureCube 补齐 isRGBD、gammaSpace 和 environment 后移除此接口。
 export interface TextureCubeJSONOptions extends spec.SerializedTextureCube, TextureEncoding {
   environment?: EnvironmentTextureData,
+}
+
+/** Uncompressed RGBA faces in mip order, with byte ranges into scene binaries. */
+export interface SerializedRawCubemap extends TextureCubeJSONOptions {
+  id: string,
+  faceSize: number,
+  type: WebGL2RenderingContext['HALF_FLOAT'] | WebGLRenderingContext['UNSIGNED_BYTE'],
 }
 
 // TODO: 将 SerializedTexture2DArray 纳入 spec.TextureDefine。
@@ -48,14 +53,6 @@ export interface SerializedTexture2DArray extends spec.TextureConfigOptionsBase,
   width: number,
   height: number,
   mipmaps: spec.BinaryPointer[][],
-}
-
-export enum TextureLoadAction {
-  whatever = 0,
-  //preserve previous attachment
-  //load = 1,
-  //clear attachment
-  clear = 2,
 }
 
 export enum TextureSourceType {

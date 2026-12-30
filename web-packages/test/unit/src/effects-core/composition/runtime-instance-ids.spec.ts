@@ -17,7 +17,7 @@ function createScene () {
   };
 
   return {
-    version: '3.9', compositionId: 'main',
+    version: '3.11', compositionId: 'main',
     compositions: [template, { ...template, id: 'main', components: [], children: ['left', 'right'].map(ref) }],
     items: [item, ...['left', 'right'].map(id => ({ ...item, id, name: id, refId: template.id }))],
     components: [{

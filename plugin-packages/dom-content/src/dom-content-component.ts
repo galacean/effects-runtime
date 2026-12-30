@@ -75,7 +75,6 @@ export class DomContentComponent extends MaskableGraphic {
   }
 
   override onUpdate (dt: number): void {
-    super.onUpdate(dt);
     if (this.isDirty && !this.rendering) {
       this.isDirty = false;
       this.updateTexture().catch(e => {

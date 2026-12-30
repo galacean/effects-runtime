@@ -152,33 +152,34 @@ describe('plugin-gui/GUI Theme and StyleBox', () => {
   it('draws rounded borders as a ring without covering a transparent center', () => {
     const style = new StyleBoxFlat();
     const borderColor = new math.Color(0.8, 0.2, 0.1, 1);
-    const triangles: unknown[][] = [];
     const graphics = player.engine.renderingServer.graphics;
-    const originalTriangle = graphics.fillTriangle;
+    const originalTriangles = graphics.fillTriangles;
+    let triangleCount = 0;
 
     style.setBackgroundColor(new math.Color(0.1, 0.2, 0.3, 0));
     style.setBorderColor(borderColor);
     style.setBorderWidths(3, 3, 3, 3);
     style.setCornerRadii(7, 7, 7, 7);
-    graphics.fillTriangle = ((...args: unknown[]) => triangles.push(args)) as Graphics['fillTriangle'];
+    graphics.fillTriangles = (vertices, indices, color) => {
+      expect(color.equals(borderColor)).equals(true);
+      expect(vertices.length / 2).lessThan(indices.length);
+      for (let index = 0; index < indices.length; index += 3) {
+        const a = indices[index] * 2;
+        const b = indices[index + 1] * 2;
+        const c = indices[index + 2] * 2;
+
+        expect(triangleContainsPoint(
+          10, 10, vertices[a], vertices[a + 1], vertices[b], vertices[b + 1], vertices[c], vertices[c + 1],
+        )).equals(false);
+        triangleCount++;
+      }
+    };
     try {
       style.draw(graphics, { x: 0, y: 0, width: 20, height: 20 });
     } finally {
-      graphics.fillTriangle = originalTriangle;
+      graphics.fillTriangles = originalTriangles;
     }
-    const borderTriangles = triangles.filter(args => {
-      const triangleColor = args[6] as math.Color;
-
-      return triangleColor.equals(borderColor);
-    });
-
-    expect(borderTriangles.length).greaterThan(0);
-    expect(borderTriangles.every(args => !triangleContainsPoint(
-      10, 10,
-      args[0] as number, args[1] as number,
-      args[2] as number, args[3] as number,
-      args[4] as number, args[5] as number,
-    ))).equals(true);
+    expect(triangleCount).greaterThan(0);
   });
 
   it('invalidates inherited caches across reparent and detaches listeners on dispose', () => {
@@ -379,25 +380,28 @@ describe('plugin-gui/GUI Theme and StyleBox', () => {
     expect(dataTextureStyle.drawCenter).equals(false);
     expect(dataTextureStyle.getTint().toArray()).deep.equals([0.2, 0.3, 0.4, 0.5]);
 
-    const flat = label.getThemeStyleBox('test');
+    const flat = label.getThemeStyleBox('test') as StyleBoxFlat;
 
-    expect((flat as StyleBoxFlat).getCornerRadii()).deep.equals({ left: 9, top: 8, right: 7, bottom: 6 });
+    expect(flat.getCornerRadii()).deep.equals({ left: 9, top: 8, right: 7, bottom: 6 });
     const fillCalls: unknown[][] = [];
-    const triangleCalls: unknown[][] = [];
+    const triangleColors: math.Color[] = [];
     const graphics = player.engine.renderingServer.graphics;
     const originalFill = graphics.fillRectangle;
-    const originalTriangle = graphics.fillTriangle;
+    const originalTriangles = graphics.fillTriangles;
 
     graphics.fillRectangle = ((...args: unknown[]) => fillCalls.push(args)) as Graphics['fillRectangle'];
-    graphics.fillTriangle = ((...args: unknown[]) => triangleCalls.push(args)) as Graphics['fillTriangle'];
+    graphics.fillTriangles = (vertices, indices, color) => {
+      expect(indices.length).greaterThan(0);
+      triangleColors.push(color);
+    };
     try {
       flat.draw(graphics, { x: 0, y: 0, width: 30, height: 20 });
     } finally {
       graphics.fillRectangle = originalFill;
-      graphics.fillTriangle = originalTriangle;
+      graphics.fillTriangles = originalTriangles;
     }
     expect(fillCalls).to.have.length(0);
-    expect(triangleCalls.length).greaterThan(0);
+    expect(triangleColors).deep.equals([flat.getBorderColor(), flat.getBackgroundColor()]);
 
     const texture = { width: 40, height: 20 } as never;
     const textureStyle = new StyleBoxTexture();

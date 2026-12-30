@@ -8,11 +8,11 @@ import {
 } from '@galacean/effects';
 import type { Control } from '@galacean/effects-plugin-gui';
 import { GestureCursorType } from '../cursor';
-import { drawDashedCorners, toColor } from '../drawing';
+import { drawDashedCorners } from '../drawing';
 import { Gizmo } from '../gizmo';
 import type { GizmoOwner } from '../gizmo-owner';
 import { getItemViewTransform, getPlayerItemById } from '../items';
-import { Vector2, getTransformedBoxCorners } from '../../math';
+import { Vector2, getTransformedBoxCorners, toColor } from '../../math';
 import { GizmoViewportUtils } from '../viewport/viewport-utils';
 import { TEXT_EDIT_BOX_LINE_COLOR } from './text-gizmo';
 

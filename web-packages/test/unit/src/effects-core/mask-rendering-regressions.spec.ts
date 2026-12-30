@@ -1,5 +1,5 @@
 import {
-  CompositionComponent, DrawPass, FrameComponent, MaskComponent, Engine, RenderingData, SceneRendering, SpriteComponent, TextureLoadAction, VFXItem, math, spec,
+  ClearFlag, CompositionComponent, DrawPass, FrameComponent, MaskComponent, Engine, RenderingData, SceneRendering, SpriteComponent, VFXItem, math, spec,
 } from '@galacean/effects';
 import type { RendererComponent } from '@galacean/effects';
 import type { RenderingDeviceWebGL } from '@galacean/effects-webgl';
@@ -46,14 +46,11 @@ for (const glType of ['webgl', 'webgl2'] as const) {
       const data = new RenderingData();
 
       for (const component of components) {
+        component.onPreRender();
         scene.addRenderer(component);
       }
       scene.collect(data);
-      engine.renderer.clear({
-        colorAction: TextureLoadAction.clear, clearColor: [0, 0, 0, 0],
-        depthAction: TextureLoadAction.clear, clearDepth: 1,
-        stencilAction: TextureLoadAction.clear, clearStencil: 0,
-      });
+      engine.renderer.clear(ClearFlag.All, math.Color.CLEAR);
       engine.renderer.renderingData.drawPass = DrawPass.Forward;
       engine.renderer.drawRenderers(data.renderList.objects);
       data.frameData.dispose();
@@ -400,7 +397,7 @@ for (const glType of ['webgl', 'webgl2'] as const) {
           renderer: { renderMode: mode }, options: {},
         } as spec.SpriteComponentData);
         target.transform.setSize(2, 2);
-        target.transform.setRotation(0, 0, 90);
+        target.transform.setRotation(0, 0, -90);
         target.transform.setScale(-0.5, 0.75, 1);
         target.onUpdate(0);
         const full = render([target]);
@@ -455,7 +452,7 @@ for (const glType of ['webgl', 'webgl2'] as const) {
       const target = item().addComponent(SpriteComponent);
 
       parent.transform.setPosition(0.5, 0, 0);
-      parent.transform.setRotation(0, 0, 90);
+      parent.transform.setRotation(0, 0, -90);
       target.item.setParent(parent);
       target.fromData({
         id: target.getInstanceId(), item: { id: target.item.getInstanceId() }, dataType: spec.DataType.SpriteComponent,

@@ -6,7 +6,7 @@ import type { Texture } from '../../texture';
 
 /**
  * Sprite UV 旋转方式。序列化为整数（兼容老 splits 的 flip 0/1）。
- * None 不旋转、Rotate90 将 UV 顺时针旋转 90°（width/height 互换）。
+ * Rotate90 将图集中的图像顺时针转正，宽高互换，左上顶点采样区域左下角。
  */
 export enum SpriteRotation {
   /** 不旋转 */

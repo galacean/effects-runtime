@@ -1,11 +1,10 @@
-import { math } from '@galacean/effects';
-import type { Engine } from '@galacean/effects';
+import type { Engine, math } from '@galacean/effects';
 import { Container, Control, MouseFilter, CursorShape } from '@galacean/effects-plugin-gui';
 import type { AssetViewItem } from '../asset-view/asset-view';
 import { drawAssetIcon } from '../icons/asset-icons';
 import { paintIcon } from '../icons/control-icons';
 import type { EditorIcon } from '../icons/control-icons';
-import { editorBox, editorColors as C, EDITOR_FONT, EDITOR_FONT_SIZE, EDITOR_SMALL_FONT_SIZE, getEditorFont } from '../theme/control-theme';
+import { copyWithNewOpacity, editorBox, editorColors as C, EDITOR_FONT, EDITOR_FONT_SIZE, EDITOR_SMALL_FONT_SIZE, getEditorFont } from '../theme/control-theme';
 import { TexturePresentation } from '../../features/assets/preview/texture-preview';
 import { placeCursorPopup } from './cursor-popup';
 
@@ -56,7 +55,11 @@ export class EditorDragFeedback extends Control {
         this.image.draw(this, 5 + (64 - width) / 2, 5 + (64 - height) / 2, width, height);
       } else { drawAssetIcon(this, asset.icon, 9, 9, 56); }
       this.fillRect(5, 67, 64, 3, asset.accent);
-    } else { paintIcon(this, descriptor.icon ?? 'object', 8, 8, 16); }
+    } else if (descriptor.icon === 'folder') {
+      drawAssetIcon(this, descriptor.icon, 8, 8, 16);
+    } else {
+      paintIcon(this, descriptor.icon ?? 'object', 8, 8, 16);
+    }
     const x = asset ? 78 : 30, text = descriptor.label;
 
     this.engine.renderingServer.graphics.pushClipRect(x, 0, this.width - x - 8, this.height);
@@ -82,9 +85,9 @@ export class EditorDropTarget extends Container {
     const valid = this.invokeCanDropData(point, data);
 
     if (!valid && !(hovered && this.recognizesDrop(data))) { return; }
-    const tint = valid ? C.dropTarget : C.error;
+    const tint = valid ? C.accentBlue : C.error;
 
-    this.fillRect(0, 0, this.width, this.height, new math.Color(tint.r, tint.g, tint.b, hovered ? .18 : .08));
+    this.fillRect(0, 0, this.width, this.height, copyWithNewOpacity(tint, hovered ? 0.18 : 0.08));
     if (hovered) {
       for (let x = 0; x < this.width; x += 10) {
         const width = Math.min(6, this.width - x);

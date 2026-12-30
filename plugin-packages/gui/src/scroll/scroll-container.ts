@@ -396,16 +396,16 @@ export class ScrollContainer extends Container {
 
   protected override drawChildren (): void {
     const graphics = this.engine.renderingServer.graphics;
+    const clip = this.clipContents;
 
-    if (this.clipContents) {
-      graphics.pushClipRect(0, 0, this.viewportWidth, this.viewportHeight);
-    }
-    for (const child of this.children) {
-      if (child !== this.horizontalBar && child !== this.verticalBar) {
-        child.drawInternal();
+    if (!clip || graphics.pushClipRect(0, 0, this.viewportWidth, this.viewportHeight)) {
+      for (const child of this.children) {
+        if (child !== this.horizontalBar && child !== this.verticalBar) {
+          child.drawInternal();
+        }
       }
     }
-    if (this.clipContents) {
+    if (clip) {
       graphics.popClipRect();
     }
     this.verticalBar.drawInternal();

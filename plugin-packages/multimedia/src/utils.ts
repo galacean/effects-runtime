@@ -1,5 +1,5 @@
 import type { SceneLoadOptions } from '@galacean/effects';
-import { loadBinary, loadVideo, spec, passRenderLevel, isFunction } from '@galacean/effects';
+import { loadBinary, loadVideo, logger, spec, passRenderLevel, isFunction } from '@galacean/effects';
 import { multimediaErrorMessageMap } from './constants';
 
 /**
@@ -18,10 +18,7 @@ export async function processMultimedia<T> (
   const jobs = media.map(medium => {
     if (passRenderLevel(medium.renderLevel, renderLevel)) {
       if (type === spec.MultimediaType.video) {
-        const videoURL = getVideoUrl(medium, options);
-        const url = new URL(videoURL, location.href).href;
-
-        return loadVideo(url, false);
+        return loadVideoWithFallback(medium, options);
       } else if (type === spec.MultimediaType.audio) {
         const url = new URL(medium.url, location.href).href;
 
@@ -200,4 +197,33 @@ function getVideoUrl (medium: spec.VideoInfo, options: SceneLoadOptions) {
   const codec = parseCodec(hevc.codec);
 
   return (codec && canPlayHevcCodec(codec)) ? hevc.url : medium.url;
+}
+
+/**
+ * 加载视频资源，当 HEVC 视频加载失败时自动降级到默认视频地址
+ * @param medium - 视频媒体资源对象
+ * @param options - 场景加载选项
+ * @returns 加载完成的 HTMLVideoElement
+ */
+async function loadVideoWithFallback (
+  medium: spec.VideoInfo,
+  options: SceneLoadOptions,
+): Promise<HTMLVideoElement> {
+  const videoURL = getVideoUrl(medium, options);
+  // eslint-disable-next-line compat/compat
+  const url = new URL(videoURL, location.href).href;
+  // eslint-disable-next-line compat/compat
+  const fallbackUrl = medium.url ? new URL(medium.url, location.href).href : undefined;
+
+  try {
+    return await loadVideo(url, false);
+  } catch (err) {
+    if (fallbackUrl && fallbackUrl !== url) {
+      logger.warn(`Failed to load HEVC video (${url}), falling back to ${fallbackUrl}.`, err);
+
+      return loadVideo(fallbackUrl, false);
+    }
+
+    throw err;
+  }
 }

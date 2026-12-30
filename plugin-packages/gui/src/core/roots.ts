@@ -138,18 +138,18 @@ export class CanvasContainer extends Control {
   protected override drawChildren (): void {
     this.sortCanvases();
     const graphics = this.engine.renderingServer.graphics;
+    const clip = this.clipContents;
 
-    if (this.clipContents) {
-      graphics.pushClipRect(0, 0, this.width, this.height);
-    }
-    for (const child of this.children) {
-      const root = child as CanvasRootControl;
+    if (!clip || graphics.pushClipRect(0, 0, this.width, this.height)) {
+      for (const child of this.children) {
+        const root = child as CanvasRootControl;
 
-      if (root.canvas.isVisible) {
-        root.drawInternal();
+        if (root.canvas.isVisible) {
+          root.drawInternal();
+        }
       }
     }
-    if (this.clipContents) {
+    if (clip) {
       graphics.popClipRect();
     }
   }

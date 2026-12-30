@@ -12,11 +12,6 @@ import type { PShaderContext } from '../shader';
  */
 export class StandardShader {
   /**
-   * WebGL 环境
-   */
-  static environment = 'webgl1';
-
-  /**
    * 获取顶点着色器代码
    * @param context - 着色器上下文
    * @returns

@@ -1,16 +1,15 @@
+import { Color } from '@galacean/effects-math/es/core/color';
 import { effectsClass } from './decorators';
 import type { Engine } from './engine';
 import type { Composition } from './composition';
 import { EngineServer } from './engine-server';
 import { Graphics } from './render/graphics';
 import { Renderer } from './render/renderer';
-import { RenderingData } from './render/rendering-data';
-import type { CameraData } from './render/camera-data';
+import { CameraType, type CameraData } from './render/camera-data';
 import type { GPUFramebuffer } from './render/gpu-framebuffer';
-import type { SceneRendering } from './render/scene-rendering';
+import type { RenderListSource } from './render/scene-rendering';
 import { RenderTargetPool } from './render/render-target-pool';
-import type { RenderPassClearAction } from './render/render-pass';
-import { TextureLoadAction } from './texture';
+import { ClearFlag } from './render/render-pass';
 
 /** Owns per-engine drawing services, after the graphics device is initialized. */
 @effectsClass('RenderingServer')
@@ -22,14 +21,6 @@ export class RenderingServer extends EngineServer {
   renderTargetPool: RenderTargetPool;
   private _graphics?: Graphics;
   private disposed = false;
-  private readonly clearAction: RenderPassClearAction = {
-    stencilAction: TextureLoadAction.clear,
-    clearStencil: 0,
-    depthAction: TextureLoadAction.clear,
-    clearDepth: 1,
-    colorAction: TextureLoadAction.clear,
-    clearColor: [0, 0, 0, 0],
-  };
 
   constructor (engine: Engine) {
     super(engine, -900);
@@ -57,12 +48,13 @@ export class RenderingServer extends EngineServer {
     }
 
     this.renderer.setFramebuffer(this.targetTexture);
-    this.renderer.clear(this.clearAction);
+    this.renderer.clear(ClearFlag.All, Color.CLEAR);
     for (let index = 0; index < compositions.length; index++) {
       const composition = compositions[index];
 
       this.renderCamera(composition.sceneRendering, {
         camera: composition.camera,
+        cameraType: CameraType.Composition,
         targetTexture: this.targetTexture,
         postProcessEnabled: composition.postProcessingEnabled,
         isLastCamera: index === compositions.length - 1,
@@ -71,13 +63,24 @@ export class RenderingServer extends EngineServer {
     this.renderTargetPool.flush();
   }
 
-  /** Collect the scene's registered renderers, then execute the camera's passes. */
-  renderCamera (scene: SceneRendering, cameraData: CameraData): void {
-    const data = new RenderingData(cameraData);
+  /** Check camera requirements before acquiring entries in the shared frame data. */
+  renderCamera (scene: RenderListSource, cameraData: CameraData): void {
+    if (cameraData.postProcessEnabled) {
+      const {
+        halfFloatTexture, halfFloatColorAttachment, halfFloatLinear, readableDepthStencilTextures, writableFragDepth,
+      } = this.engine.displayServer.renderingDevice.gpuCapability.detail;
 
+      if (!halfFloatTexture || !halfFloatColorAttachment || !halfFloatLinear || !readableDepthStencilTextures || !writableFragDepth) {
+        throw new Error('Post processing requires half float textures with color attachment and linear filtering support, readable depth stencil textures, and fragment depth writes.');
+      }
+    }
+
+    const data = this.renderer.renderingData;
+
+    data.reset(cameraData);
     scene.collect(data);
-    this.renderer.execute(data);
-    data.frameData.dispose();
+    this.renderer.execute();
+    data.clear();
   }
 
   override onDispose (): void {

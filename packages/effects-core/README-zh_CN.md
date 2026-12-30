@@ -186,15 +186,14 @@ interface RenderFrameOptions {
 
 ### 8. 渲染通道 [RenderPass](./src/render/render-pass.ts)
 
-管理一组需要渲染的对象：
+用 `ClearFlag` 指定绘制前要清除的缓冲区，默认值为 `ClearFlag.None`。深度默认清为 1，模板默认清为 0。
 
 ```typescript
-interface RenderPassClearAction {
-  clearColor?: vec4,
-  colorAction?: TextureLoadAction,
-  clearDepth?: number,
-  depthAction?: TextureLoadAction,
-}
+// 在 Pass 开始时清除全部缓冲区，颜色设为透明黑。
+pass.configureClear(ClearFlag.All, math.Color.CLEAR);
+
+// 立即清除当前渲染目标的深度和模板，保留已有颜色。
+renderer.clear(ClearFlag.DepthStencil);
 ```
 
 功能：

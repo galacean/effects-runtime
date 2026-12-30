@@ -1,4 +1,5 @@
 import * as spec from '@galacean/effects-specification';
+import { Color } from '@galacean/effects-math/es/core/color';
 import { Vector4 } from '@galacean/effects-math/es/core/vector4';
 import type { Ray } from '@galacean/effects-math/es/core/ray';
 import type { Matrix4 } from '@galacean/effects-math/es/core/matrix4';
@@ -11,9 +12,9 @@ import { PluginSystem } from './plugin-system';
 import type { InputServer } from './input-server';
 import type { Region } from './plugins';
 import { PlayState } from './plugins';
-import { SceneRendering } from './render';
+import { ClearFlag, SceneRendering } from './render';
 import type { Scene } from './scene';
-import { TextureLoadAction, Texture } from './texture';
+import { Texture } from './texture';
 import type { Constructor, Disposable, LostHandler } from './utils';
 import { assertExist } from './utils';
 import { VFXItem } from './vfx-item';
@@ -186,6 +187,7 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
    */
   protected destroyed = false;
   protected rootComposition: CompositionComponent;
+  private hasPlayed = false;
   private _renderOrder = 0;
   private _interactive = true;
 
@@ -511,6 +513,7 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
    * 恢复合成的播放
    */
   resume () {
+    this.activate();
     this.rootComposition.play();
     if (this.isEnded && this.reusable) {
       this.restart();
@@ -545,6 +548,7 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
    * @param time - 相对 startTime 的时间
    */
   setTime (time: number) {
+    this.activate();
     this.rootComposition.setTime(time + this.startTime);
   }
 
@@ -616,7 +620,7 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
    * @param options - 最大求交数和求交时的回调
    */
   hitTest (x: number, y: number, force?: boolean, options?: CompositionHitTestOptions): Region[] {
-    if (this.isDestroyed || !this.interactive) {
+    if (this.isDestroyed || !this.hasPlayed || !this.interactive) {
       return [];
     }
     const regions: Region[] = [];
@@ -725,14 +729,7 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
       return;
     }
 
-    this.renderer.clear({
-      stencilAction: TextureLoadAction.clear,
-      clearStencil: 0,
-      depthAction: TextureLoadAction.clear,
-      clearDepth: 1,
-      colorAction: TextureLoadAction.clear,
-      clearColor: [0, 0, 0, 0],
-    });
+    this.renderer.clear(ClearFlag.All, Color.CLEAR);
   }
 
   /**
@@ -835,6 +832,13 @@ export class Composition extends EventEmitter<CompositionEvent<Composition>> imp
     if (this.textureOffloaded) {
       await Promise.all(this.getSceneTextures().map(texture => texture.reloadData()));
       this.textureOffloaded = false;
+    }
+  }
+
+  private activate () {
+    if (!this.hasPlayed) {
+      this.hasPlayed = true;
+      this.engine.sceneServer.activateComposition(this);
     }
   }
 

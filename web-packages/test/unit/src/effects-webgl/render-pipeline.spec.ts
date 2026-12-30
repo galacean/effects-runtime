@@ -1,12 +1,13 @@
 import {
-  Engine, RenderingDevice, ContextContainer, ContextItem, Composition, Player, PostProcessVolume, RenderPass, RendererComponent, TextureLoadAction,
-  DrawPass, FilterMode, Material, RendererFeature, RenderPassEvent, RenderTextureFormat, VFXItem,
+  ClearFlag, Engine, RenderingDevice, ContextContainer, ContextItem, Composition, Player, PostProcessVolume, RenderPass, RendererComponent,
+  DrawPass, FilterMode, Material, RendererFeature, RenderPassEvent, RenderTextureFormat, VFXItem, math,
   Camera, FEATHER_GROUP, SceneRendering, ShapeComponent, spec,
 } from '@galacean/effects';
 import type { Geometry, Renderer, RenderingData } from '@galacean/effects';
 import type { RenderingDeviceWebGL } from '@galacean/effects-webgl';
 import { RenderingDeviceThree } from '../../../../../packages/effects-threejs/src/rendering-device-three';
 import { ThreeComposition } from '../../../../../packages/effects-threejs/src/three-composition';
+import { ThreeMaterial } from '../../../../../packages/effects-threejs/src/material/three-material';
 import { VectorFeatherRenderer } from '../../../../../packages/effects-core/src/math/shape/vector-feather-renderer';
 
 const { expect } = chai;
@@ -119,14 +120,12 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
 
       function renderShape (shape: ShapeComponent, prepareFeather = true) {
         const scene = new SceneRendering();
-        const renderer = player.renderer;
 
         scene.addRenderer(shape);
         if (prepareFeather) {
           scene.addRenderer(shape, FEATHER_GROUP);
         }
-        renderer.clear({ colorAction: TextureLoadAction.clear, depthAction: TextureLoadAction.clear, clearColor: [0, 0, 0, 0] });
-        player.engine.renderingServer.renderCamera(scene, { camera: new Camera('shape-feather') });
+        player.engine.renderingServer.renderCamera(scene, { camera: new Camera('shape-feather'), clearColor: math.Color.CLEAR });
       }
 
       function readPixel (x: number, y: number) {
@@ -294,8 +293,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       second.camera.position.set(-3, 4, 6);
       for (const composition of [first, second]) {
         addDraw(composition, renderer => {
-          material.initialize();
-          material.use(renderer, renderer.renderingData.globalUniforms);
+          material.use(renderer);
           const program = gl.getParameter(gl.CURRENT_PROGRAM) as WebGLProgram;
           const camera = composition.camera;
           const matrices = {
@@ -507,7 +505,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
     it('uses the output target dimensions and returns all Bloom targets', () => {
       const composition = new Composition(player.engine);
       const renderer = player.renderer;
-      const target = renderer.getTemporaryRT('output', 8, 16, 16, FilterMode.Linear, RenderTextureFormat.RGBA32);
+      const target = renderer.getTemporaryRT('output', 8, 16, 16, FilterMode.Bilinear, RenderTextureFormat.RGBA32);
       const acquired = new Set<unknown>();
       const get = renderer.getTemporaryRT.bind(renderer);
       const release = renderer.releaseTemporaryRT.bind(renderer);
@@ -527,7 +525,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       renderer.releaseTemporaryRT = rt => { acquired.delete(rt); release(rt); };
       addDraw(composition, renderer => {
         expect(renderer.getViewport()).deep.equals([0, 0, 8, 16]);
-        renderer.clear({ colorAction: TextureLoadAction.clear, clearColor: [0, 1, 0, 1] });
+        renderer.clear(ClearFlag.Color, math.Color.GREEN);
       });
       player.engine.renderingServer.renderCamera(composition.sceneRendering, {
         camera: composition.camera, targetTexture: target, postProcessEnabled: true,
@@ -579,9 +577,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       composition.globalVolume = volume;
       volume.bloom.active = true;
       renderer.executeRenderPass = pass => { passes.add(pass); execute(pass); };
-      addDraw(composition, renderer => renderer.clear({
-        colorAction: TextureLoadAction.clear, clearColor: [0, 1, 0, 1],
-      }));
+      addDraw(composition, renderer => renderer.clear(ClearFlag.Color, math.Color.GREEN));
       renderCamera(composition);
       player.canvas.width = 17;
       player.canvas.height = 9;
@@ -618,6 +614,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
 
       device.setContext(context);
       const composition = new ThreeComposition(engine);
+      const material = new ThreeMaterial(engine);
       const renderer = engine.renderer;
       let calls = 0;
 
@@ -626,6 +623,8 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
         expect(render).equals(renderer);
         expect(render.renderingData.drawPass).equals(DrawPass.Forward);
         expect(render.renderingData.cameraData!.camera).equals(composition.camera);
+        expect(material.use(render)).equals(null);
+        expect(material.getMatrix('effects_MatrixVP')).deep.equals(composition.camera.getViewProjectionMatrix());
         calls++;
       });
       const previousData = engine.renderer.renderingData;

@@ -3,15 +3,15 @@ import * as spec from '@galacean/effects-specification';
 import { ColorPlayable } from '../../animation';
 import { effectsClass } from '../../decorators';
 import type { Engine } from '../../engine';
-import type { Texture2DSourceOptionsVideo } from '../../texture';
 import type { ClipPlayable } from '../timeline/playable';
 import { TimelineClip } from '../timeline/timeline-clip';
 import type { Geometry } from '../../render';
 import { BufferUsage, VertexElementType } from '../../render';
 import { rotateVec2 } from '../../shape';
-import { MaskableGraphic, UpdateModes } from '../../components';
+import { MaskableGraphic } from '../../components';
 import type { Sprite } from './sprite';
 import { SpriteRotation } from './sprite';
+import { SpriteAnimation } from './sprite-animation';
 
 /**
  * 图层元素基础属性, 经过处理后的 spec.SpriteContent.options
@@ -46,17 +46,55 @@ export class SpriteColorPlayableAsset extends TimelineClip {
  */
 @effectsClass(spec.DataType.SpriteComponent)
 export class SpriteComponent extends MaskableGraphic {
-  time = 0;
-  duration = 1;
   /** @internal */
-  updateMode = UpdateModes.EveryUpdate;
+  readonly animation = new SpriteAnimation(this);
 
-  protected textureSheetAnimation?: spec.TextureSheetAnimation;
+  /** @hidden */
+  textureSheetAnimation?: spec.TextureSheetAnimation;
 
   /**
    * 引用的 Sprite 资产（纹理 + 归一化 UV 矩形 + rotation），渲染唯一数据源。
    */
   protected _sprite: Sprite;
+
+  private _frame = 0;
+  private uvDirty = true;
+
+  /** @hidden */
+  get time (): number {
+    return this.animation.time;
+  }
+
+  /** @hidden */
+  set time (value: number) {
+    this.animation.time = value;
+  }
+
+  /** @hidden */
+  get duration (): number {
+    return this.animation.duration;
+  }
+
+  /** @hidden */
+  set duration (value: number) {
+    this.animation.duration = value;
+  }
+
+  /**
+   * 雪碧图中当前显示的帧，从 0 开始，按行排列。
+   * @internal
+   */
+  get frame (): number {
+    return this._frame;
+  }
+
+  /** @internal */
+  set frame (value: number) {
+    if (this._frame !== value) {
+      this._frame = value;
+      this.uvDirty = true;
+    }
+  }
 
   /**
    * 当前 Sprite 资产。设置时同步纹理、重绑 _MainTex 并重建几何体 UV。
@@ -81,81 +119,48 @@ export class SpriteComponent extends MaskableGraphic {
   }
 
   override onUpdate (dt: number): void {
-    super.onUpdate(dt);
-    let time = this.time;
-    const duration = this.duration;
-    const textureAnimation = this.textureSheetAnimation;
-    const loop = textureAnimation?.loop ?? true;
+    this.animation.update(dt);
+  }
 
-    if (time > duration && loop) {
-      time = time % duration;
-    }
+  /** @hidden */
+  override onPreRender (): void {
+    super.onPreRender();
 
-    const life = Math.min(Math.max(time / duration, 0.0), 1.0);
-    const { video } = this.renderer.texture.source as Texture2DSourceOptionsVideo;
-
-    if (video) {
-      if (time === 0) {
-        video.pause();
-      } else {
-        video.play().catch(e => { this.engine.renderErrors.add(e); });
-      }
-      this.renderer.texture.uploadCurrentVideoFrame();
-    }
-    if (textureAnimation) {
-      const total = textureAnimation.total || (textureAnimation.row * textureAnimation.col);
-      // 帧动画不与多 split（splits.length>1）同时存在，故此处仅读 sprite 单 rect。
-      // sprite 缺省时按整图 [0,0,1,1] 不旋转处理。
-      const sprite = this.sprite;
-      const rect = sprite?.rect ?? [0, 0, 1, 1];
-      const flip = sprite?.rotation ?? SpriteRotation.None;
-      const isRotate90 = flip === SpriteRotation.Rotate90;
-
-      // rect 在纹理上的归一化矩形 [x, y, w, h]；旋转 90° 时宽高互换。
-      const rectX = rect[0];
-      const rectY = rect[1];
-      const rectW = isRotate90 ? rect[3] : rect[2];
-      const rectH = isRotate90 ? rect[2] : rect[3];
-
-      // 每帧在 rect 内的偏移步长；旋转 90° 时 row/col 对调。
-      const dx = isRotate90
-        ? 1 / textureAnimation.row * rectW
-        : 1 / textureAnimation.col * rectW;
-      const dy = isRotate90
-        ? 1 / textureAnimation.col * rectH
-        : 1 / textureAnimation.row * rectH;
-
-      let texOffset;
-
-      if (textureAnimation.animate) {
-        const frameIndex = Math.round(life * (total - 1));
-        const yIndex = Math.floor(frameIndex / textureAnimation.col);
-        const xIndex = frameIndex - yIndex * textureAnimation.col;
-
-        texOffset = isRotate90
-          ? [dx * yIndex, dy * (textureAnimation.col - xIndex)]
-          : [dx * xIndex, dy * (1 + yIndex)];
-      } else {
-        texOffset = [0, dy];
-      }
-      this.material.getVector4('_TexOffset')?.setFromArray([
-        rectX + texOffset[0],
-        rectH + rectY - texOffset[1],
-        dx, dy,
-      ]);
-    }
-
-    if (this.updateMode === UpdateModes.EveryUpdate) {
-      this.time = time + dt / 1000;
+    if (this.uvDirty) {
+      this.updateFrameUV();
+      this.uvDirty = false;
     }
   }
 
   override onDisable (): void {
     super.onDisable();
-    this.time = 0;
+    this.animation.reset();
+  }
+
+  private updateFrameUV (): void {
+    const sheet = this.textureSheetAnimation;
+
+    if (!sheet) {
+      return;
+    }
+    const [x, y, width, height] = this.sprite?.rect ?? [0, 0, 1, 1];
+    const column = this.frame % sheet.col;
+    const row = Math.floor(this.frame / sheet.col);
+    const frameWidth = width / sheet.col;
+    const frameHeight = height / sheet.row;
+    const offset = this.material.getVector4('_TexOffset');
+
+    // 帧从左上角开始排列，图集旋转时交换两轴。
+    if (this.sprite?.rotation === SpriteRotation.Rotate90) {
+      offset?.set(x + row * frameHeight, y + column * frameWidth, frameHeight, frameWidth);
+    } else {
+      offset?.set(x + column * frameWidth, y + (sheet.row - 1 - row) * frameHeight, frameWidth, frameHeight);
+    }
   }
 
   protected updateGeometry (geometry: Geometry) {
+    this.uvDirty = true;
+
     const sprite = this.sprite;
     // sprite 缺省时按整图 [0,0,1,1] 不旋转处理，等价旧默认 splits=[[0,0,1,1,0]]。
     const flip = sprite?.rotation ?? SpriteRotation.None;
@@ -220,6 +225,8 @@ export class SpriteComponent extends MaskableGraphic {
     }
 
     this.textureSheetAnimation = data.textureSheetAnimation;
+    this.animation.duration = data.duration ?? this.item.duration;
+    this._frame = 0;
 
     const geometry = data.geometry ? this.findObject<Geometry>(data.geometry) : this.defaultGeometry;
     const splits = data.splits;
@@ -237,8 +244,6 @@ export class SpriteComponent extends MaskableGraphic {
     const startColor = data.options.startColor || [1, 1, 1, 1];
 
     this.material.setColor('_Color', new Color().setFromArray(startColor));
-
-    this.duration = data.duration ?? this.item.duration;
   }
 
   /**

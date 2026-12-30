@@ -23,6 +23,7 @@ import {
   UIControl,
   GUIServer,
 } from '@galacean/effects-plugin-gui';
+import { preventScrollOnFocus } from '../utils';
 
 const { expect } = chai;
 const { Matrix3, Vector2 } = math;
@@ -172,6 +173,7 @@ describe('plugin-gui/input', () => {
       interactive: true,
     });
     document.body.appendChild(player.canvas);
+    preventScrollOnFocus(player.canvas);
     composition = new Composition(player.engine);
     composition.root.initializeHierarchy();
     composition.root.beginPlay();

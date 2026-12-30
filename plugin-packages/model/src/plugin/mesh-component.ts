@@ -1,16 +1,20 @@
-import type { Engine, Geometry, HitTestCustomParams, Renderer } from '@galacean/effects';
-import { DrawPass, effectsClass, HitTestType, math, RendererComponent, spec, VertexElementType, VFXItem } from '@galacean/effects';
+import type { Engine, Geometry, HitTestCustomParams, RenderStateOverrides, Renderer, Transform } from '@galacean/effects';
+import { DrawPass, effectsClass, HitTestType, math, RendererComponent, spec, VertexElementType, VFXItem, ViewMode } from '@galacean/effects';
 import type { ModelItemBounding, MeshComponentData } from '../index';
 import { PMorph, PSkin } from '../runtime/animation';
 import { PGlobalState } from '../runtime/common';
 import { PSubMesh } from '../runtime/mesh';
+import { getProbeCaptureStates } from '../runtime/reflection-probe-capture';
+import { ReflectionProbeUsage } from '../runtime/reflection-probe-options';
 import type { PSceneManager } from '../runtime/scene';
 import { setupWireframe } from '../runtime/wireframe';
 import { RayBoxTesting } from '../utility/hit-test-helper';
 import { BoxMesh } from '../utility/ri-helper';
 import type { LightmapGI } from './lightmap-gi';
 import { getSceneManager } from './model-plugin';
-import { getModelViewOverrides } from './model-render-mode';
+import { supportsModelView } from './model-render-mode';
+
+const debugOverrides: RenderStateOverrides = { blending: false };
 
 export interface LightmapBinding {
   lightmap: LightmapGI | null,
@@ -22,12 +26,12 @@ export interface LightmapBinding {
 export class MeshComponent extends RendererComponent {
   static readonly defaultLightmapTexelSize = 0.2;
 
-  /** @hidden */
-  drawModes: DrawPass = DrawPass.Default | DrawPass.Wireframe;
   /** World units per texel used when unwrapping this model. */
   lightmapTexelSize = MeshComponent.defaultLightmapTexelSize;
   /** Per-instance density multiplier applied when packing the lightmap. */
   lightmapTexelScale = 1;
+  reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
+  probeAnchor: Transform | null = null;
   rootBone?: VFXItem;
   hide?: boolean;
   defaultMorphWeights?: number[];
@@ -50,6 +54,7 @@ export class MeshComponent extends RendererComponent {
   private visible = false;
   private boundingBoxMesh?: BoxMesh;
   private readonly renderWorldMatrix = new math.Matrix4();
+  private readonly worldRenderBounds = new math.Box3();
 
   constructor (engine: Engine, data?: MeshComponentData) {
     super(engine);
@@ -86,6 +91,8 @@ export class MeshComponent extends RendererComponent {
     super.fromData(data);
     this.name = data.name ?? '';
     this.rootBone = data.rootBone ? this.findObject(data.rootBone, VFXItem) : undefined;
+    this.reflectionProbeUsage = data.reflectionProbeUsage ?? ReflectionProbeUsage.BlendProbes;
+    this.probeAnchor = data.probeAnchor ? this.findObject(data.probeAnchor, VFXItem)?.transform ?? null : null;
     this.hide = data.hide;
     this.defaultMorphWeights = data.morph?.weights;
     this.interaction = data.interaction;
@@ -100,7 +107,7 @@ export class MeshComponent extends RendererComponent {
 
   override onEnable (): void {
     super.onEnable();
-    this.renderWorldMatrix.copyFrom(this.transform.getWorldMatrix());
+    this.updateRenderTransform();
     const scene = getSceneManager(this);
 
     if (this.sceneManager !== scene) {
@@ -120,6 +127,7 @@ export class MeshComponent extends RendererComponent {
 
   private rebuildMesh (): void {
     this.releaseMesh();
+    this.worldRenderBounds.makeEmpty();
     const { geometry, rootBone } = this;
 
     if (!geometry) {
@@ -166,7 +174,7 @@ export class MeshComponent extends RendererComponent {
       this.isBuilt = true;
     }
     // 与变形权重同时采样，父节点的动画可能在本轮更新中稍后执行。
-    this.renderWorldMatrix.copyFrom(this.transform.getWorldMatrix());
+    this.updateRenderTransform();
     if (this.morph && this.morphWeights.length > 0) {
       this.morph.updateWeights(this.morphWeights);
     }
@@ -176,17 +184,34 @@ export class MeshComponent extends RendererComponent {
     this.skin?.updateSkinMatrices();
   }
 
-  override render (renderer: Renderer): void {
-    const { drawPass, cameraData } = renderer.renderingData;
+  private updateRenderTransform (): void {
+    this.renderWorldMatrix.copyFrom(this.transform.getWorldMatrix());
+    this.worldRenderBounds.makeEmpty();
+  }
 
-    if ((drawPass & this.drawModes) === 0 || !this.visible || this.hide || !this.sceneManager) {
+  /** @internal All submeshes share geometry, skin matrices and the sampled render transform. */
+  getWorldRenderBounds (): math.Box3 {
+    if (this.worldRenderBounds.isEmpty() && this.subMeshes.length) {
+      this.subMeshes[0].getWorldBoundingBox(this.worldRenderBounds, this.renderWorldMatrix);
+    }
+
+    return this.worldRenderBounds;
+  }
+
+  override render (renderer: Renderer): void {
+    const { drawPass, globalMacros, globalUniforms } = renderer.renderingData;
+
+    if (drawPass === DrawPass.None || !this.visible || this.hide || !this.sceneManager) {
       return;
     }
-    const camera = drawPass === DrawPass.Forward ? cameraData?.camera : undefined;
+    const debugMode = globalMacros.DEBUG_OUTPUT ? globalUniforms.ints._DebugMaterialMode : undefined;
     const wireframe = drawPass === DrawPass.Wireframe ? setupWireframe(renderer, this) : undefined;
     const worldMatrix = this.renderWorldMatrix;
     const normalMatrix = worldMatrix.clone().invert().transpose();
-    const states = this.sceneManager.sceneStates;
+    const capture = getProbeCaptureStates(renderer.renderingData);
+    const states = capture ?? this.sceneManager.sceneStates;
+    const probes = states.reflectionProbes;
+    let useProbes: boolean | undefined;
 
     this.maskProcessor.applyMasks(renderer, this);
     for (let index = 0; index < this.subMeshes.length; index++) {
@@ -194,19 +219,26 @@ export class MeshComponent extends RendererComponent {
       const material = subMesh.getEffectsMaterial();
       const geometry = subMesh.getEffectsGeometry();
 
-      subMesh.updateMaterial(worldMatrix, normalMatrix, states);
+      if (!wireframe && useProbes === undefined && probes?.hasProbes && !subMesh.isUnlitMaterial()) {
+        useProbes = probes.bind(renderer, this);
+      }
+      subMesh.updateMaterial(worldMatrix, normalMatrix, states, useProbes);
       material.enableMacro('HAS_UV_SET1', geometry.getVertexBuffer(VertexElementType.TexCoord0) !== undefined);
       material.enableMacro('HAS_UV_SET2', geometry.getVertexBuffer(VertexElementType.TexCoord1) !== undefined);
       if (wireframe) {
         renderer.drawGeometry(subMesh.getWireframeGeometry(index), worldMatrix, material, 0, wireframe);
+      } else if (debugMode !== undefined && !supportsModelView(debugMode, geometry, material)) {
+        renderer.setGlobalMacro('DEBUG_OUTPUT', false);
+        renderer.drawGeometry(geometry, worldMatrix, material, index);
+        renderer.setGlobalMacro('DEBUG_OUTPUT', true);
       } else {
-        const overrides = camera && getModelViewOverrides(camera.renderMode, geometry, material);
+        const stateOverrides = debugMode !== undefined && debugMode !== ViewMode.Unlit ? debugOverrides : undefined;
 
-        renderer.drawGeometry(geometry, worldMatrix, material, index, overrides);
+        renderer.drawGeometry(geometry, worldMatrix, material, index, stateOverrides);
       }
     }
 
-    if (drawPass === DrawPass.Forward && this.visBoundingBox && this.boundingBoxMesh) {
+    if (!capture && drawPass === DrawPass.Forward && this.visBoundingBox && this.boundingBoxMesh) {
       const { min, max } = this.getLocalBoundingBox(worldMatrix.clone().invert());
       const positions = new Float32Array([
         min.x, min.y, min.z, max.x, min.y, min.z, max.x, max.y, min.z, min.x, max.y, min.z,

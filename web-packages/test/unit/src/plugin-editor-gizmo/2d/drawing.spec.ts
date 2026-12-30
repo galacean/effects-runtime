@@ -3,9 +3,8 @@ import type { Control } from '@galacean/effects-plugin-gui';
 import {
   drawDashedCorners,
   toCanvasColor,
-  toColor,
 } from '../../../../../../plugin-packages/editor-gizmo/src/2d/drawing';
-import { Color, Vector2 } from '../../../../../../plugin-packages/editor-gizmo/src/math';
+import { Color, Vector2, toColor } from '../../../../../../plugin-packages/editor-gizmo/src/math';
 
 const { expect } = chai;
 

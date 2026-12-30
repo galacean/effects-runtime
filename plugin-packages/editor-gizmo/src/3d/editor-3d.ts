@@ -1,6 +1,6 @@
 import { BillboardComponent, EventEmitter, PluginSystem, math, type Renderer, type VFXItem, type Composition, type EventEmitterListener, type InputEventKey, type InputEventMouse, type InputEventMouseButton, type InputEventMouseMotion, type MouseButton } from '@galacean/effects';
 import { Control, FocusMode, MouseFilter, type ControlEvent } from '@galacean/effects-plugin-gui';
-import type { Selection } from '../2d/selection/selection';
+import { drawMarqueeSelection } from '../marquee-selection';
 import type { Editor } from '../editor';
 import type { Point2, Point3, Ray3 } from '../math/types';
 import { rayPlanePoint } from '../math/plane';
@@ -12,7 +12,7 @@ import { TransformGizmo, type PivotType, type TransformSpace, type TransformActi
 import { ViewportCamera } from './viewport/cameras/viewport-camera';
 import type { NavigationState, ViewportCameraEvent } from './viewport/cameras/viewport-camera-types';
 import { DirectionGizmo } from './gizmo/direction-gizmo';
-import { color, transformGizmoStyle } from './gizmo/gizmo-settings';
+import { selectionDisplayColor, transformGizmoStyle } from './gizmo/gizmo-style';
 import { SelectionOutlineRendererFeature } from './rendering/selection-outline';
 import type { EditorGizmoPlugin } from './editor-gizmo-plugin';
 
@@ -37,8 +37,10 @@ export type Editor3DInteractionEvents = {
 
 export type Editor3DEvents = ControlEvent & Editor3DInteractionEvents;
 
-const marqueeFill = math.Color.fromHexString('#79adff26');
-const marqueeOutline = math.Color.fromHexString('#79adffff');
+// Brighten white icons while preserving the selection tint's RGB ratios.
+const billboardHighlightColor = selectionDisplayColor.clone().divide(
+  Math.max(selectionDisplayColor.x, selectionDisplayColor.y, selectionDisplayColor.z),
+);
 
 function isInteractionEvent (name: keyof Editor3DEvents): name is keyof Editor3DInteractionEvents {
   return name === 'actionstart' || name === 'actionupdate' || name === 'actioncommit' || name === 'camerachange'
@@ -112,7 +114,9 @@ export class Editor3D extends Control {
   /** Both viewports share this editor's configuration and subscriptions. */
   getConfigManager () { return this.editor.configs; }
 
-  get selection (): Selection { return this.editor.selection; }
+  get selection (): Editor['selection'] {
+    return this.editor.selection;
+  }
 
   /** Optional document roots used for picking and selection. */
   selectableItems?: ReadonlySet<VFXItem>;
@@ -215,29 +219,26 @@ export class Editor3D extends Control {
       for (const component of item.getComponents(BillboardComponent)) {
         if (!component.isActiveAndEnabled) { continue; }
         component.updateForView(composition.camera, size);
-        let highlighted = false;
+        const highlighted = selected.includes(item) || item === this.hoveredItem;
 
-        for (let parent: VFXItem | undefined = item; parent; parent = parent.parent) {
-          highlighted ||= selected.includes(parent) || parent === this.hoveredItem;
-        }
-        component.color.copyFrom(highlighted ? math.Vector3.fromArray(color.hoverColor) : math.Vector3.ONE);
+        component.color.copyFrom(highlighted ? billboardHighlightColor : math.Vector3.ONE);
         component.material.setTexture('_Icon', textures.get(component.icon)!);
       }
     }
   }
 
   drawComponentVisualizers (renderer: Renderer): void {
-    const selected = this.selectedItems;
-
-    for (const item of this.composition!.items) {
+    for (const item of this.selectedItems) {
       let visible = true;
-      let isSelected = false;
 
       for (let parent: VFXItem | undefined = item; parent; parent = parent.parent) {
-        visible &&= parent.isActive && parent.isVisible;
-        isSelected ||= selected.includes(parent);
+        if (!parent.isActive || !parent.isVisible) {
+          visible = false;
+
+          break;
+        }
       }
-      if (!visible || !isSelected) { continue; }
+      if (!visible) { continue; }
       for (const component of item.components) {
         this.editor.getComponentVisualizer(component)?.drawVisualization(component, renderer);
       }
@@ -371,6 +372,14 @@ export class Editor3D extends Control {
   get space (): TransformSpace { return this.transformGizmo.space; }
   get pivotType (): PivotType { return this.transformGizmo.pivotType; }
 
+  toggleSpace (): void {
+    this.setTool(this.transformGizmo.mode, this.space === 'world' ? 'local' : 'world');
+  }
+
+  togglePivot (): void {
+    this.setPivotType(this.pivotType === 'selection-center' ? 'object-center' : 'selection-center');
+  }
+
   setPivotType (pivot: PivotType): void {
     if (pivot === this.pivotType) { return; }
     this.cancel('pivot-change');
@@ -492,9 +501,9 @@ export class Editor3D extends Control {
       } else if (key === 'w' || key === 'e' || key === 'r') {
         this.setTool(key === 'w' ? 'translate' : key === 'e' ? 'rotate' : 'scale');
       } else if (key === 'x') {
-        this.setTool(this.transformGizmo.mode, this.space === 'world' ? 'local' : 'world');
+        this.toggleSpace();
       } else if (key === 'z') {
-        this.setPivotType(this.pivotType === 'selection-center' ? 'object-center' : 'selection-center');
+        this.togglePivot();
       } else {
         return;
       }
@@ -515,12 +524,9 @@ export class Editor3D extends Control {
   override draw (): void {
     const rect = this.boxSelection.marqueeRect;
 
-    if (!rect) { return; }
-    const width = rect.right - rect.left;
-    const height = rect.bottom - rect.top;
-
-    this.fillRect(rect.left, rect.top, width, height, marqueeFill);
-    this.drawRect(rect.left, rect.top, width, height, marqueeOutline, 1);
+    if (rect) {
+      drawMarqueeSelection(this, rect.left, rect.top, rect.right, rect.bottom);
+    }
   }
 
   /** Roll back the current preview before changing tool, document or viewport. */

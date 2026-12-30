@@ -1,5 +1,6 @@
 import type { PlayerConfig, SceneLoadOptions, TouchEventType, VFXItem } from '@galacean/effects';
 import { Player, EVENT_TYPE_CLICK, spec, math } from '@galacean/effects';
+import { preventScrollOnFocus } from '../../utils';
 
 const { expect } = chai;
 const { Vector3 } = math;
@@ -547,6 +548,7 @@ describe('core/interact/item', () => {
       container,
       interactive: true,
     });
+    preventScrollOnFocus(player.canvas);
     player.on('click', () => {
       spy();
     });
@@ -562,10 +564,6 @@ describe('core/interact/item', () => {
 
     container.addEventListener('pointerup', clickSpy);
     const createPointerEvent = (type: 'pointerdown' | 'pointerup') => {
-      // Focusing the canvas on pointerdown may scroll a long Mocha report, so
-      // read its current position for every synthetic event.
-      const bounding = player.canvas.getBoundingClientRect();
-
       return new PointerEvent(type, {
         cancelable: true,
         bubbles: true,
@@ -573,8 +571,8 @@ describe('core/interact/item', () => {
         pointerType: 'mouse',
         button: 0,
         buttons: type === 'pointerdown' ? 1 : 0,
-        clientX: bounding.left + bounding.width / 2,
-        clientY: bounding.top + bounding.height / 2,
+        clientX: cvsBounding.left + cvsBounding.width / 2,
+        clientY: cvsBounding.top + cvsBounding.height / 2,
       });
     };
 

@@ -1,7 +1,7 @@
 import type { Renderer, RenderingData, RenderPassDestroyOptions } from '@galacean/effects';
 import {
   COPY_VERTEX_SHADER, COPY_FRAGMENT_SHADER, glContext, Material, math,
-  DrawPass, RenderPass, RenderPassEvent, RendererFeature, ResourceData, TextureLoadAction,
+  ClearFlag, DrawPass, RenderPass, RenderPassEvent, RendererFeature, ResourceData,
   EDITOR_PRIMITIVES_RENDER_GROUP,
 } from '@galacean/effects';
 import type { Editor3D } from '../editor-3d';
@@ -86,10 +86,10 @@ class EditorPrimitivesPass extends RenderPass {
     const active = editor.activeGizmo;
 
     if (active?.visible) {
-      renderer.clear({ depthAction: TextureLoadAction.clear });
+      renderer.clear(ClearFlag.Depth);
       active.draw(renderer);
     }
-    renderer.clear({ depthAction: TextureLoadAction.clear });
+    renderer.clear(ClearFlag.Depth);
     editor.directionGizmo.drawGizmo(renderer);
   }
 

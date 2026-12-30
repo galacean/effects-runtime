@@ -41,6 +41,7 @@ function addLight (scene: BakeScene, light: LightComponent): void {
     const { rotation } = light.transform.getWorldMatrix().getTransform();
     const direction = new math.Vector3(0, 0, -1).applyQuaternion(rotation);
     const right = new math.Vector3(1, 0, 0).applyQuaternion(rotation);
+    const dilatedRange = light.range + Math.hypot(width, height) * 0.5;
     // Include the Lambertian factor once before integrating the rectangle's solid angle.
     const intensity = light.intensity / Math.PI;
 
@@ -48,7 +49,7 @@ function addLight (scene: BakeScene, light: LightComponent): void {
       position.x, position.y, position.z, width,
       direction.x, direction.y, direction.z, height,
       intensity * r, intensity * g, intensity * b, light.lightBakeMode,
-      right.x, right.y, right.z, light.range,
+      right.x, right.y, right.z, dilatedRange,
     );
 
     return;

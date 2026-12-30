@@ -1,4 +1,4 @@
-import { Engine, Geometry, Material, MaterialState, TextureLoadAction, glContext, math } from '@galacean/effects-core';
+import { ClearFlag, Engine, Geometry, Material, MaterialState, glContext, math } from '@galacean/effects-core';
 import type { RenderingDeviceWebGL } from '@galacean/effects-webgl';
 
 const { expect } = chai;
@@ -38,11 +38,7 @@ void main() { gl_FragColor = uColor; }`,
       material.setFloat('uDepth', 0);
       material.setVector4('uColor', new math.Vector4(1, 0, 0, 1));
       engine.renderer.setViewport(0, 0, 8, 8);
-      engine.renderer.clear({
-        colorAction: TextureLoadAction.clear, clearColor: [0, 0, 0, 0],
-        depthAction: TextureLoadAction.clear, clearDepth: 1,
-        stencilAction: TextureLoadAction.clear, clearStencil: 0,
-      });
+      engine.renderer.clear(ClearFlag.All, math.Color.CLEAR);
     });
 
     afterEach(() => {
