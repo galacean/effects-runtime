@@ -10,7 +10,7 @@ uniform vec4 _BaseColorFactor;
 #ifdef MATERIAL_SPECULARGLOSSINESS
 uniform vec4 _DiffuseFactor;
 #endif
-#ifdef ALPHAMODE_MASK
+#ifdef ALPHATEST_ON
 uniform float _AlphaCutoff;
 #endif
 #ifdef HAS_VERTEX_COLOR_VEC4
@@ -34,10 +34,14 @@ void main() {
 #ifdef HAS_VERTEX_COLOR_VEC4
     alpha *= v_Color.a;
 #endif
-#ifdef ALPHAMODE_MASK
-    if (alpha < _AlphaCutoff) { discard; }
-#elif !defined(ALPHAMODE_OPAQUE)
-    if (alpha < 0.01) { discard; }
+#ifdef ALPHATEST_ON
+    if (alpha < _AlphaCutoff) {
+        discard;
+    }
+#elif defined(SURFACE_TYPE_TRANSPARENT)
+    if (alpha < 0.01) {
+        discard;
+    }
 #endif
     gl_FragColor = vec4(_SelectionId, 1.0);
 }

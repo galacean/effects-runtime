@@ -12,11 +12,10 @@ export function updatePBRMaterialMacros (data: spec.MaterialData, usePBR = true)
   const { floats, colors, textures, stringTags } = data;
   const emissive = colors._EmissiveFactor ?? math.Color.BLACK;
   const luminance = new math.Color(emissive.r, emissive.g, emissive.b, emissive.a).luminance();
-  const alphaClip = floats.AlphaClip === 1;
   const features: Record<string, boolean> = {
     MATERIAL_METALLICROUGHNESS: true,
-    ALPHAMODE_MASK: alphaClip,
-    ALPHAMODE_OPAQUE: !alphaClip && (stringTags.RenderType as spec.RenderType ?? spec.RenderType.Opaque) === spec.RenderType.Opaque,
+    ALPHATEST_ON: floats.AlphaClip === 1,
+    SURFACE_TYPE_TRANSPARENT: (stringTags.RenderType as spec.RenderType) === spec.RenderType.Transparent,
     DOUBLE_SIDED: (stringTags.RenderFace as spec.RenderFace) === spec.RenderFace.Both,
     USE_SPECULAR_AA: floats._SpecularAA === 1,
     HAS_EMISSIVE: !textures._EmissiveSampler?.texture && luminance * (floats._EmissiveIntensity ?? 1) > 0,

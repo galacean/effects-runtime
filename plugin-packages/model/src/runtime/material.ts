@@ -77,9 +77,10 @@ export abstract class PMaterialBase {
     const names: string[] = [];
 
     if (this.isAlphaClip()) {
-      names.push('ALPHAMODE_MASK');
-    } else if (this.isOpaque()) {
-      names.push('ALPHAMODE_OPAQUE');
+      names.push('ALPHATEST_ON');
+    }
+    if (this.isTransparent()) {
+      names.push('SURFACE_TYPE_TRANSPARENT');
     }
 
     if (this.renderFace === spec.RenderFace.Both) {

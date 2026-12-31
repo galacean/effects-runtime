@@ -60,7 +60,7 @@ uniform vec4 _DiffuseFactor;
 uniform float _GlossinessFactor;
 #endif
 
-#ifdef ALPHAMODE_MASK
+#ifdef ALPHATEST_ON
 uniform float _AlphaCutoff;
 #endif
 
@@ -369,15 +369,13 @@ void main()
 
 #endif // ! MATERIAL_METALLICROUGHNESS
 
-#ifdef ALPHAMODE_MASK
-    if(baseColor.a < _AlphaCutoff)
-    {
+#ifdef ALPHATEST_ON
+    if (baseColor.a < _AlphaCutoff) {
         discard;
     }
-    baseColor.a = 1.0;
 #endif
 
-#ifdef ALPHAMODE_OPAQUE
+#ifndef SURFACE_TYPE_TRANSPARENT
     baseColor.a = 1.0;
 #endif
 

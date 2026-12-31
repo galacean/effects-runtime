@@ -1,6 +1,6 @@
 import type { Engine, math, Geometry, SphericalPolynomial } from '@galacean/effects';
 import { DrawPass, Material, GLSLVersion, VertexElementType } from '@galacean/effects';
-import { PMaterialType, PGlobalState, PBRShaderGUID, UnlitShaderGUID } from './common';
+import { PMaterialType, PGlobalState, PBRShaderGUID } from './common';
 import { LightData, selectAdditionalLights } from './lighting';
 import type { PMaterial } from './material';
 import { PMaterialPBR, PMaterialUnlit, createPluginMaterial } from './material';
@@ -240,7 +240,7 @@ export class PSubMesh {
   canCastShadows (): boolean {
     const id = this.getEffectsMaterial().shader.shaderData.id;
 
-    return (id === PBRShaderGUID || id === UnlitShaderGUID) && (this.material.isOpaque() || this.material.isAlphaClip());
+    return id === PBRShaderGUID && this.material.isOpaque();
   }
 
   /**
