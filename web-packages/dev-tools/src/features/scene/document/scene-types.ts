@@ -28,6 +28,7 @@ export interface LightmapSettings {
   specularIntensity: number,
 }
 export interface SceneEditorData {
+  showGrid?: boolean,
   lightmap?: LightmapSettings,
   objects: Record<string, Record<string, any>>,
   sequences?: Record<string, SequenceEditorData>,

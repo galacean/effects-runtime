@@ -15,7 +15,7 @@ export async function initializeEditorRuntime (surface: HTMLCanvasElement): Prom
   EditorRuntimeSession.initialize(document.getElementById('J-container'), surface);
   assetLibrary.registerEngine(EditorRuntimeSession.player.engine);
   await projectWorkspace.initialize();
-  await initializeExampleAssets(assetLibrary.storage, EditorRuntimeSession.player.engine);
+  await initializeExampleAssets(assetLibrary.storage);
   const lastScene = await sceneWorkspace.initialize(async source => {
     const player = EditorRuntimeSession.player;
     const manager = player.engine.assetServer.createAssetManager({ env: 'editor', autoplay: false, reusable: true });
@@ -61,5 +61,5 @@ export async function initializeEditorRuntime (surface: HTMLCanvasElement): Prom
 
     return;
   }
-  await sceneWorkspace.requestOpen(createDefaultDemoScene(EditorRuntimeSession.player.engine));
+  await sceneWorkspace.requestOpen(await createDefaultDemoScene());
 }

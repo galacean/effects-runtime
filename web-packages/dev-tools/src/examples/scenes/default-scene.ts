@@ -1,26 +1,20 @@
-import { spec, type Engine } from '@galacean/effects';
+import type { spec } from '@galacean/effects';
 import { addDefaultSkyboxResources } from '../../features/scene/factories/default-skybox';
-import { createVectorStrokeScene } from './vector-stroke-scene';
-import { addMaterialShowcase } from './material-showcase';
-import { addGizmoShowcase } from './gizmo-showcase';
+import { applyRenderPreset, RenderPreset } from '../../features/scene/factories/render-presets';
 
-export function createDefaultDemoScene (engine: Engine): spec.JSONScene {
-  const scene = createVectorStrokeScene();
+export const studioName = 'Material Court';
 
+// 加载已烘焙的场景，打开示例不依赖 WebGPU。
+export async function createDefaultDemoScene (): Promise<spec.JSONScene> {
+  const response = await fetch(new URL('../assets/studio/scene.json', import.meta.url));
+  const scene: spec.JSONScene = await response.json();
+
+  for (const image of scene.images) {
+    image.url = new URL(`../assets/studio/maps/${image.url}`, import.meta.url).href;
+  }
+  scene.bins![0].url = new URL('../assets/studio/lighting.bin', import.meta.url).href;
+  scene.renderSettings = applyRenderPreset(RenderPreset.PC, scene.renderSettings);
   addDefaultSkyboxResources(scene);
-  addMaterialShowcase(scene, engine);
-  addGizmoShowcase(scene);
-
-  const composition = scene.compositions[0];
-
-  composition.name = 'Gizmo & Material Gallery';
-  composition.previewSize = [1280, 960];
-  composition.camera.position = [-40, 14, 28];
-  composition.camera.rotation = [-20, 0, 0];
-  composition.camera.fov = 30;
-  composition.camera.clipMode = spec.CameraClipMode.landscape;
-  composition.camera.near = 0.1;
-  composition.camera.far = 10000;
 
   return scene;
 }

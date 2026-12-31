@@ -8,6 +8,7 @@ import { DEFAULT_SHADOW_SETTINGS, getShadowCascadeSplits, LightComponent, MeshCo
 import { editorPanel, menuItem, resolveDetailsCustomization } from '../../framework/registry/editor-registry';
 import { EditorSelection } from '../../framework/selection/editor-selection';
 import { EditorWindow } from '../../framework/windows/editor-window';
+import { EditorComboBox } from '../../ui/controls/combo-box';
 import { append, column, expand, label, margin, row } from '../../ui/controls/layout';
 import { EditorMenuButton } from '../../ui/controls/menu';
 import { EditorTextField } from '../../ui/controls/text-field';
@@ -20,6 +21,7 @@ import { buildMaterialProperties } from '../assets/editors/material-details';
 import { AssetPreviewControl } from '../assets/preview/asset-preview-control';
 import { LightmapAtlas, LightmapThumbnail } from '../assets/preview/lightmap-preview';
 import { applyMaterialSlot } from '../assets/runtime/apply-material-data';
+import { getRenderPreset, RenderPreset } from '../scene/factories/render-presets';
 import { getEditorRotation } from '../scene/operations/editor-transform';
 import { sceneWorkspace } from '../scene/scene-workspace';
 import { bakeSceneReflectionProbes } from '../scene/serialization/scene-reflection-probes';
@@ -421,6 +423,23 @@ export class InspectorPanel extends EditorWindow {
     if (object instanceof Composition && document?.composition === object) {
       const rendering = this.sheet!.section('Rendering', 'Rendering', true, 'scene');
 
+      rendering.add('Quality Preset', engine => {
+        const field: EditorComboBox<RenderPreset | undefined> = new EditorComboBox(engine, [
+          { label: 'PC', value: RenderPreset.PC },
+          { label: 'Mobile', value: RenderPreset.Mobile },
+          { label: 'Custom', value: undefined, enabled: false },
+        ], () => getRenderPreset(document.modelRenderSettings), preset => {
+          rendering.sheet.edit.change('Quality Preset', field, () => document.setRenderPreset(preset!));
+          rendering.sheet.edit.finish(field);
+          rendering.sheet.invalidateRows();
+        });
+
+        return field;
+      }, { tooltip: 'Apply the viewport render scale, main light shadows and reflection probe settings.' });
+      rendering.slider('Render Scale', {
+        read: () => document.modelRenderSettings?.renderScale ?? 1,
+        write: value => document.setModelRenderSetting('renderScale', value),
+      }, { min: 0.1, max: 1, step: 0.01 }, { tooltip: 'Scale the scene viewport resolution without resizing the editor interface.' });
       rendering.boolean('Post Processing', {
         read: () => !!document.scene.renderSettings?.postProcessingEnabled,
         write: enabled => document.setPostProcessingEnabled(enabled),

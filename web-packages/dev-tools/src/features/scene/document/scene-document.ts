@@ -5,6 +5,7 @@ import type { LightingBake } from '@galacean/effects-plugin-lightmap-baker';
 import { LIGHTMAP_SETTINGS, getCompositionSceneManager, LightComponent, LightmapGI, type ModelRenderSettings, type LightmapSettings as RuntimeLightmapSettings } from '@galacean/effects-plugin-model';
 import { EditorHistory, historyBytes } from '../../../framework/history/editor-history';
 import { EditorSelection } from '../../../framework/selection/editor-selection';
+import { applyRenderPreset, type RenderPreset } from '../factories/render-presets';
 import type { ObjectState } from '../serialization/scene-serializer';
 import { writeLighting } from '../serialization/scene-lighting';
 import { SceneSerializer } from '../serialization/scene-serializer';
@@ -360,6 +361,12 @@ export class SceneDocument {
 
   get modelRenderSettings (): ModelRenderSettings | undefined {
     return this.scene.renderSettings;
+  }
+
+  setRenderPreset (preset: RenderPreset): void {
+    this.begin('Rendering Preset');
+    this.scene.renderSettings = applyRenderPreset(preset, this.modelRenderSettings);
+    this.syncModelRenderSettings();
   }
 
   setModelRenderSetting<K extends keyof ModelRenderSettings> (key: K, value: ModelRenderSettings[K]): void {
