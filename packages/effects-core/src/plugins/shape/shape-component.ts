@@ -149,9 +149,11 @@ export interface PolygonAttribute extends ShapeAttributes {
 export class ShapeComponent extends RendererComponent implements Maskable {
 
   private static readonly tempMVP = Matrix4.fromIdentity();
+  private static readonly screenScaleGrowThreshold = 1.5;
 
   private shapeDirty = true;
   private materialDirty = true;
+  private geometryScreenScale = 0;
   private graphicsPath = new GraphicsPath();
   private pathBounds?: Box2;
   private readonly renderBounds = new Box3();
@@ -360,6 +362,14 @@ export class ShapeComponent extends RendererComponent implements Maskable {
   }
 
   override onUpdate (dt: number): void {
+    this.syncGeometryAndMaterials();
+  }
+
+  override onPreRender (): void {
+    this.syncGeometryAndMaterials();
+  }
+
+  private syncGeometryAndMaterials (): void {
     this.updateGeometry();
     if (this.materialDirty) {
       this.updateMaterials();
@@ -450,10 +460,11 @@ export class ShapeComponent extends RendererComponent implements Maskable {
   }
 
   private updateGeometry (): void {
-    if (!this.shapeDirty) {
+    const screenScale = this.computeScreenScale();
+
+    if (!this.shapeDirty && screenScale <= this.geometryScreenScale * ShapeComponent.screenScaleGrowThreshold) {
       return;
     }
-    const screenScale = this.computeScreenScale();
 
     this.buildPath(this.shapeAttributes, screenScale);
     const fillResult = this._fillTrimPath?.createTrimmedPath(this.graphicsPath, screenScale, this.fillPathResult)
@@ -462,6 +473,7 @@ export class ShapeComponent extends RendererComponent implements Maskable {
       ?? this.strokePathResult.reset(this.graphicsPath);
 
     this.buildGeometryFromPath(fillResult.path, strokeResult, screenScale);
+    this.geometryScreenScale = screenScale;
     this.shapeDirty = false;
     this.materialDirty = true;
   }
@@ -584,6 +596,7 @@ export class ShapeComponent extends RendererComponent implements Maskable {
       return defaultPpu;
     }
 
+    camera.updateMatrix();
     const mvp = camera.getModelViewProjection(
       ShapeComponent.tempMVP, this.transform.getWorldMatrix()
     );
@@ -691,6 +704,7 @@ export class ShapeComponent extends RendererComponent implements Maskable {
   override fromData (data: spec.ShapeComponentData): void {
     super.fromData(data);
     this.shapeDirty = true;
+    this.geometryScreenScale = 0;
     this.pathBounds = undefined;
 
     const renderer = data.renderer ?? {};
