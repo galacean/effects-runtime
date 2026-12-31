@@ -33,16 +33,6 @@ export enum ViewFlags {
   MeshEdges = 1 << 0,
 }
 
-/**
- * 视锥与包围盒相交测试的运算精度。
- * @hidden
- */
-export enum FrustumCullingMode {
-  Disabled = 0,
-  Float64 = 1,
-  Float32 = 2,
-}
-
 interface CameraOptionsBase {
   /**
    * 相机近平面
@@ -116,7 +106,7 @@ export class Camera {
   /** @hidden */
   renderFlags: ViewFlags;
   /** @hidden */
-  frustumCullingMode = FrustumCullingMode.Disabled;
+  frustumCulling = false;
   engine: Engine;
   /**
    * @internal
@@ -130,7 +120,7 @@ export class Camera {
   private viewMatrix = Matrix4.fromIdentity();
   private projectionMatrix = Matrix4.fromIdentity();
   private viewProjectionMatrix = Matrix4.fromIdentity();
-  private frustumPlanes?: Float32Array;
+  private frustumPlanes?: number[];
   private inverseViewMatrix = Matrix4.fromIdentity();
   private inverseProjectionMatrix: Matrix4 | null;
   private inverseViewProjectionMatrix: Matrix4 | null;
@@ -352,13 +342,13 @@ export class Camera {
    * @internal
    */
   getCullingParameters (): CullingParameters | undefined {
-    if (this.frustumCullingMode === FrustumCullingMode.Disabled) {
+    if (!this.frustumCulling) {
       return;
     }
 
     this.updateMatrix();
     const m = this.viewProjectionMatrix.elements;
-    const planes = this.frustumPlanes ??= new Float32Array(6 * 4);
+    const planes = this.frustumPlanes ??= new Array<number>(6 * 4);
     let offset = 0;
 
     for (let axis = 0; axis < 3; axis++) {
@@ -369,7 +359,7 @@ export class Camera {
       }
     }
 
-    return { planes, useFloat32: this.frustumCullingMode === FrustumCullingMode.Float32 };
+    return { planes };
   }
 
   /**

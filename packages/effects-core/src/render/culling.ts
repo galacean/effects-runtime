@@ -8,8 +8,7 @@ import type { SceneRendering } from './scene-rendering';
  * @hidden
  */
 export interface CullingParameters {
-  readonly planes: ArrayLike<number>,
-  readonly useFloat32?: boolean,
+  readonly planes: number[],
 }
 
 /**
@@ -108,53 +107,18 @@ export function cullRenderers<T extends RendererComponent> (
   return visible;
 }
 
-const f = Math.fround;
-
-/**
- * 按单精度运算顺序计算包围盒沿指定方向的投影半径。
- * @hidden
- */
-export function projectedExtent (x: number, y: number, z: number, ex: number, ey: number, ez: number): number {
-  const dx = Math.abs(f(f(x) * ex));
-  const dy = Math.abs(f(f(y) * ey));
-  const dz = Math.abs(f(f(z) * ez));
-
-  return f(f(dx + dy) + dz);
-}
-
 /** @hidden */
-export function intersectsPlanes (bounds: Box3, { planes, useFloat32 }: CullingParameters): boolean {
+export function intersectsPlanes (bounds: Box3, { planes }: CullingParameters): boolean {
   const { min, max } = bounds;
 
-  if (useFloat32) {
-    const cx = f((min.x + max.x) * 0.5);
-    const cy = f((min.y + max.y) * 0.5);
-    const cz = f((min.z + max.z) * 0.5);
-    const ex = f((max.x - min.x) * 0.5);
-    const ey = f((max.y - min.y) * 0.5);
-    const ez = f((max.z - min.z) * 0.5);
+  for (let i = 0; i < planes.length; i += 4) {
+    const x = planes[i];
+    const y = planes[i + 1];
+    const z = planes[i + 2];
+    const distance = x * (x > 0 ? max.x : min.x) + y * (y > 0 ? max.y : min.y) + z * (z > 0 ? max.z : min.z) + planes[i + 3];
 
-    for (let i = 0; i < planes.length; i += 4) {
-      const x = planes[i];
-      const y = planes[i + 1];
-      const z = planes[i + 2];
-      const dx = f(f(x * cx) + planes[i + 3]);
-      const distance = f(f(dx + f(y * cy)) + f(z * cz));
-
-      if (distance + projectedExtent(x, y, z, ex, ey, ez) < 0) {
-        return false;
-      }
-    }
-  } else {
-    for (let i = 0; i < planes.length; i += 4) {
-      const x = planes[i];
-      const y = planes[i + 1];
-      const z = planes[i + 2];
-      const distance = x * (x > 0 ? max.x : min.x) + y * (y > 0 ? max.y : min.y) + z * (z > 0 ? max.z : min.z) + planes[i + 3];
-
-      if (distance < 0) {
-        return false;
-      }
+    if (distance < 0) {
+      return false;
     }
   }
 

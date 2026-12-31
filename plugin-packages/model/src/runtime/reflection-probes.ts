@@ -1,5 +1,5 @@
 import type { CameraData, Material, Renderer, RenderingData } from '@galacean/effects';
-import { CameraType, ContextItem, glContext, math, projectedExtent, Texture, TextureSourceType } from '@galacean/effects';
+import { CameraType, ContextItem, glContext, math, Texture, TextureSourceType } from '@galacean/effects';
 import type { MeshComponent } from '../plugin/mesh-component';
 import type { ReflectionProbeComponent } from '../plugin/reflection-probe-component';
 import { transformBounds } from './math';
@@ -18,6 +18,14 @@ export function getProbeCaptureStates ({ cameraData }: RenderingData): PSceneSta
 const f = Math.fround;
 const gamma = f(2.2);
 const epsilon = f(1e-5);
+
+function projectedExtent (x: number, y: number, z: number, ex: number, ey: number, ez: number): number {
+  const dx = Math.abs(f(f(x) * ex));
+  const dy = Math.abs(f(f(y) * ey));
+  const dz = Math.abs(f(f(z) * ez));
+
+  return f(f(dx + dy) + dz);
+}
 
 function setFloatBounds (box: math.Box3, center: math.Vector3, x: number, y: number, z: number): void {
   box.min.set(f(center.x - x), f(center.y - y), f(center.z - z));

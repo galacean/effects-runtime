@@ -1,6 +1,6 @@
 import type { CullResultsPostProcessor, GPUFramebuffer, Renderer, SerializedRawCubemap } from '@galacean/effects';
 import {
-  Camera, CameraType, FilterMode, FrustumCullingMode, glContext, Material, math, RenderTextureFormat, RenderTextureReadWrite,
+  Camera, CameraType, FilterMode, glContext, Material, math, RenderTextureFormat, RenderTextureReadWrite,
   screenMeshVert, StaticFlags, Texture, TextureDimension, TextureSourceType,
 } from '@galacean/effects';
 import { MeshComponent } from '../plugin/mesh-component';
@@ -76,7 +76,9 @@ export class ReflectionProbeCapture {
   constructor (
     private readonly scene: PSceneManager,
     private readonly renderer: Renderer,
-  ) {}
+  ) {
+    this.camera.frustumCulling = true;
+  }
 
   private get useMipChain (): boolean {
     const { detail } = this.renderer.engine.displayServer.renderingDevice.gpuCapability;
@@ -148,7 +150,6 @@ export class ReflectionProbeCapture {
     camera.position = view?.position ?? this.position;
     camera.near = view?.near ?? probe.nearClipPlane;
     camera.far = view?.far ?? probe.farClipPlane;
-    camera.frustumCullingMode = useFloat32 ? FrustumCullingMode.Float32 : FrustumCullingMode.Float64;
     this.winSize.set(resolution, resolution);
     if (singleBounce) {
       for (const registeredProbe of reflectionProbes.registeredProbes) {
