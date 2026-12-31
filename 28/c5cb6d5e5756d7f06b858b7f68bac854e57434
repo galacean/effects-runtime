@@ -1,0 +1,72 @@
+plugin-packages/model/src/runtime/reflection-probes.ts
+  s_0272c577de4b2d::t_068d4c3da3ec1b 7,246-247,249,253,257,342
+plugin-packages/model/src/runtime/shadow-options.ts
+  s_0272c577de4b2d::t_068d4c3da3ec1b 15-32,37,40-41
+plugin-packages/model/src/plugin/light-component.ts
+  s_0272c577de4b2d::t_068d4c3da3ec1b 3,52-53,57-58,82,85-86
+plugin-packages/model/src/gltf/loader-impl.ts
+  s_0272c577de4b2d::t_2363d9968bc9bc 461,506,509-510
+web-packages/dev-tools/src/features/inspector/customizations/light-details-customization.ts
+  s_0272c577de4b2d::t_9960af12021049 3-4
+  s_0272c577de4b2d::t_9568f52846b8cc 9,32,118,128-140,143-149,151,153-159
+plugin-packages/model/src/runtime/main-light-shadow.ts
+  s_0272c577de4b2d::t_316effd1db788b 4,27,38,46,52,59,61,92,95
+  s_0272c577de4b2d::t_9960af12021049 6-12,44-45,47-51,53-54,60
+  s_0272c577de4b2d::t_76f523b7ed6210 5
+web-packages/dev-tools/src/features/inspector/inspector-panel.ts
+  s_0272c577de4b2d::t_25f296c67a9601 7,33-36,308-354,365,370,374,378,382
+web-packages/dev-tools/src/features/scene/document/scene-document.ts
+  s_0272c577de4b2d::t_25f296c67a9601 357,365-366,368,371,375,380
+plugin-packages/model/src/runtime/shader-libs/standard/shadow.frag.glsl
+  s_0272c577de4b2d::t_f9616111da39c7 61-63,67-69
+  s_0272c577de4b2d::t_d27fdf5021dade 5,7,17,19,36-60,64-66,70-77,82,100-101
+  s_0272c577de4b2d::t_a33b38e668ff62 96
+web-packages/dev-tools/src/features/scene/serialization/scene-serializer.ts
+  s_0272c577de4b2d::t_25f296c67a9601 67,506,509-510
+plugin-packages/model/src/runtime/scene.ts
+  s_0272c577de4b2d::t_068d4c3da3ec1b 14,20-28,153-154,198
+plugin-packages/model/src/runtime/shadow-culling.ts
+  s_0272c577de4b2d::t_316effd1db788b 6-7,33,81,83-84,86,92,106,112
+plugin-packages/model/demo/src/shadows.ts
+  s_0272c577de4b2d::t_f9616111da39c7 2,73,75-81,88,90,104
+plugin-packages/model/src/plugin/model-plugin.ts
+  s_0272c577de4b2d::t_316effd1db788b 264-265,267
+plugin-packages/model/src/gltf/protocol.ts
+  s_0272c577de4b2d::t_b78b1888d3fccd 15,43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "28c5cb6d5e5756d7f06b858b7f68bac854e57434",
+  "prompts": {},
+  "sessions": {
+    "s_0272c577de4b2d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0b8-eebd-7983-b2d3-e7ca80c0e47d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_068d4c3da3ec1b": 131,
+    "t_1a9dd1e1164e8d": 135,
+    "t_1cb7ab6a925966": 133,
+    "t_2363d9968bc9bc": 131,
+    "t_25f296c67a9601": 131,
+    "t_316effd1db788b": 131,
+    "t_64abdc9b75f4a3": 135,
+    "t_9568f52846b8cc": 131,
+    "t_9960af12021049": 131,
+    "t_a33b38e668ff62": 133,
+    "t_a9b6d0fbadfaf4": 135,
+    "t_aae6e6a17aaa5a": 135,
+    "t_b59ba219fd470d": 133,
+    "t_b78b1888d3fccd": 131,
+    "t_d27fdf5021dade": 131,
+    "t_d6627a5408229a": 137,
+    "t_f42f87e25abc52": 136,
+    "t_f9616111da39c7": 131
+  }
+}

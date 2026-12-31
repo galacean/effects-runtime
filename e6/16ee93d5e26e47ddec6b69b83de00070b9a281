@@ -1,0 +1,100 @@
+plugin-packages/editor-gizmo/src/3d/viewport/cameras/viewport-camera.ts
+  s_0272c577de4b2d::t_4b9e2c0dcf165d 94
+packages/effects-core/src/material/material.ts
+  s_0272c577de4b2d::t_2c25828584cf8a 405-407
+packages/effects-core/src/render/renderer-list.ts
+  s_0272c577de4b2d::t_2c25828584cf8a 32
+web-packages/dev-tools/src/features/inspector/inspector-panel.ts
+  s_0272c577de4b2d::t_586868b787bfdc 7,313,331-355,357-359
+  s_0272c577de4b2d::t_99f5d924f05249 356
+packages/effects-core/src/render/rendering-data.ts
+  s_0272c577de4b2d::t_2c25828584cf8a 83,95
+plugin-packages/model/src/runtime/lighting.ts
+  s_0272c577de4b2d::t_ca6d359dfc9ec6 60,76-79,81-91,105,123,126,129,141
+plugin-packages/model/src/plugin/model-plugin.ts
+  s_0272c577de4b2d::t_2c3039b784bb2b 278
+  s_0272c577de4b2d::t_3b73507fda10e9 262,264,279,285,287
+packages/effects-core/src/render/culling.ts
+  s_0272c577de4b2d::t_2c25828584cf8a 23,38,57-58,125-126
+plugin-packages/model/src/runtime/shader-libs/standard/shadow-coord.glsl
+  s_0272c577de4b2d::t_5d9d5a72205100 1-2,4-6
+  s_0272c577de4b2d::t_9208fd2e239931 9-61
+plugin-packages/model/src/runtime/shadow-options.ts
+  s_0272c577de4b2d::t_ed7372e3421b52 1-2,24-30,35-38,50-63
+  s_0272c577de4b2d::t_99f5d924f05249 46-49
+  s_0272c577de4b2d::t_f0811e6664f176 64
+packages/effects-core/src/components/draw-frustum-component.ts
+  s_0272c577de4b2d::t_4b9e2c0dcf165d 24,62-70
+plugin-packages/model/src/runtime/scene.ts
+  s_0272c577de4b2d::t_ed7372e3421b52 12,21-25
+packages/effects-core/src/camera.ts
+  s_0272c577de4b2d::t_4b9e2c0dcf165d 279-280,282-288
+  s_0272c577de4b2d::t_e049a297e49d90 492
+packages/effects-core/src/transform.ts
+  s_0272c577de4b2d::t_51cfba6921d144 500-505,509
+  s_0272c577de4b2d::t_e049a297e49d90 496-499,506-508,510-511
+  s_0272c577de4b2d::t_af7f1a6b574049 495
+plugin-packages/model/demo/src/shadows.ts
+  s_0272c577de4b2d::t_586868b787bfdc 2,74-75,77-82,98,112
+plugin-packages/model/src/runtime/shader-libs/standard/primitive.vert.glsl
+  s_0272c577de4b2d::t_5d9d5a72205100 149
+  s_0272c577de4b2d::t_1c54568a491855 55-57,139,141,145-147,150
+packages/effects-core/src/render/renderer.ts
+  s_0272c577de4b2d::t_2c25828584cf8a 139-141,143,146-149,457,459
+  s_0272c577de4b2d::t_99f5d924f05249 142,144-145
+plugin-packages/model/src/runtime/shader-libs/standard/shadow.frag.glsl
+  s_0272c577de4b2d::t_5d9d5a72205100 19,27,29,31,82,87-89,96-101,106,108
+plugin-packages/model/src/runtime/main-light-shadow.ts
+  s_0272c577de4b2d::t_3b73507fda10e9 3,19,22,28-29,33-34,43-44,56,62-63,65,72,77-78,85-90,92-93,98-99,105-108,110-115
+  s_0272c577de4b2d::t_ca6d359dfc9ec6 17,26
+  s_0272c577de4b2d::t_1c54568a491855 6-8,30,82,91,100-104,109
+plugin-packages/model/src/runtime/shadow-culling.ts
+  s_0272c577de4b2d::t_09006c21f93e66 42,53,66,129-132,138,144-145,166,174,322-323,332-333,335,337,340-347,349,358-359,363-369,376,378,380-388
+  s_0272c577de4b2d::t_ca6d359dfc9ec6 160
+  s_0272c577de4b2d::t_859bf009d1c17a 143,193,320-321,328-329,331,334,336,338-339,348,350-354,356-357,360,393
+  s_0272c577de4b2d::t_2c3039b784bb2b 44-50,54,69,141,183,192,194-197,210,212,218,237,242-243,246-249
+  s_0272c577de4b2d::t_0e05463fde9d45 256-257,262-264,268-269,272-293,296,309,311-314,319,324-327,330,355,361-362,370-375,377,379,389-392
+  s_0272c577de4b2d::t_f7ed7ac7361653 71-76,79,82
+  s_0272c577de4b2d::t_b3fa1fcdb5e845 2,7,33,39-41,51-52,55-65,68,70,77-78,80-81,83-96,104,135-136,147,156-159,173,175,178,185,188-190,205-209,211,213-214,217,223,225-227
+  s_0272c577de4b2d::t_99f5d924f05249 32,168-172,222,228-229,231-236,238-241,244,250-252,254
+  s_0272c577de4b2d::t_e049a297e49d90 67,100,245
+  s_0272c577de4b2d::t_1fb291228470ee 43
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "e616ee93d5e26e47ddec6b69b83de00070b9a281",
+  "prompts": {},
+  "sessions": {
+    "s_0272c577de4b2d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0b8-eebd-7983-b2d3-e7ca80c0e47d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_09006c21f93e66": 162,
+    "t_0e05463fde9d45": 159,
+    "t_1c54568a491855": 159,
+    "t_2c25828584cf8a": 152,
+    "t_2c3039b784bb2b": 159,
+    "t_3b73507fda10e9": 152,
+    "t_4b9e2c0dcf165d": 157,
+    "t_51cfba6921d144": 157,
+    "t_586868b787bfdc": 152,
+    "t_5d9d5a72205100": 152,
+    "t_859bf009d1c17a": 159,
+    "t_8f3abe75a1122f": 159,
+    "t_9208fd2e239931": 159,
+    "t_99f5d924f05249": 152,
+    "t_b3fa1fcdb5e845": 152,
+    "t_ca6d359dfc9ec6": 152,
+    "t_d6869f3a583f2d": 151,
+    "t_e049a297e49d90": 156,
+    "t_ed7372e3421b52": 152,
+    "t_f7ed7ac7361653": 154
+  }
+}

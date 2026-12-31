@@ -1,0 +1,29 @@
+packages/effects-core/src/render/render-target-pool.ts
+  s_c37563af6941b9::t_f4113a5df4dc04 95
+packages/effects-core/src/render/renderer.ts
+  s_c37563af6941b9::t_f4113a5df4dc04 290
+  s_c37563af6941b9::t_563cb57b9714e2 291-293
+packages/effects-core/src/render/feather-offscreen-pass.ts
+  s_c37563af6941b9::t_f4113a5df4dc04 40-86
+  s_c37563af6941b9::t_5254befbf45915 37-39
+  s_c37563af6941b9::t_b10d7af9f1df73 87-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "76d9e23c731c62c7a2807164a8ae05d818795b50",
+  "prompts": {},
+  "sessions": {
+    "s_c37563af6941b9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cad9-3cb3-7160-a3cd-888ce417996d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_f4113a5df4dc04": 4
+  }
+}

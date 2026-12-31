@@ -1,0 +1,22 @@
+packages/effects-core/src/plugins/particle/particle-system.ts
+  s_1e67aa91041f5b::t_e845598bb77735 335,542,574
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "4b12917a952d0bde232c1994ff08851b9e4358cf",
+  "prompts": {},
+  "sessions": {
+    "s_1e67aa91041f5b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c4da-b689-7c30-85d4-3b3de6f7402e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_e845598bb77735": 12
+  }
+}

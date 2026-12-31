@@ -1,0 +1,44 @@
+plugin-packages/model/src/runtime/reflection-probes.ts
+  s_c37563af6941b9::t_f82d6611c90343 88
+  s_c37563af6941b9::t_9320275dee6834 18,21-22,25,28,70-76,104-106,108,130,132,136,139,146,149,152,158,267
+plugin-packages/model/src/runtime/shader-libs/standard/reflection-filter.frag.glsl
+  s_c37563af6941b9::t_ab01dd85d7367f 5,12,38,73,78
+plugin-packages/model/src/plugin/reflection-probe-component.ts
+  s_c37563af6941b9::t_f82d6611c90343 1,35,39,48-49,51-52,72,82,142,173,193-194,199,201,214,226-227,230
+plugin-packages/model/src/runtime/shader-libs/standard/metallic-roughness.frag.glsl
+  s_c37563af6941b9::t_c83e9f9aabc691 190-194
+plugin-packages/model/src/runtime/shader-libs/standard/reflection-probe.frag.glsl
+  s_c37563af6941b9::t_515f729e79e88a 67-71
+  s_c37563af6941b9::t_c83e9f9aabc691 72-76
+plugin-packages/model/src/runtime/reflection-probe-capture.ts
+  s_c37563af6941b9::t_042d81b7c0b71b 81-96,100,133-136,176-177,179-180,182-184,186,189-190,192-193,195,202,206-209,220,226-229,377-379,388
+  s_c37563af6941b9::t_9320275dee6834 32,35,111
+plugin-packages/model/src/runtime/reflection-probe-server.ts
+  s_c37563af6941b9::t_f82d6611c90343 3,85-86
+web-packages/dev-tools/src/features/inspector/customizations/reflection-probe-details-customization.ts
+  s_c37563af6941b9::t_f82d6611c90343 91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "ab1b46a91f7fe8ce0d57d04b7c254289bed3d787",
+  "prompts": {},
+  "sessions": {
+    "s_c37563af6941b9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cad9-3cb3-7160-a3cd-888ce417996d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_042d81b7c0b71b": 2,
+    "t_515f729e79e88a": 2,
+    "t_9320275dee6834": 4,
+    "t_ab01dd85d7367f": 2,
+    "t_c83e9f9aabc691": 2,
+    "t_f82d6611c90343": 2
+  }
+}
