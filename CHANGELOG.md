@@ -7,6 +7,12 @@
 
 ---
 
+## 2.11.3
+
+`2026-12-31`
+
+- Fix(effects-core): re-tessellate ShapeComponent when screen scale grows. [#1667](https://github.com/galacean/effects-runtime/pull/1667) @ChengYi996
+
 ## 2.11.2
 
 `2026-12-23`
