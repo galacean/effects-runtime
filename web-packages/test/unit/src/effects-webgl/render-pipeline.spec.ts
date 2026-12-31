@@ -1,6 +1,6 @@
 import {
   ClearFlag, Engine, RenderingDevice, ContextContainer, ContextItem, Composition, Player, PostProcessVolume, RenderPass, RendererComponent,
-  DrawPass, FilterMode, Material, RendererFeature, RenderPassEvent, RenderTextureFormat, VFXItem, math,
+  DrawPass, FilterMode, Material, RendererFeature, RenderPassEvent, RenderTextureFormat, SortingCriteria, VFXItem, math,
   Camera, FEATHER_GROUP, SceneRendering, ShapeComponent, spec,
 } from '@galacean/effects';
 import type { Geometry, Renderer, RenderingData } from '@galacean/effects';
@@ -251,7 +251,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       second.camera.position = second.camera.position.set(-3, 0, 8);
       addDraw(first, renderer => {
         expect(renderer.renderingData.cameraData!.camera).equals(first.camera);
-        expect(renderer.renderingData.renderList.objects).has.length(1);
+        expect(renderer.renderingData.cullResults!.visibleRenderers).has.length(1);
         expect(renderer.renderingData.globalUniforms.floats.firstOnly).equals(undefined);
         renderer.setGlobalFloat('firstOnly', 42);
       });
@@ -259,7 +259,7 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
         expect(renderer.renderingData.cameraData!.camera).equals(second.camera);
         expect(renderer.renderingData.globalUniforms.vector3s.effects_WorldSpaceCameraPos.x).equals(-3);
         expect(renderer.renderingData.globalUniforms.floats.firstOnly).equals(undefined);
-        expect(renderer.renderingData.renderList.objects).has.length(1);
+        expect(renderer.renderingData.cullResults!.visibleRenderers).has.length(1);
       });
       player.engine.renderingServer.render([first, second]);
       player.engine.renderingServer.render([second, first]);
@@ -355,7 +355,11 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       class Extension extends RenderPass {
         override execute (renderer: Renderer, data: RenderingData) {
           data.drawPass = DrawPass.Forward;
-          renderer.drawRenderers(data.renderList.groups.get('extension') ?? []);
+          renderer.drawRendererList(renderer.createRendererList({
+            cullingResults: data.cullResults!,
+            sortingCriteria: SortingCriteria.RendererPriority,
+            group: 'extension',
+          }));
         }
       }
       class Feature extends RendererFeature {
@@ -385,13 +389,21 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       const mesh = new RendererComponent(player.engine);
 
       mesh.render = target => draws.push(target.renderingData.drawPass);
-      renderer.drawRenderers([mesh]);
-      renderer.renderingData.drawPass = DrawPass.Wireframe;
-      renderer.drawRenderers([mesh]);
-      expect(draws).deep.equals([DrawPass.None, DrawPass.Wireframe]);
-      draws.length = 0;
       first.sceneRendering.addRenderer(mesh, 'extension');
       second.sceneRendering.addRenderer(mesh, 'extension');
+      renderer.renderingData.reset({ camera: first.camera }, first.sceneRendering);
+      const list = renderer.createRendererList({
+        cullingResults: renderer.cull(),
+        sortingCriteria: SortingCriteria.None,
+        group: 'extension',
+      });
+
+      renderer.drawRendererList(list);
+      renderer.renderingData.drawPass = DrawPass.Wireframe;
+      renderer.drawRendererList(list);
+      expect(draws).deep.equals([DrawPass.None, DrawPass.Wireframe]);
+      draws.length = 0;
+      renderer.clearRendererLists();
       renderCamera(first);
       renderCamera(second);
       expect(creations).equals(1);
@@ -634,7 +646,9 @@ for (const renderFramework of ['webgl', 'webgl2'] as const) {
       expect(calls).equals(1);
       const previousComposition = device.composition;
 
-      renderer.drawRenderers = () => { throw new Error('render failed'); };
+      renderer.drawRendererList = () => {
+        throw new Error('render failed');
+      };
       expect(() => device.drawComposition(composition)).to.throw('render failed');
       expect(engine.renderer.renderingData).equals(previousData);
       expect(device.composition).equals(previousComposition);

@@ -1,10 +1,6 @@
 #if defined(USE_REFLECTION_PROBES) || defined(USE_IBL)
 #define MAX_SPECULAR_MIP 6.0
-#ifdef WEBGL2
 #define PROBE_HALF mediump
-#else
-#define PROBE_HALF
-#endif
 
 #include "./environment-decode.glsl"
 
@@ -62,30 +58,22 @@ vec3 probeSpacePosition(vec3 position, vec4 boxMin, vec4 boxMax, vec4 rotation)
 PROBE_HALF vec3 boxProjectedDirection(PROBE_HALF vec3 ray, vec3 position, vec4 origin, vec4 boxMin, vec4 boxMax, vec4 rotation)
 {
 #ifdef REFLECTION_PROBE_BOX_PROJECTION
-#ifndef WEBGL2
     if (origin.w <= 0.0) {
         return ray;
     }
-#endif
 #ifdef REFLECTION_PROBE_ROTATION
     ray = rotateProbeVector(rotation, ray);
 #endif
-#ifdef WEBGL2
-    if (origin.w > 0.0) {
-        vec3 face = mix(boxMin.xyz, boxMax.xyz, greaterThan(ray, vec3(0.0)));
-        mediump vec3 toFace = face - position;
-        mediump vec3 distances = toFace / ray;
-        mediump float distanceToBox = min(min(distances.x, distances.y), distances.z);
-        mediump vec3 offset = position - origin.xyz;
-        ray = offset + ray * distanceToBox;
-    }
-#else
-    // Unsigned distances keep parallel axes at positive infinity for rays inside the box.
-    vec3 toFace = mix(position - boxMin.xyz, boxMax.xyz - position, step(vec3(0.0), ray));
-    vec3 distances = toFace / abs(ray);
-    float distanceToBox = min(distances.x, min(distances.y, distances.z));
-    ray = position - origin.xyz + ray * distanceToBox;
-#endif
+    vec3 face = vec3(
+        ray.x > 0.0 ? boxMax.x : boxMin.x,
+        ray.y > 0.0 ? boxMax.y : boxMin.y,
+        ray.z > 0.0 ? boxMax.z : boxMin.z
+    );
+    PROBE_HALF vec3 toFace = face - position;
+    PROBE_HALF vec3 distances = toFace / ray;
+    PROBE_HALF float distanceToBox = min(min(distances.x, distances.y), distances.z);
+    PROBE_HALF vec3 offset = position - origin.xyz;
+    ray = offset + ray * distanceToBox;
 #ifdef REFLECTION_PROBE_ROTATION
     ray = rotateProbeVector(vec4(-rotation.xyz, rotation.w), ray);
 #endif

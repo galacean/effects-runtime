@@ -1,6 +1,5 @@
 import { default as primitiveVert } from './standard/primitive.vert.glsl';
 import { default as metallicRoughnessFrag } from './standard/metallic-roughness.frag.glsl';
-import { default as shadowPassFrag } from './standard/shadow-pass.frag.glsl';
 import { default as skyboxVert } from './standard/skybox.vert.glsl';
 import { default as skyboxFrag } from './standard/skybox.frag.glsl';
 import { StandardShaderSource } from './standard-shader-source';
@@ -17,19 +16,7 @@ export class StandardShader {
    * @returns
    */
   static getVertexShaderCode (context: PShaderContext): string {
-    const features = context.featureList;
-    const materialType = context.material.materialType;
-
-    switch (materialType) {
-      case PMaterialType.unlit:
-      case PMaterialType.pbr:
-      case PMaterialType.shadowBase:
-        return StandardShaderSource.build(primitiveVert, features);
-      case PMaterialType.skyboxFilter:
-        return StandardShaderSource.build(skyboxVert, features);
-      default:
-        throw new Error(`Invalid material type ${materialType} for getVertexShaderString!`);
-    }
+    return StandardShaderSource.build(StandardShader.genVertexShaderCode(context.material.materialType), context.featureList);
   }
 
   /**
@@ -38,28 +25,16 @@ export class StandardShader {
    * @returns
    */
   static getFragmentShaderCode (context: PShaderContext): string {
-    const features = context.featureList;
-    const materialType = context.material.materialType;
-
-    switch (materialType) {
-      case PMaterialType.unlit:
-      case PMaterialType.pbr:
-        return StandardShaderSource.build(metallicRoughnessFrag, features);
-      case PMaterialType.shadowBase:
-        return StandardShaderSource.build(shadowPassFrag, features);
-      case PMaterialType.skyboxFilter:
-        return StandardShaderSource.build(skyboxFrag, features);
-      default:
-        throw new Error(`Invalid material type ${materialType} for getFragmentShaderString!`);
-    }
+    return StandardShaderSource.build(StandardShader.genFragmentShaderCode(context.material.materialType), context.featureList);
   }
 
   static genVertexShaderCode (materialType: PMaterialType): string {
     switch (materialType) {
       case PMaterialType.unlit:
       case PMaterialType.pbr:
-      case PMaterialType.shadowBase:
         return primitiveVert;
+      case PMaterialType.shadowBase:
+        return '#define SHADOW_CASTER\n' + primitiveVert;
       case PMaterialType.skyboxFilter:
         return skyboxVert;
       default:
@@ -78,7 +53,7 @@ export class StandardShader {
       case PMaterialType.pbr:
         return metallicRoughnessFrag;
       case PMaterialType.shadowBase:
-        return shadowPassFrag;
+        return '#define SHADOW_CASTER\n' + metallicRoughnessFrag;
       case PMaterialType.skyboxFilter:
         return skyboxFrag;
       default:

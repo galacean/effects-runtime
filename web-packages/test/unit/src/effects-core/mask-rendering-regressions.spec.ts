@@ -1,5 +1,5 @@
 import {
-  ClearFlag, CompositionComponent, DrawPass, FrameComponent, MaskComponent, Engine, RenderingData, SceneRendering, SpriteComponent, VFXItem, math, spec,
+  Camera, ClearFlag, CompositionComponent, DrawPass, FrameComponent, MaskComponent, Engine, SceneRendering, SortingCriteria, SpriteComponent, VFXItem, math, spec,
 } from '@galacean/effects';
 import type { RendererComponent } from '@galacean/effects';
 import type { RenderingDeviceWebGL } from '@galacean/effects-webgl';
@@ -23,8 +23,6 @@ for (const glType of ['webgl', 'webgl2'] as const) {
       canvas.width = canvas.height = 8;
       engine = new Engine(canvas, { glType });
       engine.renderer.setViewport(0, 0, 8, 8);
-      engine.renderer.setGlobalMatrix('effects_MatrixVP', math.Matrix4.IDENTITY);
-      engine.renderer.setGlobalMatrix('effects_MatrixV', math.Matrix4.IDENTITY);
     });
     afterEach(() => {
       for (const item of items.splice(0)) { item.dispose(); }
@@ -43,17 +41,25 @@ for (const glType of ['webgl', 'webgl2'] as const) {
 
     function render (components: RendererComponent[]): boolean[] {
       const scene = new SceneRendering();
-      const data = new RenderingData();
+      const { renderer } = engine;
+      const data = renderer.renderingData;
 
       for (const component of components) {
         component.onPreRender();
         scene.addRenderer(component);
       }
-      scene.collect(data);
-      engine.renderer.clear(ClearFlag.All, math.Color.CLEAR);
-      engine.renderer.renderingData.drawPass = DrawPass.Forward;
-      engine.renderer.drawRenderers(data.renderList.objects);
-      data.frameData.dispose();
+      data.reset({ camera: new Camera('') }, scene);
+      data.cullResults = renderer.cull();
+      renderer.setGlobalMatrix('effects_MatrixVP', math.Matrix4.IDENTITY);
+      renderer.setGlobalMatrix('effects_MatrixV', math.Matrix4.IDENTITY);
+      renderer.clear(ClearFlag.All, math.Color.CLEAR);
+      data.drawPass = DrawPass.Forward;
+      renderer.drawRendererList(renderer.createRendererList({
+        cullingResults: data.cullResults,
+        sortingCriteria: SortingCriteria.RendererPriority,
+      }));
+      renderer.clearRendererLists();
+      data.clear();
       const gl = (engine.displayServer.renderingDevice as RenderingDeviceWebGL).gl;
       const pixels = new Uint8Array(8 * 8 * 4);
 

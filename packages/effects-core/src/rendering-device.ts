@@ -18,6 +18,8 @@ export class RenderingDevice implements Disposable {
   /** 是否不处理上下文丢失恢复（构造期配置，默认 true）。 */
   doNotHandleContextLost: boolean;
   gpuCapability: GPUCapability;
+  protected globalDepthBias = 0;
+  protected globalSlopeDepthBias = 0;
   protected _disposed = false;
   private resources: GPUResource[] = [];
   private framebuffers: GPUFramebuffer[] = [];
@@ -235,6 +237,20 @@ export class RenderingDevice implements Disposable {
   }
 
   setDepthTest (enable: boolean) {
+    // OVERRIDE
+  }
+
+  setGlobalDepthBias (bias: number, slopeBias: number): void {
+    this.globalDepthBias = bias;
+    this.globalSlopeDepthBias = slopeBias;
+  }
+
+  getGlobalDepthBias (): [bias: number, slopeBias: number] {
+    return [this.globalDepthBias, this.globalSlopeDepthBias];
+  }
+
+  /** 提交当前绘制的深度偏移，由后端与全局偏移合并。 */
+  setDepthBias (bias: number, slopeBias: number): void {
     // OVERRIDE
   }
 

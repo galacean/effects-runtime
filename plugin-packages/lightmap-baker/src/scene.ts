@@ -81,7 +81,7 @@ export function collectScene (composition: Composition): BakeScene {
         continue;
       }
       if (component instanceof MeshComponent) {
-        if (!component.hide && !component.rootBone && !component.morph && !component.defaultMorphWeights) {
+        if (!component.forceRenderingOff && !component.rootBone && !component.morph && !component.defaultMorphWeights) {
           const list = item.staticFlags & StaticFlags.Lightmap ? scene.receivers : scene.occluders;
 
           list.push({ component, world: item.transform.getWorldMatrix() });

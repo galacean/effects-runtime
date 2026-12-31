@@ -37,7 +37,7 @@ export class FeatherOffscreenPass extends RenderPass {
 
   override execute (renderer: Renderer, data: RenderingData): void {
     const entries: FeatherEntry[] = [];
-    const shapes = (data.renderList.groups.get(FEATHER_GROUP) ?? []) as ShapeComponent[];
+    const shapes = data.cullResults!.groups.get(FEATHER_GROUP) as ShapeComponent[];
     let maxW = 0;
     let maxH = 0;
     let totalArea = 0;
@@ -83,7 +83,7 @@ export class FeatherOffscreenPass extends RenderPass {
   }
 
   override onCameraCleanup (renderer: Renderer, data: RenderingData): void {
-    const shapes = (data.renderList.groups.get(FEATHER_GROUP) ?? []) as ShapeComponent[];
+    const shapes = data.cullResults!.groups.get(FEATHER_GROUP) as ShapeComponent[];
 
     for (const atlas of this.atlases) {
       renderer.releaseTemporaryRT(atlas);

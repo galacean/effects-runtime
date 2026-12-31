@@ -3,6 +3,7 @@ precision highp float;
 #define FEATURES
 
 #include <animation.vert.glsl>
+#include "./shadow-coord.glsl"
 
 attribute vec4 aPos;
 varying vec3 v_Position;
@@ -50,11 +51,10 @@ uniform mat4 effects_MatrixVP;
 uniform mat4 effects_ObjectToWorld;
 uniform mat4 _NormalMatrix;
 
-#ifdef USE_SHADOW_MAPPING
-uniform mat4 _LightViewProjectionMatrix;
-uniform float _DeltaSceneSize;
-varying vec4 v_PositionLightSpace;
-varying vec4 v_dPositionLightSpace;
+#ifdef SHADOW_CASTER
+uniform mat4 _MainLightViewProjection;
+uniform vec3 _LightDirection;
+uniform vec4 _ShadowBias;
 #endif
 
 vec4 getPosition()
@@ -135,11 +135,20 @@ void main()
     v_Color = aColor;
     #endif
 
-    #ifdef USE_SHADOW_MAPPING
-    v_PositionLightSpace = _LightViewProjectionMatrix * pos;
-    vec3 dpos = vec3(_DeltaSceneSize);
-    v_dPositionLightSpace = _LightViewProjectionMatrix * (pos + vec4(dpos, 0));
+    #ifdef SHADOW_CASTER
+    vec3 caster = v_Position + _LightDirection * _ShadowBias.x;
+    #ifdef HAS_NORMALS
+    float slope = 1.0 - clamp(dot(_LightDirection, v_Normal), 0.0, 1.0);
+    caster += v_Normal * (_ShadowBias.y * slope);
     #endif
-
+    gl_Position = _MainLightViewProjection * vec4(caster, 1.0);
+    if (_ShadowBias.z == 1.0) {
+        gl_Position.z = max(gl_Position.z, -gl_Position.w);
+    }
+    #else
+    #ifdef REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR
+    v_ShadowCoord = transformWorldToShadowCoord(v_Position);
+    #endif
     gl_Position = effects_MatrixVP * pos;
+    #endif
 }

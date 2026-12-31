@@ -38,6 +38,7 @@ export interface MaterialStates extends MaterialBlendingStates, MaterialStencilS
 /** 仅在本次绘制中覆盖材质的渲染状态。 */
 export interface RenderStateOverrides {
   readonly blending?: boolean,
+  readonly culling?: boolean,
   readonly depthTest?: boolean,
   readonly depthMask?: boolean,
   readonly depthFunc?: number,

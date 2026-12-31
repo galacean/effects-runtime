@@ -402,6 +402,9 @@ export class Material extends Asset implements Disposable {
     for (name in globalUniforms.matrices) {
       shaderVariant.setMatrix(name, globalUniforms.matrices[name]);
     }
+    for (name in globalUniforms.matrixArrays) {
+      shaderVariant.setMatrixArray(name, globalUniforms.matrixArrays[name]);
+    }
     for (name in globalTextures) {
       shaderVariant.setTexture(name, globalTextures[name]);
     }

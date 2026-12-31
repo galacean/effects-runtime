@@ -23,6 +23,8 @@ export enum FilterMode {
 export enum RenderTextureFormat {
   RGBA32 = 0,
   RGBAHalf = 1,
+  /** Sampleable depth attachment without a color buffer. */
+  Depth = 2,
 }
 
 export enum RenderTextureReadWrite {

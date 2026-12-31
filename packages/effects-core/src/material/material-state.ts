@@ -280,14 +280,14 @@ export class MaterialState {
   apply (engine: Engine, stateOverrides?: RenderStateOverrides) {
     const device = engine.displayServer.renderingDevice;
     const blending = stateOverrides?.blending ?? this.blending;
+    const culling = stateOverrides?.culling ?? this.culling;
     const depthTest = stateOverrides?.depthTest ?? this.depthTest;
 
     device.setSampleAlphaToCoverage(this.sampleAlphaToCoverage);
     device.setBlending(blending);
     device.setDepthTest(depthTest);
     device.setStencilTest(this.stencilTest);
-    device.setCulling(this.culling);
-    device.setPolygonOffsetFill(this.polygonOffsetFill);
+    device.setCulling(culling);
 
     if (this.stencilTest) {
       device.stencilMaskSeparate(glContext.BACK, this.stencilWriteMask[1]);
@@ -318,13 +318,17 @@ export class MaterialState {
       device.depthRange(this.depthRange[0], this.depthRange[1]);
     }
 
-    if (this.culling) {
+    if (culling) {
       device.cullFace(this.cullFace);
       device.frontFace(this.frontFace);
     }
 
     if (this.polygonOffsetFill) {
-      device.polygonOffset(this.polygonOffset[0], this.polygonOffset[1]);
+      const [factor, units] = this.polygonOffset;
+
+      device.setDepthBias(units, factor);
+    } else {
+      device.setDepthBias(0, 0);
     }
   }
 }

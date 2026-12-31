@@ -64,7 +64,9 @@ export function getItemWorldBoxes (roots: readonly VFXItem[]): Vector3[][] {
         .filter(renderer => !renderer.isVisualizationComponent && !(renderer instanceof BillboardComponent));
 
       for (const renderer of renderers) {
-        if (!renderer.isActiveAndEnabled || renderer instanceof MeshComponent && !renderer.getVisible()) { continue; }
+        if (!renderer.isActiveAndEnabled || renderer.forceRenderingOff) {
+          continue;
+        }
         box.union(localBounds(renderer));
       }
       // Empty hierarchy nodes and markers must not expand a model's bounds.

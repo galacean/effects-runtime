@@ -63,7 +63,9 @@ export class RenderTargetPool {
       if (!entry.isOccupied && entry.descriptionHash === hash) {
         entry.isOccupied = true;
         entry.RT.name = name;
-        entry.RT.getColorTextures()[0].filterMode = filter;
+        if (format !== RenderTextureFormat.Depth) {
+          entry.RT.getColorTextures()[0].filterMode = filter;
+        }
 
         return entry.RT;
       }
@@ -71,30 +73,37 @@ export class RenderTargetPool {
 
     let depthType = RenderPassAttachmentStorageType.none;
 
-    if (depthBuffer === 16) {
+    if (format === RenderTextureFormat.Depth) {
+      depthType = RenderPassAttachmentStorageType.depth_16_texture;
+    } else if (depthBuffer === 16) {
       depthType = RenderPassAttachmentStorageType.depth_stencil_opaque;
     } else if (depthBuffer === 24) {
       depthType = RenderPassAttachmentStorageType.depth_24_stencil_8_texture;
     }
 
-    const colorAttachment = Texture.create(this.engine, {
-      sourceType: TextureSourceType.framebuffer,
-      target: dimension === TextureDimension.Cube ? glContext.TEXTURE_CUBE_MAP : glContext.TEXTURE_2D,
-      data: { width, height },
-      mipLevelCount: mipCount,
-      internalFormat,
-      format: glContext.RGBA,
-      type: format === RenderTextureFormat.RGBAHalf ? glContext.HALF_FLOAT : glContext.UNSIGNED_BYTE,
-      anisotropic,
-    });
+    const attachments: Texture[] = [];
 
-    colorAttachment.filterMode = filter;
+    if (format !== RenderTextureFormat.Depth) {
+      const colorAttachment = Texture.create(this.engine, {
+        sourceType: TextureSourceType.framebuffer,
+        target: dimension === TextureDimension.Cube ? glContext.TEXTURE_CUBE_MAP : glContext.TEXTURE_2D,
+        data: { width, height },
+        mipLevelCount: mipCount,
+        internalFormat,
+        format: glContext.RGBA,
+        type: format === RenderTextureFormat.RGBAHalf ? glContext.HALF_FLOAT : glContext.UNSIGNED_BYTE,
+        anisotropic,
+      });
+
+      colorAttachment.filterMode = filter;
+      attachments.push(colorAttachment);
+    }
     const newFramebuffer = this.engine.displayServer.renderingDevice.createFramebuffer({
       name,
       samples,
       storeAction: {},
       viewport: [0, 0, width, height],
-      attachments: [colorAttachment],
+      attachments,
       depthStencilAttachment: { storageType: depthType },
     });
 

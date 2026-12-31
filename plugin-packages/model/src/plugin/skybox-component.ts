@@ -1,10 +1,9 @@
 import type { Engine, Renderer } from '@galacean/effects';
 import { BillboardComponent, effectsClass, glContext, math, PLAYER_OPTIONS_ENV_EDITOR, RendererComponent, spec, Texture } from '@galacean/effects';
 import type { SkyboxComponentData } from '../index';
-import { getProbeCaptureStates } from '../runtime/reflection-probe-capture';
-import { probeGammaToLinear, setEnvironmentDecodeFlags } from '../runtime/reflection-probes';
+import { SKYBOX_RENDER_GROUP } from '../runtime/common';
+import { getProbeCaptureStates, probeGammaToLinear, setEnvironmentDecodeFlags } from '../runtime/reflection-probes';
 import type { PSceneManager } from '../runtime/scene';
-import { SKYBOX_RENDER_GROUP } from '../runtime/skybox-renderer-feature';
 import { getSceneManager } from './model-plugin';
 
 /** Supplies the scene environment for background rendering and image-based lighting. */

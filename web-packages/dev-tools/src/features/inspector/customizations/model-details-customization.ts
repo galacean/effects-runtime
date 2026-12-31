@@ -11,7 +11,7 @@ export class MeshDetailsCustomization implements DetailsCustomization {
   target: MeshComponent;
 
   getSearchTerms (): string[] {
-    return ['Geometry', 'Root Bone', 'Hide Geometry', 'Anchor Override', 'Lightmap Texel Scale', 'Hit Behavior', 'Morph Weight', 'Render Order'];
+    return ['Geometry', 'Root Bone', 'Cast Shadows', 'Anchor Override', 'Lightmap Texel Scale', 'Hit Behavior', 'Morph Weight', 'Render Order'];
   }
 
   build (group: PropertyGroup): void {
@@ -20,7 +20,8 @@ export class MeshDetailsCustomization implements DetailsCustomization {
     if (component.geometry) {
       group.reference('Geometry', propertyBinding(component, 'geometry'), 'Geometry', true);
       if (component.rootBone) { group.reference('Root Bone', propertyBinding(component, 'rootBone'), 'VFXItem', true); }
-      group.boolean('Hide Geometry', { read: () => component.hide === true, write: hidden => { component.hide = hidden; } });
+      group.choice('Cast Shadows', propertyBinding(component, 'shadowCastingMode'), ['Off', 'On', 'Two Sided', 'Shadows Only'],
+        { tooltip: 'Two Sided casts from both faces. Shadows Only hides the mesh but keeps its shadow.' });
       if (!component.rootBone && !component.morph && !component.defaultMorphWeights) {
         group.number('Lightmap Texel Scale', propertyBinding(component, 'lightmapTexelScale'), { min: 0.01, step: 0.0001, precision: 4 },
           { tooltip: 'Multiply the scene texel scale for this mesh only. Higher values add detail when baking.' });

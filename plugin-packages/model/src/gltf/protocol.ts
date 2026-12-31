@@ -12,7 +12,9 @@ import type { spec, TextureSourceOptions, Texture, Geometry } from '@galacean/ef
 import type {
   ModelAnimationOptions,
   ModelMaterialOptions,
+  ModelRenderSettings,
   LightComponentData,
+  LightShadowOptions,
 } from '../index';
 
 /**
@@ -38,6 +40,7 @@ export interface LoadSceneOptions {
     checkSerializer?: boolean,
   },
   effects: {
+    renderSettings?: ModelRenderSettings,
     /**
      * 播放时间，单位秒
      */
@@ -66,7 +69,7 @@ export interface LoadSceneResult {
   },
 }
 
-export interface ModelLight {
+export interface ModelLight extends LightShadowOptions {
   lightType: spec.LightType,
   color: spec.ColorData,
   intensity: number,

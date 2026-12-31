@@ -6,6 +6,7 @@ export enum PrimitiveType { Box, Sphere, Cylinder, Cone, Torus, Plane }
 export interface PrimitiveGeometryOptions {
   width?: number, height?: number, depth?: number, radius?: number, tube?: number,
   widthSegments?: number, heightSegments?: number, radialSegments?: number, tubularSegments?: number, arc?: number,
+  horizontal?: boolean,
 }
 
 interface GeometryData { points: number[], normals: number[], uvs: number[], indices: number[] }
@@ -42,7 +43,7 @@ export function createPrimitiveGeometryProps (type: PrimitiveType, size: Primiti
 
       break;
     case PrimitiveType.Plane:
-      geometryData = createPlaneData(size.width, size.height);
+      geometryData = createPlaneData(size.width, size.height, size.widthSegments, size.heightSegments, size.horizontal);
 
       break;
     default:
@@ -314,7 +315,7 @@ function createCylinderData (radiusTop = 1, radiusBottom = 1, height = 1, radial
   return data;
 }
 
-export function createPlaneData (width = 1, height = 1, widthSegments = 1, heightSegments = 1): GeometryData {
+export function createPlaneData (width = 1, height = 1, widthSegments = 1, heightSegments = 1, horizontal = false): GeometryData {
   const data: GeometryData = { points: [], normals: [], uvs: [], indices: [] };
 
   const widthHalf = width / 2;
@@ -335,8 +336,13 @@ export function createPlaneData (width = 1, height = 1, widthSegments = 1, heigh
     for (let ix = 0; ix < gridX1; ix++) {
       const x = ix * segmentWidth - widthHalf;
 
-      data.points.push(x, - y, 0);
-      data.normals.push(0, 0, 1);
+      if (horizontal) {
+        data.points.push(x, 0, y);
+        data.normals.push(0, 1, 0);
+      } else {
+        data.points.push(x, -y, 0);
+        data.normals.push(0, 0, 1);
+      }
       data.uvs.push(ix / gridX);
       data.uvs.push(1 - (iy / gridY));
     }

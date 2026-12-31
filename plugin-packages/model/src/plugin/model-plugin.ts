@@ -1,16 +1,23 @@
-import type { Scene, SceneLoadOptions, Composition, Engine } from '@galacean/effects';
+import type { Scene, SceneLoadOptions, Composition, Engine, Renderer, RenderingData, SceneRendering } from '@galacean/effects';
 import {
   VFXItem, Plugin, spec, Component, PLAYER_OPTIONS_ENV_EDITOR, effectsClass,
-  Geometry,
+  Geometry, RendererFeature, ViewMode,
 } from '@galacean/effects';
 import {
-  CompositionCache, PSceneManager,
+  CompositionCache, PSceneManager, type ModelRenderSettings,
   UnlitShaderGUID, DEG2RAD, Vector3,
 } from '../runtime';
 import { MeshComponent } from './mesh-component';
+import { LightComponent } from './light-component';
 import { getPBRShaderData, fetchUnlitShaderCode, PluginHelper } from '../utility';
 import { ModelRenderModeFeature } from './model-render-mode';
 import { SkyboxRendererFeature } from '../runtime/skybox-renderer-feature';
+import { LightData } from '../runtime/lighting';
+import { MainLightShadowCasterPass, ShadowData } from '../runtime/main-light-shadow';
+import { DirectionalShadowCulling } from '../runtime/shadow-culling';
+import { ShadowCastingMode } from '../runtime/shadow-options';
+
+const sceneManagers = new WeakMap<SceneRendering, PSceneManager>();
 
 /** Built-in shader definition for loaded scenes and standalone model items. */
 export function createUnlitShaderData (): spec.ShaderData {
@@ -35,6 +42,7 @@ export class ModelPlugin extends Plugin {
   override name = 'model';
 
   override onEngineCreated (engine: Engine): void {
+    engine.renderer.addRendererFeature(new ModelRendererFeature());
     engine.renderer.addRendererFeature(new SkyboxRendererFeature());
     engine.renderer.addRendererFeature(new ModelRenderModeFeature());
   }
@@ -124,6 +132,7 @@ export class ModelPluginComponent extends Component {
     this.cache = new CompositionCache(this.engine);
     this.scene = new PSceneManager(this.engine);
     this.initial(this.sceneParams);
+    sceneManagers.set(this.scene.sceneRendering, this.scene);
   }
 
   /**
@@ -163,6 +172,7 @@ export class ModelPluginComponent extends Component {
    * 组件销毁，同时销毁场景管理器和缓存器
    */
   override onDestroy (): void {
+    sceneManagers.delete(this.scene.sceneRendering);
     this.scene.dispose();
     // @ts-expect-error
     this.scene = null;
@@ -184,9 +194,20 @@ export class ModelPluginComponent extends Component {
     this.enableDynamicSort = sceneParams['enableDynamicSort'] ?? this.enableDynamicSort;
 
     const composition = this.item.composition as Composition;
+    const settings: ModelRenderSettings | undefined = sceneParams['renderSettings'];
+    let sun: LightComponent | undefined;
     let maxJointCount = 0;
 
-    for (const item of composition.items) {
+    for (const item of [composition.sceneRoot, ...composition.items]) {
+      if (settings?.sun && !sun) {
+        for (const component of item.components) {
+          if (component instanceof LightComponent && component.definition.id === settings.sun.id) {
+            sun = component;
+
+            break;
+          }
+        }
+      }
       const geometry = item.getComponent(MeshComponent)?.geometry;
 
       if (geometry instanceof Geometry) {
@@ -201,13 +222,15 @@ export class ModelPluginComponent extends Component {
     this.scene.initial({
       componentName: `${composition.id}`,
       renderer: this.engine.renderer,
+      sceneRendering: composition.sceneRendering,
       sceneCache: this.cache,
       runtimeEnv: this.runtimeEnv,
       compatibleMode: this.compatibleMode,
       visBoundingBox: this.visBoundingBox,
       enableDynamicSort: this.enableDynamicSort,
       renderSkybox: this.renderSkybox,
-      renderSettings: sceneParams['renderSettings'],
+      renderSettings: settings,
+      sun,
       maxAdditionalLightsCount: sceneParams['maxAdditionalLightsCount'],
       maxJointCount,
     });
@@ -224,8 +247,64 @@ export function getSceneManager (component?: Component): PSceneManager | undefin
 }
 
 export function getCompositionSceneManager (composition?: Composition | null): PSceneManager | undefined {
-  const pluginItem = composition?.getItemByName('ModelPluginItem');
-  const pluginComp = pluginItem?.getComponent(ModelPluginComponent);
+  return composition ? sceneManagers.get(composition.sceneRendering) : undefined;
+}
 
-  return pluginComp?.scene;
+class ModelRendererFeature extends RendererFeature {
+  private pass: MainLightShadowCasterPass;
+  private readonly shadowCulling = new DirectionalShadowCulling();
+
+  override create (renderer: Renderer): void {
+    this.pass = new MainLightShadowCasterPass(renderer);
+  }
+
+  override onCameraPostCull (renderer: Renderer, data: RenderingData): void {
+    const scene = sceneManagers.get(data.scene!);
+
+    if (!scene) {
+      return;
+    }
+
+    const { camera } = data.cameraData!;
+    const lighting = LightData.getOrCreate(data, scene);
+    const { detail } = renderer.engine.displayServer.renderingDevice.gpuCapability;
+
+    if (!detail.readableDepthStencilTextures || (camera.renderMode !== ViewMode.Lit && camera.renderMode !== ViewMode.Clay)) {
+      return;
+    }
+
+    const shadow = this.shadowCulling.setup(camera, lighting, detail.maxTextureSize, scene.renderSettings);
+
+    if (!shadow) {
+      return;
+    }
+
+    const candidates: MeshComponent[] = [];
+
+    // 视锥外的网格也可能向当前视图投射阴影。
+    for (const object of data.scene!.renderers) {
+      if (object instanceof MeshComponent && object.shadowCastingMode !== ShadowCastingMode.Off) {
+        candidates.push(object);
+      }
+    }
+
+    if (candidates.length) {
+      this.shadowCulling.cullShadowCasters(renderer, data.cullResults!, shadow, candidates);
+      data.frameData.create(ShadowData).mainLightShadow = shadow;
+    }
+  }
+
+  override addRenderPasses (renderer: Renderer, data: RenderingData): void {
+    if (data.frameData.contains(ShadowData)) {
+      const shadow = data.frameData.get(ShadowData).mainLightShadow!;
+
+      if (this.pass.setup(data.cullResults!, shadow)) {
+        renderer.enqueuePass(this.pass);
+      }
+    }
+  }
+
+  override dispose (): void {
+    this.pass.dispose();
+  }
 }

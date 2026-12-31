@@ -1,93 +1,114 @@
-#ifdef USE_SHADOW_MAPPING
-uniform vec2 _ShadowMapSizeInv;
-varying vec4 v_PositionLightSpace;
-varying vec4 v_dPositionLightSpace;
+#include "./shadow-coord.glsl"
+
+#ifdef MAIN_LIGHT_CALCULATE_SHADOWS
+uniform highp sampler2D _MainLightShadowmapTexture;
+// Strength, soft shadow quality, squared-distance fade scale and offset.
+uniform vec4 _MainLightShadowParams;
+uniform vec4 _MainLightShadowmapSize;
+
+float sampleShadow(vec2 uv, float depth)
+{
+    return step(depth, texture2D(_MainLightShadowmapTexture, uv).r);
+}
+
+#ifdef SHADOWS_SOFT
+// Filter the comparisons, not the depths. Four bilinear taps at half-texel
+// offsets share nine texels when using a point-sampled depth texture.
+float sampleShadowLow(vec3 coord)
+{
+    vec2 texel = _MainLightShadowmapSize.xy;
+    vec2 pixel = coord.xy / texel;
+    vec2 center = (floor(pixel) + 0.5) * texel;
+    vec2 f = fract(pixel);
+    vec3 wx = vec3(1.0 - f.x, 1.0, f.x);
+    vec3 wy = vec3(1.0 - f.y, 1.0, f.y);
+    float visibility = 0.0;
+    for (int i = 0; i < 3; ++i) {
+        vec2 row = center + vec2(0.0, float(i - 1) * texel.y);
+        vec3 taps = vec3(
+            sampleShadow(row - vec2(texel.x, 0.0), coord.z),
+            sampleShadow(row, coord.z),
+            sampleShadow(row + vec2(texel.x, 0.0), coord.z));
+        visibility += dot(wx, taps) * wy[i];
+    }
+    return visibility * 0.25;
+}
+
+// Integrate one half of the tent over each texel, from the center outwards.
+// A fractional center covers six texels for a 5-wide tent and eight for a 7-wide tent.
+vec4 tentWeights(float offset, bool highQuality)
+{
+    float peak = max(offset, 0.0);
+    float edge = 0.5 * (0.5 + offset) * (0.5 + offset);
+    if (highQuality) {
+        return vec4(3.0 + offset - peak * peak, 2.0 + offset, 1.0 + offset, edge) / 12.25;
+    }
+    return vec4(2.0 + offset - peak * peak, 1.0 + offset, edge, 0.0) / 6.25;
+}
+
+float sampleShadowTent(vec3 coord, bool highQuality)
+{
+    vec2 texel = _MainLightShadowmapSize.xy;
+    vec2 pixel = coord.xy * _MainLightShadowmapSize.zw;
+    vec2 center = floor(pixel + 0.5);
+    vec2 offset = pixel - center;
+    vec4 left = tentWeights(-offset.x, highQuality);
+    vec4 right = tentWeights(offset.x, highQuality);
+    vec4 bottom = tentWeights(-offset.y, highQuality);
+    vec4 top = tentWeights(offset.y, highQuality);
+    float visibility = 0.0;
+    for (int y = 0; y < 4; ++y) {
+        if (y == 3 && !highQuality) {
+            break;
+        }
+        vec2 v = (center.y + vec2(-1.0, 1.0) * (float(y) + 0.5)) * texel.y;
+        vec2 rows = vec2(0.0);
+        for (int x = 0; x < 4; ++x) {
+            if (x == 3 && !highQuality) {
+                break;
+            }
+            vec2 u = (center.x + vec2(-1.0, 1.0) * (float(x) + 0.5)) * texel.x;
+            rows += left[x] * vec2(sampleShadow(vec2(u.x, v.x), coord.z), sampleShadow(vec2(u.x, v.y), coord.z));
+            rows += right[x] * vec2(sampleShadow(vec2(u.y, v.x), coord.z), sampleShadow(vec2(u.y, v.y), coord.z));
+        }
+        visibility += dot(rows, vec2(bottom[y], top[y]));
+    }
+    return visibility;
+}
+#else
+// Compare at texel centers before interpolating the four visibility values.
+float sampleShadowBilinear(vec3 coord)
+{
+    vec2 texel = _MainLightShadowmapSize.xy;
+    vec2 pixel = coord.xy / texel - 0.5;
+    vec2 uv = (floor(pixel) + 0.5) * texel;
+    vec2 f = fract(pixel);
+    float lower = mix(sampleShadow(uv, coord.z),
+                      sampleShadow(uv + vec2(texel.x, 0.0), coord.z), f.x);
+    float upper = mix(sampleShadow(uv + vec2(0.0, texel.y), coord.z),
+                      sampleShadow(uv + texel, coord.z), f.x);
+    return mix(lower, upper, f.y);
+}
 #endif
 
-float linstep(float low, float high, float v)
+float mainLightShadow(vec3 cameraOffset)
 {
-    return clamp((v-low) / (high-low), 0.0, 1.0);
-}
-
-#ifdef USE_SHADOW_MAPPING
-
-float chebyshev(vec2 moments, float depth, float minVar)
-{
-    float p = step(depth, moments.x + SHADOWMAP_BAIS);
-    float variance = max(moments.y - moments.x * moments.x, minVar);
-    float d = depth - (moments.x + SHADOWMAP_BAIS);
-    float pMax = linstep(0.2, 1.0, variance / (variance + d*d));
-    return mix(0.1, 1.0, min(max(p, pMax), 1.0));
-}
-
-float getShadowContributionSM()
-{
-    vec3 coords = v_PositionLightSpace.xyz / v_PositionLightSpace.w * 0.5 + 0.5;
-    if (coords.z < 0.01 || coords.z > 0.99 || coords.x < 0.01 || coords.x > 0.99 || coords.y < 0.01 || coords.y > 0.99) {
+#ifdef REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR
+    vec3 coord = v_ShadowCoord;
+#else
+    vec3 coord = transformWorldToShadowCoord(v_Position);
+#endif
+    if (coord.z <= 0.0 || coord.z >= 1.0) {
         return 1.0;
     }
-    vec2 moments = vec2(1.0) - texture2D(_ShadowSampler, coords.xy).xy;
-    return coords.z < moments.x * 1.008 + 0.008? 1.0: 0.2;
+#ifdef SHADOWS_SOFT
+    float quality = _MainLightShadowParams.y;
+    float visibility = quality == 1.0 ? sampleShadowLow(coord) : sampleShadowTent(coord, quality == 3.0);
+#else
+    float visibility = sampleShadowBilinear(coord);
+#endif
+    float distanceSqr = dot(cameraOffset, cameraOffset);
+    float fade = clamp(distanceSqr * _MainLightShadowParams.z + _MainLightShadowParams.w, 0.0, 1.0);
+    return mix(1.0, visibility, _MainLightShadowParams.x * (1.0 - fade));
 }
-
-float getShadowContributionVSM()
-{
-    vec3 coords = v_PositionLightSpace.xyz / v_PositionLightSpace.w * 0.5 + 0.5;
-    if (coords.z < 0.01 || coords.z > 0.99 || coords.x < 0.01 || coords.x > 0.99 || coords.y < 0.01 || coords.y > 0.99) {
-        return 1.0;
-    }
-    vec2 moments = vec2(1.0) - texture2D(_ShadowSampler, coords.xy).xy;
-    return chebyshev(moments, coords.z, 0.00002);
-}
-
-float computeEVSMShadow(vec2 coords, float pos, float neg)
-{
-    vec4 moments = texture2D(_ShadowSampler, coords);
-    float posShadow = chebyshev(moments.xy, pos, 0.00002);
-    float negShadow = chebyshev(moments.zw, neg, 0.00002);
-    return min(posShadow, negShadow);
-}
-
-float getShadowContributionEVSM()
-{
-    vec3 coords = v_PositionLightSpace.xyz / v_PositionLightSpace.w * 0.5 + 0.5;
-    if (coords.z < 0.01 || coords.z > 0.99 || coords.x < 0.01 || coords.x > 0.99 || coords.y < 0.01 || coords.y > 0.99) {
-        return 1.0;
-    }
-    
-    float depth = coords.z;
-	float pos = EVSM_FUNC0(depth);
-    float neg = EVSM_FUNC1(depth);
-    #ifdef SHADOWMAP_EVSM_PCF
-        vec2 newCoords = v_dPositionLightSpace.xy / v_dPositionLightSpace.w * 0.5 + 0.5;
-        vec2 dCoords = min(abs(newCoords - coords.xy), _ShadowMapSizeInv);
-        if(max(dCoords.x, dCoords.y) >= min(_ShadowMapSizeInv.x, _ShadowMapSizeInv.y) * 0.5){
-            vec2 coords0 = coords.xy + vec2(-1.0,-1.0) * dCoords;
-            vec2 coords1 = coords.xy + vec2(-1.0, 1.0) * dCoords;
-            vec2 coords2 = coords.xy + vec2( 1.0,-1.0) * dCoords;
-            vec2 coords3 = coords.xy + vec2( 1.0, 1.0) * dCoords;
-            float shadow0 = computeEVSMShadow(coords0, pos, neg);
-            float shadow1 = computeEVSMShadow(coords1, pos, neg);
-            float shadow2 = computeEVSMShadow(coords2, pos, neg);
-            float shadow3 = computeEVSMShadow(coords3, pos, neg);
-            return (shadow0 + shadow1 + shadow2 + shadow3) * 0.25;
-        }else{
-            return computeEVSMShadow(coords.xy, pos, neg);
-        }
-    #else
-        return computeEVSMShadow(coords.xy, pos, neg);
-    #endif
-}
-
-float getShadowContribution()
-{
-    #if defined(SHADOWMAP_STANDARD)
-        return getShadowContributionSM();
-    #elif defined(SHADOWMAP_VSM)
-        return getShadowContributionVSM();
-    #else // SHADOWMAP_EVSM
-        return getShadowContributionEVSM();
-    #endif
-}
-
 #endif

@@ -1,8 +1,7 @@
-import type { Texture } from '@galacean/effects';
+import type { GPUFramebuffer, Texture } from '@galacean/effects';
 import { BillboardComponent, Component, effectsClass, math, PLAYER_OPTIONS_ENV_EDITOR } from '@galacean/effects';
 import type { PSceneManager } from '../runtime/scene';
 import { ReflectionProbeServer, type ReflectionProbeSlice } from '../runtime/reflection-probe-server';
-import { type ReflectionProbeUpdate, reflectionProbeTextureType } from '../runtime/reflection-probe-capture';
 import {
   REFLECTION_PROBE_COMPONENT, ReflectionProbeClearFlags, ReflectionProbeMode, ReflectionProbeRefreshMode,
   ReflectionProbeResolution, ReflectionProbeTimeSlicingMode, type ReflectionProbeComponentData,
@@ -33,35 +32,24 @@ export class ReflectionProbeComponent extends Component {
   private _importance = 1;
   private sceneManager?: PSceneManager;
   private realtimeTexture: Texture | null = null;
-  private capture?: ReflectionProbeUpdate;
-  private previousRefreshMode?: ReflectionProbeRefreshMode;
+  private captureTargets?: GPUFramebuffer[];
   private _isRendering = false;
   private requestId = -1;
   // Before the first publication even the initial request ID (-1) is unfinished.
-  private completedFrame = this.isWebGL2 ? -9999 : 0;
+  private completedFrame = -9999;
   private targetTexture: Texture | null = null;
   private billboard?: BillboardComponent;
-
-  private get isWebGL2 (): boolean {
-    return this.engine.displayServer.renderingDevice.gpuCapability.isWebGL2;
-  }
 
   get mode (): ReflectionProbeMode {
     return this._mode;
   }
 
   set mode (value: ReflectionProbeMode) {
-    const previous = this._mode;
-
-    this._mode = value;
-    if (value !== ReflectionProbeMode.Realtime && !this.isWebGL2) {
-      if (this.isRendering) {
-        this.engine.getServer(ReflectionProbeServer).cancel(this);
-      }
-      this.releaseCapture();
-    } else if (value !== previous) {
-      this.checkAutomaticRefresh();
+    if (value === this._mode) {
+      return;
     }
+    this._mode = value;
+    this.checkAutomaticRefresh();
   }
 
   get refreshMode (): ReflectionProbeRefreshMode {
@@ -81,7 +69,7 @@ export class ReflectionProbeComponent extends Component {
   }
 
   set importance (value: number) {
-    this._importance = this.isWebGL2 ? Math.max(0, Math.trunc(value)) : value;
+    this._importance = Math.max(0, Math.trunc(value));
   }
 
   get texture (): Texture | null {
@@ -91,17 +79,8 @@ export class ReflectionProbeComponent extends Component {
       case ReflectionProbeMode.Custom:
         return this.customBakedTexture;
       case ReflectionProbeMode.Realtime:
-        return this.targetTexture ?? this.realtimeTexture ?? (this.isWebGL2 ? this.bakedTexture : null);
+        return this.targetTexture ?? this.realtimeTexture ?? this.bakedTexture;
     }
-  }
-
-  /** @internal The working faces follow the requested output size. */
-  get captureResolution (): number {
-    if (this.isWebGL2) {
-      return Math.min(2048, Math.max(16, this.targetTexture?.width ?? this.resolution));
-    }
-
-    return this.resolution;
   }
 
   override fromData (data: ReflectionProbeComponentData): void {
@@ -160,7 +139,7 @@ export class ReflectionProbeComponent extends Component {
     this.billboard?.dispose();
   }
 
-  /** WebGL 2 uses the supplied cubemap's size and allocated levels. WebGL 1 requires a matching full chain. */
+  /** 使用指定立方体贴图的尺寸和已分配的 mip 层级。 */
   renderProbe (targetTexture: Texture | null = null): number {
     return this.scheduleRender(this.timeSlicingMode, targetTexture);
   }
@@ -191,7 +170,7 @@ export class ReflectionProbeComponent extends Component {
   }
 
   private checkAutomaticRefresh (): void {
-    if (!this.sceneManager || !this.isWebGL2 || this.mode !== ReflectionProbeMode.Realtime) {
+    if (!this.sceneManager || this.mode !== ReflectionProbeMode.Realtime) {
       return;
     }
     const onAwake = this.refreshOnEnable && this.refreshMode === ReflectionProbeRefreshMode.OnAwake;
@@ -205,50 +184,21 @@ export class ReflectionProbeComponent extends Component {
     this._isRendering = true;
   }
 
-  /** @internal */
-  prepareCapture (): void {
-    if (this.isWebGL2) {
-      if (this.refreshMode === ReflectionProbeRefreshMode.EveryFrame) {
-        this.scheduleRender(this.timeSlicingMode);
-      }
-
-      return;
-    }
-
-    const texture = this.capture?.targets[0].getColorTextures()[0] ?? this.realtimeTexture;
-    const resolution = this.captureResolution;
-
-    if (texture && (texture.width !== resolution || texture.source.type !== reflectionProbeTextureType(this))) {
-      this.invalidateCapture();
-    }
-
-    if (this.refreshMode === ReflectionProbeRefreshMode.EveryFrame) {
-      const first = this.previousRefreshMode !== this.refreshMode;
-
-      this.scheduleRender(first ? ReflectionProbeTimeSlicingMode.NoTimeSlicing : this.timeSlicingMode);
-    } else if (this.refreshMode === ReflectionProbeRefreshMode.OnAwake && !this.targetTexture && !this.realtimeTexture) {
-      this.scheduleRender(ReflectionProbeTimeSlicingMode.NoTimeSlicing);
-    }
-    this.previousRefreshMode = this.refreshMode;
-  }
-
   /** @internal Returns true when the queue can retire this request. */
   updateCapture (scene: PSceneManager, frame: number, slice?: ReflectionProbeSlice): boolean {
     const capture = scene.reflectionProbeCapture;
     const bounces = slice ? 1 : scene.reflectionProbes.bounces;
 
     for (let bounce = 0; bounce < bounces; bounce++) {
-      this.capture ??= capture.begin(this, this.targetTexture);
-      const result = capture.update(this, this.capture, this.targetTexture ?? this.realtimeTexture, slice);
+      const targets = this.captureTargets ??= capture.begin(this, this.targetTexture);
+      const result = capture.update(this, targets, this.targetTexture, this.realtimeTexture, slice);
 
       if (!result) {
         return false;
       }
-      if (this.targetTexture) {
+      if (result !== this.realtimeTexture) {
         this.realtimeTexture?.dispose();
-        this.realtimeTexture = null;
-      } else {
-        this.realtimeTexture = result;
+        this.realtimeTexture = this.targetTexture ? null : result;
       }
       scene.reflectionProbes.forceProbeToUseTexture(this, this.texture);
     }
@@ -261,7 +211,7 @@ export class ReflectionProbeComponent extends Component {
 
   /** @internal Restart the active slice or replace previously published GPU contents. */
   invalidateCapture (): void {
-    if (this.capture || this.realtimeTexture || this.targetTexture) {
+    if (this.captureTargets || this.realtimeTexture || this.targetTexture) {
       this.engine.getServer(ReflectionProbeServer).restartSlices(this);
       this.releaseTargets();
       this.realtimeTexture?.dispose();
@@ -273,11 +223,11 @@ export class ReflectionProbeComponent extends Component {
   }
 
   private releaseTargets (): void {
-    if (this.capture) {
-      for (const target of this.capture.targets) {
+    if (this.captureTargets) {
+      for (const target of this.captureTargets) {
         this.engine.renderer.releaseTemporaryRT(target);
       }
-      this.capture = undefined;
+      this.captureTargets = undefined;
     }
   }
 
@@ -287,6 +237,5 @@ export class ReflectionProbeComponent extends Component {
     this.realtimeTexture = null;
     this.targetTexture = null;
     this._isRendering = false;
-    this.previousRefreshMode = undefined;
   }
 }

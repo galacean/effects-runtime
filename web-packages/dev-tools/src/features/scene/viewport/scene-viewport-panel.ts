@@ -41,11 +41,11 @@ function drawLightingWarning (control: Control, count: number): void {
 
 @editorPanel()
 export class SceneViewportPanel extends EditorWindow {
-  private _is2DMode = true;
+  private _is2DMode = false;
   private gizmo?: SceneGizmo;
   private input?: SceneViewportInput;
   private viewport?: SceneViewport;
-  private showGrid = true;
+  private gridOverride?: boolean;
   private showFPS = false;
   private frameTimeMS = 0;
   private pendingFit = false;
@@ -58,6 +58,10 @@ export class SceneViewportPanel extends EditorWindow {
   private readonly brushSettings = createBrushSettings();
   private brushSettingsBar?: SceneBrushSettingsBar;
   private toolSettingsBar?: SceneToolSettingsBar;
+
+  private get showGrid (): boolean {
+    return this.gridOverride ?? (this.is2DMode || sceneWorkspace.current?.editor.showGrid !== false);
+  }
 
   get is2DMode (): boolean { return this._is2DMode; }
   set is2DMode (value: boolean) {
@@ -79,7 +83,7 @@ export class SceneViewportPanel extends EditorWindow {
         this.is2DMode = value;
         this.viewport?.grabFocus();
       },
-      setShowGrid: value => this.showGrid = value, setShowFPS: value => this.showFPS = value,
+      setShowGrid: value => this.gridOverride = value, setShowFPS: value => this.showFPS = value,
       setViewMode: mode => this.setViewMode(mode), toggleMeshEdges: () => this.toggleMeshEdges(),
       resetView: () => this.gizmo?.resetView(),
     }));
@@ -112,7 +116,9 @@ export class SceneViewportPanel extends EditorWindow {
       if (composition) {
         const source = sceneWorkspace.sourceURL;
 
-        if (source && isModelFile(new URL(source, location.href).pathname)) {
+        const importedModel = !!source && isModelFile(new URL(source, location.href).pathname);
+
+        if (importedModel) {
           this.is2DMode = false;
         }
         this.gizmo = new SceneGizmo(composition, this.brushSettings);
@@ -137,7 +143,8 @@ export class SceneViewportPanel extends EditorWindow {
           }
         });
         this.input.focus(this.viewport?.hasFocus() ?? false);
-        this.pendingFit = true;
+        // 3D 场景从保存的相机视角打开，导入的模型仍按包围盒取景。
+        this.pendingFit = this.is2DMode || importedModel;
       }
     }
     this.gizmo?.setVisible(!!this.viewport?.visibleInHierarchy);

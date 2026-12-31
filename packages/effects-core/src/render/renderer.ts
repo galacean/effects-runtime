@@ -1,21 +1,25 @@
 import { ResourceData } from './resource-data';
 import type { Matrix4, Vector3, Vector4 } from '@galacean/effects-math/es/core/index';
 import { Color } from '@galacean/effects-math/es/core/color';
-import type { RendererComponent } from '../components';
 import type { Engine } from '../engine';
 import type { Camera } from '../camera';
+import type { RendererComponent } from '../components/renderer-component';
 import { Material, type RenderStateOverrides } from '../material';
 import { FilterMode, RenderTextureFormat, RenderTextureReadWrite } from './gpu-framebuffer';
 import type { GPUFramebuffer, TextureDimension } from './gpu-framebuffer';
 import { Geometry } from './geometry';
 import { VertexElementType } from './vertex-element-type';
 import { RenderingData } from './rendering-data';
+import { cullRenderers, cullScene, type CullingParameters, type CullingResults, type CullResultsPostProcessor } from './culling';
 import { CameraType } from './camera-data';
 import { DrawOpaquePass } from './draw-opaque-pass';
 import { DrawTransparentPass } from './draw-transparent-pass';
 import { FEATHER_GROUP, FeatherOffscreenPass } from './feather-offscreen-pass';
 import { BloomPass, ToneMappingPass } from './post-process-pass';
 import type { RendererFeature } from './renderer-feature';
+import {
+  RendererListType, SortingCriteria, type RendererList, type RendererListCommand, type RendererListParams, type ShadowDrawingSettings,
+} from './renderer-list';
 import type { RenderPass } from './render-pass';
 import { ClearFlag, RenderPassEvent, RenderPassInput } from './render-pass';
 import type { ShaderLibrary, ShaderVariant } from './shader';
@@ -41,6 +45,20 @@ void main(){
     gl_FragColor = texture2D(_MainTex, vTex);
 }`;
 
+function comparePriority (a: RendererComponent, b: RendererComponent): number {
+  return a.priority - b.priority;
+}
+
+class DrawRenderersCommand implements RendererListCommand {
+  constructor (private readonly renderers: readonly RendererComponent[]) {}
+
+  execute (renderer: Renderer): void {
+    for (const item of this.renderers) {
+      item.render(renderer);
+    }
+  }
+}
+
 export class Renderer {
   static create (engine: Engine): Renderer {
     return new Renderer(engine);
@@ -56,6 +74,7 @@ export class Renderer {
   protected disposed = false;
   /** Default target for passes that do not specify their own framebuffer. */
   private cameraTarget: GPUFramebuffer | null = null;
+  private postProcessCullResults?: CullResultsPostProcessor;
   private readonly drawOpaquePass: DrawOpaquePass;
   private readonly drawTransparentPass: DrawTransparentPass;
   private readonly featherOffscreenPass: FeatherOffscreenPass;
@@ -63,6 +82,10 @@ export class Renderer {
   private readonly toneMappingPass: ToneMappingPass;
   private readonly features: RendererFeature[] = [];
   private readonly customRenderPassQueue: RenderPass[] = [];
+  private readonly drawRenderersCommands: RendererListParams[] = [];
+  private readonly drawShadowCommands: ShadowDrawingSettings[] = [];
+  private readonly preparedRenderers: DrawRenderersCommand[] = [];
+  private readonly preparedShadows: RendererListCommand[] = [];
 
   private blitGeometry: Geometry | null = null;
   private blitMaterial: Material | null = null;
@@ -87,6 +110,15 @@ export class Renderer {
     }
   }
 
+  /** 设置后续绘制的常量偏移和斜率偏移，与材质已启用的深度偏移相加。 */
+  setGlobalDepthBias (bias: number, slopeBias: number): void {
+    this.engine.displayServer.renderingDevice.setGlobalDepthBias(bias, slopeBias);
+  }
+
+  getGlobalDepthBias (): [bias: number, slopeBias: number] {
+    return this.engine.displayServer.renderingDevice.getGlobalDepthBias();
+  }
+
   setGlobalFloat (name: string, value: number) {
     this.checkGlobalUniform(name);
     this.renderingData.globalUniforms.floats[name] = value;
@@ -105,6 +137,17 @@ export class Renderer {
   setGlobalMatrix (name: string, value: Matrix4) {
     this.checkGlobalUniform(name);
     this.renderingData.globalUniforms.matrices[name] = value;
+  }
+
+  /** @hidden */
+  setGlobalMatrixArray (name: string, matrices: readonly Matrix4[]): void {
+    this.checkGlobalUniform(name);
+    const values = new Array<number>(matrices.length * 16);
+
+    for (let i = 0; i < matrices.length; i++) {
+      matrices[i].fill(values, i * 16);
+    }
+    this.renderingData.globalUniforms.matrixArrays[name] = values;
   }
 
   setGlobalVector3 (name: string, value: Vector3) {
@@ -187,6 +230,45 @@ export class Renderer {
     this.customRenderPassQueue.push(pass);
   }
 
+  /** @internal */
+  onPreCullRenderPasses (): void {
+    for (const feature of this.features) {
+      if (feature.active) {
+        feature.onCameraPreCull?.(this, this.renderingData);
+      }
+    }
+  }
+
+  /**
+   * 当前相机渲染期间，各次空间剔除共用此回调。
+   * @internal
+   */
+  setCullingPostprocessing (callback?: CullResultsPostProcessor): void {
+    this.postProcessCullResults = callback;
+  }
+
+  /** @hidden */
+  cull (parameters?: CullingParameters): CullingResults {
+    return cullScene(this.renderingData.scene!, parameters, this.postProcessCullResults);
+  }
+
+  /**
+   * 用独立的剔除平面筛选候选物体，保留输入顺序。
+   * @hidden
+   */
+  cullRenderers<T extends RendererComponent> (renderers: readonly T[], parameters: CullingParameters): T[] {
+    return cullRenderers(renderers, parameters, this.postProcessCullResults);
+  }
+
+  /** @hidden */
+  onPostCullRenderPasses (): void {
+    for (const feature of this.features) {
+      if (feature.active) {
+        feature.onCameraPostCull?.(this, this.renderingData);
+      }
+    }
+  }
+
   /** Execute passes for the prepared camera view. */
   execute (): void {
     if (this.disposed) {
@@ -199,12 +281,13 @@ export class Renderer {
     const previousTarget = this.getFramebuffer();
     const previousCameraTarget = this.cameraTarget;
     const previousViewport = this.getViewport();
+    const previousDepthBias = this.getGlobalDepthBias();
 
     this.customRenderPassQueue.length = 0;
     this.setGlobalMacro('OUTPUT_LINEAR_SPACE', cameraData.cameraType === CameraType.Reflection || !!cameraData.postProcessEnabled);
     this.setupCameraProperties(cameraData.camera);
 
-    if (data.renderList.groups.get(FEATHER_GROUP)?.length) {
+    if (data.cullResults!.groups.has(FEATHER_GROUP)) {
       this.enqueuePass(this.featherOffscreenPass);
     }
 
@@ -299,6 +382,9 @@ export class Renderer {
     this.cameraTarget = previousCameraTarget;
     this.setFramebuffer(previousTarget);
     this.setViewport(...previousViewport);
+    this.setGlobalDepthBias(...previousDepthBias);
+    this.clearRendererLists();
+    this.postProcessCullResults = undefined;
   }
 
   /** Executes custom passes from startEvent up to, but excluding, endEvent. */
@@ -336,10 +422,55 @@ export class Renderer {
     pass.execute(this, this.renderingData);
   }
 
-  drawRenderers (renderers: RendererComponent[]) {
-    for (const component of renderers) {
-      component.render(this);
+  /** 记录剔除结果和绘制设置，首次绘制时选择分组并排序。 */
+  createRendererList (params: RendererListParams): RendererList {
+    const index = this.drawRenderersCommands.length;
+
+    this.drawRenderersCommands.push(params);
+
+    return { index, type: RendererListType.Renderers };
+  }
+
+  createShadowRendererList (settings: ShadowDrawingSettings): RendererList {
+    const index = this.drawShadowCommands.length;
+
+    this.drawShadowCommands.push(settings);
+
+    return { index, type: RendererListType.Shadows };
+  }
+
+  /** 首次绘制时准备命令，重复绘制时仍使用当前的渲染状态。 */
+  drawRendererList (list: RendererList): void {
+    const { type, index } = list;
+
+    switch (type) {
+      case RendererListType.Renderers:
+        return this.prepareDrawRenderersCommand(index).execute(this);
+      case RendererListType.Shadows:
+        return this.prepareDrawShadowsCommand(index).execute(this);
     }
+  }
+
+  private prepareDrawRenderersCommand (index: number): DrawRenderersCommand {
+    const { cullingResults, group, sortingCriteria } = this.drawRenderersCommands[index];
+    const renderers = group === undefined ? cullingResults.visibleRenderers : cullingResults.groups.get(group) ?? [];
+
+    return this.preparedRenderers[index] ??= new DrawRenderersCommand(
+      (sortingCriteria & SortingCriteria.RendererPriority) !== 0 ? renderers.slice().sort(comparePriority) : renderers,
+    );
+  }
+
+  private prepareDrawShadowsCommand (index: number): RendererListCommand {
+    const { cullingResults, lightIndex, splitIndex } = this.drawShadowCommands[index];
+
+    return this.preparedShadows[index] ??= cullingResults.prepareDrawShadowsCommand(lightIndex, splitIndex);
+  }
+
+  clearRendererLists (): void {
+    this.drawRenderersCommands.length = 0;
+    this.drawShadowCommands.length = 0;
+    this.preparedRenderers.length = 0;
+    this.preparedShadows.length = 0;
   }
 
   drawGeometry (geometry: Geometry, matrix: Matrix4, material: Material, subMeshIndex = 0, stateOverrides?: RenderStateOverrides) {
@@ -513,6 +644,7 @@ export class Renderer {
       return;
     }
 
+    this.clearRendererLists();
     this.renderingData.clear();
     this.drawOpaquePass.dispose();
     this.drawTransparentPass.dispose();

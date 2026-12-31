@@ -35,7 +35,7 @@ const primitiveSizes: Record<PrimitiveType, PrimitiveGeometryOptions> = {
   [PrimitiveType.Sphere]: { radius: 0.5, widthSegments: 32, heightSegments: 16 },
   [PrimitiveType.Cylinder]: { radius: 0.5, height: 1, radialSegments: 32 },
   [PrimitiveType.Cone]: { radius: 0.5, height: 1, radialSegments: 32 },
-  [PrimitiveType.Plane]: { width: 1, height: 1 },
+  [PrimitiveType.Plane]: { width: 10, height: 10, widthSegments: 10, heightSegments: 10, horizontal: true },
   [PrimitiveType.Torus]: { radius: 0.375, tube: 0.125, radialSegments: 16, tubularSegments: 48 },
 };
 
@@ -111,7 +111,7 @@ export function createSceneItemData (entry: SceneItemOptions, duration: number):
     const mesh = entry.type === spec.ItemType.mesh;
     const preset = mesh && entry.primitive !== undefined;
     const primitive = mesh ? entry.primitive ?? PrimitiveType.Box : PrimitiveType.Plane;
-    const props = createPrimitiveGeometryProps(primitive, primitiveSizes[primitive]);
+    const props = createPrimitiveGeometryProps(primitive, mesh ? primitiveSizes[primitive] : {});
     const geometry = getGeometryDataFromPropsList([props])!;
     const shaderId = preset ? spec.BuiltinObjectGUID.PBRShader : spec.BuiltinObjectGUID.UnlitShader;
     const baseColor = preset ? 0.8 : 1;
@@ -133,7 +133,7 @@ export function createSceneItemData (entry: SceneItemOptions, duration: number):
       shader: { id: shader?.id ?? shaderId },
       stringTags: {
         RenderType: spec.RenderType.Opaque,
-        RenderFace: mesh && primitive === PrimitiveType.Plane ? spec.RenderFace.Both : spec.RenderFace.Front,
+        RenderFace: spec.RenderFace.Front,
       },
       macros: [], ints: {}, floats: { ZWrite: 1, ZTest: 1 }, vector4s: {}, textures: {},
       colors: { _BaseColorFactor: { r: baseColor, g: baseColor, b: baseColor, a: 1 } },

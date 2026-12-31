@@ -1,7 +1,7 @@
 import type { Engine, math, Geometry, SphericalPolynomial } from '@galacean/effects';
 import { DrawPass, Material, GLSLVersion, VertexElementType } from '@galacean/effects';
-import { PMaterialType, PGlobalState } from './common';
-import { selectAdditionalLights } from './lighting';
+import { PMaterialType, PGlobalState, PBRShaderGUID } from './common';
+import { LightData, selectAdditionalLights } from './lighting';
 import type { PMaterial } from './material';
 import { PMaterialPBR, PMaterialUnlit, createPluginMaterial } from './material';
 import { Matrix4, Vector3, Box3, transformBounds } from './math';
@@ -224,11 +224,23 @@ export class PSubMesh {
    * @param useProbes - 当前网格已绑定反射探针
    */
   updateMaterial (worldMatrix: Matrix4, normalMatrix: Matrix4, sceneStates: PSceneStates, useProbes = false) {
+    const { drawPass } = this.engine.renderer.renderingData;
+
     this.updateUniformsByAnimation(worldMatrix, normalMatrix);
-    if (this.engine.renderer.renderingData.drawPass !== DrawPass.Wireframe) {
+    if (drawPass === DrawPass.Depth) {
+      if (this.material.isAlphaClip() || this.material.isTransparent()) {
+        this.material.updateUniforms(this.getEffectsMaterial());
+      }
+    } else if (drawPass !== DrawPass.Wireframe) {
       this.updateUniformsByScene(sceneStates, useProbes);
       this.material.updateUniforms(this.getEffectsMaterial());
     }
+  }
+
+  canCastShadows (): boolean {
+    const id = this.getEffectsMaterial().shader.shaderData.id;
+
+    return id === PBRShaderGUID && this.material.isOpaque();
   }
 
   /**
@@ -335,11 +347,11 @@ export class PSubMesh {
 
   private updateUniformsByScene (sceneStates: PSceneStates, useProbes: boolean) {
     const material = this.getEffectsMaterial();
+    const lighting = LightData.getOrCreate(this.engine.renderer.renderingData, this.parent!.sceneManager!);
 
-    material.setVector3('_Camera', sceneStates.cameraPosition);
-    //
+    material.setVector3('_Camera', lighting.cameraPosition);
     if (!this.isUnlitMaterial()) {
-      const { maxLightCount, lighting } = sceneStates;
+      const { maxLightCount } = sceneStates;
       const useLightmap = this.parent && bindLightmap(
         material, this.parent.getLightmapBinding(), this.getEffectsGeometry(), this.parent.item.composition,
       );
@@ -350,8 +362,15 @@ export class PSubMesh {
         : additionalLights;
       const count = Math.min(lights.length, maxLightCount);
 
+      const bakedMain = useLightmap && lighting.mainLightBaked;
+
+      if (bakedMain || material.getFloat('_ReceiveShadows') === 0) {
+        material.enableMacro('RECEIVE_SHADOWS_OFF', true);
+      } else {
+        material.disableMacro('RECEIVE_SHADOWS_OFF');
+      }
       material.setVector3('_MainLightDirection', lighting.mainDirection);
-      material.setVector3('_MainLightColor', useLightmap && lighting.mainLightBaked ? Vector3.ZERO : lighting.mainColor);
+      material.setVector3('_MainLightColor', bakedMain ? Vector3.ZERO : lighting.mainColor);
       material.setVector3('_AmbientColor', lighting.ambientColor);
       material.setInt('_AdditionalLightsCount', count);
       for (let i = 0; i < count; i++) {
@@ -540,31 +559,6 @@ export class PGeometry {
     });
 
     return index !== -1;
-  }
-
-  /**
-   * 设置隐藏，通过修改几何体中的渲染数目
-   * @param hide - 隐藏值
-   */
-  setHide (hide: boolean) {
-    const { geometry } = this;
-
-    if (geometry.getDrawCount() === 0) {
-      const indexArray = geometry.getIndexData();
-
-      if (indexArray !== undefined) {
-        geometry.setDrawCount(indexArray.length);
-      }
-    }
-    if (hide) {
-      if (geometry.getDrawCount() >= 0) {
-        geometry.setDrawCount(-geometry.getDrawCount());
-      }
-    } else {
-      if (geometry.getDrawCount() < 0) {
-        geometry.setDrawCount(-geometry.getDrawCount());
-      }
-    }
   }
 
   /**

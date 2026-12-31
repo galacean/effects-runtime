@@ -8,7 +8,6 @@ import type { Editor3D } from '../editor-3d';
 import { selectionColor } from '../gizmo/gizmo-style';
 import { createSelectionOutlineMaterial, SelectionShaders } from './selection-outline-material';
 
-type SelectionDraw = { component: RendererComponent, id: math.Vector3 };
 type SelectionMaterialState = Pick<Material,
 | 'shader' | 'blending' | 'depthTest' | 'depthMask' | 'depthFunc'
 | 'culling' | 'polygonOffsetFill' | 'sampleAlphaToCoverage'
@@ -40,7 +39,7 @@ export class SelectionOutlineRendererFeature extends RendererFeature {
 
   override create (renderer: Renderer): void {
     this.shaders = new SelectionShaders(renderer.engine);
-    this.depthPass = new SelectionDepthPass(renderer, this.shaders);
+    this.depthPass = new SelectionDepthPass(renderer);
     this.compositePass = new SelectionOutlinePass(renderer);
   }
 
@@ -61,7 +60,7 @@ export class SelectionOutlineRendererFeature extends RendererFeature {
     const wireframe = camera.renderMode === ViewMode.Wireframe ? data.frameData.create(WireframeData) : undefined;
     const draws: SelectionDraw[] = [];
 
-    for (const component of data.renderList.objects) {
+    for (const component of data.cullResults!.visibleRenderers) {
       if (!component.materials.length || component.maskProcessor.isTrackMatteSourceOnly) {
         continue;
       }
@@ -79,7 +78,7 @@ export class SelectionOutlineRendererFeature extends RendererFeature {
       if (wireframe) {
         wireframe.colors.set(component, selectionColor);
       } else {
-        draws.push({ component, id: new math.Vector3((id & 255) / 255, (id >> 8 & 255) / 255, (id >> 16 & 255) / 255) });
+        draws.push(new SelectionDraw(component, id, this.shaders));
       }
     }
     if (!draws.length) { return; }
@@ -99,7 +98,7 @@ export class SelectionOutlineRendererFeature extends RendererFeature {
 }
 
 class SelectionDepthPass extends RenderPass {
-  constructor (renderer: Renderer, private readonly shaders: SelectionShaders) {
+  constructor (renderer: Renderer) {
     super(renderer);
     this.name = 'SelectionDepthPass';
     this.renderPassEvent = RenderPassEvent.AfterRenderingPostProcessing;
@@ -125,37 +124,9 @@ class SelectionDepthPass extends RenderPass {
     const previousId = data.globalUniforms.vector3s._SelectionId;
 
     data.drawPass = DrawPass.Depth;
-    for (const { component, id } of outline.draws) {
-      const savedMaterials: SavedMaterial[] = [];
-
-      for (const material of new Set(component.materials)) {
-        savedMaterials.push({
-          material,
-          state: {
-            shader: material.shader,
-            blending: material.blending,
-            depthTest: material.depthTest,
-            depthMask: material.depthMask,
-            depthFunc: material.depthFunc,
-            culling: material.culling,
-            polygonOffsetFill: material.polygonOffsetFill,
-            sampleAlphaToCoverage: material.sampleAlphaToCoverage,
-          },
-        });
-        material.shader = this.shaders.get(material.shader);
-        material.blending = false;
-        material.depthTest = true;
-        material.depthMask = true;
-        material.depthFunc = glContext.LEQUAL;
-        material.culling = false;
-        material.polygonOffsetFill = false;
-        material.sampleAlphaToCoverage = false;
-      }
-      renderer.setGlobalVector3('_SelectionId', id);
-      renderer.drawRenderers([component]);
-      for (const { material, state } of savedMaterials) {
-        Object.assign(material, state);
-      }
+    outline.draws.sort((a, b) => a.priority - b.priority);
+    for (const draw of outline.draws) {
+      draw.render(renderer);
     }
     outline.selection!.resolve(glContext.COLOR_BUFFER_BIT | glContext.DEPTH_BUFFER_BIT);
     if (previousId === undefined) {
@@ -170,6 +141,52 @@ class SelectionDepthPass extends RenderPass {
 
     this.target = undefined;
     renderer.releaseTemporaryRT(outline.selection!);
+  }
+}
+
+class SelectionDraw {
+  private readonly id: math.Vector3;
+
+  constructor (private readonly component: RendererComponent, id: number, private readonly shaders: SelectionShaders) {
+    this.id = new math.Vector3((id & 255) / 255, (id >> 8 & 255) / 255, (id >> 16 & 255) / 255);
+  }
+
+  get priority (): number {
+    return this.component.priority;
+  }
+
+  render (renderer: Renderer): void {
+    const { component } = this;
+    const savedMaterials: SavedMaterial[] = [];
+
+    for (const material of new Set(component.materials)) {
+      savedMaterials.push({
+        material,
+        state: {
+          shader: material.shader,
+          blending: material.blending,
+          depthTest: material.depthTest,
+          depthMask: material.depthMask,
+          depthFunc: material.depthFunc,
+          culling: material.culling,
+          polygonOffsetFill: material.polygonOffsetFill,
+          sampleAlphaToCoverage: material.sampleAlphaToCoverage,
+        },
+      });
+      material.shader = this.shaders.get(material.shader);
+      material.blending = false;
+      material.depthTest = true;
+      material.depthMask = true;
+      material.depthFunc = glContext.LEQUAL;
+      material.culling = false;
+      material.polygonOffsetFill = false;
+      material.sampleAlphaToCoverage = false;
+    }
+    renderer.setGlobalVector3('_SelectionId', this.id);
+    component.render(renderer);
+    for (const { material, state } of savedMaterials) {
+      Object.assign(material, state);
+    }
   }
 }
 

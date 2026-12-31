@@ -1,5 +1,5 @@
 import type { Geometry, Material, Renderer, RenderingData } from '@galacean/effects';
-import { DrawPass, RenderPass, RenderPassEvent, RendererFeature, VertexElementType, ViewFlags, ViewMode, spec } from '@galacean/effects';
+import { DrawPass, RenderPass, RenderPassEvent, RendererFeature, SortingCriteria, VertexElementType, ViewFlags, ViewMode, spec } from '@galacean/effects';
 
 /** 缺少当前视图所需的数据时，该子网格沿用原材质。 */
 export function supportsModelView (mode: ViewMode, geometry: Geometry, material: Material): boolean {
@@ -46,9 +46,14 @@ class ModelMeshEdgesPass extends RenderPass {
   }
 
   override execute (renderer: Renderer, data: RenderingData): void {
+    const list = renderer.createRendererList({
+      cullingResults: data.cullResults!,
+      sortingCriteria: SortingCriteria.RendererPriority,
+    });
+
     data.drawPass = DrawPass.Wireframe;
     renderer.setGlobalMacro('PREVIEW_BORDER', true);
-    renderer.drawRenderers(data.renderList.objects);
+    renderer.drawRendererList(list);
     renderer.setGlobalMacro('PREVIEW_BORDER', false);
   }
 }

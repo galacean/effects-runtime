@@ -1,5 +1,6 @@
 import type { Engine } from '@galacean/effects';
 import { ArrowComponent, Component, BillboardComponent, effectsClass, math, PLAYER_OPTIONS_ENV_EDITOR, spec } from '@galacean/effects';
+import { LightShadows, SoftShadowQuality, type LightShadowOptions } from '../runtime/shadow-options';
 import { getSceneManager } from './model-plugin';
 
 const forward = new math.Vector3(0, 0, -1);
@@ -19,7 +20,7 @@ export enum AreaLightType {
 export type ModelLightType = spec.LightType | AreaLightType;
 
 // TODO: 将包含 lightBakeMode 和 areaSize 的灯光选项移入 spec。
-export interface LightComponentOptions {
+export interface LightComponentOptions extends LightShadowOptions {
   lightType: ModelLightType,
   lightBakeMode?: BakeMode,
   color: spec.ColorData,
@@ -45,6 +46,16 @@ export class LightComponent extends Component {
   innerConeAngle = 0;
   outerConeAngle = 0;
   followCamera = false;
+  shadows = LightShadows.None;
+  /** Fraction of direct light blocked by a fully shadowed surface. */
+  shadowStrength = 1;
+  /** Use the scene's depth and normal bias instead of the values on this light. */
+  usePipelineSettings = true;
+  /** Depth and normal offsets in shadow texels. */
+  shadowBias = 1;
+  shadowNormalBias = 1;
+  shadowNearPlane = 0.2;
+  softShadowQuality = SoftShadowQuality.UsePipelineSettings;
 
   private _lightBakeMode = BakeMode.Dynamic;
   private visible = false;
@@ -66,6 +77,13 @@ export class LightComponent extends Component {
     this.lightType = data.lightType;
     this.color.set(data.color.r, data.color.g, data.color.b, data.color.a ?? 1);
     this.intensity = data.intensity;
+    this.shadows = data.shadows ?? LightShadows.None;
+    this.shadowStrength = data.shadowStrength ?? 1;
+    this.usePipelineSettings = data.usePipelineSettings ?? true;
+    this.shadowBias = data.shadowBias ?? 1;
+    this.shadowNormalBias = data.shadowNormalBias ?? 1;
+    this.shadowNearPlane = data.shadowNearPlane ?? 0.2;
+    this.softShadowQuality = data.softShadowQuality ?? SoftShadowQuality.UsePipelineSettings;
     this.followCamera = !this.isAreaLight && (data.followCamera ?? false);
     const spot = this.lightType === spec.LightType.spot;
 

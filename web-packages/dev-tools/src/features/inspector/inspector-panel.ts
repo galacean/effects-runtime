@@ -4,10 +4,11 @@ import type { Engine } from '@galacean/effects';
 import type { InputEventKey } from '@galacean/effects';
 import type { Label, Control, LineEdit } from '@galacean/effects-plugin-gui';
 import { UIControl } from '@galacean/effects-plugin-gui';
-import { LightComponent, MeshComponent, SkyboxComponent } from '@galacean/effects-plugin-model';
+import { DEFAULT_SHADOW_SETTINGS, getShadowCascadeSplits, LightComponent, MeshComponent, ShadowResolution, SkyboxComponent, SoftShadowQuality } from '@galacean/effects-plugin-model';
 import { editorPanel, menuItem, resolveDetailsCustomization } from '../../framework/registry/editor-registry';
 import { EditorSelection } from '../../framework/selection/editor-selection';
 import { EditorWindow } from '../../framework/windows/editor-window';
+import { EditorComboBox } from '../../ui/controls/combo-box';
 import { append, column, expand, label, margin, row } from '../../ui/controls/layout';
 import { EditorMenuButton } from '../../ui/controls/menu';
 import { EditorTextField } from '../../ui/controls/text-field';
@@ -20,6 +21,7 @@ import { buildMaterialProperties } from '../assets/editors/material-details';
 import { AssetPreviewControl } from '../assets/preview/asset-preview-control';
 import { LightmapAtlas, LightmapThumbnail } from '../assets/preview/lightmap-preview';
 import { applyMaterialSlot } from '../assets/runtime/apply-material-data';
+import { getRenderPreset, RenderPreset } from '../scene/factories/render-presets';
 import { getEditorRotation } from '../scene/operations/editor-transform';
 import { sceneWorkspace } from '../scene/scene-workspace';
 import { bakeSceneReflectionProbes } from '../scene/serialization/scene-reflection-probes';
@@ -30,6 +32,24 @@ import { DebugInspector } from './debug-inspector';
 import { buildControlLayout } from './layout-details';
 
 const END_BEHAVIORS = [spec.EndBehavior.destroy, spec.EndBehavior.forward, spec.EndBehavior.freeze, spec.EndBehavior.restart];
+const shadowResolutions = [
+  ShadowResolution.Size256, ShadowResolution.Size512, ShadowResolution.Size1024, ShadowResolution.Size2048, ShadowResolution.Size4096,
+];
+const shadowQualities = [SoftShadowQuality.Low, SoftShadowQuality.Medium, SoftShadowQuality.High] as const;
+
+function getDirectionalLights (composition: Composition): LightComponent[] {
+  const lights: LightComponent[] = [];
+
+  for (const item of [composition.sceneRoot, ...composition.items]) {
+    for (const component of item.components) {
+      if (component instanceof LightComponent && component.lightType === spec.LightType.directional && !component.isVisualizationComponent) {
+        lights.push(component);
+      }
+    }
+  }
+
+  return lights;
+}
 
 class ObjectNameEdit extends EditorTextField {
   committed?: () => void;
@@ -127,7 +147,7 @@ export class InspectorPanel extends EditorWindow {
     const item = next instanceof Composition ? next.sceneRoot : next;
 
     const components = item instanceof VFXItem ? item.components : item instanceof MeshComponent || item instanceof LightComponent ? [item] : [];
-    const structure = components.filter(component => !component.isVisualizationComponent).map(component => {
+    let structure = components.filter(component => !component.isVisualizationComponent).map(component => {
       const id = component.getInstanceId();
 
       if (component instanceof LightComponent) { return id + ':' + component.lightType; }
@@ -136,6 +156,12 @@ export class InspectorPanel extends EditorWindow {
 
       return id + ':' + slots.join(',');
     }).join('|');
+
+    if (next instanceof Composition) {
+      for (const light of getDirectionalLights(next)) {
+        structure += '|' + light.getInstanceId() + ':' + light.item.name;
+      }
+    }
 
     if (this.activeObject !== next || this.activeStructure !== structure) {
       const selectionChanged = this.activeObject !== next;
@@ -301,33 +327,138 @@ export class InspectorPanel extends EditorWindow {
     group.vector('Size', { read: () => transform.size.toArray(), write: values => transform.setSize(values[0], values[1]) }, 2,
       { reset: () => transform.setSize(1, 1), resetVisible: () => transform.size.toArray().some(value => Math.abs(value - 1) > 1e-6) });
   }
+  private buildSunSource (rendering: PropertyGroup, document: SceneDocument): void {
+    const sources: spec.DataPath[] = [];
+    const names = ['Automatic'];
+
+    for (const light of getDirectionalLights(document.composition)) {
+      sources.push(document.serializer.reference(light));
+      names.push(light.item.name);
+    }
+    rendering.choice('Sun Source', {
+      read: () => sources.findIndex(source => source.id === document.modelRenderSettings?.sun?.id) + 1,
+      write: index => document.setModelRenderSetting('sun', index === 0 ? undefined : sources[index - 1]),
+    }, names, { tooltip: 'Choose the main directional light. If none is assigned or visible, the brightest visible directional light is used.' });
+  }
+  private buildShadowSettings (rendering: PropertyGroup, document: SceneDocument): void {
+    const shadows = rendering.group('shadows', 'Shadows');
+    const defaults = DEFAULT_SHADOW_SETTINGS;
+    const enabled = () => document.modelRenderSettings?.supportsMainLightShadows ?? defaults.supportsMainLightShadows;
+    const soft = () => document.modelRenderSettings?.supportsSoftShadows ?? defaults.supportsSoftShadows;
+    const cascadeCount = () => document.modelRenderSettings?.shadowCascadeCount ?? defaults.shadowCascadeCount;
+    const bias = { min: 0, max: 10, step: 0.01 };
+
+    shadows.boolean('Main Light Shadows', {
+      read: enabled,
+      write: value => {
+        document.setModelRenderSetting('supportsMainLightShadows', value);
+        shadows.sheet.invalidateRows();
+      },
+    });
+    shadows.choice('Resolution', {
+      read: () => shadowResolutions.indexOf(document.modelRenderSettings?.mainLightShadowmapResolution ?? defaults.mainLightShadowmapResolution),
+      write: index => document.setModelRenderSetting('mainLightShadowmapResolution', shadowResolutions[index]),
+    }, ['256', '512', '1024', '2048', '4096'], { visible: enabled });
+    shadows.number('Max Distance', {
+      read: () => document.modelRenderSettings?.shadowDistance ?? defaults.shadowDistance,
+      write: value => document.setModelRenderSetting('shadowDistance', value),
+    }, { min: 0, step: 0.1 }, { visible: enabled, tooltip: 'Maximum distance from the camera for real-time shadows, in world units.' });
+    shadows.choice('Cascade Count', {
+      read: () => cascadeCount() - 1,
+      write: index => {
+        document.setModelRenderSetting('shadowCascadeCount', index + 1);
+        shadows.sheet.invalidateRows();
+      },
+    }, ['1', '2', '3', '4'], { visible: enabled });
+    for (let i = 0; i < 3; i++) {
+      shadows.slider(`Split ${i + 1}`, {
+        read: () => getShadowCascadeSplits(document.modelRenderSettings)[i] * 100,
+        write: value => {
+          const splits = [...getShadowCascadeSplits(document.modelRenderSettings)];
+          const min = i === 0 ? 0 : splits[i - 1];
+          const max = i === splits.length - 1 ? 1 : splits[i + 1];
+
+          splits[i] = Math.min(max - 0.001, Math.max(min + 0.001, value / 100));
+          if (splits.length === 1) {
+            document.setModelRenderSetting('cascade2Split', splits[0]);
+          } else if (splits.length === 2) {
+            document.setModelRenderSetting('cascade3Split', [splits[0], splits[1]]);
+          } else {
+            document.setModelRenderSetting('cascade4Split', [splits[0], splits[1], splits[2]]);
+          }
+        },
+      }, { min: 0.1, max: 99.9, step: 0.1, suffix: '%' }, {
+        visible: () => enabled() && i < cascadeCount() - 1,
+        tooltip: 'Distance where the next cascade starts, as a percentage of the shadow range.',
+      });
+    }
+    shadows.slider('Last Border', {
+      read: () => (document.modelRenderSettings?.cascadeBorder ?? defaults.cascadeBorder) * 100,
+      write: value => document.setModelRenderSetting('cascadeBorder', value / 100),
+    }, { min: 0, max: 100, step: 0.1, suffix: '%' }, { visible: enabled, tooltip: 'Percentage of the shadow distance used to fade out shadows.' });
+    shadows.number('Depth Bias', {
+      read: () => document.modelRenderSettings?.shadowDepthBias ?? defaults.shadowDepthBias,
+      write: value => document.setModelRenderSetting('shadowDepthBias', value),
+    }, bias, { visible: enabled });
+    shadows.number('Normal Bias', {
+      read: () => document.modelRenderSettings?.shadowNormalBias ?? defaults.shadowNormalBias,
+      write: value => document.setModelRenderSetting('shadowNormalBias', value),
+    }, bias, { visible: enabled });
+    shadows.boolean('Soft Shadows', {
+      read: soft,
+      write: value => {
+        document.setModelRenderSetting('supportsSoftShadows', value);
+        shadows.sheet.invalidateRows();
+      },
+    }, { visible: enabled });
+    shadows.choice('Soft Shadow Quality', {
+      read: () => shadowQualities.indexOf(document.modelRenderSettings?.softShadowQuality ?? defaults.softShadowQuality),
+      write: index => document.setModelRenderSetting('softShadowQuality', shadowQualities[index]),
+    }, ['Low', 'Medium', 'High'], { visible: () => enabled() && soft() });
+  }
+
   private buildAsset (object: object): void {
     const document = sceneWorkspace.current;
 
     if (object instanceof Composition && document?.composition === object) {
       const rendering = this.sheet!.section('Rendering', 'Rendering', true, 'scene');
 
+      rendering.add('Quality Preset', engine => {
+        const field: EditorComboBox<RenderPreset | undefined> = new EditorComboBox(engine, [
+          { label: 'PC', value: RenderPreset.PC },
+          { label: 'Mobile', value: RenderPreset.Mobile },
+          { label: 'Custom', value: undefined, enabled: false },
+        ], () => getRenderPreset(document.modelRenderSettings), preset => {
+          rendering.sheet.edit.change('Quality Preset', field, () => document.setRenderPreset(preset!));
+          rendering.sheet.edit.finish(field);
+          rendering.sheet.invalidateRows();
+        });
+
+        return field;
+      }, { tooltip: 'Apply main light shadow and reflection probe settings.' });
       rendering.boolean('Post Processing', {
         read: () => !!document.scene.renderSettings?.postProcessingEnabled,
         write: enabled => document.setPostProcessingEnabled(enabled),
       });
+      this.buildSunSource(rendering, document);
+      this.buildShadowSettings(rendering, document);
       const probes = rendering.group('reflectionProbes', 'Reflection Probes');
 
       probes.boolean('Probe Blending', {
         read: () => document.modelRenderSettings?.reflectionProbeBlending ?? false,
-        write: enabled => document.setProbeSetting('reflectionProbeBlending', enabled),
+        write: enabled => document.setModelRenderSetting('reflectionProbeBlending', enabled),
       });
       probes.boolean('Box Projection', {
         read: () => document.modelRenderSettings?.reflectionProbeBoxProjection ?? false,
-        write: enabled => document.setProbeSetting('reflectionProbeBoxProjection', enabled),
+        write: enabled => document.setModelRenderSetting('reflectionProbeBoxProjection', enabled),
       });
       probes.boolean('Probe Rotation', {
         read: () => document.modelRenderSettings?.reflectionProbeRotation ?? true,
-        write: enabled => document.setProbeSetting('reflectionProbeRotation', enabled),
+        write: enabled => document.setModelRenderSetting('reflectionProbeRotation', enabled),
       });
       probes.number('Reflection Bounces', {
         read: () => document.modelRenderSettings?.reflectionBounces ?? 1,
-        write: value => document.setProbeSetting('reflectionBounces', Math.round(value)),
+        write: value => document.setModelRenderSetting('reflectionBounces', Math.round(value)),
       }, { min: 1, step: 1, precision: 0 });
       probes.button(' ', 'Bake All Reflection Probes', () => {
         void bakeSceneReflectionProbes(document);

@@ -1,4 +1,4 @@
-import type { Camera, Engine, Renderer, math } from '@galacean/effects';
+import type { Camera, Engine, Renderer, SceneRendering, math } from '@galacean/effects';
 import { spec, addItem, removeItem, PLAYER_OPTIONS_ENV_EDITOR } from '@galacean/effects';
 import type { LightComponent } from '../plugin/light-component';
 import type { MeshComponent } from '../plugin/mesh-component';
@@ -7,15 +7,30 @@ import { Box3, Vector2 } from './math';
 import type { Matrix4, Vector3 } from './math';
 import { PGlobalState } from './common';
 import type { CompositionCache } from './cache';
-import type { SceneLighting } from './lighting';
 import { ReflectionProbeCapture } from './reflection-probe-capture';
 import { ReflectionProbes } from './reflection-probes';
-import { collectLights } from './lighting';
+import type { ShadowCascadeCount, ShadowResolution, SoftShadowQuality } from './shadow-options';
 import { WebGLHelper } from '../utility/plugin-helper';
 
 type Box3 = math.Box3;
 
 export interface ModelRenderSettings extends spec.RenderSettings {
+  /** 指定主光的组件引用。留空时自动选择最亮的可见平行光。 */
+  sun?: spec.DataPath,
+  supportsMainLightShadows?: boolean,
+  mainLightShadowmapResolution?: ShadowResolution,
+  shadowDistance?: number,
+  shadowCascadeCount?: ShadowCascadeCount,
+  /** Cumulative split positions in ascending order, normalized to the shadow range. */
+  cascade2Split?: number,
+  cascade3Split?: readonly [number, number],
+  cascade4Split?: readonly [number, number, number],
+  /** Fraction of the shadow distance over which the last cascade fades out. */
+  cascadeBorder?: number,
+  shadowDepthBias?: number,
+  shadowNormalBias?: number,
+  supportsSoftShadows?: boolean,
+  softShadowQuality?: SoftShadowQuality.Low | SoftShadowQuality.Medium | SoftShadowQuality.High,
   reflectionProbeBlending?: boolean,
   reflectionProbeBoxProjection?: boolean,
   reflectionProbeRotation?: boolean,
@@ -34,6 +49,7 @@ export interface PSceneOptions {
    * 渲染器
    */
   renderer: Renderer,
+  sceneRendering: SceneRendering,
   /**
    * 场景缓存
    */
@@ -63,6 +79,8 @@ export interface PSceneOptions {
    */
   maxAdditionalLightsCount?: number,
   renderSettings?: ModelRenderSettings,
+  /** @internal */
+  sun?: LightComponent,
   /**
    * 最大骨骼数目
    */
@@ -118,7 +136,6 @@ export interface PSceneStates {
    * 灯光对象列表
    */
   lightList: LightComponent[],
-  lighting: SceneLighting,
   /**
    * 每个物体参与着色的附加灯数目上限
    */
@@ -139,7 +156,10 @@ export interface PSceneStates {
  */
 export class PSceneManager {
   compName = '';
-  readonly reflectionProbes = new ReflectionProbes();
+  renderSettings?: ModelRenderSettings;
+  /** 当前合成指定的主光实例。 @hidden */
+  sun?: LightComponent;
+  readonly reflectionProbes = new ReflectionProbes(this);
   readonly meshList: MeshComponent[] = [];
   readonly lightList: LightComponent[] = [];
   private readonly skyboxes: SkyboxComponent[] = [];
@@ -152,6 +172,7 @@ export class PSceneManager {
   maxLightCount = 4;
   maxJointCount = 0;
   sceneStates: PSceneStates;
+  sceneRendering: SceneRendering;
   private renderer: Renderer;
   private _reflectionProbeCapture?: ReflectionProbeCapture;
   private sceneCache?: CompositionCache;
@@ -178,10 +199,12 @@ export class PSceneManager {
     this.lastTickSecond = -1;
     this.compName = opts.componentName;
     this.renderer = opts.renderer;
+    this.sceneRendering = opts.sceneRendering;
     this.sceneCache = opts.sceneCache;
     this.enableDynamicSort = opts.enableDynamicSort === true;
     this.renderSkybox = opts.renderSkybox;
-    this.reflectionProbes.settings = opts.renderSettings;
+    this.renderSettings = opts.renderSettings;
+    this.sun = opts.sun;
     this.maxJointCount = opts.maxJointCount;
     this.maxLightCount = Math.max(0, Math.min(8, Math.floor(opts.maxAdditionalLightsCount ?? 4)));
     this.initGlobalState(opts);
@@ -201,6 +224,7 @@ export class PSceneManager {
   dispose (): void {
     this.meshList.length = 0;
     this.lightList.length = 0;
+    this.sun = undefined;
     this.skyboxes.length = 0;
     this.reflectionProbes.clear();
     this._reflectionProbeCapture?.dispose();
@@ -237,22 +261,19 @@ export class PSceneManager {
     if (this.sceneStates) { this.sceneStates.skybox = this.skybox; }
   }
 
-  /** Collect the composition camera and lighting used by model draws this frame. */
+  /** 更新合成相机和场景状态。 */
   tick (deltaTime: number, camera: Camera): void {
-    const inverseViewMatrix = camera.getInverseViewMatrix();
-
     this.sceneStates = {
       deltaSeconds: deltaTime,
       camera,
       cameraPosition: camera.worldPosition,
       viewMatrix: camera.getViewMatrix(),
-      inverseViewMatrix,
+      inverseViewMatrix: camera.getInverseViewMatrix(),
       projectionMatrix: camera.getProjectionMatrix(),
       viewProjectionMatrix: camera.getViewProjectionMatrix(),
       winSize: new Vector2(this.renderer.getWidth(), this.renderer.getHeight()),
       sceneRadius: 1,
       lightList: this.lightList,
-      lighting: collectLights(this.lightList, inverseViewMatrix),
       maxLightCount: this.maxLightCount,
       maxJointCount: this.maxJointCount,
       skybox: this.skybox,
@@ -323,7 +344,9 @@ export class PSceneManager {
     for (let i = this.meshList.length - 1; i >= 0; i--) {
       const mesh = this.meshList[i];
 
-      if (mesh.item.parentId === parentId) { return mesh.getVisible() ? mesh : undefined; }
+      if (mesh.item.parentId === parentId && !mesh.forceRenderingOff) {
+        return mesh;
+      }
     }
   }
 

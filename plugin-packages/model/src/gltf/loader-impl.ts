@@ -310,6 +310,7 @@ export class LoaderImpl implements Loader {
         material.colors['_BaseColorFactor'] = { r: 1, g: 1, b: 1, a: 1 };
       }
 
+      material.floats['_ReceiveShadows'] ??= 1;
       if (material.floats['_SpecularAA'] === undefined) {
         material.floats['_SpecularAA'] = 0;
       }
@@ -458,6 +459,7 @@ export class LoaderImpl implements Loader {
       compositions: [this.composition],
       images: this.images,
       plugins: ['model'],
+      renderSettings: this.sceneOptions.effects.renderSettings,
       textures: this.textures,
       items: this.items,
       components: this.components,
@@ -488,7 +490,7 @@ export class LoaderImpl implements Loader {
 
   addLight (data: ModelLight) {
     const itemId = generateGUID();
-    const component: spec.ModelLightComponentData = {
+    const component: LightComponentData = {
       id: generateGUID(),
       item: { id: itemId },
       dataType: spec.DataType.LightComponent,
@@ -500,6 +502,13 @@ export class LoaderImpl implements Loader {
       innerConeAngle: data.innerConeAngle,
       outerConeAngle: data.outerConeAngle,
       followCamera: data.followCamera,
+      shadows: data.shadows,
+      shadowStrength: data.shadowStrength,
+      usePipelineSettings: data.usePipelineSettings,
+      shadowBias: data.shadowBias,
+      shadowNormalBias: data.shadowNormalBias,
+      shadowNearPlane: data.shadowNearPlane,
+      softShadowQuality: data.softShadowQuality,
     };
     const item: spec.VFXItemData = {
       id: itemId,
@@ -785,6 +794,7 @@ export function getPBRShaderProperties (): string {
   _MetallicRoughnessSampler ("金属贴图", 2D) = "" {}
   _MetallicFactor ("金属度", Range(0, 1)) = 1
   _RoughnessFactor ("粗糙度", Range(0, 1)) = 1
+  [Toggle] _ReceiveShadows ("接收阴影", Float) = 1
   [Toggle] _SpecularAA ("高光抗锯齿", Float) = 0
   _NormalSampler ("法线贴图", 2D) = "" {}
   _NormalScale ("法线贴图强度", Range(0, 2)) = 1
@@ -824,6 +834,7 @@ export function getDefaultPBRMaterialData (): spec.MaterialData {
     'floats': {
       'ZWrite': 1,
       'ZTest': 1,
+      '_ReceiveShadows': 1,
       '_SpecularAA': 0,
       '_MetallicFactor': 1,
       '_RoughnessFactor': 0.0,
@@ -1123,8 +1134,6 @@ class MaterialProxy {
 
     const side = mat.doubleSided ? spec.SideMode.DOUBLE : spec.SideMode.FRONT;
 
-    const enableShadow = false;
-
     const alphaCutOff = mat.alphaCutOff ?? 0.5;
 
     const name = mat.name;
@@ -1180,7 +1189,6 @@ class MaterialProxy {
         blending: blending,
         alphaCutOff: alphaCutOff,
         side: side,
-        enableShadow: enableShadow,
       };
     }
   }

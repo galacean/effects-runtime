@@ -2,9 +2,10 @@ import type { GizmoDataChange } from '@galacean/effects-plugin-editor-gizmo';
 import type { Composition } from '@galacean/effects';
 import { CompositionComponent, EffectsObject, PostProcessVolume, TimelineClip, VFXItem, getConfig, spec } from '@galacean/effects';
 import type { LightingBake } from '@galacean/effects-plugin-lightmap-baker';
-import { LIGHTMAP_SETTINGS, getCompositionSceneManager, LightmapGI, type ModelRenderSettings, type LightmapSettings as RuntimeLightmapSettings } from '@galacean/effects-plugin-model';
+import { LIGHTMAP_SETTINGS, getCompositionSceneManager, LightComponent, LightmapGI, type ModelRenderSettings, type LightmapSettings as RuntimeLightmapSettings } from '@galacean/effects-plugin-model';
 import { EditorHistory, historyBytes } from '../../../framework/history/editor-history';
 import { EditorSelection } from '../../../framework/selection/editor-selection';
+import { applyRenderPreset, type RenderPreset } from '../factories/render-presets';
 import type { ObjectState } from '../serialization/scene-serializer';
 import { writeLighting } from '../serialization/scene-lighting';
 import { SceneSerializer } from '../serialization/scene-serializer';
@@ -354,6 +355,7 @@ export class SceneDocument {
     this.begin('Set post processing');
     // @ts-expect-error 沿用旧版场景设置中的 supportsHDR 默认值。
     this.scene.renderSettings = { supportsHDR: false, ...this.scene.renderSettings, postProcessingEnabled: enabled };
+    this.syncModelRenderSettings();
     this.syncPostProcessing();
   }
 
@@ -361,24 +363,32 @@ export class SceneDocument {
     return this.scene.renderSettings;
   }
 
-  setProbeSetting<K extends 'reflectionProbeBlending' | 'reflectionProbeBoxProjection' | 'reflectionProbeRotation' | 'reflectionBounces'> (
-    key: K, value: ModelRenderSettings[K],
-  ): void {
-    this.begin('Reflection Probe Settings');
-    this.scene.renderSettings = { postProcessingEnabled: false, ...this.scene.renderSettings, [key]: value };
-    this.syncProbeSettings();
+  setRenderPreset (preset: RenderPreset): void {
+    this.begin('Rendering Preset');
+    this.scene.renderSettings = applyRenderPreset(preset, this.modelRenderSettings);
+    this.syncModelRenderSettings();
   }
 
-  private syncProbeSettings (): void {
+  setModelRenderSetting<K extends keyof ModelRenderSettings> (key: K, value: ModelRenderSettings[K]): void {
+    this.begin('Rendering Settings');
+    this.scene.renderSettings = { postProcessingEnabled: false, ...this.scene.renderSettings, [key]: value };
+    this.syncModelRenderSettings();
+  }
+
+  private syncModelRenderSettings (): void {
     const scene = getCompositionSceneManager(this.composition);
 
     if (scene) {
-      scene.reflectionProbes.settings = this.scene.renderSettings;
+      const settings = this.modelRenderSettings;
+      const sun = settings?.sun && this.serializer.object(settings.sun.id);
+
+      scene.renderSettings = settings;
+      scene.sun = sun instanceof LightComponent ? sun : undefined;
     }
   }
 
   refreshRenderSettings (refreshLightmaps = false): void {
-    this.syncProbeSettings();
+    this.syncModelRenderSettings();
     if (refreshLightmaps) {
       this.serializer.lighting?.refreshUsers();
     }

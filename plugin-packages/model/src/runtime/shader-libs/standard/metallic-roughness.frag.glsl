@@ -18,7 +18,6 @@ precision mediump samplerCube;
 #include "../../../../../../packages/effects-core/src/shader/color-space.glsl"
 #include <textures.vert.glsl>
 #include <functions.frag.glsl>
-#include <shadow-common.vert.glsl>
 #include <shadow.frag.glsl>
 
 #ifdef PREVIEW_BORDER
@@ -61,7 +60,7 @@ uniform vec4 _DiffuseFactor;
 uniform float _GlossinessFactor;
 #endif
 
-#ifdef ALPHAMODE_MASK
+#ifdef ALPHATEST_ON
 uniform float _AlphaCutoff;
 #endif
 
@@ -188,17 +187,12 @@ vec3 getIndirectLighting(MaterialInfo material, vec3 normal, vec3 view)
     PROBE_HALF float fresnel = 1.0 - noV;
     fresnel *= fresnel;
     fresnel *= fresnel;
-#ifdef WEBGL2
-    mediump vec3 specular = material.specularColor;
-    mediump float grazingTerm = material.grazingTerm;
-    mediump float roughness2 = material.roughness2;
-    highp float surfaceReduction = 1.0 / (1.0 + roughness2);
-    mediump vec3 reflectance = surfaceReduction * mix(specular, vec3(grazingTerm), fresnel);
+    PROBE_HALF vec3 specular = material.specularColor;
+    PROBE_HALF float grazingTerm = material.grazingTerm;
+    PROBE_HALF float roughness2 = material.roughness2;
+    float surfaceReduction = 1.0 / (1.0 + roughness2);
+    PROBE_HALF vec3 reflectance = surfaceReduction * mix(specular, vec3(grazingTerm), fresnel);
     color += reflection * reflectance;
-#else
-    vec3 reflectance = mix(material.specularColor, vec3(material.grazingTerm), fresnel);
-    color += reflection * (reflectance / (1.0 + material.roughness2));
-#endif
 #endif
     return color;
 }
@@ -233,8 +227,8 @@ vec3 getLighting(MaterialInfo material, vec3 normal, vec3 view, float occlusion)
     vec3 color = getIndirectLighting(material, normal, view) * occlusion;
 #ifdef USE_PUNCTUAL
     float shadow = 1.0;
-#ifdef USE_SHADOW_MAPPING
-    shadow = getShadowContribution();
+#ifdef MAIN_LIGHT_CALCULATE_SHADOWS
+    shadow = mainLightShadow(v_Position - _Camera);
 #endif
     color += getDirectLighting(material, normal, view, _MainLightDirection, _MainLightColor, shadow);
 
@@ -370,19 +364,19 @@ void main()
 
 #endif // ! MATERIAL_METALLICROUGHNESS
 
-#ifdef ALPHAMODE_MASK
-    if(baseColor.a < _AlphaCutoff)
-    {
+#ifdef ALPHATEST_ON
+    if (baseColor.a < _AlphaCutoff) {
         discard;
     }
+#endif
+
+#ifndef SURFACE_TYPE_TRANSPARENT
     baseColor.a = 1.0;
 #endif
 
-#ifdef ALPHAMODE_OPAQUE
-    baseColor.a = 1.0;
-#endif
-
-#ifdef DEBUG_OUTPUT
+#ifdef SHADOW_CASTER
+    gl_FragColor = vec4(0.0);
+#elif defined(DEBUG_OUTPUT)
     if (_DebugMaterialMode == VIEW_MODE_UNLIT) {
         gl_FragColor = getSurfaceColor(baseColor.rgb, baseColor.a);
         return;

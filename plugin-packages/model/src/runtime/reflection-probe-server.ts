@@ -1,6 +1,6 @@
 import { effectsClass, EngineServer } from '@galacean/effects';
 import type { ReflectionProbeComponent } from '../plugin/reflection-probe-component';
-import { ReflectionProbeMode, ReflectionProbeTimeSlicingMode } from './reflection-probe-options';
+import { ReflectionProbeMode, ReflectionProbeRefreshMode, ReflectionProbeTimeSlicingMode } from './reflection-probe-options';
 import type { PSceneManager } from './scene';
 
 /** @internal Each sequence has one or six face steps followed by two filter steps. */
@@ -82,8 +82,8 @@ export class ReflectionProbeServer extends EngineServer {
     const probes = scene.reflectionProbes;
 
     for (const probe of probes.registeredProbes) {
-      if (probe.mode === ReflectionProbeMode.Realtime) {
-        probe.prepareCapture();
+      if (probe.mode === ReflectionProbeMode.Realtime && probe.refreshMode === ReflectionProbeRefreshMode.EveryFrame) {
+        probe.renderProbe();
       }
     }
     probes.update();
