@@ -1,0 +1,28 @@
+web-packages/dev-tools/src/features/inspector/inspector-panel.ts
+  s_c37563af6941b9::t_ecb8583ce052ed 438
+web-packages/dev-tools/src/features/scene/factories/render-presets.ts
+  s_c37563af6941b9::t_ecb8583ce052ed 50-51
+web-packages/dev-tools/src/features/scene/viewport/scene-viewport-panel.ts
+  s_c37563af6941b9::t_ecb8583ce052ed 209
+web-packages/dev-tools/src/examples/assets/studio/README.md
+  s_c37563af6941b9::t_ecb8583ce052ed 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "51ada97cd049cdf5cd65aa36169c0311824e999f",
+  "prompts": {},
+  "sessions": {
+    "s_c37563af6941b9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cad9-3cb3-7160-a3cd-888ce417996d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_ecb8583ce052ed": 19
+  }
+}
