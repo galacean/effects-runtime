@@ -1,0 +1,29 @@
+plugin-packages/model/src/plugin/model-item.ts
+  s_51416f2545f6cd::t_86972c1acfcf0a 661,663-664,672-689
+  s_51416f2545f6cd::t_0d050cf3652cf8 690-691
+plugin-packages/model/test/src/model-plugin.spec.ts
+  s_51416f2545f6cd::t_2183c1b601eb15 3-4,20-62
+plugin-packages/model/test/src/plugin-unit.spec.ts
+  s_51416f2545f6cd::t_3c68a9e70dd309 1153,1403
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.2",
+  "base_commit_sha": "d8a665ec77a0a16c746ce50ab086bca2b737dae0",
+  "prompts": {},
+  "sessions": {
+    "s_51416f2545f6cd": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29eef-a31b-77d3-8c8b-40ccf7c36dc1",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "慕还 <zhengjiang.jz@antgroup.com>"
+    }
+  },
+  "trace_turns": {
+    "t_2183c1b601eb15": 26,
+    "t_3c68a9e70dd309": 26,
+    "t_86972c1acfcf0a": 26
+  }
+}

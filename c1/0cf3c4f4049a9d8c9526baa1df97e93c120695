@@ -1,0 +1,45 @@
+plugin-packages/model/src/runtime/shadow-culling.ts
+  s_0272c577de4b2d::t_528da4ade1c920 5,82
+  s_0272c577de4b2d::t_7f008910563aa9 73
+plugin-packages/model/src/runtime/scene.ts
+  s_0272c577de4b2d::t_429bef8305f631 251,258
+plugin-packages/model/src/runtime/lighting.ts
+  s_0272c577de4b2d::t_d9bcd62849f98d 1,71-78,80,82,85
+  s_0272c577de4b2d::t_528da4ade1c920 59-70,86,88-91,93-96,99,101-116,118-119,121-132,136-141
+packages/effects-core/src/render/renderer.ts
+  s_0272c577de4b2d::t_d9bcd62849f98d 249
+plugin-packages/model/src/runtime/mesh.ts
+  s_0272c577de4b2d::t_528da4ade1c920 4,352
+  s_0272c577de4b2d::t_d9bcd62849f98d 350,354
+plugin-packages/model/src/plugin/model-plugin.ts
+  s_0272c577de4b2d::t_d9bcd62849f98d 255
+  s_0272c577de4b2d::t_429bef8305f631 1,14,16-18,133,173,236,248-253,262-267,272-273,277
+packages/effects-threejs/src/rendering-device-three.ts
+  s_0272c577de4b2d::t_429bef8305f631 61
+plugin-packages/model/src/runtime/reflection-probe-capture.ts
+  s_0272c577de4b2d::t_429bef8305f631 176,183
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "c10cf3c4f4049a9d8c9526baa1df97e93c120695",
+  "prompts": {},
+  "sessions": {
+    "s_0272c577de4b2d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0b8-eebd-7983-b2d3-e7ca80c0e47d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_429bef8305f631": 139,
+    "t_528da4ade1c920": 139,
+    "t_7f008910563aa9": 139,
+    "t_b1c3aa2683aacb": 141,
+    "t_b9764a5a48fd0a": 139,
+    "t_d9bcd62849f98d": 144
+  }
+}

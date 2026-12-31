@@ -1,0 +1,48 @@
+web-packages/dev-tools/src/features/scene/document/scene-document.ts
+  s_0272c577de4b2d::t_976385c607b131 5,375-377
+  s_0272c577de4b2d::t_239c12d6db5575 378-379
+plugin-packages/model/src/plugin/model-plugin.ts
+  s_0272c577de4b2d::t_50122f90b80009 201,206
+  s_0272c577de4b2d::t_239c12d6db5575 232-233
+  s_0272c577de4b2d::t_cf8161987a9f7e 7,11,197-198,202-205,207-210,269
+web-packages/dev-tools/src/features/inspector/inspector-panel.ts
+  s_0272c577de4b2d::t_976385c607b131 38-40,42-51,148,158-163,328,330-331,334-336,340,428
+  s_0272c577de4b2d::t_50122f90b80009 41,329,332-333,337-339
+plugin-packages/model/src/runtime/lighting.ts
+  s_0272c577de4b2d::t_cf8161987a9f7e 3,50-71,86,114,117
+  s_0272c577de4b2d::t_239c12d6db5575 94
+  s_0272c577de4b2d::t_50122f90b80009 118
+web-packages/dev-tools/src/features/inspector/customizations/light-details-customization.ts
+  s_0272c577de4b2d::t_976385c607b131 129
+plugin-packages/model/src/runtime/mesh.ts
+  s_0272c577de4b2d::t_cf8161987a9f7e 350
+plugin-packages/model/src/runtime/scene.ts
+  s_0272c577de4b2d::t_239c12d6db5575 18-19,82-83,160-161,207,227
+web-packages/dev-tools/src/features/scene/operations/scene-structure-edit.ts
+  s_0272c577de4b2d::t_976385c607b131 110,112-114
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "86a2526b3b9fc493b18b094b4b7abf9a1e995298",
+  "prompts": {},
+  "sessions": {
+    "s_0272c577de4b2d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0b8-eebd-7983-b2d3-e7ca80c0e47d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_239c12d6db5575": 179,
+    "t_50122f90b80009": 173,
+    "t_976385c607b131": 173,
+    "t_a327eed76b5ca4": 173,
+    "t_b81b6d5d280b3b": 182,
+    "t_cf8161987a9f7e": 173,
+    "t_dce4606b07a403": 176
+  }
+}
