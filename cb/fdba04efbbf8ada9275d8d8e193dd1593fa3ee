@@ -1,0 +1,33 @@
+plugin-packages/editor-gizmo/src/3d/editor-3d.ts
+  s_061eb0c265ffbe::t_0f020cb4794fc4 87
+  s_f6acf00bb70c27::t_180bf6342c49fb 383-399,402,548
+plugin-packages/editor-gizmo/src/3d/viewport/cameras/viewport-camera.ts
+  s_f6acf00bb70c27::t_d17dbd04f85b35 26,48-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "cbfdba04efbbf8ada9275d8d8e193dd1593fa3ee",
+  "prompts": {},
+  "sessions": {
+    "s_061eb0c265ffbe": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a282ff-d436-7eb3-b174-0462ba5b4392",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    },
+    "s_f6acf00bb70c27": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a28322-a872-7da0-b5d1-4f6084265209",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0f020cb4794fc4": 5
+  }
+}

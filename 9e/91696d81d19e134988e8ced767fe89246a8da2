@@ -1,0 +1,30 @@
+web-packages/test/unit/src/plugin-ffd/ffd-component.spec.ts
+  s_5a7b781b9fa186::t_00a2f4d692ee8b 1247-1250
+  s_5a7b781b9fa186::t_92fcbeaf9d2eb6 1,3,1206-1246,1251-1311
+plugin-packages/ffd/src/reduction/scene.ts
+  s_5a7b781b9fa186::t_31c5d4271a89b2 19-20,89,123,230,243-249,342-343,366,386,405-406,420,448,466
+plugin-packages/ffd/src/ffd-component.ts
+  s_5a7b781b9fa186::t_111895bd5e796f 234-235,237-246
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "9e91696d81d19e134988e8ced767fe89246a8da2",
+  "prompts": {},
+  "sessions": {
+    "s_5a7b781b9fa186": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "53756089-9e6b-4fa4-94fb-6a30c264c2bc",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "澄弈 <chengyi.zzm@gmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_00a2f4d692ee8b": 51,
+    "t_111895bd5e796f": 51,
+    "t_31c5d4271a89b2": 51,
+    "t_92fcbeaf9d2eb6": 51
+  }
+}

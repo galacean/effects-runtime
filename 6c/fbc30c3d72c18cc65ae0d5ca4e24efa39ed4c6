@@ -1,0 +1,37 @@
+packages/effects-core/src/camera.ts
+  s_c37563af6941b9::t_d9ac699edc1a41 109,123,345,351,362
+packages/effects-core/src/render/culling.ts
+  s_c37563af6941b9::t_d9ac699edc1a41 11,111,114-121
+plugin-packages/model/src/runtime/reflection-probe-capture.ts
+  s_c37563af6941b9::t_d9ac699edc1a41 3,79-81
+plugin-packages/model/src/runtime/reflection-probes.ts
+  s_c37563af6941b9::t_d9ac699edc1a41 2,22-28
+  s_7de3b1b3c63bbd::t_89ee6287c4fec9 29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "6cfbc30c3d72c18cc65ae0d5ca4e24efa39ed4c6",
+  "prompts": {},
+  "sessions": {
+    "s_7de3b1b3c63bbd": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cac5-dc60-7d33-8f88-9f668c78f24f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_c37563af6941b9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cad9-3cb3-7160-a3cd-888ce417996d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_d9ac699edc1a41": 2
+  }
+}

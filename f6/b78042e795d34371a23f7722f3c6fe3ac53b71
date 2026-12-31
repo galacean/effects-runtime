@@ -1,0 +1,27 @@
+plugin-packages/editor-gizmo/src/3d/geometry/primitives.ts
+  s_e9b98ae96fdbae::t_0b0479e0b804d4 138,146-149,161,164-165
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "f6b78042e795d34371a23f7722f3c6fe3ac53b71",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "sessions": {
+    "s_e9b98ae96fdbae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27482-b9ca-7c10-9ac4-6129cd3141ab",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0b0479e0b804d4": 71
+  }
+}

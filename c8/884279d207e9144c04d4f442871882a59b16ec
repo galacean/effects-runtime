@@ -1,0 +1,37 @@
+plugin-packages/editor-gizmo/demo/src/gizmo-wireframe.ts
+  s_832186b95c5878::t_060f52cd37d666 2,9
+plugin-packages/editor-gizmo/src/3d/editor-3d.ts
+  s_832186b95c5878::t_47ae0db038f0f6 8,16,68-69,167-169,171-173,440-441
+plugin-packages/editor-gizmo/src/3d/gizmo/editor-primitives.ts
+  s_832186b95c5878::t_d20df9a4f6e41b 9,40
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline.ts
+  s_832186b95c5878::t_8aa082b9903562 32
+plugin-packages/model/demo/src/editor-mode.ts
+  s_832186b95c5878::t_6145fefbf66211 5,20,117
+plugin-packages/model/demo/src/wireframe.ts
+  s_832186b95c5878::t_2d82238eef2df0 7,66
+plugin-packages/model/src/plugin/model-item.ts
+  s_832186b95c5878::t_01a477266ae6ad 13
+plugin-packages/model/src/plugin/model-plugin.ts
+  s_832186b95c5878::t_4cdef454cc21be 12,24
+plugin-packages/model/src/runtime/skybox-renderer-feature.ts
+  s_832186b95c5878::t_79949aca70f649 7
+web-packages/demo/src/common/video-replay-capture.ts
+  s_832186b95c5878::t_dfd70dbca3039a 20,195-197
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c8884279d207e9144c04d4f442871882a59b16ec",
+  "prompts": {},
+  "sessions": {
+    "s_832186b95c5878": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a235af-e005-7850-b437-c62299505187",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}

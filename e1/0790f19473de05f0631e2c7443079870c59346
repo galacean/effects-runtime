@@ -1,0 +1,42 @@
+web-packages/dev-tools/src/features/scene/serialization/scene-serializer.ts
+  s_0272c577de4b2d::t_7283b21a8810da 58
+plugin-packages/model/src/gltf/loader-impl.ts
+  s_0272c577de4b2d::t_8178cf654bff4b 313,797,837
+plugin-packages/model/demo/src/shadows.ts
+  s_0272c577de4b2d::t_7283b21a8810da 120
+plugin-packages/model/src/runtime/main-light-shadow.ts
+  s_0272c577de4b2d::t_b81b6d5d280b3b 1,79-84,97
+plugin-packages/model/src/runtime/shadow-culling.ts
+  s_0272c577de4b2d::t_8fa08dfe2d73c0 154-155,157
+plugin-packages/model/src/runtime/material.ts
+  s_0272c577de4b2d::t_7283b21a8810da 492-494,518-520
+plugin-packages/model/src/runtime/mesh.ts
+  s_0272c577de4b2d::t_7283b21a8810da 367
+web-packages/dev-tools/src/features/inspector/customizations/model-details-customization.ts
+  s_0272c577de4b2d::t_7283b21a8810da 14
+web-packages/dev-tools/src/features/assets/editors/material-parameters.ts
+  s_0272c577de4b2d::t_7283b21a8810da 57
+web-packages/dev-tools/src/features/assets/model/pbr-material.ts
+  s_0272c577de4b2d::t_7283b21a8810da 19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "e10790f19473de05f0631e2c7443079870c59346",
+  "prompts": {},
+  "sessions": {
+    "s_0272c577de4b2d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0b8-eebd-7983-b2d3-e7ca80c0e47d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_7283b21a8810da": 183,
+    "t_8178cf654bff4b": 183,
+    "t_8fa08dfe2d73c0": 182
+  }
+}

@@ -1,0 +1,19 @@
+web-packages/test/unit/src/plugin-ffd/ffd-component.spec.ts
+  s_1959265e50472a::t_f5913a61cf2cea 34,40-41,82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "43ba450e1249cc0029ca13909cbf5179d64bf247",
+  "prompts": {},
+  "sessions": {
+    "s_1959265e50472a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a167e8-3a91-7343-a48b-562f2e9d9a2c",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "澄弈 <chengyi.zzm@gmail.com>"
+    }
+  }
+}

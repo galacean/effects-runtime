@@ -1,0 +1,27 @@
+web-packages/demo/src/ffd-order-reduction.ts
+  s_5a7b781b9fa186::t_c7b6dbd1445ed2 313,357-358,512,657-658,664
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "cfa50d2799a6479607a370c6719a5d72b8707af9",
+  "prompts": {},
+  "sessions": {
+    "s_5a7b781b9fa186": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "53756089-9e6b-4fa4-94fb-6a30c264c2bc",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "澄弈 <chengyi.zzm@gmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_20b6008ccb5766": 39,
+    "t_37f6b63d45444d": 40,
+    "t_3eee6305db659a": 39,
+    "t_4e7cf1d258be72": 40,
+    "t_c7b6dbd1445ed2": 41,
+    "t_f7c5ad7cc2a1d8": 41
+  }
+}

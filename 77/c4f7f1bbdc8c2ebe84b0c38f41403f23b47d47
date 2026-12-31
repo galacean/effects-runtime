@@ -1,0 +1,33 @@
+packages/effects-core/src/plugins/animation-graph/nodes/blend-node.ts
+  s_1e67aa91041f5b::t_89715fff9cf963 67-71,73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "77c4f7f1bbdc8c2ebe84b0c38f41403f23b47d47",
+  "prompts": {},
+  "sessions": {
+    "s_1e67aa91041f5b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c4da-b689-7c30-85d4-3b3de6f7402e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0c4a2574971911": 3,
+    "t_2d25bcc2a996d5": 2,
+    "t_3baf532e08c9d3": 5,
+    "t_5a8aca3040b0cd": 2,
+    "t_60c2ff549a805d": 5,
+    "t_758874ceda4f8e": 5,
+    "t_89715fff9cf963": 8,
+    "t_8c0c12cd02b99d": 5,
+    "t_d1527d49792542": 5,
+    "t_d1ba30bdde28cd": 2,
+    "t_d5bf01f70ee155": 6,
+    "t_f91c9ef3813a60": 6
+  }
+}

@@ -1,0 +1,97 @@
+plugin-packages/editor-gizmo/src/items/default-vfx-items.ts
+  s_97fe55426be844::t_a79d05950b49a0 58,66-77,202,204-206,209-213,280
+plugin-packages/editor-gizmo/src/items/scene-item-data.ts
+  s_97fe55426be844::t_a79d05950b49a0 17,28,30-31,55-57,78,80,82-85,97-101,104
+  s_97fe55426be844::t_4c49d640e326cf 77,79,81,86,90
+plugin-packages/editor-gizmo/src/2d/gizmos/transform-handles-gizmo.ts
+  s_97fe55426be844::t_e5bfa99811ecba 214
+  s_e25b85f439736f::t_a1ce32b0aee65f 66,215-216,240,245,438-446
+web-packages/dev-tools/src/examples/scenes/gizmo-showcase.ts
+  s_97fe55426be844::t_4c49d640e326cf 48,63
+plugin-packages/editor-gizmo/src/items/item-bounds.ts
+  s_97fe55426be844::t_7c2466dadc343c 10,17-21,24-26,29-30
+web-packages/test/unit/src/plugin-editor-gizmo/2d/default-vfx-items.spec.ts
+  s_de118e50ec465f::t_734727bf81098b 66-71,73-74,76-83
+  s_97fe55426be844::t_6bc008c575baef 1,3,5,51-63
+  s_97fe55426be844::t_6008943305150e 2,4,50,64-65,72,75,84
+plugin-packages/editor-gizmo/src/3d/viewport/cameras/viewport-camera.ts
+  s_97fe55426be844::t_7c2466dadc343c 11-17,63,254,282-288,305-306,394,398,400,409,412
+plugin-packages/editor-gizmo/src/2d/data-editing.ts
+  s_97fe55426be844::t_a79d05950b49a0 213
+  s_e25b85f439736f::t_a1ce32b0aee65f 324-327,329-330
+web-packages/test/unit/src/plugin-editor-gizmo/2d/content-gizmos.spec.ts
+  s_de118e50ec465f::t_734727bf81098b 2179-2185,2187-2189,2191-2192,2195-2196,2201-2202
+  s_e25b85f439736f::t_1c87ad5b820285 2186
+  s_97fe55426be844::t_85f7ccf4baaea2 2190,2193-2194,2197-2200,2203-2206
+plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/resize-selection-gizmo.ts
+  s_e25b85f439736f::t_28b7356222cfb6 1081-1089,1883,1894,2031-2032
+  s_e25b85f439736f::t_a1ce32b0aee65f 146-147,562-564,1080,1399,1882,2030
+  s_97fe55426be844::t_93a63348d9386f 333-338,452,471-472,476-477,498-499,506,537-539,541,547,553,561,565,569,579,585,718,1011-1013,1020,1025-1028,1030,1035,1054,1063-1065,1097,1106-1111,1116,1119,1126
+plugin-packages/editor-gizmo/src/2d/configs/types.ts
+  s_e25b85f439736f::t_a1ce32b0aee65f 348-349
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "3e33c1f3c14a6a1f7d4c3d27a093eca483d0bd86",
+  "prompts": {},
+  "sessions": {
+    "s_97fe55426be844": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27e1a-7541-75d2-ac19-8a1c014f0260",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    },
+    "s_de118e50ec465f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27e49-ca80-7ac2-98ce-6c3e3b231859",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    },
+    "s_e25b85f439736f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27dd4-ebbb-72c3-8152-d0564e4f2931",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0aab96536155ab": 1,
+    "t_116cefd8c9eca9": 7,
+    "t_167754f00cb7d2": 3,
+    "t_1c87ad5b820285": 9,
+    "t_1ebdcc42935266": 7,
+    "t_20a11b1d1337fb": 3,
+    "t_2284a78c3f4c7b": 5,
+    "t_28b7356222cfb6": 9,
+    "t_2977f95c9df290": 8,
+    "t_2c5e7fcf18012b": 4,
+    "t_4162497f83b774": 11,
+    "t_4c49d640e326cf": 3,
+    "t_4c893c7330063a": 2,
+    "t_576a7ed414932d": 1,
+    "t_5bd7f4e8970d7b": 11,
+    "t_6008943305150e": 3,
+    "t_60b5e5f08d45b6": 5,
+    "t_6bc008c575baef": 3,
+    "t_734727bf81098b": 1,
+    "t_78c1d307230e38": 12,
+    "t_7c2466dadc343c": 3,
+    "t_85f7ccf4baaea2": 3,
+    "t_93a63348d9386f": 3,
+    "t_a1ce32b0aee65f": 11,
+    "t_a79d05950b49a0": 3,
+    "t_b959381725de7c": 4,
+    "t_c47b5cc8185c17": 15,
+    "t_d768448114a3a3": 1,
+    "t_dc02c016ff241f": 7,
+    "t_e5bfa99811ecba": 5,
+    "t_f69d396abf215f": 5
+  }
+}

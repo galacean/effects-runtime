@@ -1,0 +1,35 @@
+plugin-packages/editor-gizmo/src/3d/gizmo/transform-gizmo.ts
+  s_249450eb8c3340::t_4054ec12be317b 639,768
+  s_249450eb8c3340::t_34314c82b375da 765-767
+plugin-packages/editor-gizmo/src/3d/gizmo/gizmo-picking.ts
+  s_249450eb8c3340::t_bff1c886171f86 219-221,227-229,233-236,238
+  s_249450eb8c3340::t_b6e0dd59a6f61c 76-79,81-84,208-213
+  s_249450eb8c3340::t_ea34bb76525193 80
+plugin-packages/editor-gizmo/src/3d/gizmo/gizmo-bounds.ts
+  s_249450eb8c3340::t_1db8894eec7e6d 57-58
+  s_249450eb8c3340::t_a3206741df8ff9 59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "f6258ae89ede75b7e30db8e206731c3dad6e56fb",
+  "prompts": {},
+  "sessions": {
+    "s_249450eb8c3340": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2821b-3ddf-7f03-9255-5f3e5ea7f9b6",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1db8894eec7e6d": 3,
+    "t_4054ec12be317b": 3,
+    "t_54346eb9faa70e": 3,
+    "t_b6e0dd59a6f61c": 3,
+    "t_bff1c886171f86": 3,
+    "t_ea34bb76525193": 6
+  }
+}

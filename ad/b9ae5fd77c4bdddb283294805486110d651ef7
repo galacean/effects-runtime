@@ -1,0 +1,20 @@
+plugin-packages/editor-gizmo/src/2d/gizmos/corner-rotation-gizmo.ts
+  h_4e3802d7c75368 1-4,21,349-350,352-356
+plugin-packages/editor-gizmo/src/2d/gizmos/move-selection-gizmo.ts
+  h_4e3802d7c75368 23-26,371-372,374-377
+plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/resize-selection-gizmo.ts
+  h_4e3802d7c75368 1-4,1167-1174
+plugin-packages/editor-gizmo/src/2d/gizmos/transform-handles-gizmo.ts
+  h_4e3802d7c75368 25-28,559-564,601-604
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "adb9ae5fd77c4bdddb283294805486110d651ef7",
+  "prompts": {},
+  "humans": {
+    "h_4e3802d7c75368": {
+      "author": "赤芍 <603173553@qq.com>"
+    }
+  }
+}

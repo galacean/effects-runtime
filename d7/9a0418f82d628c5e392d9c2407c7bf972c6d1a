@@ -1,0 +1,27 @@
+web-packages/test/unit/src/plugin-editor-gizmo/2d/content-gizmos.spec.ts
+  s_ddcfe3a55293fc::t_539be2ca77fdca 455,461-466,475,480-481,484-485
+  s_ddcfe3a55293fc::t_3194d3b652dab7 458,477-478,486-488
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "d79a0418f82d628c5e392d9c2407c7bf972c6d1a",
+  "prompts": {},
+  "sessions": {
+    "s_ddcfe3a55293fc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29d46-ae3c-73d3-9e8e-5f705e4c2b43",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_3194d3b652dab7": 1,
+    "t_539be2ca77fdca": 3,
+    "t_78c2477c0420b7": 1,
+    "t_c56f6eb419e5b8": 1,
+    "t_e8629b9b1d58ef": 3
+  }
+}

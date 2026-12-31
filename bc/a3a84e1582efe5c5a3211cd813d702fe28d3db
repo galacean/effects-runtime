@@ -1,0 +1,24 @@
+plugin-packages/lightmap-baker/src/unwrap-worker.ts
+  s_c03cebf2980940::t_1c101504d95f16 8-12,14,17-20,22-24,26-29,31,34-36,38,41,45,60-64,68,79-80,84-85,93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "bca3a84e1582efe5c5a3211cd813d702fe28d3db",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "sessions": {
+    "s_c03cebf2980940": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a277b7-ca13-7aa0-826b-31476d7c8805",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
