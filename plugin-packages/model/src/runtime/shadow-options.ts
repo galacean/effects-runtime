@@ -6,6 +6,16 @@ export enum LightShadows {
   Soft = 2,
 }
 
+/** Controls how a mesh casts real-time shadows. */
+export enum ShadowCastingMode {
+  Off = 0,
+  On = 1,
+  /** Disable face culling only when rendering the shadow map. */
+  TwoSided = 2,
+  /** Cast shadows without drawing the mesh in the camera view. */
+  ShadowsOnly = 3,
+}
+
 export enum ShadowResolution {
   Size256 = 256,
   Size512 = 512,

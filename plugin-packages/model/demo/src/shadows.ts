@@ -1,5 +1,8 @@
 import { Composition, Geometry, Material, math, type Player, spec, VFXItem } from '@galacean/effects';
-import { fetchPBRShaderCode, getCompositionSceneManager, LightComponent, LightShadows, MeshComponent, type ModelRenderSettings, PBRShaderGUID, SoftShadowQuality } from '@galacean/effects-plugin-model';
+import {
+  fetchPBRShaderCode, getCompositionSceneManager, LightComponent, LightShadows, MeshComponent,
+  type ModelRenderSettings, PBRShaderGUID, ShadowCastingMode, SoftShadowQuality,
+} from '@galacean/effects-plugin-model';
 import { createPrimitiveGeometryProps, PrimitiveType } from '../../../editor-gizmo/src/geometry/primitives';
 import { createCheckbox, createSlider } from './utility';
 
@@ -59,7 +62,7 @@ export function loadScene (player: Player) {
   composition.camera.fov = 44;
   floor.transform.setPosition(0, -0.12, 0);
   floor.transform.setScale(6.5, 0.24, 5);
-  floor.castShadows = false;
+  floor.shadowCastingMode = ShadowCastingMode.Off;
   box.transform.setPosition(-1.2, 0.8, -0.25);
   box.transform.setScale(1.4, 1.6, 1.4);
   box.transform.setRotation(0, -28, 0);
@@ -102,9 +105,17 @@ export function loadScene (player: Player) {
   controls.append(createSlider('阴影强度', 0, 1, 0.05, 1, strength => {
     light.shadowStrength = strength;
   }));
-  createCheckbox(controls, '方块投射阴影', true, function () {
-    box.castShadows = this.checked;
-  });
+  const casting = document.createElement('select');
+
+  casting.add(new Option('关闭', String(ShadowCastingMode.Off)));
+  casting.add(new Option('开启', String(ShadowCastingMode.On)));
+  casting.add(new Option('双面投射', String(ShadowCastingMode.TwoSided)));
+  casting.add(new Option('仅投射阴影', String(ShadowCastingMode.ShadowsOnly)));
+  casting.value = String(box.shadowCastingMode);
+  casting.onchange = () => {
+    box.shadowCastingMode = Number(casting.value);
+  };
+  controls.append('方块投射阴影 ', casting);
   createCheckbox(controls, '地面接收阴影', true, function () {
     floor.receiveShadows = this.checked;
   });

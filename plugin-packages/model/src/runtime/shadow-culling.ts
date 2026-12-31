@@ -4,7 +4,7 @@ import type { LightComponent } from '../plugin/light-component';
 import type { MeshComponent } from '../plugin/mesh-component';
 import type { LightData } from './lighting';
 import type { ModelRenderSettings } from './scene';
-import { DEFAULT_SHADOW_SETTINGS, getShadowCascadeSplits, LightShadows } from './shadow-options';
+import { DEFAULT_SHADOW_SETTINGS, getShadowCascadeSplits, LightShadows, ShadowCastingMode } from './shadow-options';
 
 const sphereIterations = 64;
 const shadowOverrides: RenderStateOverrides = {
@@ -13,6 +13,7 @@ const shadowOverrides: RenderStateOverrides = {
   depthMask: true,
   depthFunc: glContext.LEQUAL,
 };
+const twoSidedShadowOverrides: RenderStateOverrides = { ...shadowOverrides, culling: false };
 
 interface ShadowCaster {
   readonly mesh: MeshComponent,
@@ -24,7 +25,9 @@ class DrawShadowsCommand implements RendererListCommand {
 
   execute (renderer: Renderer): void {
     for (const { mesh, subMeshIndices } of this.casters) {
-      mesh.drawSubMeshes(renderer, subMeshIndices, shadowOverrides);
+      const overrides = mesh.shadowCastingMode === ShadowCastingMode.TwoSided ? twoSidedShadowOverrides : shadowOverrides;
+
+      mesh.drawSubMeshes(renderer, subMeshIndices, overrides);
     }
   }
 }

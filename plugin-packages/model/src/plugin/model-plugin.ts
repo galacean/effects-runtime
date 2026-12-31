@@ -14,6 +14,7 @@ import { SkyboxRendererFeature } from '../runtime/skybox-renderer-feature';
 import { LightData } from '../runtime/lighting';
 import { MainLightShadowCasterPass, ShadowData } from '../runtime/main-light-shadow';
 import { DirectionalShadowCulling } from '../runtime/shadow-culling';
+import { ShadowCastingMode } from '../runtime/shadow-options';
 
 const sceneManagers = new WeakMap<SceneRendering, PSceneManager>();
 
@@ -269,7 +270,7 @@ class ModelRendererFeature extends RendererFeature {
 
     // 视锥外的网格也可能向当前视图投射阴影。
     for (const object of data.scene!.renderers) {
-      if (object instanceof MeshComponent && object.castShadows) {
+      if (object instanceof MeshComponent && object.shadowCastingMode !== ShadowCastingMode.Off) {
         candidates.push(object);
       }
     }

@@ -3,6 +3,7 @@ import type { spec } from '@galacean/effects';
 import { logger, registerPlugin } from '@galacean/effects';
 import { ModelPlugin } from './plugin';
 import type { ReflectionProbeUsage } from './runtime/reflection-probe-options';
+import type { ShadowCastingMode } from './runtime/shadow-options';
 
 registerPlugin('model', ModelPlugin);
 
@@ -49,7 +50,7 @@ export interface MeshComponentData extends spec.RendererComponentData {
   rootBone?: spec.DataPath,
   morph?: ModelMeshMorphData,
   interaction?: ModelItemBounding,
-  castShadows?: boolean,
+  shadowCastingMode?: ShadowCastingMode,
   receiveShadows?: boolean,
   reflectionProbeUsage?: ReflectionProbeUsage,
   probeAnchor?: spec.DataPath | null,

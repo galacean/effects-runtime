@@ -20,8 +20,8 @@ export class MeshDetailsCustomization implements DetailsCustomization {
     if (component.geometry) {
       group.reference('Geometry', propertyBinding(component, 'geometry'), 'Geometry', true);
       if (component.rootBone) { group.reference('Root Bone', propertyBinding(component, 'rootBone'), 'VFXItem', true); }
-      group.boolean('Cast Shadows', propertyBinding(component, 'castShadows'),
-        { tooltip: 'Cast real-time shadows from opaque or alpha-clipped surfaces.' });
+      group.choice('Cast Shadows', propertyBinding(component, 'shadowCastingMode'), ['Off', 'On', 'Two Sided', 'Shadows Only'],
+        { tooltip: 'Two Sided casts from both faces. Shadows Only hides the mesh but keeps its shadow.' });
       group.boolean('Receive Shadows', propertyBinding(component, 'receiveShadows'),
         { tooltip: 'Receive real-time shadows on lit surfaces.' });
       if (!component.rootBone && !component.morph && !component.defaultMorphWeights) {

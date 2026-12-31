@@ -7,6 +7,7 @@ import { PSubMesh } from '../runtime/mesh';
 import { ReflectionProbeUsage } from '../runtime/reflection-probe-options';
 import { getProbeCaptureStates } from '../runtime/reflection-probes';
 import type { PSceneManager } from '../runtime/scene';
+import { ShadowCastingMode } from '../runtime/shadow-options';
 import { setupWireframe } from '../runtime/wireframe';
 import { RayBoxTesting } from '../utility/hit-test-helper';
 import { BoxMesh } from '../utility/ri-helper';
@@ -30,7 +31,7 @@ export class MeshComponent extends RendererComponent {
   lightmapTexelSize = MeshComponent.defaultLightmapTexelSize;
   /** Per-instance density multiplier applied when packing the lightmap. */
   lightmapTexelScale = 1;
-  castShadows = true;
+  shadowCastingMode = ShadowCastingMode.On;
   receiveShadows = true;
   reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
   probeAnchor: Transform | null = null;
@@ -91,7 +92,7 @@ export class MeshComponent extends RendererComponent {
     super.fromData(data);
     this.name = data.name ?? '';
     this.rootBone = data.rootBone ? this.findObject(data.rootBone, VFXItem) : undefined;
-    this.castShadows = data.castShadows ?? true;
+    this.shadowCastingMode = data.shadowCastingMode ?? ShadowCastingMode.On;
     this.receiveShadows = data.receiveShadows ?? true;
     this.reflectionProbeUsage = data.reflectionProbeUsage ?? ReflectionProbeUsage.BlendProbes;
     this.probeAnchor = data.probeAnchor ? this.findObject(data.probeAnchor, VFXItem)?.transform ?? null : null;
@@ -203,7 +204,8 @@ export class MeshComponent extends RendererComponent {
   }
 
   override render (renderer: Renderer): void {
-    if (renderer.renderingData.drawPass === DrawPass.None || this.forceRenderingOff || !this.sceneManager) {
+    if (renderer.renderingData.drawPass === DrawPass.None || this.forceRenderingOff ||
+      this.shadowCastingMode === ShadowCastingMode.ShadowsOnly || !this.sceneManager) {
       return;
     }
     this.maskProcessor.applyMasks(renderer, this);
