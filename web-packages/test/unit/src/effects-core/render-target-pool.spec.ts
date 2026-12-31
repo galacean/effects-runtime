@@ -1,6 +1,6 @@
 import type { Renderer } from '@galacean/effects-core';
 import { Engine } from '@galacean/effects-core';
-import { RenderTargetPool, FilterMode, RenderTextureFormat } from '@galacean/effects-core';
+import { RenderTargetPool, FilterMode, RenderTextureFormat, RenderTextureReadWrite, TextureDimension } from '@galacean/effects-core';
 import { RenderingDeviceWebGL } from '@galacean/effects-webgl';
 
 const { expect } = chai;
@@ -70,6 +70,18 @@ describe('effects-core/render-target-pool', () => {
       expect(fb2).to.not.be.null;
       expect(fb1.name).to.equal('linear');
       expect(fb2.name).to.equal('nearest');
+    });
+
+    it('keeps feather atlas textures separate from targets with anisotropic filtering', () => {
+      const params = [64, 64, 0, FilterMode.Point, RenderTextureFormat.RGBA32, RenderTextureReadWrite.Linear, 1, TextureDimension.Tex2D, 1] as const;
+      const atlas = pool.get('atlas', ...params, 1);
+
+      pool.release(atlas);
+      const filtered = pool.get('filtered', ...params, 4);
+
+      expect(filtered).not.equals(atlas);
+      pool.release(filtered);
+      expect(pool.get('atlas-again', ...params, 1)).equals(atlas);
     });
 
     it('should create framebuffer with different formats', () => {

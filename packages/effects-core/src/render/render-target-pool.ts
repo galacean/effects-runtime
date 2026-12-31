@@ -52,11 +52,12 @@ export class RenderTargetPool {
     samples = 1,
     dimension = TextureDimension.Tex2D,
     mipCount = 1,
+    anisotropic = 4,
   ): GPUFramebuffer {
     const srgb = readWrite === RenderTextureReadWrite.sRGB && format === RenderTextureFormat.RGBA32
       && this.engine.displayServer.renderingDevice.gpuCapability.isWebGL2;
     const internalFormat = srgb ? glContext.SRGB8_ALPHA8 : glContext.RGBA;
-    const hash = `${width}_${height}_${depthBuffer}_${filter}_${format}_${internalFormat}_${samples}_${dimension}_${mipCount}`;
+    const hash = `${width}_${height}_${depthBuffer}_${filter}_${format}_${internalFormat}_${samples}_${dimension}_${mipCount}_${anisotropic}`;
 
     for (const entry of this.temporaryRTs) {
       if (!entry.isOccupied && entry.descriptionHash === hash) {
@@ -91,6 +92,7 @@ export class RenderTargetPool {
         internalFormat,
         format: glContext.RGBA,
         type: format === RenderTextureFormat.RGBAHalf ? glContext.HALF_FLOAT : glContext.UNSIGNED_BYTE,
+        anisotropic,
       });
 
       colorAttachment.filterMode = filter;

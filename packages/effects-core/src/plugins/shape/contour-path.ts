@@ -177,18 +177,22 @@ export function makeStrokeContourPath (source: GraphicsPath): ContourPathCommand
         if (!(width >= 0 && height >= 0)) {
           continue;
         }
+        const right = x + width;
+        const top = y + height;
+
+        // Match Rectangle.build's contour origin so authored trim ranges stay on the same edges.
         if (r === 0) {
-          appendPolyline(path, [x, y, x + width, y, x + width, y + height, x, y + height], true);
+          appendPolyline(path, [right, top, x, top, x, y, right, y], true);
         } else {
-          addMove(path, new Vector2(x + r, y));
-          addLine(path, new Vector2(x + width - r, y));
-          addCubic(path, new Vector2(x + width - r + k * r, y), new Vector2(x + width, y + r - k * r), new Vector2(x + width, y + r));
-          addLine(path, new Vector2(x + width, y + height - r));
-          addCubic(path, new Vector2(x + width, y + height - r + k * r), new Vector2(x + width - r + k * r, y + height), new Vector2(x + width - r, y + height));
-          addLine(path, new Vector2(x + r, y + height));
-          addCubic(path, new Vector2(x + r - k * r, y + height), new Vector2(x, y + height - r + k * r), new Vector2(x, y + height - r));
+          addMove(path, new Vector2(right, top - r));
+          addCubic(path, new Vector2(right, top - r + k * r), new Vector2(right - r + k * r, top), new Vector2(right - r, top));
+          addLine(path, new Vector2(x + r, top));
+          addCubic(path, new Vector2(x + r - k * r, top), new Vector2(x, top - r + k * r), new Vector2(x, top - r));
           addLine(path, new Vector2(x, y + r));
           addCubic(path, new Vector2(x, y + r - k * r), new Vector2(x + r - k * r, y), new Vector2(x + r, y));
+          addLine(path, new Vector2(right - r, y));
+          addCubic(path, new Vector2(right - r + k * r, y), new Vector2(right, y + r - k * r), new Vector2(right, y + r));
+          addLine(path, new Vector2(right, top - r));
           addClose(path);
         }
 

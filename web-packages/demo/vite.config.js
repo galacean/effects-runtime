@@ -35,6 +35,7 @@ export default defineConfig(({ mode }) => {
           'multi-load-type': resolve(__dirname, 'html/multi-load-type.html'),
           'multi-mask': resolve(__dirname, 'html/multi-mask.html'),
           'single': resolve(__dirname, 'html/single.html'),
+          'shape-feather': resolve(__dirname, 'html/shape-feather.html'),
           'scene-player': resolve(__dirname, 'html/scene-player.html'),
           'dom-content': resolve(__dirname, 'html/dom-content.html'),
           'text': resolve(__dirname, 'html/text.html'),

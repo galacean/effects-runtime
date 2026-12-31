@@ -138,20 +138,25 @@ export function createPaintMaterial (engine: Engine, rendererOptions?: ItemRende
   return material;
 }
 
-/** Apply renderer state when creating or reusing a paint material. */
-export function applyPaintRendererOptions (material: Material, renderer: ItemRenderer, alphaMaskEnabled = false): void {
-  const { side, occlusion, blending: blendMode, texture } = renderer;
-
+/** @internal */
+export function applyPaintRenderState (material: Material, renderer: ItemRenderer): void {
   material.blending = true;
   material.depthTest = true;
-  material.depthMask = occlusion;
-  setBlendMode(material, blendMode);
-  setSideMode(material, side);
+  material.depthMask = renderer.occlusion;
+  setBlendMode(material, renderer.blending);
+  setSideMode(material, renderer.side);
+}
+
+/** Apply renderer state when creating or reusing a paint material. */
+export function applyPaintRendererOptions (material: Material, renderer: ItemRenderer, alphaMaskEnabled = false): void {
+  const { occlusion, blending: blendMode, texture } = renderer;
+
+  applyPaintRenderState(material, renderer);
   material.setVector4('_TexOffset', new Vector4(0, 0, 1, 1));
   material.setTexture('_ImageTex', texture);
   const texParams = new Vector4();
 
-  texParams.x = renderer.occlusion ? +renderer.transparentOcclusion : 1;
+  texParams.x = occlusion ? +renderer.transparentOcclusion : 1;
   texParams.y = getPreMultiAlpha(blendMode);
   texParams.z = renderer.renderMode;
   material.setVector4('_TexParams', texParams);

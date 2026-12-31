@@ -96,13 +96,16 @@ export function appendTransformedPath (graphics: GraphicsPath, path: GraphicsPat
 
 /** @internal */
 export function buildPathContours (path: ShapePath, screenScale = 1) {
-  return path.shapePrimitives.map(({ shape }) => {
+  const contours = [];
+
+  for (const { shape } of path.shapePrimitives) {
     const points: number[] = [];
 
     shape.build(points, screenScale);
+    contours.push({ shape, points, closed: true });
+  }
 
-    return { shape, points };
-  });
+  return contours;
 }
 
 /**
@@ -115,7 +118,13 @@ export function buildPathGeometry (path: ShapePath, screenScale: number, fillMod
   const indices: number[] = [];
 
   if (fillMode === 'compound') {
-    return { vertices: triangulate(contours.map(({ points }) => points)), indices };
+    const paths: number[][] = [];
+
+    for (const contour of contours) {
+      paths.push(contour.points);
+    }
+
+    return { vertices: triangulate(paths), indices, contours };
   }
   const vertices: number[] = [];
 
@@ -123,5 +132,5 @@ export function buildPathGeometry (path: ShapePath, screenScale: number, fillMod
     shape.triangulate(points, vertices, vertices.length / 2, indices, indices.length);
   }
 
-  return { vertices, indices };
+  return { vertices, indices, contours };
 }

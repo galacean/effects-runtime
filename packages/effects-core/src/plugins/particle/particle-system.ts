@@ -332,7 +332,7 @@ export class ParticleSystem extends Component implements Maskable {
             if (time < timePassed) {
               this.clearPointTrail(pointIndex);
             } else if (timePassed > delay) {
-              this.updatePointTrail(pointIndex, emitterLifetime, point, delay);
+              this.updatePointTrail(pointIndex, emitterLifetime, point, now);
             }
           });
         }
@@ -539,7 +539,7 @@ export class ParticleSystem extends Component implements Maskable {
     }
   }
 
-  updatePointTrail (pointIndex: number, emitterLifetime: number, point: Point, startTime: number) {
+  updatePointTrail (pointIndex: number, emitterLifetime: number, point: Point, sampleTime: number) {
     const renderer = this.renderer;
 
     if (!renderer.hasTrail()) {
@@ -571,7 +571,7 @@ export class ParticleSystem extends Component implements Maskable {
       color,
       lifetime,
       size: width,
-      time: startTime,
+      time: sampleTime,
     });
   }
 
