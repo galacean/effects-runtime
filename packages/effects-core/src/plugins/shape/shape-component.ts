@@ -623,9 +623,7 @@ export class ShapeComponent extends RendererComponent implements Maskable {
     const minPpu = 1;
     const maxPpu = 2000;
 
-    return Number.isFinite(pixelsPerUnit)
-      ? Math.max(minPpu, Math.min(maxPpu, pixelsPerUnit))
-      : minPpu;
+    return Math.max(minPpu, Math.min(maxPpu, pixelsPerUnit));
   }
 
   private buildPath (shapeAttribute: ShapeAttributes, screenScale = 1) {
