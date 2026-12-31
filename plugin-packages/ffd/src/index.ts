@@ -2,7 +2,13 @@ import * as EFFECTS from '@galacean/effects';
 import { logger, registerPlugin } from '@galacean/effects';
 import { FFDLoader } from './ffd-loader';
 
-export * from './ffd-component';
+export { FFDComponent } from './ffd-component';
+export type { FFDShaderConfig, ReduceFFDOptions } from './reduction';
+export {
+  MAX_BLOCK_NUM,
+  MIN_BLOCK_NUM,
+  resolveShaderConfig,
+} from './reduction';
 
 /**
  * 插件版本号

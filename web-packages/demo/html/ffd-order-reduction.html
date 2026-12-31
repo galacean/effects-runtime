@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FFD 降阶</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: #141414;
+      color: #e5e5e5;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", sans-serif;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      min-height: 600px;
+      overflow: hidden;
+    }
+
+    /* ── Top Bar ── */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 16px;
+      background: #1c1c1c;
+      border-bottom: 1px solid #2c2c2c;
+      flex-shrink: 0;
+    }
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .header-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .gpu-info {
+      font-size: 12px;
+      color: #8c8c8c;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: #141414;
+      border: 1px solid #2e2e2e;
+      border-radius: 5px;
+      padding: 2px;
+    }
+    .segmented button {
+      padding: 3px 10px;
+      border: none;
+      border-radius: 3px;
+      background: transparent;
+      color: #999;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .segmented button:hover { color: #e5e5e5; }
+    .segmented button.active {
+      background: #2e2e2e;
+      color: #fff;
+    }
+
+    /* ── Main Layout ── */
+    .main {
+      display: flex;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* ── Stage ── */
+    .stage-column {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 12px 14px;
+      gap: 10px;
+      overflow: hidden;
+    }
+
+    .viewports {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .viewports.single-mode {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .viewports.single-mode .viewport-card--original {
+      display: none;
+    }
+
+    .viewport-card {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      background: #1a1a1a;
+      border: 1px solid #2c2c2c;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .viewport-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      background: #202020;
+      border-bottom: 1px solid #2c2c2c;
+      flex-shrink: 0;
+    }
+    .viewport-title {
+      font-weight: 500;
+      font-size: 12px;
+      color: #d4d4d4;
+    }
+    .viewport-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: #999;
+      font-variant-numeric: tabular-nums;
+    }
+    .saving { color: #52c41a; }
+
+    .canvas-stage {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 8px;
+      background: #0d0d0d;
+      overflow: hidden;
+    }
+    .canvas-box {
+      height: 100%;
+      max-width: 100%;
+      aspect-ratio: 375 / 812;
+      background: #000;
+      overflow: hidden;
+    }
+    .canvas-box canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* ── Playback Bar ── */
+    .playback-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: #1c1c1c;
+      border: 1px solid #2c2c2c;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+    .btn {
+      padding: 5px 12px;
+      border: 1px solid #383838;
+      border-radius: 4px;
+      background: #262626;
+      color: #e5e5e5;
+      font-size: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { background: #333; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn--primary {
+      background: #1677ff;
+      border-color: #1677ff;
+      color: #fff;
+    }
+    .btn--primary:hover:not(:disabled) {
+      background: #4096ff;
+      border-color: #4096ff;
+    }
+    .btn--full { width: 100%; padding: 6px 12px; }
+
+    .timeline-wrap {
+      flex: 1;
+      min-width: 140px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .timeline-slider {
+      flex: 1;
+      accent-color: #1677ff;
+      cursor: pointer;
+    }
+    .timeline-time {
+      font-size: 12px;
+      color: #999;
+      font-variant-numeric: tabular-nums;
+      min-width: 82px;
+      text-align: right;
+    }
+
+    /* ── Sidebar ── */
+    .sidebar {
+      width: 280px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 14px 12px 0;
+      overflow-y: auto;
+    }
+
+    .panel {
+      background: #1c1c1c;
+      border: 1px solid #2c2c2c;
+      border-radius: 6px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .panel-title {
+      margin: 0;
+      font-size: 12px;
+      font-weight: 500;
+      color: #999;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .option-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      border-radius: 4px;
+      border: 1px solid #333;
+      background: #242424;
+      color: #e5e5e5;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .option-btn:hover:not(:disabled) { background: #2d2d2d; }
+    .option-btn.active {
+      border-color: #1677ff;
+      background: rgba(22, 119, 255, 0.16);
+      color: #fff;
+    }
+    .option-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .option-btn--center { justify-content: center; }
+    .option-sub {
+      font-size: 11px;
+      color: #8c8c8c;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .axis-row {
+      display: grid;
+      grid-template-columns: 24px 1fr 48px;
+      align-items: center;
+      gap: 8px;
+    }
+    .axis-label {
+      font-size: 12px;
+      color: #999;
+    }
+    .axis-slider {
+      width: 100%;
+      accent-color: #1677ff;
+      cursor: pointer;
+    }
+    .axis-input {
+      width: 100%;
+      padding: 4px;
+      border: 1px solid #333;
+      border-radius: 4px;
+      background: #141414;
+      color: #e5e5e5;
+      font-size: 12px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .axis-input:focus {
+      outline: none;
+      border-color: #1677ff;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      color: #999;
+      cursor: pointer;
+      user-select: none;
+    }
+    .checkbox-label input {
+      accent-color: #1677ff;
+      cursor: pointer;
+    }
+
+    .preset-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .chip {
+      padding: 3px 8px;
+      border-radius: 4px;
+      border: 1px solid #333;
+      background: #242424;
+      color: #bbb;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+    }
+    .chip:hover:not(:disabled) { color: #fff; border-color: #4a4a4a; }
+    .chip.active {
+      color: #fff;
+      border-color: #1677ff;
+      background: rgba(22, 119, 255, 0.16);
+    }
+
+    .stats {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      color: #999;
+    }
+    .stat-row strong {
+      font-weight: 500;
+      color: #e5e5e5;
+    }
+
+    .error-msg {
+      display: none;
+      font-size: 12px;
+      color: #ff4d4f;
+      word-break: break-word;
+    }
+    .error-msg.visible { display: block; }
+
+    @media (max-width: 900px) {
+      .app { height: auto; overflow: visible; }
+      .main { flex-direction: column; overflow: visible; }
+      .stage-column { overflow: visible; }
+      .canvas-box { height: 420px; }
+      .sidebar { width: 100%; padding: 0 14px 16px; }
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="header">
+    <div class="header-left">
+      <h1 class="header-title">FFD 降阶</h1>
+      <span class="gpu-info" id="J-gpu-info"></span>
+    </div>
+    <div class="segmented" role="group">
+      <button id="btn-mode-split" class="active" type="button">对比</button>
+      <button id="btn-mode-single" type="button">单屏</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="stage-column">
+      <div class="viewports" id="J-viewports">
+        <div class="viewport-card viewport-card--original">
+          <div class="viewport-header">
+            <span class="viewport-title">原始</span>
+            <div class="viewport-meta">
+              <span id="J-orig-grid">-</span>
+            </div>
+          </div>
+          <div class="canvas-stage">
+            <div class="canvas-box" id="J-container-original"></div>
+          </div>
+        </div>
+
+        <div class="viewport-card">
+          <div class="viewport-header">
+            <span class="viewport-title">降阶</span>
+            <div class="viewport-meta">
+              <span id="J-reduced-grid">-</span>
+              <span class="saving" id="J-reduced-saving"></span>
+            </div>
+          </div>
+          <div class="canvas-stage">
+            <div class="canvas-box" id="J-container-reduced"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="playback-bar">
+        <button class="btn" id="btn-toggle-play" type="button">暂停</button>
+        <button class="btn" id="btn-replay" type="button">重播</button>
+        <div class="segmented" role="group">
+          <button class="speed-btn" data-speed="0.25" type="button">0.25x</button>
+          <button class="speed-btn" data-speed="0.5" type="button">0.5x</button>
+          <button class="speed-btn active" data-speed="1" type="button">1x</button>
+        </div>
+        <div class="timeline-wrap">
+          <input class="timeline-slider" id="J-timeline" type="range" min="0" max="1" step="0.01" value="0" aria-label="播放时间轴">
+          <span class="timeline-time" id="J-timeline-time">0.00 / 0.00s</span>
+        </div>
+      </div>
+    </section>
+
+    <aside class="sidebar">
+      <section class="panel">
+        <h2 class="panel-title">场景</h2>
+        <div class="grid-2">
+          <button id="btn-dynamic" class="option-btn option-btn--center active" type="button">动态 FFD</button>
+          <button id="btn-static" class="option-btn option-btn--center" type="button">静态 FFD</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title">GPU Uniforms</h2>
+        <div class="grid-2">
+          <button class="option-btn tier-btn" data-uniforms="512" type="button">
+            <span>512</span>
+            <span class="option-sub" data-tier-preview="512">-</span>
+          </button>
+          <button class="option-btn tier-btn" data-uniforms="256" type="button">
+            <span>256</span>
+            <span class="option-sub" data-tier-preview="256">-</span>
+          </button>
+          <button class="option-btn tier-btn" data-uniforms="128" type="button">
+            <span>128</span>
+            <span class="option-sub" data-tier-preview="128">-</span>
+          </button>
+          <button class="option-btn tier-btn" data-uniforms="64" type="button">
+            <span>64</span>
+            <span class="option-sub" data-tier-preview="64">-</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">目标网格</h2>
+          <label class="checkbox-label">
+            <input type="checkbox" id="chk-sync-axes" checked>
+            同步
+          </label>
+        </div>
+
+        <div class="axis-row">
+          <label class="axis-label" for="input-row">行</label>
+          <input class="axis-slider" id="slider-row" type="range" min="2" max="20" step="1" value="5" aria-label="目标行数">
+          <input class="axis-input" id="input-row" type="number" min="2" max="20" step="1" value="5">
+        </div>
+
+        <div class="axis-row">
+          <label class="axis-label" for="input-col">列</label>
+          <input class="axis-slider" id="slider-col" type="range" min="2" max="20" step="1" value="5" aria-label="目标列数">
+          <input class="axis-input" id="input-col" type="number" min="2" max="20" step="1" value="5">
+        </div>
+
+        <div class="preset-chips" id="J-presets">
+          <button class="chip" data-preset="original" type="button">原始</button>
+          <button class="chip" data-row="13" data-col="13" type="button">13×13</button>
+          <button class="chip" data-row="9" data-col="9" type="button">9×9</button>
+          <button class="chip active" data-row="5" data-col="5" type="button">5×5</button>
+          <button class="chip" data-row="3" data-col="3" type="button">3×3</button>
+          <button class="chip" data-row="3" data-col="8" type="button">3×8</button>
+        </div>
+
+        <button class="btn btn--primary btn--full" id="btn-apply" type="button">应用</button>
+      </section>
+
+      <section class="panel">
+        <div class="stats">
+          <div class="stat-row"><span>控制点</span><strong id="J-metric-points">-</strong></div>
+          <div class="stat-row"><span>耗时</span><strong id="J-metric-time">-</strong></div>
+        </div>
+        <div class="error-msg" id="J-error-msg"></div>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<script type="module" src="../src/ffd-order-reduction.ts"></script>
+</body>
+</html>
