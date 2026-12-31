@@ -1,0 +1,49 @@
+plugin-packages/model/src/runtime/shader-libs/standard/metallic-roughness.frag.glsl
+  s_e9b98ae96fdbae::t_28c469c6881a1f 203-204
+packages/effects-core/src/texture/types.ts
+  s_e9b98ae96fdbae::t_87e3f4cf0f92c9 26,28-33,152
+plugin-packages/model/src/runtime/mesh.ts
+  s_e9b98ae96fdbae::t_28c469c6881a1f 419
+web-packages/dev-tools/src/features/scene/document/lighting-state.ts
+  s_e9b98ae96fdbae::t_28c469c6881a1f 84-88
+plugin-packages/lightmap-baker/src/sky.ts
+  s_e9b98ae96fdbae::t_e75970d0ac16e4 1,23,27-29,63
+plugin-packages/lightmap-baker/src/sky.wgsl
+  s_e9b98ae96fdbae::t_e75970d0ac16e4 71,94-105
+plugin-packages/model/src/runtime/shader-libs/standard/skybox.frag.glsl
+  s_e9b98ae96fdbae::t_28c469c6881a1f 16-17
+plugin-packages/lightmap-baker/src/compute.ts
+  s_e9b98ae96fdbae::t_e75970d0ac16e4 197
+packages/effects-core/src/texture/texture.ts
+  s_e9b98ae96fdbae::t_87e3f4cf0f92c9 153-167,368
+plugin-packages/model/src/plugin/skybox-component.ts
+  s_e9b98ae96fdbae::t_28c469c6881a1f 72
+web-packages/dev-tools/src/features/assets/preview/material-preview-renderer.ts
+  s_e9b98ae96fdbae::t_28c469c6881a1f 92
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "63cfbcbd9eb2ac464dcf2d7da2aa6e30a6a6f338",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "sessions": {
+    "s_e9b98ae96fdbae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27482-b9ca-7c10-9ac4-6129cd3141ab",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_28c469c6881a1f": 51,
+    "t_87e3f4cf0f92c9": 51,
+    "t_e75970d0ac16e4": 51
+  }
+}

@@ -1,0 +1,26 @@
+web-packages/test/unit/src/plugin-editor-gizmo/2d/content-gizmos.spec.ts
+  s_2fa73a4e3e9d15::t_561672372df97f 3930,3946,3948,3952-3956,3960-3963,3986,3989-3990,3992
+  s_2fa73a4e3e9d15::t_a23d11674b9452 3932,3935,3940-3941,3945,3957,3959
+plugin-packages/editor-gizmo/src/2d/editor-2d.ts
+  s_2fa73a4e3e9d15::t_561672372df97f 33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "bd8757c1450df2fcccd2f813a89f959f157d0427",
+  "prompts": {},
+  "sessions": {
+    "s_2fa73a4e3e9d15": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb1-3bc6-7f60-92fd-bae1c833b0c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_561672372df97f": 3,
+    "t_a23d11674b9452": 3
+  }
+}

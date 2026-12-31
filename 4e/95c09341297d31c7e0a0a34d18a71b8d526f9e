@@ -1,0 +1,19 @@
+plugin-packages/editor-gizmo/src/3d/viewport/cameras/viewport-camera.ts
+  s_2b0f84a5fb0a5f::t_2bda75514324cd 12,431-435,439-441,446-451
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "4e95c09341297d31c7e0a0a34d18a71b8d526f9e",
+  "prompts": {},
+  "sessions": {
+    "s_2b0f84a5fb0a5f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a281f0-8b23-74a3-8cee-d735bb2e35fe",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": null
+    }
+  }
+}

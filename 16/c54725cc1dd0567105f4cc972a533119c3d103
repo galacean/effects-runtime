@@ -1,0 +1,73 @@
+plugin-packages/editor-gizmo/demo/src/gizmo-wireframe.ts
+  s_3f495ee0fac775::t_5add6865cf99ab 2,8,11
+plugin-packages/editor-gizmo/demo/src/model-scene.ts
+  s_3f495ee0fac775::t_5add6865cf99ab 5
+plugin-packages/editor-gizmo/src/2d/gizmo-manager.ts
+  s_3f495ee0fac775::t_b611accdef1a47 104-105,107
+plugin-packages/model/demo/src/editor-mode.ts
+  s_3f495ee0fac775::t_165c56c0734e0d 14
+  s_3f495ee0fac775::t_5add6865cf99ab 1,3,7-9,11,15,64-65,68-69,71,81-86,88-93
+web-packages/test/unit/src/plugin-model/render-mode.spec.ts
+  s_3f495ee0fac775::t_10c4b466304794 59,71-89,113
+  s_3f495ee0fac775::t_e2ac3f095c4067 1-58,60-70,90-112,114-129
+plugin-packages/model/src/plugin/model-render-mode.ts
+  s_3f495ee0fac775::t_f50174ed22ba00 3-8,11-19,23-76,78-81,83-93,95-108,111-116,118-121,123-128,131-148,150-159
+  s_3f495ee0fac775::t_e2ac3f095c4067 94
+  s_3f495ee0fac775::t_10c4b466304794 1-2,9-10,20-22,77,82,109-110,117,122,129-130,149
+plugin-packages/model/demo/src/render-mode.ts
+  s_3f495ee0fac775::t_5add6865cf99ab 1,3,7-9,11,15,78-79,82-83,95-96,98-100,102-103
+  s_3f495ee0fac775::t_165c56c0734e0d 14
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline.ts
+  s_3f495ee0fac775::t_b611accdef1a47 107
+  s_3f495ee0fac775::t_1ba98356345be2 109
+plugin-packages/model/src/plugin/index.ts
+  s_3f495ee0fac775::t_b611accdef1a47 2
+plugin-packages/editor-gizmo/src/2d/editor-2d.ts
+  s_3f495ee0fac775::t_b611accdef1a47 150
+web-packages/test/unit/src/index.ts
+  s_3f495ee0fac775::t_e2ac3f095c4067 7
+web-packages/test/unit/src/plugin-editor-gizmo/3d/viewport-render.spec.ts
+  s_3f495ee0fac775::t_e2ac3f095c4067 2,4-6,42,47
+plugin-packages/editor-gizmo/src/3d/editor-3d.ts
+  s_3f495ee0fac775::t_b611accdef1a47 3,111
+packages/effects-core/src/render/scene-rendering.ts
+  s_3f495ee0fac775::t_b611accdef1a47 14-15
+plugin-packages/model/src/runtime/wireframe.ts
+  s_3f495ee0fac775::t_b611accdef1a47 1-4,6-8,10-25,30-56
+  s_3f495ee0fac775::t_10c4b466304794 5,9
+  s_3f495ee0fac775::t_a0c437e78e70c8 26-29
+plugin-packages/model/src/plugin/model-plugin.ts
+  s_3f495ee0fac775::t_b611accdef1a47 12,26-30,199-206
+web-packages/test/unit/src/plugin-model/model-triangle.ts
+  s_3f495ee0fac775::t_e2ac3f095c4067 1-16,18,20-31
+  s_3f495ee0fac775::t_37174700392a8d 17,19
+plugin-packages/model/README.md
+  s_3f495ee0fac775::t_1cd3f08ebc07af 3-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "16c54725cc1dd0567105f4cc972a533119c3d103",
+  "prompts": {},
+  "sessions": {
+    "s_3f495ee0fac775": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27cb8-e601-7653-aa3b-4a37ee748d27",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_10c4b466304794": 4,
+    "t_165c56c0734e0d": 4,
+    "t_1cd3f08ebc07af": 4,
+    "t_37174700392a8d": 4,
+    "t_5add6865cf99ab": 4,
+    "t_a0c437e78e70c8": 4,
+    "t_b611accdef1a47": 4,
+    "t_e2ac3f095c4067": 4,
+    "t_f50174ed22ba00": 4
+  }
+}

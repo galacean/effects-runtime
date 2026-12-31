@@ -1,0 +1,16 @@
+CHANGELOG-zh_CN.md
+  h_8022b5d40acb39 13
+CHANGELOG.md
+  h_8022b5d40acb39 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "c6c893ef50d0a586185e150cce0e516e272f316c",
+  "prompts": {},
+  "humans": {
+    "h_8022b5d40acb39": {
+      "author": "yiiqii <yfj5tzl2005@sina.com>"
+    }
+  }
+}

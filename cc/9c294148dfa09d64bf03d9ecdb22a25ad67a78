@@ -1,0 +1,34 @@
+web-packages/test/unit/src/effects-core/engine-plugin.spec.ts
+  s_1d9ea8b59fbdd6::t_f898ab46145857 24
+web-packages/test/unit/src/effects-core/engine-server.spec.ts
+  s_1d9ea8b59fbdd6::t_f898ab46145857 89,134,543,563,598-599
+web-packages/test/unit/src/plugin-editor-gizmo/2d/default-vfx-items.spec.ts
+  s_1d9ea8b59fbdd6::t_f898ab46145857 22
+web-packages/test/unit/src/plugin-editor-gizmo/2d/content-gizmos.spec.ts
+  s_1d9ea8b59fbdd6::t_f898ab46145857 118
+web-packages/test/unit/src/plugin-editor-gizmo/3d/viewport-render.spec.ts
+  s_1d9ea8b59fbdd6::t_f898ab46145857 26
+web-packages/test/unit/src/plugin-model/render-mode.spec.ts
+  s_1d9ea8b59fbdd6::t_f898ab46145857 22
+web-packages/test/unit/src/plugin-gui/canvas-topology.spec.ts
+  s_1d9ea8b59fbdd6::t_f898ab46145857 120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "cc9c294148dfa09d64bf03d9ecdb22a25ad67a78",
+  "prompts": {},
+  "sessions": {
+    "s_1d9ea8b59fbdd6": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29660-d3f5-7263-a299-724187b6f66e",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_f898ab46145857": 14
+  }
+}

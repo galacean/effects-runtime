@@ -1,0 +1,26 @@
+plugin-packages/editor-gizmo/src/3d/viewport/cameras/viewport-camera-types.ts
+  s_5a7be829e5fe41::t_117d37c55dc69b 16-17,19
+plugin-packages/editor-gizmo/src/3d/viewport/cameras/viewport-camera.ts
+  s_5a7be829e5fe41::t_117d37c55dc69b 7,41,279
+plugin-packages/editor-gizmo/src/3d/index.ts
+  s_5a7be829e5fe41::t_117d37c55dc69b 5
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "c346dacca2c69d884d6eb033b6b724333ff431ae",
+  "prompts": {},
+  "sessions": {
+    "s_5a7be829e5fe41": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27ed2-4b7f-78f3-9da7-f5b84d6b8767",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_117d37c55dc69b": 6
+  }
+}

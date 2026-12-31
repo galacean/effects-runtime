@@ -1,0 +1,84 @@
+web-packages/test/unit/src/effects-core/plugins/sprite/sprite-graphic.spec.ts
+  s_d3c13763f26040::t_c43fc3886e3256 3
+  s_d3c13763f26040::t_608451205ab8f8 57
+web-packages/test/unit/src/effects-core/owned-mask.spec.ts
+  s_d3c13763f26040::t_608451205ab8f8 73,230,258
+  s_d3c13763f26040::t_c43fc3886e3256 2-3
+web-packages/test/unit/src/effects-webgl/gl-material.spec.ts
+  s_d3c13763f26040::t_f4e9ef82c8a90a 5
+web-packages/dev-tools/src/features/assets/preview/asset-preview-renderer.ts
+  s_d3c13763f26040::t_1542209795bb3d 2,59
+packages/effects-core/src/render/render-pass.ts
+  s_d3c13763f26040::t_f27a3993159256 4,66-74,130,163-164
+  s_d3c13763f26040::t_1542209795bb3d 1,131,162
+web-packages/test/unit/src/effects-core/post-processing-regressions.spec.ts
+  s_d3c13763f26040::t_c43fc3886e3256 80,82,84
+  s_d3c13763f26040::t_608451205ab8f8 1,59,61,127
+packages/effects-core/src/render/renderer.ts
+  s_d3c13763f26040::t_1542209795bb3d 3,135,235
+  s_d3c13763f26040::t_f27a3993159256 17-18,20,134,136,234,325-326
+web-packages/test/unit/src/effects-webgl/render-pipeline.spec.ts
+  s_d3c13763f26040::t_608451205ab8f8 3,371,423
+  s_d3c13763f26040::t_c43fc3886e3256 2
+web-packages/test/unit/src/effects-webgl/gl-program.spec.ts
+  s_d3c13763f26040::t_f4e9ef82c8a90a 2
+packages/effects-core/README-zh_CN.md
+  s_d3c13763f26040::t_608451205ab8f8 193
+  s_d3c13763f26040::t_0f895d0089a6d4 189,192,194-196
+web-packages/test/unit/src/effects-core/mask-rendering-regressions.spec.ts
+  s_d3c13763f26040::t_c43fc3886e3256 2
+  s_d3c13763f26040::t_608451205ab8f8 52
+packages/effects-core/src/material/mask-processor.ts
+  s_d3c13763f26040::t_efe3f61700255b 5,247
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline.ts
+  s_d3c13763f26040::t_1542209795bb3d 105
+  s_d3c13763f26040::t_efe3f61700255b 2-3
+web-packages/test/unit/src/effects-webgl/stencil.spec.ts
+  s_d3c13763f26040::t_608451205ab8f8 41
+  s_d3c13763f26040::t_c43fc3886e3256 1
+plugin-packages/editor-gizmo/src/3d/gizmo/editor-primitives.ts
+  s_d3c13763f26040::t_efe3f61700255b 4,89,92
+web-packages/test/unit/src/effects-core/engine-server.spec.ts
+  s_d3c13763f26040::t_c43fc3886e3256 4,564-565
+packages/effects-core/README.md
+  s_d3c13763f26040::t_0f895d0089a6d4 190,193,195-197
+  s_d3c13763f26040::t_608451205ab8f8 194
+packages/effects-core/src/composition.ts
+  s_d3c13763f26040::t_1542209795bb3d 2,729
+  s_d3c13763f26040::t_efe3f61700255b 15,17
+packages/effects-webgl/src/rendering-device-webgl.ts
+  s_d3c13763f26040::t_f27a3993159256 6,443,445,450,452,454-455,457,459-460,462-463
+  s_d3c13763f26040::t_1542209795bb3d 3,442,447
+web-packages/test/unit/src/effects-webgl/gl-dispose.spec.ts
+  s_d3c13763f26040::t_c43fc3886e3256 6
+packages/effects-core/src/rendering-server.ts
+  s_d3c13763f26040::t_1542209795bb3d 1,52
+  s_d3c13763f26040::t_efe3f61700255b 13
+packages/effects-core/src/rendering-device.ts
+  s_d3c13763f26040::t_1542209795bb3d 1,216
+  s_d3c13763f26040::t_f27a3993159256 6-7
+packages/effects/src/player.ts
+  s_d3c13763f26040::t_efe3f61700255b 6
+  s_d3c13763f26040::t_1542209795bb3d 7,595
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "b32fee82dc711918b870537b26733e1bf7e3d805",
+  "prompts": {},
+  "sessions": {
+    "s_d3c13763f26040": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29795-764f-7c82-aaee-ba185700dbf8",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1542209795bb3d": 7,
+    "t_608451205ab8f8": 7,
+    "t_a87e7f25f7698e": 4
+  }
+}

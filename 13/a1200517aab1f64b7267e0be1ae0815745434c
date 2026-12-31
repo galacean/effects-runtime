@@ -1,0 +1,42 @@
+plugin-packages/editor-gizmo/src/2d/gizmo-action.ts
+  s_e01d9d112cab58::t_1bf56b6136b4fa 105-108
+plugin-packages/editor-gizmo/src/2d/data-editing.ts
+  s_e01d9d112cab58::t_1bf56b6136b4fa 370-381,548-550
+web-packages/test/unit/src/plugin-editor-gizmo/2d/content-gizmos.spec.ts
+  s_e01d9d112cab58::t_04dffec4890c62 391,394,399-409,411-412,414-415,419-436,443,448
+  s_e01d9d112cab58::t_30214e8c84591f 453
+  s_e01d9d112cab58::t_131c584bd51396 437-442,444-447,449-452,454-464
+  s_e01d9d112cab58::t_5bc5aa097dd0c2 465
+plugin-packages/editor-gizmo/src/2d/gizmos/transform-handles-gizmo.ts
+  s_e01d9d112cab58::t_1bf56b6136b4fa 557-565
+plugin-packages/editor-gizmo/src/2d/gizmos/move-selection-gizmo.ts
+  s_e01d9d112cab58::t_1bf56b6136b4fa 34,369-372,374-378
+plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/resize-selection-gizmo.ts
+  s_e01d9d112cab58::t_2541bce46d6c0e 13,1163,1166-1170,1172
+  s_e01d9d112cab58::t_1bf56b6136b4fa 1165,1171,1173-1178
+plugin-packages/editor-gizmo/src/2d/gizmos/corner-rotation-gizmo.ts
+  s_e01d9d112cab58::t_1bf56b6136b4fa 348-358
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "13a1200517aab1f64b7267e0be1ae0815745434c",
+  "prompts": {},
+  "sessions": {
+    "s_e01d9d112cab58": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cac-5ee7-72d0-993c-2dccc2e6c51f",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_04dffec4890c62": 3,
+    "t_131c584bd51396": 3,
+    "t_1bf56b6136b4fa": 3,
+    "t_2541bce46d6c0e": 3,
+    "t_30214e8c84591f": 3
+  }
+}

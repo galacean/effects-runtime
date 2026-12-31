@@ -1,0 +1,28 @@
+plugin-packages/editor-gizmo/src/3d/gizmo/transform-gizmo.ts
+  s_2b0f84a5fb0a5f::t_3aa437284efd78 79,132-134,151,297,455-457,459-460,512-529,1096-1124
+  s_2b0f84a5fb0a5f::t_226d212cef081a 1125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "6bf9762e2de546abb4149dbcafa7d9148421ad47",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "sessions": {
+    "s_2b0f84a5fb0a5f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a281f0-8b23-74a3-8cee-d735bb2e35fe",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_3aa437284efd78": 7
+  }
+}

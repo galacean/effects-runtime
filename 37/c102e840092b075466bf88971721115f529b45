@@ -1,0 +1,14 @@
+plugin-packages/lightmap-baker/README.md
+  h_f2571758b99ad7 1,3,5,7,9,11-15,17,19-24,26,28-31,33,35,37-39,41-42,44,46-48,50,52-54,56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "37c102e840092b075466bf88971721115f529b45",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}

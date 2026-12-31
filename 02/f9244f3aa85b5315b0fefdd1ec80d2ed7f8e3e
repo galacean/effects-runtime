@@ -1,0 +1,21 @@
+plugin-packages/editor-gizmo/src/2d/data-editing.ts
+  s_377d8b9a930a7b::t_d2240228391454 217
+  s_377d8b9a930a7b::t_3f95f10d22e884 542
+  s_377d8b9a930a7b::t_353b4b4c0d9c6b 2,8-10,20-32,38,41,44-48,58,60-85,89-90,114,130-132,186,195-197,199,211-212,214,218-222,224,226-230,240,246,269,296-300,307-397,497-503,520,530-541,543-576,582-594,644,663-665,680
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "02f9244f3aa85b5315b0fefdd1ec80d2ed7f8e3e",
+  "prompts": {},
+  "sessions": {
+    "s_377d8b9a930a7b": {
+      "agent_id": {
+        "tool": "github-copilot",
+        "id": "e1292f5e-92d7-4ae4-8a3d-3099c7ff54cf",
+        "model": "copilot/gemini-4-neon"
+      },
+      "human_author": "yiiqii <yfj5tzl2005@sina.com>"
+    }
+  }
+}
