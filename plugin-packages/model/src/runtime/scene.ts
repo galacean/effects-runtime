@@ -15,11 +15,6 @@ import { WebGLHelper } from '../utility/plugin-helper';
 type Box3 = math.Box3;
 
 export interface ModelRenderSettings extends spec.RenderSettings {
-  /**
-   * DevTools 场景视口相对于显示分辨率的渲染比例。
-   * @hidden
-   */
-  renderScale?: number,
   /** 指定主光的组件引用。留空时自动选择最亮的可见平行光。 */
   sun?: spec.DataPath,
   supportsMainLightShadows?: boolean,

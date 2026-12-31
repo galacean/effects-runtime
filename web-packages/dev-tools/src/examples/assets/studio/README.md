@@ -6,7 +6,7 @@ The starter project resolves the 30 images in `maps/`, the lightmap in `lighting
 
 ## Lighting
 
-The starter project applies the PC quality preset when creating this scene. Select the scene root and use **Rendering → Quality Preset** to switch between PC and Mobile. The PC preset uses four shadow cascades, a 2048 × 2048 atlas and high-quality soft shadows. Mobile uses a single 1024 × 1024 shadow map and hard shadows. Both presets enable probe blending and box projection. DevTools renders the scene viewport at full resolution for PC and 80% on each axis for Mobile. This preview scale leaves the editor UI and standalone player sizing unchanged.
+The starter project applies the PC quality preset when creating this scene. Select the scene root and use **Rendering → Quality Preset** to switch between PC and Mobile. The PC preset uses four shadow cascades, a 2048 × 2048 atlas and high-quality soft shadows. Mobile uses a single 1024 × 1024 shadow map and hard shadows. Both presets enable probe blending and box projection.
 
 A rectangular skylight contributes baked illumination. The reflection probe captures the court at startup. The spheres receive real-time lighting and contribute to the baked occlusion of the surrounding surfaces.
 

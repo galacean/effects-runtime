@@ -9,7 +9,6 @@ export enum RenderPreset {
 
 const defaults = {
   ...DEFAULT_SHADOW_SETTINGS,
-  renderScale: 1,
   reflectionProbeBlending: false,
   reflectionProbeBoxProjection: false,
 };
@@ -26,7 +25,6 @@ const common = {
 const presets = {
   [RenderPreset.PC]: {
     ...common,
-    renderScale: 1,
     mainLightShadowmapResolution: ShadowResolution.Size2048,
     shadowCascadeCount: ShadowCascadeCount.Four,
     cascade4Split: [0.12299999, 0.2926, 0.53599995],
@@ -38,7 +36,6 @@ const presets = {
   },
   [RenderPreset.Mobile]: {
     ...common,
-    renderScale: 0.8,
     mainLightShadowmapResolution: ShadowResolution.Size1024,
     shadowCascadeCount: ShadowCascadeCount.One,
     cascade4Split: [0.067, 0.2, 0.467],
@@ -50,8 +47,8 @@ const presets = {
   },
 } as const;
 
-export function applyRenderPreset (preset: RenderPreset, settings?: ModelRenderSettings): ModelRenderSettings {
-  return { postProcessingEnabled: false, ...settings, ...structuredClone(presets[preset]) };
+export function applyRenderPreset (preset: RenderPreset, settings: ModelRenderSettings = { postProcessingEnabled: false }): ModelRenderSettings {
+  return { ...settings, ...structuredClone(presets[preset]) };
 }
 
 const presetKeys = Object.keys(presets.PC) as (keyof typeof presets.PC)[];

@@ -435,11 +435,7 @@ export class InspectorPanel extends EditorWindow {
         });
 
         return field;
-      }, { tooltip: 'Apply the viewport render scale, main light shadows and reflection probe settings.' });
-      rendering.slider('Render Scale', {
-        read: () => document.modelRenderSettings?.renderScale ?? 1,
-        write: value => document.setModelRenderSetting('renderScale', value),
-      }, { min: 0.1, max: 1, step: 0.01 }, { tooltip: 'Scale the scene viewport resolution without resizing the editor interface.' });
+      }, { tooltip: 'Apply main light shadow and reflection probe settings.' });
       rendering.boolean('Post Processing', {
         read: () => !!document.scene.renderSettings?.postProcessingEnabled,
         write: enabled => document.setPostProcessingEnabled(enabled),

@@ -206,8 +206,7 @@ export class SceneViewportPanel extends EditorWindow {
     const origin = screenPosition(viewport), width = Math.floor(viewport.width), height = Math.floor(viewport.height);
 
     container.style.left = Math.floor(origin.x) + 'px'; container.style.top = Math.floor(origin.y) + 'px';
-    const renderScale = sceneWorkspace.current?.modelRenderSettings?.renderScale ?? 1;
-    const pixelRatio = viewport.engine.displayServer.pixelRatio * renderScale;
+    const pixelRatio = viewport.engine.displayServer.pixelRatio;
     const resized = container.style.width !== width + 'px' || container.style.height !== height + 'px' || player.engine.displayServer.pixelRatio !== pixelRatio;
 
     player.engine.displayServer.pixelRatio = pixelRatio;
