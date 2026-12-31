@@ -489,6 +489,9 @@ export class PMaterialPBR extends PMaterialBase {
     material.setColor('_BaseColorFactor', this.baseColorFactor);
     material.setFloat('_MetallicFactor', this.metallicFactor);
     material.setFloat('_RoughnessFactor', this.roughnessFactor);
+    if (!material.hasUniform('_ReceiveShadows')) {
+      material.setFloat('_ReceiveShadows', 1);
+    }
     material.setFloat('_NormalScale', this.normalTextureScale);
     material.setFloat('_OcclusionStrength', this.occlusionTextureStrength);
     material.setColor('_EmissiveFactor', this.emissiveFactor);
@@ -512,6 +515,9 @@ export class PMaterialPBR extends PMaterialBase {
     const names = super.getShaderMacroNames();
 
     names.push('MATERIAL_METALLICROUGHNESS');
+    if (this.effectMaterial?.getFloat('_ReceiveShadows') === 0) {
+      names.push('RECEIVE_SHADOWS_OFF');
+    }
     if (this.hasBaseColorTexture()) {
       names.push('HAS_BASE_COLOR_MAP');
       if (this.baseColorTextureTrans !== undefined) {

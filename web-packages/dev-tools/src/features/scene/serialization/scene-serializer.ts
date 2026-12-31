@@ -55,7 +55,7 @@ function isRuntimeField (object: EffectsObject, key: string): boolean {
     object instanceof RendererComponent && ['forceRenderingOff', 'isRenderable', 'registeredScene'].includes(key) ||
     object instanceof CameraController && ['near', 'far', 'fov', 'clipMode'].includes(key) ||
     object instanceof MeshComponent && [
-      'rootBone', 'probeAnchor', 'shadowCastingMode', 'receiveShadows', 'defaultMorphWeights', 'skin', 'morph',
+      'rootBone', 'probeAnchor', 'shadowCastingMode', 'defaultMorphWeights', 'skin', 'morph',
       'subMeshes', 'bounding', 'isBuilt', 'visBoundingBox', 'lightmapBinding',
     ].includes(key) ||
     object instanceof ReflectionProbeComponent && [
@@ -531,7 +531,6 @@ export class SceneSerializer {
       data.geometry = geometry && this.reference(geometry);
       data.rootBone = object.rootBone && this.reference(object.rootBone);
       data.shadowCastingMode = object.shadowCastingMode;
-      data.receiveShadows = object.receiveShadows;
       data.reflectionProbeUsage = object.reflectionProbeUsage;
       data.probeAnchor = anchor ? this.reference(anchor) : null;
       data.interaction = object.interaction;

@@ -117,7 +117,7 @@ export function loadScene (player: Player) {
   };
   controls.append('方块投射阴影 ', casting);
   createCheckbox(controls, '地面接收阴影', true, function () {
-    floor.receiveShadows = this.checked;
+    floor.material.setFloat('_ReceiveShadows', this.checked ? 1 : 0);
   });
   player.play();
   getCompositionSceneManager(composition)!.renderSettings = settings;

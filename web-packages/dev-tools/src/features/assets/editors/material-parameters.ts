@@ -54,6 +54,7 @@ export const pbrSections: MaterialSection[] = [
   { title: 'Rendering', properties: [
     { name: 'AlphaClip', label: 'Alpha Clipping', type: 'Float', toggle: true },
     { name: '_AlphaCutoff', label: 'Alpha Cutoff', type: 'Float', range: [0, 1], requiresToggle: 'AlphaClip' },
+    { name: '_ReceiveShadows', label: 'Receive Shadows', type: 'Float', toggle: true, fallback: '1' },
     { name: '_SpecularAA', label: 'Specular Anti-Aliasing', type: 'Float', toggle: true },
     { name: 'ZWrite', label: 'Depth Write', type: 'Float', toggle: true, fallback: '1' },
     { name: 'ZTest', label: 'Depth Test', type: 'Float', toggle: true, fallback: '1' },

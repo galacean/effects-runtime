@@ -16,6 +16,7 @@ export function updatePBRMaterialMacros (data: spec.MaterialData, usePBR = true)
     MATERIAL_METALLICROUGHNESS: true,
     ALPHATEST_ON: floats.AlphaClip === 1,
     SURFACE_TYPE_TRANSPARENT: (stringTags.RenderType as spec.RenderType) === spec.RenderType.Transparent,
+    RECEIVE_SHADOWS_OFF: floats._ReceiveShadows === 0,
     DOUBLE_SIDED: (stringTags.RenderFace as spec.RenderFace) === spec.RenderFace.Both,
     USE_SPECULAR_AA: floats._SpecularAA === 1,
     HAS_EMISSIVE: !textures._EmissiveSampler?.texture && luminance * (floats._EmissiveIntensity ?? 1) > 0,

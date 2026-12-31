@@ -32,7 +32,6 @@ export class MeshComponent extends RendererComponent {
   /** Per-instance density multiplier applied when packing the lightmap. */
   lightmapTexelScale = 1;
   shadowCastingMode = ShadowCastingMode.On;
-  receiveShadows = true;
   reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
   probeAnchor: Transform | null = null;
   rootBone?: VFXItem;
@@ -93,7 +92,6 @@ export class MeshComponent extends RendererComponent {
     this.name = data.name ?? '';
     this.rootBone = data.rootBone ? this.findObject(data.rootBone, VFXItem) : undefined;
     this.shadowCastingMode = data.shadowCastingMode ?? ShadowCastingMode.On;
-    this.receiveShadows = data.receiveShadows ?? true;
     this.reflectionProbeUsage = data.reflectionProbeUsage ?? ReflectionProbeUsage.BlendProbes;
     this.probeAnchor = data.probeAnchor ? this.findObject(data.probeAnchor, VFXItem)?.transform ?? null : null;
     this.defaultMorphWeights = data.morph?.weights;

@@ -51,7 +51,6 @@ export interface MeshComponentData extends spec.RendererComponentData {
   morph?: ModelMeshMorphData,
   interaction?: ModelItemBounding,
   shadowCastingMode?: ShadowCastingMode,
-  receiveShadows?: boolean,
   reflectionProbeUsage?: ReflectionProbeUsage,
   probeAnchor?: spec.DataPath | null,
 }

@@ -364,7 +364,7 @@ export class PSubMesh {
 
       const bakedMain = useLightmap && lighting.mainLightBaked;
 
-      if (!this.parent?.receiveShadows || bakedMain) {
+      if (bakedMain || material.getFloat('_ReceiveShadows') === 0) {
         material.enableMacro('RECEIVE_SHADOWS_OFF', true);
       } else {
         material.disableMacro('RECEIVE_SHADOWS_OFF');

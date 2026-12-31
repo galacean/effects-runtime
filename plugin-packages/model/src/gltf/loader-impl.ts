@@ -310,6 +310,7 @@ export class LoaderImpl implements Loader {
         material.colors['_BaseColorFactor'] = { r: 1, g: 1, b: 1, a: 1 };
       }
 
+      material.floats['_ReceiveShadows'] ??= 1;
       if (material.floats['_SpecularAA'] === undefined) {
         material.floats['_SpecularAA'] = 0;
       }
@@ -793,6 +794,7 @@ export function getPBRShaderProperties (): string {
   _MetallicRoughnessSampler ("金属贴图", 2D) = "" {}
   _MetallicFactor ("金属度", Range(0, 1)) = 1
   _RoughnessFactor ("粗糙度", Range(0, 1)) = 1
+  [Toggle] _ReceiveShadows ("接收阴影", Float) = 1
   [Toggle] _SpecularAA ("高光抗锯齿", Float) = 0
   _NormalSampler ("法线贴图", 2D) = "" {}
   _NormalScale ("法线贴图强度", Range(0, 2)) = 1
@@ -832,6 +834,7 @@ export function getDefaultPBRMaterialData (): spec.MaterialData {
     'floats': {
       'ZWrite': 1,
       'ZTest': 1,
+      '_ReceiveShadows': 1,
       '_SpecularAA': 0,
       '_MetallicFactor': 1,
       '_RoughnessFactor': 0.0,

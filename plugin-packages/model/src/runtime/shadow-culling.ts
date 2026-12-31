@@ -151,8 +151,10 @@ export class DirectionalShadowCulling {
     const { mainLight: light, mainDirection: direction } = lighting;
     const enabled = settings?.supportsMainLightShadows ?? DEFAULT_SHADOW_SETTINGS.supportsMainLightShadows;
     const distance = Math.min(camera.far, settings?.shadowDistance ?? DEFAULT_SHADOW_SETTINGS.shadowDistance);
+    // 各级共用阴影覆盖范围，在切分前检查它占相机视锥深度的比例。
+    const minShadowDistance = camera.near + (camera.far - camera.near) * 1e-5;
 
-    if (!enabled || !light || light.shadows === LightShadows.None || light.shadowStrength <= 0 || distance <= camera.near) {
+    if (!enabled || !light || light.shadows === LightShadows.None || light.shadowStrength <= 0 || distance <= minShadowDistance) {
       return;
     }
 

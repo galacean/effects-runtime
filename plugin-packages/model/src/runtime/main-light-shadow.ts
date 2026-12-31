@@ -1,4 +1,4 @@
-import type { CullingResults, Renderer, RenderingData } from '@galacean/effects';
+import type { CullingResults, Renderer, RendererList, RenderingData } from '@galacean/effects';
 import { ClearFlag, ContextItem, DrawPass, FilterMode, math, RenderPass, RenderPassEvent, RenderTextureFormat } from '@galacean/effects';
 import type { MainLightShadow } from './shadow-culling';
 import { DEFAULT_SHADOW_SETTINGS, LightShadows, SoftShadowQuality } from './shadow-options';
@@ -76,6 +76,12 @@ export class MainLightShadowCasterPass extends RenderPass {
   override execute (renderer: Renderer, data: RenderingData): void {
     const { slices, lightIndex, direction } = data.frameData.get(ShadowData).mainLightShadow!;
     const cascaded = slices.length > 1;
+    const shadowRendererLists: RendererList[] = [];
+
+    for (let splitIndex = 0; splitIndex < slices.length; splitIndex++) {
+      shadowRendererLists.push(renderer.createShadowRendererList({ cullingResults: data.cullResults!, lightIndex, splitIndex }));
+    }
+
     const previousDepthBias = renderer.getGlobalDepthBias();
 
     data.drawPass = DrawPass.Depth;
@@ -83,13 +89,12 @@ export class MainLightShadowCasterPass extends RenderPass {
     renderer.setGlobalDepthBias(1, 2.5);
     renderer.setGlobalMacro('SHADOW_CASTER', true);
     for (let splitIndex = 0; splitIndex < slices.length; splitIndex++) {
-      const list = renderer.createShadowRendererList({ cullingResults: data.cullResults!, lightIndex, splitIndex });
       const { offsetX, offsetY, resolution, texelSize, viewProjection } = slices[splitIndex];
 
       renderer.setViewport(offsetX, offsetY, resolution, resolution);
       renderer.setGlobalMatrix('_MainLightViewProjection', viewProjection);
       renderer.setGlobalVector4('_ShadowBias', this.bias.set(this.depthBias * texelSize, this.normalBias * texelSize, directionalLightType, 0));
-      renderer.drawRendererList(list);
+      renderer.drawRendererList(shadowRendererLists[splitIndex]);
     }
     renderer.setGlobalMacro('SHADOW_CASTER', false);
     renderer.setGlobalDepthBias(...previousDepthBias);
