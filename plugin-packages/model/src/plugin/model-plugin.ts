@@ -259,9 +259,9 @@ class ModelRendererFeature extends RendererFeature {
       return;
     }
 
-    const slice = this.shadowCulling.setup(camera, lighting, detail.maxTextureSize, scene.renderSettings);
+    const shadow = this.shadowCulling.setup(camera, lighting, detail.maxTextureSize, scene.renderSettings);
 
-    if (!slice) {
+    if (!shadow) {
       return;
     }
 
@@ -275,16 +275,16 @@ class ModelRendererFeature extends RendererFeature {
     }
 
     if (candidates.length) {
-      this.shadowCulling.cullShadowCasters(renderer, data.cullResults!, slice.lightIndex, candidates);
-      data.frameData.create(ShadowData).mainLightShadowSlice = slice;
+      this.shadowCulling.cullShadowCasters(renderer, data.cullResults!, shadow, candidates);
+      data.frameData.create(ShadowData).mainLightShadow = shadow;
     }
   }
 
   override addRenderPasses (renderer: Renderer, data: RenderingData): void {
     if (data.frameData.contains(ShadowData)) {
-      const slice = data.frameData.get(ShadowData).mainLightShadowSlice!;
+      const shadow = data.frameData.get(ShadowData).mainLightShadow!;
 
-      if (this.pass.setup(data.cullResults!, slice)) {
+      if (this.pass.setup(data.cullResults!, shadow)) {
         renderer.enqueuePass(this.pass);
       }
     }

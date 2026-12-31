@@ -276,8 +276,16 @@ export class Camera {
    * @since 2.3.0
    */
   setTransform (transform: Transform) {
+    const local = transform.getMatrix().elements;
+
     this.transform.parentTransform = transform.parentTransform;
-    this.transform.cloneFromMatrix(transform.getMatrix());
+    this.transform.setPosition(local[12], local[13], local[14]);
+    // 直接使用局部旋转，避免负缩放或零缩放改变相机朝向。
+    if (transform.getValid()) {
+      this.setQuat(transform.getQuaternion());
+    } else {
+      this.transform.setQuaternion(0, 0, 0, 1);
+    }
     this.transform.setScale(1, 1, 1);
   }
 
@@ -481,7 +489,7 @@ export class Camera {
         clipMode === spec.CameraClipMode.portrait
       );
       this.projectionMatrix.premultiply(this.viewportMatrix);
-      this.inverseViewMatrix.copyFrom(this.transform.getWorldMatrix());
+      this.transform.getWorldMatrixNoScale(this.inverseViewMatrix);
       this.viewMatrix.copyFrom(this.inverseViewMatrix).invert();
       this.viewProjectionMatrix.multiplyMatrices(this.projectionMatrix, this.viewMatrix);
       this.inverseViewProjectionMatrix = null;

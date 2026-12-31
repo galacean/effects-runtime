@@ -80,6 +80,7 @@ export class GlobalUniforms {
   vector3s: Record<string, Vector3> = {};
   vector4s: Record<string, Vector4> = {};
   matrices: Record<string, Matrix4> = {};
+  matrixArrays: Record<string, number[]> = {};
   textures: Record<string, Texture> = {};
 
   samplers: string[] = [];  // 存放的sampler名称。
@@ -91,6 +92,7 @@ export class GlobalUniforms {
     clearUniforms(this.vector3s);
     clearUniforms(this.vector4s);
     clearUniforms(this.matrices);
+    clearUniforms(this.matrixArrays);
     clearUniforms(this.textures);
     this.samplers.length = 0;
     this.uniforms.length = 0;

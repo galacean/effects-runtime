@@ -1,5 +1,5 @@
 import { Composition, Geometry, Material, math, type Player, spec, VFXItem } from '@galacean/effects';
-import { fetchPBRShaderCode, getCompositionSceneManager, LightComponent, LightShadows, MeshComponent, PBRShaderGUID, SoftShadowQuality } from '@galacean/effects-plugin-model';
+import { fetchPBRShaderCode, getCompositionSceneManager, LightComponent, LightShadows, MeshComponent, type ModelRenderSettings, PBRShaderGUID, SoftShadowQuality } from '@galacean/effects-plugin-model';
 import { createPrimitiveGeometryProps, PrimitiveType } from '../../../editor-gizmo/src/geometry/primitives';
 import { createCheckbox, createSlider } from './utility';
 
@@ -71,7 +71,15 @@ export function loadScene (player: Player) {
   const controls = document.querySelector<HTMLElement>('.demo-info')!;
   const mode = document.createElement('select');
   const quality = document.createElement('select');
+  const cascades = document.createElement('select');
+  const settings: ModelRenderSettings = { postProcessingEnabled: false, supportsSoftShadows: true };
 
+  for (let i = 1; i <= 4; i++) {
+    cascades.add(new Option(`${i} 级`, String(i)));
+  }
+  cascades.onchange = () => {
+    settings.shadowCascadeCount = Number(cascades.value);
+  };
   quality.add(new Option('Low', String(SoftShadowQuality.Low)));
   quality.add(new Option('Medium', String(SoftShadowQuality.Medium)));
   quality.add(new Option('High', String(SoftShadowQuality.High)));
@@ -87,7 +95,7 @@ export function loadScene (player: Player) {
     light.shadows = Number(mode.value);
     quality.disabled = light.shadows !== LightShadows.Soft;
   };
-  controls.append('主光阴影 ', mode, ' PCF ', quality);
+  controls.append('主光阴影 ', mode, ' PCF ', quality, ' 级联 ', cascades);
   controls.append(createSlider('灯光角度', -120, 120, 1, -64, angle => {
     light.transform.setRotation(-48, angle, 0);
   }));
@@ -101,5 +109,5 @@ export function loadScene (player: Player) {
     floor.receiveShadows = this.checked;
   });
   player.play();
-  getCompositionSceneManager(composition)!.renderSettings = { postProcessingEnabled: false, supportsSoftShadows: true };
+  getCompositionSceneManager(composition)!.renderSettings = settings;
 }

@@ -46,16 +46,6 @@ export function selectAdditionalLights (lights: AdditionalLight[], bounds: math.
   return selected;
 }
 
-function directionToLight (light: LightComponent, inverseViewMatrix: Matrix4): Vector3 {
-  const direction = light.getWorldDirection();
-
-  if (light.followCamera) {
-    inverseViewMatrix.transformNormal(direction);
-  }
-
-  return direction.multiply(-1);
-}
-
 /** 当前视图的阴影剔除和正向绘制共用的光照数据。 @internal */
 export class LightData extends ContextItem {
   cameraPosition: Vector3;
@@ -67,6 +57,7 @@ export class LightData extends ContextItem {
   ambientColor: Vector3;
   readonly additionalLights: AdditionalLight[] = [];
   readonly lightmapAdditionalLights: AdditionalLight[] = [];
+  private inverseViewMatrix?: Matrix4;
 
   /** 禁用渲染特性时仍会绘制网格，由首个正向绘制准备本视图的光照。 */
   static getOrCreate (data: RenderingData, lights: readonly LightComponent[]): LightData {
@@ -82,9 +73,22 @@ export class LightData extends ContextItem {
     return lighting;
   }
 
-  private setup (camera: Camera, lights: readonly LightComponent[]): void {
-    const inverseViewMatrix = camera.getInverseViewMatrix();
+  /** 跟随相机的灯光与各级阴影共用当前视图的逆矩阵。 @internal */
+  getInverseViewMatrix (camera: Camera): Matrix4 {
+    return this.inverseViewMatrix ??= camera.getInverseViewMatrix();
+  }
 
+  private directionToLight (light: LightComponent, camera: Camera): Vector3 {
+    const direction = light.getWorldDirection();
+
+    if (light.followCamera) {
+      this.getInverseViewMatrix(camera).transformNormal(direction);
+    }
+
+    return direction.multiply(-1);
+  }
+
+  private setup (camera: Camera, lights: readonly LightComponent[]): void {
     this.cameraPosition = camera.worldPosition;
     this.ambientColor = new Vector3();
     for (let i = 0; i < lights.length; i++) {
@@ -98,7 +102,7 @@ export class LightData extends ContextItem {
 
     const main = this.mainLight;
 
-    this.mainDirection = main ? directionToLight(main, inverseViewMatrix) : Vector3.ZERO;
+    this.mainDirection = main ? this.directionToLight(main, camera) : Vector3.ZERO;
     this.mainColor = main ? new Vector3(main.color.r, main.color.g, main.color.b).multiply(main.intensity) : Vector3.ZERO;
     this.mainLightBaked = main?.isDirectLightBaked === true;
 
@@ -116,13 +120,13 @@ export class LightData extends ContextItem {
       }
 
       const directional = light.lightType === spec.LightType.directional;
-      const position = directional ? directionToLight(light, inverseViewMatrix) : light.getWorldPosition();
+      const position = directional ? this.directionToLight(light, camera) : light.getWorldPosition();
 
       if (!directional && light.followCamera) {
-        inverseViewMatrix.transformPoint(position);
+        this.getInverseViewMatrix(camera).transformPoint(position);
       }
 
-      const spotDirection = light.lightType === spec.LightType.spot ? directionToLight(light, inverseViewMatrix) : Vector3.ZERO;
+      const spotDirection = light.lightType === spec.LightType.spot ? this.directionToLight(light, camera) : Vector3.ZERO;
       const data: AdditionalLight = { position, color, spotDirection, attenuation: light.getAttenuation() };
 
       this.additionalLights.push(data);
@@ -134,6 +138,7 @@ export class LightData extends ContextItem {
   }
 
   override reset (): void {
+    this.inverseViewMatrix = undefined;
     this.mainLight = undefined;
     this.mainLightIndex = -1;
     this.additionalLights.length = 0;

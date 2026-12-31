@@ -4,7 +4,7 @@ import type { Engine } from '@galacean/effects';
 import type { InputEventKey } from '@galacean/effects';
 import type { Label, Control, LineEdit } from '@galacean/effects-plugin-gui';
 import { UIControl } from '@galacean/effects-plugin-gui';
-import { DEFAULT_SHADOW_SETTINGS, LightComponent, MeshComponent, ShadowResolution, SkyboxComponent, SoftShadowQuality } from '@galacean/effects-plugin-model';
+import { DEFAULT_SHADOW_SETTINGS, getShadowCascadeSplits, LightComponent, MeshComponent, ShadowResolution, SkyboxComponent, SoftShadowQuality } from '@galacean/effects-plugin-model';
 import { editorPanel, menuItem, resolveDetailsCustomization } from '../../framework/registry/editor-registry';
 import { EditorSelection } from '../../framework/selection/editor-selection';
 import { EditorWindow } from '../../framework/windows/editor-window';
@@ -310,6 +310,7 @@ export class InspectorPanel extends EditorWindow {
     const defaults = DEFAULT_SHADOW_SETTINGS;
     const enabled = () => document.modelRenderSettings?.supportsMainLightShadows ?? defaults.supportsMainLightShadows;
     const soft = () => document.modelRenderSettings?.supportsSoftShadows ?? defaults.supportsSoftShadows;
+    const cascadeCount = () => document.modelRenderSettings?.shadowCascadeCount ?? defaults.shadowCascadeCount;
     const bias = { min: 0, max: 10, step: 0.01 };
 
     shadows.boolean('Main Light Shadows', {
@@ -327,6 +328,35 @@ export class InspectorPanel extends EditorWindow {
       read: () => document.modelRenderSettings?.shadowDistance ?? defaults.shadowDistance,
       write: value => document.setModelRenderSetting('shadowDistance', value),
     }, { min: 0, step: 0.1 }, { visible: enabled, tooltip: 'Maximum distance from the camera for real-time shadows, in world units.' });
+    shadows.choice('Cascade Count', {
+      read: () => cascadeCount() - 1,
+      write: index => {
+        document.setModelRenderSetting('shadowCascadeCount', index + 1);
+        shadows.sheet.invalidateRows();
+      },
+    }, ['1', '2', '3', '4'], { visible: enabled });
+    for (let i = 0; i < 3; i++) {
+      shadows.slider(`Split ${i + 1}`, {
+        read: () => getShadowCascadeSplits(document.modelRenderSettings)[i] * 100,
+        write: value => {
+          const splits = [...getShadowCascadeSplits(document.modelRenderSettings)];
+          const min = i === 0 ? 0 : splits[i - 1];
+          const max = i === splits.length - 1 ? 1 : splits[i + 1];
+
+          splits[i] = Math.min(max - 0.001, Math.max(min + 0.001, value / 100));
+          if (splits.length === 1) {
+            document.setModelRenderSetting('cascade2Split', splits[0]);
+          } else if (splits.length === 2) {
+            document.setModelRenderSetting('cascade3Split', [splits[0], splits[1]]);
+          } else {
+            document.setModelRenderSetting('cascade4Split', [splits[0], splits[1], splits[2]]);
+          }
+        },
+      }, { min: 0.1, max: 99.9, step: 0.1, suffix: '%' }, {
+        visible: () => enabled() && i < cascadeCount() - 1,
+        tooltip: 'Distance where the next cascade starts, as a percentage of the shadow range.',
+      });
+    }
     shadows.slider('Last Border', {
       read: () => (document.modelRenderSettings?.cascadeBorder ?? defaults.cascadeBorder) * 100,
       write: value => document.setModelRenderSetting('cascadeBorder', value / 100),

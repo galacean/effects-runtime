@@ -136,6 +136,17 @@ export class Renderer {
     this.renderingData.globalUniforms.matrices[name] = value;
   }
 
+  /** @hidden */
+  setGlobalMatrixArray (name: string, matrices: readonly Matrix4[]): void {
+    this.checkGlobalUniform(name);
+    const values = new Array<number>(matrices.length * 16);
+
+    for (let i = 0; i < matrices.length; i++) {
+      matrices[i].fill(values, i * 16);
+    }
+    this.renderingData.globalUniforms.matrixArrays[name] = values;
+  }
+
   setGlobalVector3 (name: string, value: Vector3) {
     this.checkGlobalUniform(name);
     this.renderingData.globalUniforms.vector3s[name] = value;
@@ -443,9 +454,9 @@ export class Renderer {
   }
 
   private prepareDrawShadowsCommand (index: number): RendererListCommand {
-    const { cullingResults, lightIndex } = this.drawShadowCommands[index];
+    const { cullingResults, lightIndex, splitIndex } = this.drawShadowCommands[index];
 
-    return this.preparedShadows[index] ??= cullingResults.prepareDrawShadowsCommand(lightIndex);
+    return this.preparedShadows[index] ??= cullingResults.prepareDrawShadowsCommand(lightIndex, splitIndex);
   }
 
   clearRendererLists (): void {

@@ -9,7 +9,7 @@ import { PGlobalState } from './common';
 import type { CompositionCache } from './cache';
 import { ReflectionProbeCapture } from './reflection-probe-capture';
 import { ReflectionProbes } from './reflection-probes';
-import type { ShadowResolution, SoftShadowQuality } from './shadow-options';
+import type { ShadowCascadeCount, ShadowResolution, SoftShadowQuality } from './shadow-options';
 import { WebGLHelper } from '../utility/plugin-helper';
 
 type Box3 = math.Box3;
@@ -18,6 +18,11 @@ export interface ModelRenderSettings extends spec.RenderSettings {
   supportsMainLightShadows?: boolean,
   mainLightShadowmapResolution?: ShadowResolution,
   shadowDistance?: number,
+  shadowCascadeCount?: ShadowCascadeCount,
+  /** Cumulative split positions in ascending order, normalized to the shadow range. */
+  cascade2Split?: number,
+  cascade3Split?: readonly [number, number],
+  cascade4Split?: readonly [number, number, number],
   /** Fraction of the shadow distance over which the last cascade fades out. */
   cascadeBorder?: number,
   shadowDepthBias?: number,

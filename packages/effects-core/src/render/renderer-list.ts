@@ -29,6 +29,7 @@ export interface RendererListCommand {
 export interface ShadowDrawingSettings {
   readonly cullingResults: CullingResults,
   readonly lightIndex: number,
+  readonly splitIndex: number,
 }
 
 /** 索引按类型独立分配，清理后会复用。列表只在创建它的 Renderer 的本次绘制中有效。 */

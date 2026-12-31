@@ -91,10 +91,7 @@ export class ViewportCamera {
     if (!composition) { return; }
     if (composition.id === this.sceneId && this.pose) { return this.pose; }
     const camera = composition.camera;
-    const transform = cameraTransform(camera);
-    const world = new math.Matrix4().compose(camera.position, camera.getQuat(), math.Vector3.ONE);
-
-    if (transform.parentTransform) { world.premultiply(transform.parentTransform.getWorldMatrix()); }
+    const world = camera.getInverseViewMatrix();
     const position = world.getTranslation(new math.Vector3());
     const forward = world.transformNormal(new math.Vector3(0, 0, -1));
     const up = world.transformNormal(new math.Vector3(0, 1, 0));

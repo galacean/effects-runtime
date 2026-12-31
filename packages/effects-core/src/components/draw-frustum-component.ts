@@ -21,6 +21,7 @@ export class DrawFrustumComponent extends RendererComponent {
   readonly localMatrix = new Matrix4();
   readonly color = new Vector3(1, 0, 1);
   private readonly worldMatrix = new Matrix4();
+  private readonly worldPosition = new Vector3();
   private readonly geometry: Geometry;
   private readonly positions = new Float32Array(24);
 
@@ -58,8 +59,15 @@ export class DrawFrustumComponent extends RendererComponent {
       }
     }
     this.geometry.setAttributeData('a_Position', this.positions);
-    this.worldMatrix.copyFrom(this.localMatrix);
-    if (this.transform.parentTransform) { this.worldMatrix.premultiply(this.transform.parentTransform.getWorldMatrix()); }
+    const parent = this.transform.parentTransform;
+
+    if (parent) {
+      this.localMatrix.getTranslation(this.worldPosition);
+      parent.getWorldMatrix().transformPoint(this.worldPosition);
+      parent.getWorldMatrixNoScale(this.worldMatrix).multiply(this.localMatrix).setPosition(this.worldPosition);
+    } else {
+      this.worldMatrix.copyFrom(this.localMatrix);
+    }
     this.material.setVector3('_Color', this.color);
     this.material.setVector4('_EditorTransform', this.item.composition!.editorTransform);
     renderer.drawGeometry(this.geometry, this.worldMatrix, this.material);

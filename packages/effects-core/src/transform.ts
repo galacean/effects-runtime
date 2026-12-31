@@ -493,6 +493,23 @@ export class Transform implements Disposable {
   }
 
   /**
+   * 保留世界位置，逐级组合旋转，排除缩放和非等比缩放产生的剪切。
+   * @internal
+   */
+  getWorldMatrixNoScale (out: Matrix4): Matrix4 {
+    const position = this.getWorldMatrix().getTranslation(tempVector3);
+    const rotation = this.valid ? tempQuat.copyFrom(this.quat) : tempQuat.identity();
+
+    for (let parent = this.parent; parent; parent = parent.parent) {
+      if (parent.valid) {
+        rotation.premultiply(parent.quat);
+      }
+    }
+
+    return out.compose(position, rotation.normalize(), Vector3.ONE);
+  }
+
+  /**
    * 获取联合变换后的最终缩放因子
    * @returns
    */

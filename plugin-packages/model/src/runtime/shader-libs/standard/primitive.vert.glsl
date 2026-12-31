@@ -51,12 +51,10 @@ uniform mat4 effects_MatrixVP;
 uniform mat4 effects_ObjectToWorld;
 uniform mat4 _NormalMatrix;
 
-#if defined(SHADOW_CASTER) || defined(MAIN_LIGHT_CALCULATE_SHADOWS)
-uniform mat4 _MainLightViewProjection;
-#endif
 #ifdef SHADOW_CASTER
-uniform vec3 _ShadowLightDirection;
-uniform vec3 _ShadowBias;
+uniform mat4 _MainLightViewProjection;
+uniform vec3 _LightDirection;
+uniform vec4 _ShadowBias;
 #endif
 
 vec4 getPosition()
@@ -138,16 +136,18 @@ void main()
     #endif
 
     #ifdef SHADOW_CASTER
-    vec3 caster = v_Position + _ShadowLightDirection * _ShadowBias.x;
+    vec3 caster = v_Position + _LightDirection * _ShadowBias.x;
     #ifdef HAS_NORMALS
-    float slope = 1.0 - clamp(dot(_ShadowLightDirection, v_Normal), 0.0, 1.0);
+    float slope = 1.0 - clamp(dot(_LightDirection, v_Normal), 0.0, 1.0);
     caster += v_Normal * (_ShadowBias.y * slope);
     #endif
     gl_Position = _MainLightViewProjection * vec4(caster, 1.0);
-    gl_Position.z = max(gl_Position.z, -gl_Position.w);
+    if (_ShadowBias.z == 1.0) {
+        gl_Position.z = max(gl_Position.z, -gl_Position.w);
+    }
     #else
-    #ifdef MAIN_LIGHT_CALCULATE_SHADOWS
-    v_ShadowCoord = (_MainLightViewProjection * vec4(v_Position, 1.0)).xyz * 0.5 + 0.5;
+    #ifdef REQUIRES_VERTEX_SHADOW_COORD_INTERPOLATOR
+    v_ShadowCoord = transformWorldToShadowCoord(v_Position);
     #endif
     gl_Position = effects_MatrixVP * pos;
     #endif

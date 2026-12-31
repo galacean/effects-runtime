@@ -20,7 +20,7 @@ export type CullResultsPostProcessor = (renderers: readonly RendererComponent[],
 
 interface ShadowCasterData {
   readonly bounds: Box3,
-  readonly prepare: () => RendererListCommand,
+  readonly prepare: (splitIndex: number) => RendererListCommand,
 }
 
 /**
@@ -35,7 +35,7 @@ export class CullingResults {
   constructor (readonly visibleRenderers: RendererComponent[]) {}
 
   /** @hidden */
-  setShadowCasters (lightIndex: number, bounds: Box3, prepare: () => RendererListCommand): void {
+  setShadowCasters (lightIndex: number, bounds: Box3, prepare: (splitIndex: number) => RendererListCommand): void {
     this.shadowCasters[lightIndex] = { bounds, prepare };
   }
 
@@ -54,8 +54,8 @@ export class CullingResults {
   }
 
   /** @internal */
-  prepareDrawShadowsCommand (lightIndex: number): RendererListCommand {
-    return this.shadowCasters[lightIndex].prepare();
+  prepareDrawShadowsCommand (lightIndex: number, splitIndex: number): RendererListCommand {
+    return this.shadowCasters[lightIndex].prepare(splitIndex);
   }
 }
 
@@ -122,7 +122,8 @@ export function projectedExtent (x: number, y: number, z: number, ex: number, ey
   return f(f(dx + dy) + dz);
 }
 
-function intersectsPlanes (bounds: Box3, { planes, useFloat32 }: CullingParameters): boolean {
+/** @hidden */
+export function intersectsPlanes (bounds: Box3, { planes, useFloat32 }: CullingParameters): boolean {
   const { min, max } = bounds;
 
   if (useFloat32) {

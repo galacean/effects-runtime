@@ -1,3 +1,5 @@
+import type { ModelRenderSettings } from './scene';
+
 export enum LightShadows {
   None = 0,
   Hard = 1,
@@ -19,16 +21,46 @@ export enum SoftShadowQuality {
   High = 3,
 }
 
+export enum ShadowCascadeCount {
+  One = 1,
+  Two = 2,
+  Three = 3,
+  Four = 4,
+}
+
 export const DEFAULT_SHADOW_SETTINGS = {
   supportsMainLightShadows: true,
   mainLightShadowmapResolution: ShadowResolution.Size2048,
   shadowDistance: 50,
+  shadowCascadeCount: ShadowCascadeCount.One,
+  cascade2Split: 0.25,
+  cascade3Split: [0.1, 0.3],
+  cascade4Split: [0.067, 0.2, 0.467],
   cascadeBorder: 0.2,
   shadowDepthBias: 1,
   shadowNormalBias: 1,
   supportsSoftShadows: false,
   softShadowQuality: SoftShadowQuality.Medium,
 } as const;
+
+/**
+ * 当前级数的累计分割比例，不含最远边界。
+ * @hidden
+ */
+export function getShadowCascadeSplits (settings?: ModelRenderSettings): readonly number[] {
+  const defaults = DEFAULT_SHADOW_SETTINGS;
+
+  switch (settings?.shadowCascadeCount ?? defaults.shadowCascadeCount) {
+    case ShadowCascadeCount.One:
+      return [];
+    case ShadowCascadeCount.Two:
+      return [settings?.cascade2Split ?? defaults.cascade2Split];
+    case ShadowCascadeCount.Three:
+      return settings?.cascade3Split ?? defaults.cascade3Split;
+    case ShadowCascadeCount.Four:
+      return settings?.cascade4Split ?? defaults.cascade4Split;
+  }
+}
 
 /** Realtime shadows are evaluated for the main directional light. */
 export interface LightShadowOptions {
