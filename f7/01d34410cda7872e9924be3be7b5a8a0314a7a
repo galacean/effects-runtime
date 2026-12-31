@@ -1,0 +1,36 @@
+plugin-packages/editor-gizmo/src/3d/configs.ts
+  s_5a7be829e5fe41::t_fffdea83b8f643 18,20,32-35,50,59-62
+  s_5a7be829e5fe41::t_f33132b27e1c1d 46-49,51,53-55,63
+  s_5a7be829e5fe41::t_bd4baabad1d36b 64
+web-packages/test/unit/src/plugin-editor-gizmo/2d/config-manager.spec.ts
+  s_5a7be829e5fe41::t_fffdea83b8f643 8,82-102
+  s_5a7be829e5fe41::t_8a412102280fe9 103
+plugin-packages/editor-gizmo/src/configs/config-definition.ts
+  s_5a7be829e5fe41::t_f33132b27e1c1d 7-8
+plugin-packages/editor-gizmo/src/configs/config-manager.ts
+  s_5a7be829e5fe41::t_f33132b27e1c1d 94
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "f701d34410cda7872e9924be3be7b5a8a0314a7a",
+  "prompts": {},
+  "sessions": {
+    "s_5a7be829e5fe41": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27ed2-4b7f-78f3-9da7-f5b84d6b8767",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_3c0bc46fe8cdcb": 1,
+    "t_93025ef9f5c2c1": 2,
+    "t_d19628c963544b": 1,
+    "t_e32ad48ca026e9": 1,
+    "t_f33132b27e1c1d": 2,
+    "t_fffdea83b8f643": 4
+  }
+}

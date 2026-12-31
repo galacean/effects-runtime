@@ -1,0 +1,27 @@
+web-packages/test/unit/src/effects-core/composition/composition.spec.ts
+  s_3f495ee0fac775::t_6cc42a12c8ddf3 1-2,158,167,176-253
+  s_3f495ee0fac775::t_83e75418339d93 254
+plugin-packages/spine/src/spine-component.ts
+  s_3f495ee0fac775::t_6cc42a12c8ddf3 111-112,201-259,410-411,467-469,480-481,530-532,625
+packages/effects-core/src/components/effect-component.ts
+  s_3f495ee0fac775::t_6cc42a12c8ddf3 29-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "10513bf5fb4de834da42ccdc178cc759cac7a8c7",
+  "prompts": {},
+  "sessions": {
+    "s_3f495ee0fac775": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27cb8-e601-7653-aa3b-4a37ee748d27",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_6cc42a12c8ddf3": 2
+  }
+}

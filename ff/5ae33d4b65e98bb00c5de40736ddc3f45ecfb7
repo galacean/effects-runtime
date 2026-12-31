@@ -1,0 +1,69 @@
+packages/effects-core/src/plugins/shape/shaders/feather-upsample.frag.glsl
+  s_60ff463e0d315b::t_682f0a28f13225 13-14,122
+  s_60ff463e0d315b::t_d2ce5892d627ac 4,125
+packages/effects-core/src/plugins/shape/shaders/shape.frag.glsl
+  s_60ff463e0d315b::t_d2ce5892d627ac 2-3,93,95
+packages/effects-core/src/render/feather-offscreen-pass.ts
+  s_60ff463e0d315b::t_d2ce5892d627ac 24,101
+web-packages/test/unit/src/effects-core/render-target-pool.spec.ts
+  s_60ff463e0d315b::t_d2ce5892d627ac 76,79,83
+web-packages/demo/src/shape-feather.ts
+  s_60ff463e0d315b::t_682f0a28f13225 1,60
+  s_60ff463e0d315b::t_d2ce5892d627ac 96
+packages/effects-core/src/render/renderer.ts
+  s_60ff463e0d315b::t_d2ce5892d627ac 5-6,12-13,18,20,50-52,55-58,63,67,70-72,112-113,172,174,177-178,183-189,194,200,202-204,214-215,217-223,226-230,232,236-265,267-281,284-294,298,300,305-317,319-320,328-336,340-342,346,351-353,359,382,413,416,423-461,464,470,490,492,494,496,499,507-508,516,521-522,527-544
+  s_60ff463e0d315b::t_6fbe0e8f5bdb32 545
+packages/effects-core/src/math/shape/vector-feather-renderer.ts
+  s_60ff463e0d315b::t_682f0a28f13225 1,66-67,278,284-288,295-296
+  s_60ff463e0d315b::t_d2ce5892d627ac 349
+  s_60ff463e0d315b::t_251d0f78086602 13,72,247
+  s_60ff463e0d315b::t_a2619bf6366b04 71
+web-packages/test/unit/src/effects-webgl/render-pipeline.spec.ts
+  s_60ff463e0d315b::t_e2f89e521ae071 3,72-78,89-101,104,108,110-112,129,223,228,242,244-247,254,260,265-267,318-319,327,332-333,336-337,352,359-360,373,389-394,397-398,401,403,407-408,411-412,423,432-433,435-436,463,468,470-471,497,503,516,532-533,547,549-550,554-555,558,576,581,585,588,596-597,608,613,617-619,624,627-628,633,638-639
+  s_60ff463e0d315b::t_682f0a28f13225 6
+packages/effects-core/src/plugins/shape/shape-component.ts
+  s_60ff463e0d315b::t_d5f8d728b3cf73 513
+  s_60ff463e0d315b::t_682f0a28f13225 526,535-536,538
+  s_60ff463e0d315b::t_4d157b6f8890c5 1,6,12-14,20-25,29-30,33-34,55,160,170-171,173-174,178,187,201-207,209-217,222,227,236,247,258,269,280,290,299,384-385,404-407,413-415,431,435,450-453,456-467,469-474,476,479,481-483,485,488-490,492-493,495-497,499,501-505,518-519,528,570-572,585,589-590,596-597,633,683,685,688,723,731-734,736,738,751-752,761,845,885-887,896,898
+  s_60ff463e0d315b::t_251d0f78086602 40-43,208,218-221,225-226,507-508,510-511,523,537,746,749
+  s_60ff463e0d315b::t_7d960885867493 223-224
+  s_60ff463e0d315b::t_b996e3945720e9 228
+  s_60ff463e0d315b::t_28982545125594 412
+  s_60ff463e0d315b::t_e07d48c49b5a36 506
+  s_60ff463e0d315b::t_494c5665234d4d 509
+  s_60ff463e0d315b::t_7b516b19f5a5bc 512
+  s_60ff463e0d315b::t_f3b2dd41578b78 514-517
+  s_60ff463e0d315b::t_c9b996c4e6a41c 730
+packages/effects-core/src/plugins/shape/path-geometry.ts
+  s_60ff463e0d315b::t_251d0f78086602 1-136
+packages/effects-core/src/render/render-target-pool.ts
+  s_60ff463e0d315b::t_d2ce5892d627ac 51,55,101
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "ff5ae33d4b65e98bb00c5de40736ddc3f45ecfb7",
+  "prompts": {},
+  "sessions": {
+    "s_60ff463e0d315b": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29ba1-cf52-7d52-928a-8f7f754483f2",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1d5d75439339ba": 2,
+    "t_251d0f78086602": 1,
+    "t_27f675cea15c7f": 3,
+    "t_4d157b6f8890c5": 1,
+    "t_682f0a28f13225": 2,
+    "t_701e785f41bc50": 3,
+    "t_9b9ae7d73cb813": 1,
+    "t_d2ce5892d627ac": 1,
+    "t_d5f8d728b3cf73": 3,
+    "t_e2f89e521ae071": 1
+  }
+}

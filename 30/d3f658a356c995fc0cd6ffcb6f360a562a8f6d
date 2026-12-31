@@ -1,0 +1,49 @@
+plugin-packages/editor-gizmo/src/2d/data-editing.ts
+  s_2fa73a4e3e9d15::t_da96205548f276 20,22-26,45-47,59
+  s_2fa73a4e3e9d15::t_f5bcbfd8239b52 27-32,42,48-49,61-86,90-91,348
+plugin-packages/editor-gizmo/src/2d/modes/selection-edit-mode.ts
+  s_2fa73a4e3e9d15::t_f68683f2c4b9d5 28
+  s_2fa73a4e3e9d15::t_e890c883718c97 15,21,24-25
+plugin-packages/editor-gizmo/src/2d/configs/types.ts
+  s_2fa73a4e3e9d15::t_f68683f2c4b9d5 2,343,351,392,515,536,686,688,735,743,746
+plugin-packages/editor-gizmo/src/2d/gizmo-action.ts
+  s_2fa73a4e3e9d15::t_da96205548f276 100
+  s_2fa73a4e3e9d15::t_35c4a6bff4aeb5 107-121,124,126-127
+web-packages/test/unit/src/plugin-editor-gizmo/2d/resize-selection-gizmo.spec.ts
+  s_2fa73a4e3e9d15::t_2aaddf2c397767 23-27,241,282
+  s_2fa73a4e3e9d15::t_9e3e7e6812350e 1090,1113,1182
+web-packages/test/unit/src/plugin-editor-gizmo/2d/mask-gizmo-config.spec.ts
+  s_2fa73a4e3e9d15::t_2aaddf2c397767 10-14,51,133,169
+web-packages/test/unit/src/plugin-editor-gizmo/2d/content-gizmos.spec.ts
+  s_2fa73a4e3e9d15::t_9e3e7e6812350e 115,131,388-389,397,400,561,563,565,567,569,588-589,592-593,599-601
+  s_2fa73a4e3e9d15::t_da96205548f276 485
+plugin-packages/editor-gizmo/src/2d/gizmos/ruler-gizmo.ts
+  s_2fa73a4e3e9d15::t_f68683f2c4b9d5 9,123
+plugin-packages/editor-gizmo/src/2d/gizmos/resize-selection-gizmo/resize-selection-gizmo.ts
+  s_2fa73a4e3e9d15::t_f68683f2c4b9d5 7,291,296,1573
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "30d3f658a356c995fc0cd6ffcb6f360a562a8f6d",
+  "prompts": {},
+  "sessions": {
+    "s_2fa73a4e3e9d15": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29cb1-3bc6-7f60-92fd-bae1c833b0c7",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_2aaddf2c397767": 13,
+    "t_35c4a6bff4aeb5": 12,
+    "t_9e3e7e6812350e": 13,
+    "t_da96205548f276": 13,
+    "t_e890c883718c97": 15,
+    "t_f5bcbfd8239b52": 13,
+    "t_f68683f2c4b9d5": 13
+  }
+}

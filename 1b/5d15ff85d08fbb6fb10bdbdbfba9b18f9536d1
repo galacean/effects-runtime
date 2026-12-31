@@ -1,0 +1,54 @@
+plugin-packages/lightmap-baker/src/resolve.wgsl
+  s_e9b98ae96fdbae::t_b852e3570b1458 53
+plugin-packages/lightmap-baker/src/gutter.wgsl
+  s_e9b98ae96fdbae::t_b852e3570b1458 4
+plugin-packages/lightmap-baker/src/bake.wgsl
+  s_e9b98ae96fdbae::t_b852e3570b1458 113,273
+plugin-packages/lightmap-baker/src/trace.wgsl
+  s_e9b98ae96fdbae::t_b5d76b99d46bac 56
+plugin-packages/lightmap-baker/src/compute.ts
+  s_e9b98ae96fdbae::t_b852e3570b1458 228
+plugin-packages/lightmap-baker/src/seams.wgsl
+  s_e9b98ae96fdbae::t_b852e3570b1458 1
+plugin-packages/lightmap-baker/src/directional-denoise.wgsl
+  s_e9b98ae96fdbae::t_b852e3570b1458 6
+  s_e9b98ae96fdbae::t_b5d76b99d46bac 7
+plugin-packages/lightmap-baker/src/denoise.wgsl
+  s_e9b98ae96fdbae::t_b852e3570b1458 90
+plugin-packages/lightmap-baker/src/packing.ts
+  s_e9b98ae96fdbae::t_b5d76b99d46bac 91
+  s_e9b98ae96fdbae::t_b852e3570b1458 98
+plugin-packages/lightmap-baker/src/bvh.ts
+  s_e9b98ae96fdbae::t_b5d76b99d46bac 17
+plugin-packages/lightmap-baker/src/unwrap-worker.ts
+  s_e9b98ae96fdbae::t_b852e3570b1458 73
+plugin-packages/lightmap-baker/src/filter.ts
+  s_e9b98ae96fdbae::t_b852e3570b1458 8
+  s_e9b98ae96fdbae::t_a23b8754218b4c 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "1b5d15ff85d08fbb6fb10bdbdbfba9b18f9536d1",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "sessions": {
+    "s_e9b98ae96fdbae": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27482-b9ca-7c10-9ac4-6129cd3141ab",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_a23b8754218b4c": 76,
+    "t_b5d76b99d46bac": 76,
+    "t_b852e3570b1458": 77
+  }
+}

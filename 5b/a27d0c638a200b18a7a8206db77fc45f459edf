@@ -1,0 +1,68 @@
+packages/effects-core/src/shader/item.frag.glsl
+  s_ca14c93a86100f::t_880afce6bd00a0 3
+  s_ca14c93a86100f::t_c35473422ebad6 4,15,17-24
+web-packages/dev-tools/src/examples/assets/skybox/README.md
+  s_ca14c93a86100f::t_cc164b32e0b2fc 9,17
+  s_ca14c93a86100f::t_187b46991aeed5 15
+packages/effects-core/src/shader/color-space.glsl
+  s_ca14c93a86100f::t_3b93b771f0754c 1-2,5-6,9-10,13,15-17,19,21,23-25
+  s_ca14c93a86100f::t_f9cb0f7fbe3c4b 14,22
+packages/effects-core/src/render/rendering-data.ts
+  s_ca14c93a86100f::t_3b93b771f0754c 19-20
+packages/effects-core/src/shader/post-processing/color-grading.frag.glsl
+  s_ca14c93a86100f::t_880afce6bd00a0 57
+  s_ca14c93a86100f::t_3b93b771f0754c 58,123,131-136,159-164
+packages/effects-core/src/render/renderer.ts
+  s_ca14c93a86100f::t_3b93b771f0754c 195,236
+plugin-packages/spine/src/shader/fragment.glsl
+  s_ca14c93a86100f::t_2d5e8d40a71577 2,4,14
+  s_ca14c93a86100f::t_880afce6bd00a0 3
+plugin-packages/model/src/runtime/shader-libs/standard/metallic-roughness.frag.glsl
+  s_ca14c93a86100f::t_1b7849858c364c 346,353,362,364,398,400,427,429,450,465,553-558,561-566,586,604,607,653,656
+  s_ca14c93a86100f::t_880afce6bd00a0 31
+plugin-packages/model/src/runtime/shader-libs/standard/skybox.frag.glsl
+  s_ca14c93a86100f::t_14978201f7619c 6,20
+  s_ca14c93a86100f::t_880afce6bd00a0 3
+plugin-packages/ffd/src/shader/fragment.glsl
+  s_ca14c93a86100f::t_880afce6bd00a0 3
+  s_ca14c93a86100f::t_c35473422ebad6 4,15,17-24
+packages/effects-core/src/shader/particle.frag.glsl
+  s_ca14c93a86100f::t_f9cb0f7fbe3c4b 92
+  s_ca14c93a86100f::t_2d5e8d40a71577 65,93-95
+  s_ca14c93a86100f::t_880afce6bd00a0 4
+  s_ca14c93a86100f::t_c35473422ebad6 5,49,51-58
+packages/effects-core/src/plugins/interact/interact-mesh.ts
+  s_ca14c93a86100f::t_2d5e8d40a71577 48,53
+  s_ca14c93a86100f::t_f9cb0f7fbe3c4b 12,47
+plugin-packages/model/src/runtime/skybox.ts
+  s_ca14c93a86100f::t_14978201f7619c 147
+web-packages/dev-tools/src/features/scene/factories/default-skybox.ts
+  s_ca14c93a86100f::t_187b46991aeed5 14
+packages/effects-core/src/shader/post-processing/threshold.frag.glsl
+  s_ca14c93a86100f::t_3b93b771f0754c 9,14
+packages/effects-core/src/plugins/shape/shaders/shape.frag.glsl
+  s_ca14c93a86100f::t_2d5e8d40a71577 2,151,153
+  s_ca14c93a86100f::t_880afce6bd00a0 3
+packages/effects-core/src/components/frame-title.ts
+  s_ca14c93a86100f::t_f9cb0f7fbe3c4b 14,444,453
+  s_ca14c93a86100f::t_2d5e8d40a71577 454-457
+packages/effects-core/src/components/frame-component.ts
+  s_ca14c93a86100f::t_f9cb0f7fbe3c4b 26,139
+  s_ca14c93a86100f::t_2d5e8d40a71577 140,144
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5ba27d0c638a200b18a7a8206db77fc45f459edf",
+  "prompts": {},
+  "sessions": {
+    "s_ca14c93a86100f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23090-8f07-7463-aef2-514478c0585e",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}

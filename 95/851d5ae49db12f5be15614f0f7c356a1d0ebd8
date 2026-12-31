@@ -1,0 +1,49 @@
+web-packages/dev-tools/src/examples/scenes/default-scene.ts
+  s_019820a1d51312::t_d0885e8ac4f30b 1,5,7,16
+web-packages/dev-tools/src/app/initialize-runtime.ts
+  s_019820a1d51312::t_d0885e8ac4f30b 16,56
+web-packages/dev-tools/src/features/assets/preview/material-preview-renderer.ts
+  s_019820a1d51312::t_5ce1666cacd712 53,69
+plugin-packages/model/src/runtime/skybox.ts
+  s_8cd245d44571a8::t_6c783a7ff6cee4 1-2
+web-packages/dev-tools/src/examples/initialize-example-assets.ts
+  s_019820a1d51312::t_5b0f89d839061b 11
+  s_019820a1d51312::t_d0885e8ac4f30b 1,17,53,67
+web-packages/dev-tools/src/examples/scenes/material-showcase.ts
+  s_019820a1d51312::t_b9b8f9caed0fa5 88
+  s_019820a1d51312::t_d96cbf7f9983a0 85-86,101,113,115
+  s_019820a1d51312::t_d0885e8ac4f30b 1,13-26,28-45,47,49-51,54-69,71-72,91-95,98,102-109,111-112,116-117,119,122-123
+  s_019820a1d51312::t_5ce1666cacd712 114,120-121
+  s_019820a1d51312::t_5b0f89d839061b 2-12,27,46,48,52-53,70,73-84,87,89-90,96-97,99-100,110,118
+web-packages/dev-tools/src/features/scene/factories/default-skybox.ts
+  s_8cd245d44571a8::t_6c783a7ff6cee4 41-45
+plugin-packages/model/src/runtime/mesh.ts
+  s_8cd245d44571a8::t_0473701a4fd7c8 895-897,906-909
+packages/effects-core/src/texture/texture.ts
+  s_8cd245d44571a8::t_0473701a4fd7c8 32-34,278,288,300-313,412
+  s_8cd245d44571a8::t_6c783a7ff6cee4 31,250,277,279-287,289-299,314-315,356
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "95851d5ae49db12f5be15614f0f7c356a1d0ebd8",
+  "prompts": {},
+  "sessions": {
+    "s_019820a1d51312": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2366c-ba0a-7840-8df3-5f26d97f74f1",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_8cd245d44571a8": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23654-425e-71c1-b437-42a75a5b7748",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}

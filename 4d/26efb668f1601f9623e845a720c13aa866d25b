@@ -1,0 +1,25 @@
+web-packages/demo/src/ffd-order-reduction.ts
+  s_5a7b781b9fa186::t_910169c7a29138 1-2,5-10,12-31,36-37,39-63,66-74,77-124,126-135,138-175,178-263,267-284,286-287,289-290,293-301,304-305,307-335,338-359,362-388,390-409,411-414,416-419,421-424,428-537,540-541,543-548,552-641,645-647,649-676,678-680
+web-packages/demo/html/ffd-order-reduction.html
+  s_5a7b781b9fa186::t_4882a92d24d0c6 2,6,8-25,27-41,44-62,64-84,86-102,104-106,108-179,181-364,366-380,382-527,532-696
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "4d26efb668f1601f9623e845a720c13aa866d25b",
+  "prompts": {},
+  "sessions": {
+    "s_5a7b781b9fa186": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "53756089-9e6b-4fa4-94fb-6a30c264c2bc",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "澄弈 <chengyi.zzm@gmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_4882a92d24d0c6": 36,
+    "t_910169c7a29138": 36
+  }
+}

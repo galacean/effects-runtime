@@ -1,0 +1,57 @@
+plugin-packages/editor-gizmo/src/3d/rendering/component-gizmo.vert.glsl
+  s_019820a1d51312::t_5651b032178d9d 1-20
+plugin-packages/model/src/plugin/model-item.ts
+  s_019820a1d51312::t_222e2832892dbd 418
+plugin-packages/editor-gizmo/src/3d/gizmo/box-selection-3d.ts
+  s_019820a1d51312::t_4f0ac37b25f997 100-108,116,118
+plugin-packages/editor-gizmo/src/3d/editor-3d.ts
+  s_019820a1d51312::t_4f0ac37b25f997 1-2,18-21,67,199,204-264,418-420,474,499,505,519
+plugin-packages/editor-gizmo/src/3d/rendering/component-gizmo.frag.glsl
+  s_019820a1d51312::t_5651b032178d9d 1-16
+web-packages/dev-tools/src/examples/initialize-example-assets.ts
+  s_019820a1d51312::t_f0d3bb38d4ef33 11
+web-packages/dev-tools/src/examples/scenes/gizmo-showcase.ts
+  s_019820a1d51312::t_1a1cef245e2b43 35,41
+  s_019820a1d51312::t_f0d3bb38d4ef33 1-15,17-27,29-30,32-34,36-40,42-47,49-51,53-60
+  s_019820a1d51312::t_d802b4c32d124c 16,28,31,48,52
+web-packages/dev-tools/src/examples/scenes/default-scene.ts
+  s_019820a1d51312::t_f0d3bb38d4ef33 6,18
+plugin-packages/editor-gizmo/src/3d/gizmo/transform-gizmo.ts
+  s_019820a1d51312::t_4f0ac37b25f997 117
+  s_019820a1d51312::t_541cfbe26b6352 5,511-515,517-518,1079,1081-1082
+plugin-packages/editor-gizmo/src/3d/gizmo/component-gizmo.ts
+  s_019820a1d51312::t_5651b032178d9d 1-16,18-26,28-62,64-94,96-113,115-117
+  s_019820a1d51312::t_8b0ea0a435247c 17,27,63,95,114
+plugin-packages/editor-gizmo/src/3d/gizmo/camera-gizmo.ts
+  s_019820a1d51312::t_0978651a239d55 1
+  s_019820a1d51312::t_2a122c8a5ddead 22-23,25,27-28,30-31
+  s_019820a1d51312::t_8b0ea0a435247c 70-71
+  s_019820a1d51312::t_e3d213131bb5e6 13,40,44-45,55
+  s_019820a1d51312::t_faf16e10eba2b2 2-12,14-21,24,26,29,32-39,41-43,46-54,56-69,72-79
+plugin-packages/editor-gizmo/src/3d/gizmo/debug-draw.ts
+  s_019820a1d51312::t_4f0ac37b25f997 342,345,349-352,356-360,411-414,416-432
+  s_019820a1d51312::t_e3d213131bb5e6 339,341,343,347-348,354-355,366-402,404-410
+plugin-packages/editor-gizmo/src/3d/assets/gizmo-icons.ts
+  s_019820a1d51312::t_541cfbe26b6352 12,18,22
+plugin-packages/editor-gizmo/src/3d/gizmo/light-gizmo.ts
+  s_019820a1d51312::t_0978651a239d55 65-66,71
+  s_019820a1d51312::t_e3d213131bb5e6 5,27,52-54,68-70,72-73,75-76,78
+  s_019820a1d51312::t_faf16e10eba2b2 1-4,6-26,28-51,55-64,67,80-81,84,87-97
+  s_019820a1d51312::t_8b0ea0a435247c 74,77,79,82-83,85-86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4152d9ff9ab7cf5c8042e2aa35c3305be0759d51",
+  "prompts": {},
+  "sessions": {
+    "s_019820a1d51312": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2366c-ba0a-7840-8df3-5f26d97f74f1",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}

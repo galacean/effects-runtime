@@ -1,0 +1,25 @@
+web-packages/test/unit/src/plugin-ffd/ffd-component.spec.ts
+  s_5a7b781b9fa186::t_7143835d162af2 548-557
+plugin-packages/ffd/src/reduction/solver.ts
+  s_5a7b781b9fa186::t_842614c5d58d39 18,69-70,167-171,179-180,182-183,185-186,188,191,193-194,197-201,203-206,208-210,212-215,217-219,223-225,227-230,232-235,237-238,241-246,248-251,253,257
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "7d02a6ea66983cc26fc3703392ea9bb6a83003dc",
+  "prompts": {},
+  "sessions": {
+    "s_5a7b781b9fa186": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "53756089-9e6b-4fa4-94fb-6a30c264c2bc",
+        "model": "gemini-4-neon-high"
+      },
+      "human_author": "澄弈 <chengyi.zzm@gmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_7143835d162af2": 35,
+    "t_842614c5d58d39": 35
+  }
+}

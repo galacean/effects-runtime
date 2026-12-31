@@ -1,0 +1,30 @@
+plugin-packages/editor-gizmo/src/2d/gizmos/click-drag-multiplex-gizmo.ts
+  s_02c7f9ca13b5fa::t_0cb7adafc77933 52
+plugin-packages/editor-gizmo/src/2d/gizmos/shape/pen-gizmo.ts
+  s_02c7f9ca13b5fa::t_84f06a43e248d7 348
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.9",
+  "base_commit_sha": "42f9372a28b99eef476bbf9a81f72c25fefa229f",
+  "prompts": {},
+  "sessions": {
+    "s_02c7f9ca13b5fa": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27d6a-e4da-7911-be74-6e5eed3c6533",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_0cb7adafc77933": 3,
+    "t_2e2b62136b49e1": 1,
+    "t_2ee5420dba0ff6": 1,
+    "t_816d52832322c1": 2,
+    "t_84f06a43e248d7": 3,
+    "t_d546eed8f9de8f": 1,
+    "t_fa674e1c0054f7": 3
+  }
+}

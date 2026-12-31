@@ -1,0 +1,14 @@
+plugin-packages/lightmap-baker/src/scene.ts
+  h_f2571758b99ad7 44,52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "e2da480cb3cd44d05ee23b35b8131bec6c356687",
+  "prompts": {},
+  "humans": {
+    "h_f2571758b99ad7": {
+      "author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  }
+}
