@@ -187,17 +187,12 @@ vec3 getIndirectLighting(MaterialInfo material, vec3 normal, vec3 view)
     PROBE_HALF float fresnel = 1.0 - noV;
     fresnel *= fresnel;
     fresnel *= fresnel;
-#ifdef WEBGL2
-    mediump vec3 specular = material.specularColor;
-    mediump float grazingTerm = material.grazingTerm;
-    mediump float roughness2 = material.roughness2;
-    highp float surfaceReduction = 1.0 / (1.0 + roughness2);
-    mediump vec3 reflectance = surfaceReduction * mix(specular, vec3(grazingTerm), fresnel);
+    PROBE_HALF vec3 specular = material.specularColor;
+    PROBE_HALF float grazingTerm = material.grazingTerm;
+    PROBE_HALF float roughness2 = material.roughness2;
+    float surfaceReduction = 1.0 / (1.0 + roughness2);
+    PROBE_HALF vec3 reflectance = surfaceReduction * mix(specular, vec3(grazingTerm), fresnel);
     color += reflection * reflectance;
-#else
-    vec3 reflectance = mix(material.specularColor, vec3(material.grazingTerm), fresnel);
-    color += reflection * (reflectance / (1.0 + material.roughness2));
-#endif
 #endif
     return color;
 }

@@ -15,35 +15,17 @@ export function getProbeCaptureStates ({ cameraData }: RenderingData): PSceneSta
   return cameraData?.cameraType === CameraType.Reflection ? (cameraData as ProbeCameraData).states : undefined;
 }
 
-const f = Math.fround;
-const gamma = f(2.2);
-const epsilon = f(1e-5);
-
-function projectedExtent (x: number, y: number, z: number, ex: number, ey: number, ez: number): number {
-  const dx = Math.abs(f(f(x) * ex));
-  const dy = Math.abs(f(f(y) * ey));
-  const dz = Math.abs(f(f(z) * ez));
-
-  return f(f(dx + dy) + dz);
-}
-
-function setFloatBounds (box: math.Box3, center: math.Vector3, x: number, y: number, z: number): void {
-  box.min.set(f(center.x - x), f(center.y - y), f(center.z - z));
-  box.max.set(f(center.x + x), f(center.y + y), f(center.z + z));
-}
+const epsilon = 1e-5;
 
 export function probeGammaToLinear (value: number): number {
-  value = f(value);
-  if (value <= f(0.04045)) {
-    return f(value / f(12.92));
+  if (value <= 0.04045) {
+    return value / 12.92;
   }
   if (value < 1) {
-    const normalized = f(f(value + f(0.055)) / f(1.055));
-
-    return f(Math.pow(normalized, f(2.4)));
+    return Math.pow((value + 0.055) / 1.055, 2.4);
   }
 
-  return f(Math.pow(value, gamma));
+  return Math.pow(value, 2.2);
 }
 
 export function setEnvironmentDecodeFlags (texture: Texture, hdr: math.Vector4): void {
@@ -66,10 +48,8 @@ class ProbeVolume {
   private readonly extents = new math.Vector3();
   private readonly orientation = new math.Quaternion();
   private readonly transform = new math.Matrix4();
-  private readonly isWebGL2: boolean;
 
   constructor (readonly probe: ReflectionProbeComponent, texture: Texture) {
-    this.isWebGL2 = probe.engine.displayServer.renderingDevice.gpuCapability.isWebGL2;
     this.setSampleTexture(texture);
   }
 
@@ -87,45 +67,16 @@ class ProbeVolume {
       orientation.identity();
     }
     extents.set(Math.abs(size.x) * 0.5, Math.abs(size.y) * 0.5, Math.abs(size.z) * 0.5);
-    if (this.isWebGL2) {
-      const offset = probe.center;
-
-      center.set(f(f(origin.x) + f(offset.x)), f(f(origin.y) + f(offset.y)), f(f(origin.z) + f(offset.z)));
-      extents.set(f(extents.x), f(extents.y), f(extents.z));
-      this.transform.compose(center, orientation, math.Vector3.ONE);
-      const m = this.transform.elements;
-
-      const { x, y, z } = extents;
-
-      setFloatBounds(bounds, center,
-        projectedExtent(m[0], m[4], m[8], x, y, z),
-        projectedExtent(m[1], m[5], m[9], x, y, z),
-        projectedExtent(m[2], m[6], m[10], x, y, z));
-      this.boxMin.set(f(center.x - extents.x), f(center.y - extents.y), f(center.z - extents.z), 0);
-      this.boxMax.set(f(center.x + extents.x), f(center.y + extents.y), f(center.z + extents.z), f(Math.max(0.001, probe.blendDistance)));
-    } else {
-      center.copyFrom(origin).add(probe.center);
-      this.transform.compose(center, orientation, math.Vector3.ONE);
-      bounds.min.copyFrom(extents).multiply(-1);
-      bounds.max.copyFrom(extents);
-      transformBounds(bounds, this.transform, bounds);
-      this.boxMin.set(center.x - extents.x, center.y - extents.y, center.z - extents.z, 0);
-      this.boxMax.set(center.x + extents.x, center.y + extents.y, center.z + extents.z, Math.max(0.001, probe.blendDistance));
-    }
+    center.copyFrom(origin).add(probe.center);
+    this.transform.compose(center, orientation, math.Vector3.ONE);
+    bounds.min.copyFrom(extents).multiply(-1);
+    bounds.max.copyFrom(extents);
+    transformBounds(bounds, this.transform, bounds);
+    this.boxMin.set(center.x - extents.x, center.y - extents.y, center.z - extents.z, 0);
+    this.boxMax.set(center.x + extents.x, center.y + extents.y, center.z + extents.z, Math.max(0.001, probe.blendDistance));
     this.position.set(origin.x, origin.y, origin.z, probe.boxProjection ? 1 : 0);
     this.rotation.set(-orientation.x, -orientation.y, -orientation.z, orientation.w);
     this.hdr.x = probeGammaToLinear(probe.intensity);
-  }
-
-  distanceSquared (point: math.Vector3): number {
-    if (!this.isWebGL2) {
-      return this.center.distanceSquared(point);
-    }
-    const x = f(this.center.x - point.x);
-    const y = f(this.center.y - point.y);
-    const z = f(this.center.z - point.z);
-
-    return f(f(f(x * x) + f(y * y)) + f(z * z));
   }
 
   bind (renderer: Renderer, slot: number, importanceSign = 0): void {
@@ -134,7 +85,7 @@ class ProbeVolume {
 
     this.boxMin.w = importanceSign;
     // Consecutive draws can reuse a slot within the current camera submission.
-    if (this.isWebGL2 && globals.vector4s[name + 'BoxMin'] === this.boxMin && globals.textures[name] === this.sampleTexture) {
+    if (globals.vector4s[name + 'BoxMin'] === this.boxMin && globals.textures[name] === this.sampleTexture) {
       return;
     }
 
@@ -150,12 +101,11 @@ class ProbeVolume {
 /** A flat receiver contributes one along its degenerate axes. Touching boxes still intersect. */
 function calculateProbeInfluence (bounds: math.Box3, extents: math.Vector3, box: math.Box3): number {
   const { min, max } = bounds;
-  const x = f(Math.min(max.x, box.max.x) - Math.max(min.x, box.min.x));
-  const y = f(Math.min(max.y, box.max.y) - Math.max(min.y, box.min.y));
-  const z = f(Math.min(max.z, box.max.z) - Math.max(min.z, box.min.z));
-  const area = f((extents.x <= epsilon ? 1 : x) * (extents.y <= epsilon ? 1 : y));
+  const x = extents.x <= epsilon ? 1 : Math.min(max.x, box.max.x) - Math.max(min.x, box.min.x);
+  const y = extents.y <= epsilon ? 1 : Math.min(max.y, box.max.y) - Math.max(min.y, box.min.y);
+  const z = extents.z <= epsilon ? 1 : Math.min(max.z, box.max.z) - Math.max(min.z, box.min.z);
 
-  return Math.max(epsilon, f(area * (extents.z <= epsilon ? 1 : z)));
+  return Math.max(epsilon, x * y * z);
 }
 
 /** Cache both slots, including misses, for one camera submission. */
@@ -177,42 +127,35 @@ class ReflectionProbeCullResults extends ContextItem {
     if (a.probe.importance !== b.probe.importance) {
       return b.probe.importance - a.probe.importance;
     }
-    const difference = f(b.influence - a.influence);
+    const difference = b.influence - a.influence;
 
-    if (f(difference * difference) > epsilon) {
+    if (difference * difference > epsilon) {
       return difference;
     }
 
-    return a.distanceSquared(this.center) - b.distanceSquared(this.center);
+    return a.center.distanceSquared(this.center) - b.center.distanceSquared(this.center);
   };
 
-  getOffset (mesh: MeshComponent, volumes: ReadonlyMap<ReflectionProbeComponent, ProbeVolume>, isWebGL2: boolean): number {
+  getOffset (mesh: MeshComponent, volumes: ReadonlyMap<ReflectionProbeComponent, ProbeVolume>): number {
     const cached = this.offsets.get(mesh);
 
     if (cached !== undefined) {
       return cached;
     }
 
-    const { candidates, bounds, center, extents } = this;
+    const { candidates, center, extents } = this;
     const { probeAnchor } = mesh;
     const receiver = mesh.getWorldRenderBounds();
+    const bounds = probeAnchor ? this.bounds : receiver;
     const offset = this.slots.length;
 
-    receiver.getSize(extents);
-    extents.set(f(extents.x * 0.5), f(extents.y * 0.5), f(extents.z * 0.5));
+    receiver.getSize(extents).multiply(0.5);
     if (probeAnchor) {
       probeAnchor.assignWorldTRS(center);
-    } else {
-      receiver.getCenter(center);
-    }
-    if (isWebGL2) {
-      center.set(f(center.x), f(center.y), f(center.z));
-      setFloatBounds(bounds, center, extents.x, extents.y, extents.z);
-    } else if (probeAnchor) {
       bounds.min.copyFrom(center).subtract(extents);
       bounds.max.copyFrom(center).add(extents);
     } else {
-      bounds.copyFrom(receiver);
+      receiver.getCenter(center);
     }
 
     // The per-object list includes active probes outside the camera frustum.
@@ -227,13 +170,6 @@ class ReflectionProbeCullResults extends ContextItem {
       if (bounds.intersectsBox(volume.bounds)) {
         candidates.push(volume);
       }
-    }
-    extents.set(Math.max(epsilon, extents.x), Math.max(epsilon, extents.y), Math.max(epsilon, extents.z));
-    if (isWebGL2) {
-      setFloatBounds(bounds, center, extents.x, extents.y, extents.z);
-    } else {
-      bounds.min.copyFrom(center).subtract(extents);
-      bounds.max.copyFrom(center).add(extents);
     }
     for (const volume of candidates) {
       volume.influence = calculateProbeInfluence(bounds, extents, volume.bounds);
@@ -328,7 +264,7 @@ export class ReflectionProbes {
     }
 
     const results = renderer.renderingData.frameData.getOrCreate(ReflectionProbeCullResults);
-    const offset = results.getOffset(mesh, this.volumes, renderer.engine.displayServer.renderingDevice.gpuCapability.isWebGL2);
+    const offset = results.getOffset(mesh, this.volumes);
     const first = results.slots[offset];
 
     if (!first) {

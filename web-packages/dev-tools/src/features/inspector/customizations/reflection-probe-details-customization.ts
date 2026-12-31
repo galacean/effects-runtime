@@ -88,7 +88,7 @@ export class ReflectionProbeDetailsCustomization implements DetailsCustomization
       write: value => {
         probe.importance = Math.round(value);
       },
-    }, { min: probe.engine.displayServer.renderingDevice.gpuCapability.isWebGL2 ? 0 : undefined, step: 1, precision: 0 });
+    }, { min: 0, step: 1, precision: 0 });
     group.vector('Size', {
       read: () => probe.size.toArray(),
       write: values => {
