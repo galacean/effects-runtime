@@ -1,0 +1,31 @@
+plugin-packages/editor-gizmo/src/3d/rendering/model-selection.frag.glsl
+  s_0272c577de4b2d::t_d5cd2d6671f587 13,37-44
+plugin-packages/model/src/runtime/mesh.ts
+  s_0272c577de4b2d::t_4f66cfa3fd27f6 3
+  s_0272c577de4b2d::t_d5cd2d6671f587 243
+plugin-packages/model/src/runtime/shader-libs/standard/metallic-roughness.frag.glsl
+  s_0272c577de4b2d::t_d5cd2d6671f587 63,372-373,378
+web-packages/dev-tools/src/features/assets/model/pbr-material.ts
+  s_0272c577de4b2d::t_d5cd2d6671f587 17-18
+plugin-packages/model/src/runtime/material.ts
+  s_0272c577de4b2d::t_d5cd2d6671f587 80-83
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "3a6e48d373c595b0bbc657b09627d06958b813b2",
+  "prompts": {},
+  "sessions": {
+    "s_0272c577de4b2d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0b8-eebd-7983-b2d3-e7ca80c0e47d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_d5cd2d6671f587": 170
+  }
+}

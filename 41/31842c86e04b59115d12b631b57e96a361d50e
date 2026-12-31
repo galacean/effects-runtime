@@ -1,0 +1,32 @@
+web-packages/test/unit/src/effects-core/plugins/shape/index.ts
+  s_c3ae4fa9909ef8::t_faeac473185520 3
+web-packages/test/unit/src/effects-core/plugins/shape/shape-screen-scale.spec.ts
+  s_c3ae4fa9909ef8::t_91cf54807a4c14 1-53,55-63,65,68-88,90-118,120,123-138,140-148,152-173
+  s_c3ae4fa9909ef8::t_1b3f5adc10409e 54,64,66-67,89,119,121-122,139,149-151
+packages/effects-core/src/plugins/shape/shape-component.ts
+  s_c3ae4fa9909ef8::t_e09529eff9eba0 152,465,626
+  s_c3ae4fa9909ef8::t_d3cab585247842 156,365-372,463-464,476,599,627-628,709
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.3",
+  "base_commit_sha": "4131842c86e04b59115d12b631b57e96a361d50e",
+  "prompts": {},
+  "sessions": {
+    "s_c3ae4fa9909ef8": {
+      "agent_id": {
+        "tool": "antigravity",
+        "id": "42ba8ab2-583e-4e47-ac37-f54f7ee3ae7d",
+        "model": "gemini-4-neon-xhigh"
+      },
+      "human_author": "澄弈 <chengyi.zzm@gmail.com>"
+    }
+  },
+  "trace_turns": {
+    "t_1b3f5adc10409e": 80,
+    "t_91cf54807a4c14": 77,
+    "t_d3cab585247842": 77,
+    "t_e09529eff9eba0": 78,
+    "t_faeac473185520": 77
+  }
+}

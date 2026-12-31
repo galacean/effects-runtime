@@ -1,0 +1,186 @@
+packages/effects-core/src/render/render-pass.ts
+  s_0272c577de4b2d::t_3b9b2696ac2a7c 23-24
+plugin-packages/model/src/runtime/lighting.ts
+  s_0272c577de4b2d::t_b818e08244f639 15,113
+plugin-packages/model/src/runtime/shader-libs/standard/metallic-roughness.frag.glsl
+  s_0272c577de4b2d::t_cb44abef46943b 235-236,384-386
+plugin-packages/model/src/runtime/shader-libs/standard-shader.ts
+  s_0272c577de4b2d::t_cb44abef46943b 19,28,36-37,56
+plugin-packages/model/src/runtime/shader-libs/standard/primitive.vert.glsl
+  s_0272c577de4b2d::t_cb44abef46943b 53-60,141-151,154
+web-packages/test/unit/src/effects-core/owned-mask.spec.ts
+  s_0272c577de4b2d::t_47e17c58a3f964 231-233,261
+plugin-packages/model/src/runtime/skybox-renderer-feature.ts
+  s_0272c577de4b2d::t_009f106cfa2e53 39-40,42
+web-packages/test/unit/src/plugin-editor-gizmo/3d/viewport-render.spec.ts
+  s_0272c577de4b2d::t_47e17c58a3f964 52-53,55,57
+packages/effects-webgl/src/gpu-framebuffer-webgl.ts
+  s_0272c577de4b2d::t_94aca9a4d4788a 225
+  s_0272c577de4b2d::t_3b9b2696ac2a7c 46,550-553
+plugin-packages/model/demo/src/shadows.ts
+  s_0272c577de4b2d::t_311d91079301a8 1-10,13-56,59-67,69-82,84-96
+  s_0272c577de4b2d::t_c58ca907dd42ba 11-12,57-58,68,83
+packages/effects-core/src/render/render-target-pool.ts
+  s_0272c577de4b2d::t_3b9b2696ac2a7c 65-67,75-77,83-98,104
+plugin-packages/model/demo/src/index.ts
+  s_0272c577de4b2d::t_311d91079301a8 7,14
+plugin-packages/model/src/index.ts
+  s_0272c577de4b2d::t_b818e08244f639 47-48
+plugin-packages/model/src/plugin/model-plugin.ts
+  s_0272c577de4b2d::t_7189aa53ea9d7f 41
+  s_0272c577de4b2d::t_886736e3e5cdaa 1,4,14-16,236-254,257-258,267-273
+  s_0272c577de4b2d::t_86bde188a21a58 255-256,259-266
+  s_0272c577de4b2d::t_aeac518c33b8d4 274
+packages/effects-core/src/render/gpu-framebuffer.ts
+  s_0272c577de4b2d::t_3b9b2696ac2a7c 26-27
+plugin-packages/model/src/gltf/loader-impl.ts
+  s_0272c577de4b2d::t_5027dc39523a21 491,503-508
+packages/effects-webgl/src/rendering-device-webgl.ts
+  s_0272c577de4b2d::t_e8e5fa85036e37 730,735
+  s_0272c577de4b2d::t_5b01c771ca1c5d 481,729,731-734,736-741
+packages/effects-core/src/render/renderer-list.ts
+  s_0272c577de4b2d::t_58a10a3f5dc447 1-2,4-7,9-11,14-16
+  s_0272c577de4b2d::t_75ae7c1cb380b5 19
+  s_0272c577de4b2d::t_c1119d66caaa41 20-22
+web-packages/test/unit/src/effects-core/post-processing-regressions.spec.ts
+  s_0272c577de4b2d::t_c1119d66caaa41 143,146-148,150
+  s_0272c577de4b2d::t_47e17c58a3f964 149
+packages/effects-core/src/render/renderer.ts
+  s_0272c577de4b2d::t_abf15c8d289574 352,361
+  s_0272c577de4b2d::t_b5b0c43c55e66e 18,44-48,70-71,354-357,363-366,371-381,388-389
+  s_0272c577de4b2d::t_98737004e8c1d5 314,387,546
+  s_0272c577de4b2d::t_a20fb3027b9039 386
+  s_0272c577de4b2d::t_5b01c771ca1c5d 97,100-103,216,313
+  s_0272c577de4b2d::t_ce96a5a8dcd580 95-96,98-99
+  s_0272c577de4b2d::t_ba313ff76bb4ea 358,367
+  s_0272c577de4b2d::t_58a10a3f5dc447 353,359-360,362,368-370,390
+  s_0272c577de4b2d::t_480b73114ca10d 391
+packages/effects-core/src/render/draw-transparent-pass.ts
+  s_0272c577de4b2d::t_009f106cfa2e53 17,21,32
+web-packages/dev-tools/src/features/inspector/customizations/light-details-customization.ts
+  s_0272c577de4b2d::t_2a5d02db61cff9 2-5,13-15,17,33-34,117-141
+web-packages/test/unit/src/effects-core/engine-server.spec.ts
+  s_0272c577de4b2d::t_47e17c58a3f964 567
+web-packages/dev-tools/src/features/inspector/customizations/model-details-customization.ts
+  s_0272c577de4b2d::t_2a5d02db61cff9 14,24-27
+plugin-packages/model/src/runtime/shader-libs/standard/shadow.frag.glsl
+  s_0272c577de4b2d::t_7f029e873d0d05 1-5,7,9,12-15,17-30,32,34,36,38,41-48,50
+plugin-packages/model/src/runtime/index.ts
+  s_0272c577de4b2d::t_ea6e3b24bd6fd8 12
+plugin-packages/model/src/gltf/protocol.ts
+  s_0272c577de4b2d::t_b818e08244f639 16,70
+plugin-packages/model/src/runtime/shadow-options.ts
+  s_0272c577de4b2d::t_ea6e3b24bd6fd8 1-23
+packages/effects-core/src/material/material-state.ts
+  s_0272c577de4b2d::t_ce96a5a8dcd580 327
+  s_0272c577de4b2d::t_5b01c771ca1c5d 326,328-330
+packages/effects-core/src/render/index.ts
+  s_0272c577de4b2d::t_58a10a3f5dc447 20
+plugin-packages/model/src/plugin/mesh-component.ts
+  s_0272c577de4b2d::t_b818e08244f639 33-34,96-97
+  s_0272c577de4b2d::t_abf15c8d289574 1,26,213
+  s_0272c577de4b2d::t_cf328f4e8c09de 206,209-212,214-216,221,223,226-227,232,245,247
+packages/effects-core/src/render/rendering-data.ts
+  s_0272c577de4b2d::t_58a10a3f5dc447 30
+plugin-packages/model/src/runtime/main-light-shadow.ts
+  s_0272c577de4b2d::t_0a5323e5778b8a 101
+  s_0272c577de4b2d::t_bc411e56406d22 54,58,60-61,64-65,72-73,75-76,78,83,90,110
+  s_0272c577de4b2d::t_cf328f4e8c09de 2,8-14,63,66-71,74,81
+  s_0272c577de4b2d::t_009f106cfa2e53 1,35,57,82,105,130,142
+  s_0272c577de4b2d::t_5b01c771ca1c5d 122-123,132
+  s_0272c577de4b2d::t_ce96a5a8dcd580 128
+  s_0272c577de4b2d::t_886736e3e5cdaa 3-4,6,34,49,62
+  s_0272c577de4b2d::t_42f225b0981915 124
+  s_0272c577de4b2d::t_7189aa53ea9d7f 5,7,15-33,36-48,50-53,55-56,59,77,79-80,84-89,91-100,102-104,106-109,111-121,125-127,129,131,133-141,143-144
+packages/effects-core/src/rendering-device.ts
+  s_0272c577de4b2d::t_5b01c771ca1c5d 21-22,243-253,255
+  s_1ce3cf7efc48bf::t_8c331e71519343 254,256
+plugin-packages/editor-gizmo/src/3d/gizmo/editor-primitives.ts
+  s_0272c577de4b2d::t_009f106cfa2e53 83-84,86-88
+plugin-packages/model/src/runtime/mesh.ts
+  s_0272c577de4b2d::t_ea6e3b24bd6fd8 4
+  s_0272c577de4b2d::t_30fcc27ba18659 3,229,233-234,241-246,366-375,377
+  s_0272c577de4b2d::t_cf328f4e8c09de 228,231-232,235
+web-packages/test/unit/src/effects-core/mask-rendering-regressions.spec.ts
+  s_0272c577de4b2d::t_47e17c58a3f964 55
+plugin-packages/model/src/plugin/light-component.ts
+  s_0272c577de4b2d::t_ea6e3b24bd6fd8 3
+  s_0272c577de4b2d::t_b818e08244f639 23,49-57,79-84
+web-packages/test/unit/src/effects-webgl/render-pipeline.spec.ts
+  s_0272c577de4b2d::t_47e17c58a3f964 201,231-233,235,482-484
+web-packages/dev-tools/src/features/scene/serialization/scene-serializer.ts
+  s_0272c577de4b2d::t_2a5d02db61cff9 65-67,502-509,531-532
+  s_0272c577de4b2d::t_9f294c47fe8827 1,4,57-58
+packages/effects-core/src/render/post-process-pass.ts
+  s_0272c577de4b2d::t_c1119d66caaa41 289
+plugin-packages/editor-gizmo/src/3d/rendering/selection-outline.ts
+  s_0272c577de4b2d::t_009f106cfa2e53 155
+packages/effects-threejs/src/rendering-device-three.ts
+  s_0272c577de4b2d::t_009f106cfa2e53 63
+  s_0272c577de4b2d::t_98737004e8c1d5 65
+plugin-packages/model/src/plugin/model-render-mode.ts
+  s_0272c577de4b2d::t_009f106cfa2e53 51
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.0",
+  "base_commit_sha": "520b14ee5e9afe86ade49e63003622e9d3641603",
+  "prompts": {},
+  "sessions": {
+    "s_0272c577de4b2d": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2c0b8-eebd-7983-b2d3-e7ca80c0e47d",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    },
+    "s_1ce3cf7efc48bf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2a5f4-3e2c-7f42-a14d-5c677415e456",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "wumaolinmaoan <wumaolin1998@outlook.com>"
+    }
+  },
+  "trace_turns": {
+    "t_009f106cfa2e53": 38,
+    "t_09574b5abdb3eb": 40,
+    "t_0a5323e5778b8a": 3,
+    "t_0c80bb87f64a06": 3,
+    "t_2a5d02db61cff9": 53,
+    "t_30fcc27ba18659": 3,
+    "t_311d91079301a8": 3,
+    "t_35a9572046088d": 3,
+    "t_3b9b2696ac2a7c": 3,
+    "t_42f225b0981915": 6,
+    "t_47e17c58a3f964": 38,
+    "t_5027dc39523a21": 3,
+    "t_58a10a3f5dc447": 38,
+    "t_5b01c771ca1c5d": 18,
+    "t_7189aa53ea9d7f": 3,
+    "t_75ae7c1cb380b5": 46,
+    "t_7dfbee2718024c": 3,
+    "t_7f029e873d0d05": 3,
+    "t_86bde188a21a58": 3,
+    "t_886736e3e5cdaa": 3,
+    "t_94aca9a4d4788a": 3,
+    "t_98737004e8c1d5": 45,
+    "t_9f294c47fe8827": 53,
+    "t_a20fb3027b9039": 48,
+    "t_abf15c8d289574": 38,
+    "t_b5b0c43c55e66e": 42,
+    "t_b818e08244f639": 3,
+    "t_ba313ff76bb4ea": 50,
+    "t_bc411e56406d22": 3,
+    "t_c1119d66caaa41": 40,
+    "t_c58ca907dd42ba": 3,
+    "t_cb44abef46943b": 3,
+    "t_ce96a5a8dcd580": 14,
+    "t_cf328f4e8c09de": 12,
+    "t_e8e5fa85036e37": 18,
+    "t_ea6e3b24bd6fd8": 3,
+    "t_fb169f64322ed4": 44
+  }
+}

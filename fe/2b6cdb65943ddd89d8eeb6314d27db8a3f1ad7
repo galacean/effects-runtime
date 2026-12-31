@@ -1,0 +1,32 @@
+packages/effects-core/src/components/component.ts
+  s_ddcfe3a55293fc::t_bb4fc28833ad2f 221-226
+plugin-packages/gui/src/components/ui-control.ts
+  s_ddcfe3a55293fc::t_bd60c2246161b7 53,111
+plugin-packages/model/src/plugin/model-item.ts
+  s_ddcfe3a55293fc::t_164ec76b742afd 130
+web-packages/dev-tools/src/app/initialize-runtime.ts
+  s_ddcfe3a55293fc::t_c92d8c5b2b8b68 40-46
+web-packages/test/unit/src/effects-core/components/lifecycle.spec.ts
+  s_ddcfe3a55293fc::t_99fac68ee3716f 171,177-178,180-182
+web-packages/test/unit/src/plugin-gui/canvas-topology.spec.ts
+  s_ddcfe3a55293fc::t_4db3fe81a8baec 416,418-420,424,429-440,442-443
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.8.1",
+  "base_commit_sha": "fe2b6cdb65943ddd89d8eeb6314d27db8a3f1ad7",
+  "prompts": {},
+  "sessions": {
+    "s_ddcfe3a55293fc": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a29d46-ae3c-73d3-9e8e-5f705e4c2b43",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "赤芍 <603173553@qq.com>"
+    }
+  },
+  "trace_turns": {
+    "t_8a2dba10fa0e6b": 6
+  }
+}
