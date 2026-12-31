@@ -1,5 +1,6 @@
 import { ContextItem, spec, type Camera, type RenderingData, type math } from '@galacean/effects';
 import type { LightComponent } from '../plugin/light-component';
+import type { PSceneManager } from './scene';
 import type { Matrix4, Vector4 } from './math';
 import { Sphere, Vector3 } from './math';
 
@@ -46,6 +47,28 @@ export function selectAdditionalLights (lights: AdditionalLight[], bounds: math.
   return selected;
 }
 
+function getMainLightIndex (lights: readonly LightComponent[], sun?: LightComponent): number {
+  let brightestIntensity = 0;
+  let brightestIndex = -1;
+
+  for (let i = 0; i < lights.length; i++) {
+    const light = lights[i];
+
+    if (light.lightType !== spec.LightType.directional || !light.getVisible()) {
+      continue;
+    }
+    if (light === sun) {
+      return i;
+    }
+    if (light.intensity > brightestIntensity) {
+      brightestIntensity = light.intensity;
+      brightestIndex = i;
+    }
+  }
+
+  return brightestIndex;
+}
+
 /** 当前视图的阴影剔除和正向绘制共用的光照数据。 @internal */
 export class LightData extends ContextItem {
   cameraPosition: Vector3;
@@ -60,7 +83,7 @@ export class LightData extends ContextItem {
   private inverseViewMatrix?: Matrix4;
 
   /** 禁用渲染特性时仍会绘制网格，由首个正向绘制准备本视图的光照。 */
-  static getOrCreate (data: RenderingData, lights: readonly LightComponent[]): LightData {
+  static getOrCreate (data: RenderingData, scene: PSceneManager): LightData {
     const { frameData } = data;
 
     if (frameData.contains(LightData)) {
@@ -68,7 +91,7 @@ export class LightData extends ContextItem {
     }
     const lighting = frameData.create(LightData);
 
-    lighting.setup(data.cameraData!.camera, lights);
+    lighting.setup(data.cameraData!.camera, scene.lightList, scene.sun);
 
     return lighting;
   }
@@ -88,17 +111,11 @@ export class LightData extends ContextItem {
     return direction.multiply(-1);
   }
 
-  private setup (camera: Camera, lights: readonly LightComponent[]): void {
+  private setup (camera: Camera, lights: readonly LightComponent[], sun?: LightComponent): void {
     this.cameraPosition = camera.worldPosition;
     this.ambientColor = new Vector3();
-    for (let i = 0; i < lights.length; i++) {
-      const light = lights[i];
-
-      if (light.lightType === spec.LightType.directional && light.getVisible() && light.intensity > (this.mainLight?.intensity ?? 0)) {
-        this.mainLight = light;
-        this.mainLightIndex = i;
-      }
-    }
+    this.mainLightIndex = getMainLightIndex(lights, sun);
+    this.mainLight = this.mainLightIndex >= 0 ? lights[this.mainLightIndex] : undefined;
 
     const main = this.mainLight;
 

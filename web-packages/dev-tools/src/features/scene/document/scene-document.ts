@@ -2,7 +2,7 @@ import type { GizmoDataChange } from '@galacean/effects-plugin-editor-gizmo';
 import type { Composition } from '@galacean/effects';
 import { CompositionComponent, EffectsObject, PostProcessVolume, TimelineClip, VFXItem, getConfig, spec } from '@galacean/effects';
 import type { LightingBake } from '@galacean/effects-plugin-lightmap-baker';
-import { LIGHTMAP_SETTINGS, getCompositionSceneManager, LightmapGI, type ModelRenderSettings, type LightmapSettings as RuntimeLightmapSettings } from '@galacean/effects-plugin-model';
+import { LIGHTMAP_SETTINGS, getCompositionSceneManager, LightComponent, LightmapGI, type ModelRenderSettings, type LightmapSettings as RuntimeLightmapSettings } from '@galacean/effects-plugin-model';
 import { EditorHistory, historyBytes } from '../../../framework/history/editor-history';
 import { EditorSelection } from '../../../framework/selection/editor-selection';
 import type { ObjectState } from '../serialization/scene-serializer';
@@ -372,7 +372,11 @@ export class SceneDocument {
     const scene = getCompositionSceneManager(this.composition);
 
     if (scene) {
-      scene.renderSettings = this.scene.renderSettings;
+      const settings = this.modelRenderSettings;
+      const sun = settings?.sun && this.serializer.object(settings.sun.id);
+
+      scene.renderSettings = settings;
+      scene.sun = sun instanceof LightComponent ? sun : undefined;
     }
   }
 

@@ -107,7 +107,11 @@ export function editSceneStructure (document: SceneDocument, label: string, acti
         document.setPostProcessingEnabled(true);
       }
       const removed = new Set(Array.from(before.states).filter(([object]) => !after!.states.has(object) && (object instanceof VFXItem || object instanceof Component)).map(([, state]) => state.data.id));
+      const sun = document.modelRenderSettings?.sun;
 
+      if (sun && removed.has(sun.id)) {
+        document.setModelRenderSetting('sun', undefined);
+      }
       for (const [object, state] of after.states) {
         const previous = before.states.get(object);
 

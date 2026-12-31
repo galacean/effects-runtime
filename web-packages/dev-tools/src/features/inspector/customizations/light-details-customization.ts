@@ -126,7 +126,7 @@ export class LightDetailsCustomization implements DetailsCustomization {
         group.sheet.invalidateRows();
       },
     }, ['None', 'Hard', 'Soft (PCF)'], {
-      tooltip: 'Only the brightest visible directional light casts real-time shadows.',
+      tooltip: 'Only the main directional light casts real-time shadows. Set Sun Source in Composition → Rendering or leave it on Automatic to use the brightest visible directional light.',
       warning: () => {
         const settings = sceneWorkspace.current?.modelRenderSettings;
 

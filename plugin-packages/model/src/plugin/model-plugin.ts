@@ -4,10 +4,11 @@ import {
   Geometry, RendererFeature, ViewMode,
 } from '@galacean/effects';
 import {
-  CompositionCache, PSceneManager,
+  CompositionCache, PSceneManager, type ModelRenderSettings,
   UnlitShaderGUID, DEG2RAD, Vector3,
 } from '../runtime';
 import { MeshComponent } from './mesh-component';
+import { LightComponent } from './light-component';
 import { getPBRShaderData, fetchUnlitShaderCode, PluginHelper } from '../utility';
 import { ModelRenderModeFeature } from './model-render-mode';
 import { SkyboxRendererFeature } from '../runtime/skybox-renderer-feature';
@@ -193,9 +194,20 @@ export class ModelPluginComponent extends Component {
     this.enableDynamicSort = sceneParams['enableDynamicSort'] ?? this.enableDynamicSort;
 
     const composition = this.item.composition as Composition;
+    const settings: ModelRenderSettings | undefined = sceneParams['renderSettings'];
+    let sun: LightComponent | undefined;
     let maxJointCount = 0;
 
-    for (const item of composition.items) {
+    for (const item of [composition.sceneRoot, ...composition.items]) {
+      if (settings?.sun && !sun) {
+        for (const component of item.components) {
+          if (component instanceof LightComponent && component.definition.id === settings.sun.id) {
+            sun = component;
+
+            break;
+          }
+        }
+      }
       const geometry = item.getComponent(MeshComponent)?.geometry;
 
       if (geometry instanceof Geometry) {
@@ -217,7 +229,8 @@ export class ModelPluginComponent extends Component {
       visBoundingBox: this.visBoundingBox,
       enableDynamicSort: this.enableDynamicSort,
       renderSkybox: this.renderSkybox,
-      renderSettings: sceneParams['renderSettings'],
+      renderSettings: settings,
+      sun,
       maxAdditionalLightsCount: sceneParams['maxAdditionalLightsCount'],
       maxJointCount,
     });
@@ -253,7 +266,7 @@ class ModelRendererFeature extends RendererFeature {
     }
 
     const { camera } = data.cameraData!;
-    const lighting = LightData.getOrCreate(data, scene.lightList);
+    const lighting = LightData.getOrCreate(data, scene);
     const { detail } = renderer.engine.displayServer.renderingDevice.gpuCapability;
 
     if (!detail.readableDepthStencilTextures || (camera.renderMode !== ViewMode.Lit && camera.renderMode !== ViewMode.Clay)) {

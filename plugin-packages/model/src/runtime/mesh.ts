@@ -347,7 +347,7 @@ export class PSubMesh {
 
   private updateUniformsByScene (sceneStates: PSceneStates, useProbes: boolean) {
     const material = this.getEffectsMaterial();
-    const lighting = LightData.getOrCreate(this.engine.renderer.renderingData, sceneStates.lightList);
+    const lighting = LightData.getOrCreate(this.engine.renderer.renderingData, this.parent!.sceneManager!);
 
     material.setVector3('_Camera', lighting.cameraPosition);
     if (!this.isUnlitMaterial()) {

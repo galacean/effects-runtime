@@ -35,6 +35,20 @@ const shadowResolutions = [
 ];
 const shadowQualities = [SoftShadowQuality.Low, SoftShadowQuality.Medium, SoftShadowQuality.High] as const;
 
+function getDirectionalLights (composition: Composition): LightComponent[] {
+  const lights: LightComponent[] = [];
+
+  for (const item of [composition.sceneRoot, ...composition.items]) {
+    for (const component of item.components) {
+      if (component instanceof LightComponent && component.lightType === spec.LightType.directional && !component.isVisualizationComponent) {
+        lights.push(component);
+      }
+    }
+  }
+
+  return lights;
+}
+
 class ObjectNameEdit extends EditorTextField {
   committed?: () => void;
   private original = '';
@@ -131,7 +145,7 @@ export class InspectorPanel extends EditorWindow {
     const item = next instanceof Composition ? next.sceneRoot : next;
 
     const components = item instanceof VFXItem ? item.components : item instanceof MeshComponent || item instanceof LightComponent ? [item] : [];
-    const structure = components.filter(component => !component.isVisualizationComponent).map(component => {
+    let structure = components.filter(component => !component.isVisualizationComponent).map(component => {
       const id = component.getInstanceId();
 
       if (component instanceof LightComponent) { return id + ':' + component.lightType; }
@@ -140,6 +154,12 @@ export class InspectorPanel extends EditorWindow {
 
       return id + ':' + slots.join(',');
     }).join('|');
+
+    if (next instanceof Composition) {
+      for (const light of getDirectionalLights(next)) {
+        structure += '|' + light.getInstanceId() + ':' + light.item.name;
+      }
+    }
 
     if (this.activeObject !== next || this.activeStructure !== structure) {
       const selectionChanged = this.activeObject !== next;
@@ -305,6 +325,19 @@ export class InspectorPanel extends EditorWindow {
     group.vector('Size', { read: () => transform.size.toArray(), write: values => transform.setSize(values[0], values[1]) }, 2,
       { reset: () => transform.setSize(1, 1), resetVisible: () => transform.size.toArray().some(value => Math.abs(value - 1) > 1e-6) });
   }
+  private buildSunSource (rendering: PropertyGroup, document: SceneDocument): void {
+    const sources: spec.DataPath[] = [];
+    const names = ['Automatic'];
+
+    for (const light of getDirectionalLights(document.composition)) {
+      sources.push(document.serializer.reference(light));
+      names.push(light.item.name);
+    }
+    rendering.choice('Sun Source', {
+      read: () => sources.findIndex(source => source.id === document.modelRenderSettings?.sun?.id) + 1,
+      write: index => document.setModelRenderSetting('sun', index === 0 ? undefined : sources[index - 1]),
+    }, names, { tooltip: 'Choose the main directional light. If none is assigned or visible, the brightest visible directional light is used.' });
+  }
   private buildShadowSettings (rendering: PropertyGroup, document: SceneDocument): void {
     const shadows = rendering.group('shadows', 'Shadows');
     const defaults = DEFAULT_SHADOW_SETTINGS;
@@ -392,6 +425,7 @@ export class InspectorPanel extends EditorWindow {
         read: () => !!document.scene.renderSettings?.postProcessingEnabled,
         write: enabled => document.setPostProcessingEnabled(enabled),
       });
+      this.buildSunSource(rendering, document);
       this.buildShadowSettings(rendering, document);
       const probes = rendering.group('reflectionProbes', 'Reflection Probes');
 

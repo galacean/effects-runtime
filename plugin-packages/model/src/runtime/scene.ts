@@ -15,6 +15,8 @@ import { WebGLHelper } from '../utility/plugin-helper';
 type Box3 = math.Box3;
 
 export interface ModelRenderSettings extends spec.RenderSettings {
+  /** 指定主光的组件引用。留空时自动选择最亮的可见平行光。 */
+  sun?: spec.DataPath,
   supportsMainLightShadows?: boolean,
   mainLightShadowmapResolution?: ShadowResolution,
   shadowDistance?: number,
@@ -77,6 +79,8 @@ export interface PSceneOptions {
    */
   maxAdditionalLightsCount?: number,
   renderSettings?: ModelRenderSettings,
+  /** @internal */
+  sun?: LightComponent,
   /**
    * 最大骨骼数目
    */
@@ -153,6 +157,8 @@ export interface PSceneStates {
 export class PSceneManager {
   compName = '';
   renderSettings?: ModelRenderSettings;
+  /** 当前合成指定的主光实例。 @hidden */
+  sun?: LightComponent;
   readonly reflectionProbes = new ReflectionProbes(this);
   readonly meshList: MeshComponent[] = [];
   readonly lightList: LightComponent[] = [];
@@ -198,6 +204,7 @@ export class PSceneManager {
     this.enableDynamicSort = opts.enableDynamicSort === true;
     this.renderSkybox = opts.renderSkybox;
     this.renderSettings = opts.renderSettings;
+    this.sun = opts.sun;
     this.maxJointCount = opts.maxJointCount;
     this.maxLightCount = Math.max(0, Math.min(8, Math.floor(opts.maxAdditionalLightsCount ?? 4)));
     this.initGlobalState(opts);
@@ -217,6 +224,7 @@ export class PSceneManager {
   dispose (): void {
     this.meshList.length = 0;
     this.lightList.length = 0;
+    this.sun = undefined;
     this.skyboxes.length = 0;
     this.reflectionProbes.clear();
     this._reflectionProbeCapture?.dispose();
